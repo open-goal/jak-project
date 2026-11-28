@@ -212,6 +212,11 @@ void InitParms(int argc, const char* const* argv) {
   }
 }
 
+void initializePowerOffHandler_W() {
+  POWERING_OFF_W = false;
+  // scePowerOffHandler(globalPowerOff_W,0x0);
+}
+
 /*!
  * This is mostly copy-pasted from jak2 and very simplified until we have overlord 2.
  */
@@ -256,6 +261,7 @@ void InitIOP() {
     MsgErr("MC driver init failed %d\n", rv);
     exit(0);
   }
+  initializePowerOffHandler_W();
   printf("InitIOP OK\n");
 }
 
