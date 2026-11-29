@@ -509,6 +509,7 @@ int DecompilerTypeSystem::get_format_arg_count(const std::string& str) const {
       "30L",  "1T",   "2T",   "100h", "200h", "350h", "t",   "0N",   "1N",   "30H",
       "134H", "370H", "252H", "27H",  "270H", "140H", "10H", "267H", "272H", "131H",
       "134H", "370H", "252H", "27H",  "270H", "140H", "10H", "267H", "272H", "131H",
+      "20H",  "4L",   "0L",   "350H", "8L",   "6L",
   };
 
   int arg_count = 0;
