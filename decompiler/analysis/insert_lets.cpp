@@ -209,6 +209,20 @@ std::tuple<MatchResult, Form*, bool> rewrite_shelled_return_form(
       }
     }
 
+    auto as_set_var = dynamic_cast<SetVarElement*>(in);
+    if (as_set_var) {
+      auto sub_res = rewrite_shelled_return_form(
+          matcher, as_set_var->src()->try_as_single_element(), env, pool, func, strip_cast);
+
+      if (std::get<0>(sub_res).matched) {
+        return {std::get<0>(sub_res),
+                pool.form<SetVarElement>(as_set_var->dst(), std::get<1>(sub_res),
+                                         as_set_var->is_sequence_point(), as_set_var->src_type(),
+                                         as_set_var->info()),
+                false};
+      }
+    }
+
     auto as_cast = dynamic_cast<CastElement*>(in);
     if (as_cast) {
       auto sub_res = rewrite_shelled_return_form(
@@ -245,6 +259,47 @@ std::tuple<MatchResult, Form*, bool> rewrite_shelled_return_form(
 
           return {std::get<0>(sub_res), pool.form<GenericElement>(as_gen->op(), shell_args), false};
         }
+      }
+    }
+
+    auto as_deref = dynamic_cast<DerefElement*>(in);
+    if (as_deref) {
+      auto sub_res = rewrite_shelled_return_form(matcher, as_deref->base()->try_as_single_element(),
+                                                 env, pool, func, strip_cast);
+
+      if (std::get<0>(sub_res).matched) {
+        return {std::get<0>(sub_res),
+                pool.form<DerefElement>(std::get<1>(sub_res), as_deref->is_addr_of(),
+                                        as_deref->tokens()),
+                false};
+      }
+    }
+
+    // only the first binding of a let is evaluated before anything else in it
+    auto as_let = dynamic_cast<LetElement*>(in);
+    if (as_let && !as_let->entries().empty()) {
+      auto& entry = as_let->entries().at(0);
+      auto sub_res = rewrite_shelled_return_form(matcher, entry.src->try_as_single_element(), env,
+                                                 pool, func, strip_cast);
+
+      if (std::get<0>(sub_res).matched) {
+        entry.src = std::get<1>(sub_res);
+        entry.src->parent_element = as_let;
+        return {std::get<0>(sub_res), pool.alloc_single_form(nullptr, as_let), false};
+      }
+    }
+
+    // same for the first condition of an and/or
+    auto as_sc = dynamic_cast<ShortCircuitElement*>(in);
+    if (as_sc && !as_sc->entries.empty()) {
+      auto& entry = as_sc->entries.at(0);
+      auto sub_res = rewrite_shelled_return_form(matcher, entry.condition->try_as_single_element(),
+                                                 env, pool, func, strip_cast);
+
+      if (std::get<0>(sub_res).matched) {
+        entry.condition = std::get<1>(sub_res);
+        entry.condition->parent_element = as_sc;
+        return {std::get<0>(sub_res), pool.alloc_single_form(nullptr, as_sc), false};
       }
     }
 
@@ -2251,6 +2306,7 @@ FormElement* rewrite_proc_new(LetElement* in, const Env& env, FormPool& pool) {
       is_full_let ? in->body()->at(0) : in->entries().at(1).src->try_as_single_element();
 
   auto cast_type = TypeSpec("pointer", {TypeSpec(proc_type)});
+  bool has_runtime_key = env.version == GameVersion::Jak3 || env.version == GameVersion::JakX;
   auto mr_with_shell = rewrite_shelled_return_form(
       Matcher::if_no_else(
           Matcher::op(GenericOpMatcher::condition(IR2_Condition::Kind::TRUTHY),
@@ -2292,23 +2348,28 @@ FormElement* rewrite_proc_new(LetElement* in, const Env& env, FormPool& pool) {
           return (Form*)nullptr;
         }
 
-        auto mr_activate_func = match(
-            Matcher::op_fixed(FixedOperatorKind::METHOD_OF_TYPE,
-                              {Matcher::symbol(proc_type), Matcher::constant_token("activate")}),
-            as_let->entries().at(0).src);
-
-        if (!mr_activate_func.matched) {
-          return (Form*)nullptr;
+        auto activate_matcher = [](const std::string& type) {
+          return Matcher::op_fixed(FixedOperatorKind::METHOD_OF_TYPE,
+                                   {Matcher::symbol(type), Matcher::constant_token("activate")});
+        };
+        bool is_runtime = false;
+        if (!match(activate_matcher(proc_type), as_let->entries().at(0).src).matched) {
+          if (!has_runtime_key || is_next_time ||
+              !match(activate_matcher("process"), as_let->entries().at(0).src).matched) {
+            return (Form*)nullptr;
+          }
+          is_runtime = true;
+          cast_type = TypeSpec("pointer", {TypeSpec("process")});
         }
 
         auto activate_func_ra = as_let->entries().at(0).dest;
 
         auto mr_ac_call =
-            match(Matcher::func(
-                      Matcher::reg(activate_func_ra.reg()),
-                      {proc_type == "process" ? Matcher::reg(ra.reg())
-                                              : Matcher::cast(proc_type, Matcher::reg(ra.reg())),
-                       Matcher::any(0), Matcher::any(1), Matcher::any(2)}),
+            match(Matcher::func(Matcher::reg(activate_func_ra.reg()),
+                                {proc_type == "process" || is_runtime
+                                     ? Matcher::reg(ra.reg())
+                                     : Matcher::cast(proc_type, Matcher::reg(ra.reg())),
+                                 Matcher::any(0), Matcher::any(1), Matcher::any(2)}),
                   as_let->body()->at(0));
 
         if (!mr_ac_call.matched) {
@@ -2387,6 +2448,11 @@ FormElement* rewrite_proc_new(LetElement* in, const Env& env, FormPool& pool) {
             args.push_back(
                 pool.form<ConstantTokenElement>(fmt::format("{}", mr_get_proc.maps.ints.at(3))));
           }
+        }
+
+        if (is_runtime) {
+          args.push_back(pool.form<ConstantTokenElement>(":runtime"));
+          args.push_back(pool.form<ConstantTokenElement>("#t"));
         }
 
         return pool.form<GenericElement>(
