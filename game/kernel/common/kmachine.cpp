@@ -9,6 +9,7 @@
 #include "common/util/Timer.h"
 #include "common/util/font/font_utils.h"
 #include "common/util/string_util.h"
+#include "common/versions/versions.h"
 
 #include "game/external/discord.h"
 #include "game/graphics/display.h"
@@ -127,6 +128,8 @@ void InitVideo() {
     return;
   }
   auto data = file_util::read_binary_file(path);
+  if (g_game_version == GameVersion::JakX && data.size() == 917520)
+    data.resize(917504);
   // width is always 512, height is sometimes different (e.g. demo screens), so we infer from file
   // size
   constexpr int kWidth = 512;

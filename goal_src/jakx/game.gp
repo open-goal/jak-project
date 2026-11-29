@@ -57,6 +57,7 @@
 (define *all-mus* '())
 (define *all-sbk* '())
 (define *all-vag* '())
+(define *all-screens* '())
 (define *all-gc* '())
 
 (define *file-entry-map* (make-string-hash-table))
@@ -501,6 +502,12 @@
   :out '("$OUT/iso/TWEAKVAL.MUS"))
 
 ;;;;;;;;;;;;;;;;;;;;;
+;; Splash Screens
+;;;;;;;;;;;;;;;;;;;;;
+
+(copy-screen-files "DEE" "DEM" "EUR" "FRE" "GER" "ITA" "SPA" "USA")
+
+;;;;;;;;;;;;;;;;;;;;;
 ;; Text
 ;;;;;;;;;;;;;;;;;;;;;
 
@@ -545,8 +552,10 @@
   ;;  ,@(reverse *all-str*)
   ;;  ,@(reverse *all-sbk*)
   ;;  ,@(reverse *all-vag*)
-   ,@(reverse *all-cgos*))
+  ,@(reverse *all-cgos*)
+  ,@(reverse *all-screens*)
  )
+)
 
 (group-list "text"
  `("$OUT/iso/0COMMON.TXT"

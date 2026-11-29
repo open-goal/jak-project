@@ -257,11 +257,6 @@ s32 InitRPC() {
         RpcCallEndFunctionArgs_W[i].callback = nullptr;
         RpcCallEndFunctionArgs_W[i].third = 0;
       }
-      for (int i = 0; i < NUMBER_OF_RPC_CHANNEL_PAIRS; i++) {
-        if (!RpcBind(RpcChannels_W[i].channel, RpcChannels_W[i].id)) {
-          return -1;
-        }
-      }
       for (int i = 0; i < NUMBER_OF_RPC_CHANNELS; i++) {
         // FIXME: What to do with this?
         // ee_sema_t someSema;
@@ -278,16 +273,20 @@ s32 InitRPC() {
         //   return -1;
         // }
       }
-      RPC_Initialized_G = true;
+      // for (int i = 0; i < NUMBER_OF_RPC_CHANNEL_PAIRS; i++) {
+      //   if (!RpcBind(RpcChannels_W[i].channel, RpcChannels_W[i].id)) {
+      //     return -1;
+      //   }
+      // }
     }
-  } else {
-    RpcBind(PLAYER_RPC_CHANNEL, PLAYER_RPC_ID[g_game_version]);
-    RpcBind(LOADER_RPC_CHANNEL, LOADER_RPC_ID[g_game_version]);
-    RpcBind(RAMDISK_RPC_CHANNEL, RAMDISK_RPC_ID[g_game_version]);
-    RpcBind(DGO_RPC_CHANNEL, DGO_RPC_ID[g_game_version]);
-    RpcBind(STR_RPC_CHANNEL, STR_RPC_ID[g_game_version]);
-    RpcBind(PLAY_RPC_CHANNEL, PLAY_RPC_ID[g_game_version]);
   }
+  RpcBind(PLAYER_RPC_CHANNEL, PLAYER_RPC_ID[g_game_version]);
+  RpcBind(LOADER_RPC_CHANNEL, LOADER_RPC_ID[g_game_version]);
+  RpcBind(RAMDISK_RPC_CHANNEL, RAMDISK_RPC_ID[g_game_version]);
+  RpcBind(DGO_RPC_CHANNEL, DGO_RPC_ID[g_game_version]);
+  RpcBind(STR_RPC_CHANNEL, STR_RPC_ID[g_game_version]);
+  RpcBind(PLAY_RPC_CHANNEL, PLAY_RPC_ID[g_game_version]);
+  RPC_Initialized_G = true;
   return 0;
 }
 

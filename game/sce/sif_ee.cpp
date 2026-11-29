@@ -46,7 +46,8 @@ void sceFsReset() {}
 
 int sceSifLoadModule(const char* name, int arg_size, const char* args) {
   if (!strcmp(name, "cdrom0:\\\\DRIVERS\\\\OVERLORD.IRX;1") ||
-      !strcmp(name, "host0:binee/overlord.irx") || !strcmp(name, "host0:bin/overlord.irx")) {
+      !strcmp(name, "host0:binee/overlord.irx") || !strcmp(name, "host0:bin/overlord.irx") ||
+      !(strcmp(name, "host0:bin/overlord2.irx"))) {
     const char* src = args;
     char* dst = iop->overlord_arg_data;
     int cnt;
@@ -90,8 +91,19 @@ s32 sceSifCallRpc(sceSifClientData* bd,
 }
 
 s32 sceSifCheckStatRpc(sceSifRpcData* bd) {
-  iop->signal_run_iop();
-  return iop->kernel.sif_busy(bd->id);
+  if (g_game_version != GameVersion::JakX) {
+    iop->signal_run_iop();
+    return iop->kernel.sif_busy(bd->id);
+  } else {
+    // SifRpcPktHeader_t *packet;
+    // packet = (cd->hdr).pkt_addr;
+    // if (((packet == (SifRpcPktHeader_t *)0x0) || ((void *)(cd->hdr).rpc_id != packet->pkt_addr))
+    // ||
+    //   ((packet->rec_id & 1U) == 0)) {
+    //   return 0;
+    // }
+    return 1;
+  }
 }
 
 s32 sceSifBindRpc(sceSifClientData* bd, u32 request, u32 mode) {
@@ -101,8 +113,14 @@ s32 sceSifBindRpc(sceSifClientData* bd, u32 request, u32 mode) {
     bd->serve = (sceSifServeData*)1;
     return 0;
   } else {
-    // TODO, fill in from Jak X ELF
-    return -1;
+    // SifrpcBindPkt_t* bind = sceRpcGetPacket(&sif_rpc_data);
+    bd->buff = nullptr;
+    bd->serve = nullptr;  // TODO
+    // if(bind){
+    //  bd->rpcd->id = bind;
+    //  bind
+    // }
+    return 0;
   }
 }
 

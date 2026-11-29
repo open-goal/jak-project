@@ -33,7 +33,7 @@ bool POWERING_OFF_W;
 MasterConfig masterConfig;
 
 // Added in Jak X
-bool USE_OVERLORD2_W;
+bool USE_OVERLORD2_W = false;
 
 void kboot_init_globals_common() {
   MasterExit = RuntimeExitStatus::RUNNING;
