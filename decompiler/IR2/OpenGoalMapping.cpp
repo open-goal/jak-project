@@ -28,6 +28,7 @@ const std::map<InstructionKind, OpenGOALAsm::Function> MIPS_ASM_TO_OPEN_GOAL_FUN
     {InstructionKind::POR, {".por", {}}},
     {InstructionKind::PNOR, {".pnor", {}}},
     {InstructionKind::PAND, {".pand", {}}},
+    {InstructionKind::PXOR, {".pxor", {}}},
 
     // Parallel Pack
     {InstructionKind::PPACH, {".ppach", {MOD::QWORD_CAST}}},
