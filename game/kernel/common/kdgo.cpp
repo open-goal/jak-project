@@ -81,18 +81,18 @@ s32 RpcCall(s32 rpcChannel,
 
   if (rpcChannel >= NUMBER_OF_RPC_CHANNELS) {
     MsgErr("dkernel: RpcCall() error; invalid port id %d\n", rpcChannel);
-  } else if (sendSize >= 0xffff1) {
+  } else if ((u32)sendSize >= 0xffff1 || recvSize < 0 || recvSize >= 0xffff1) {
     MsgErr("dkernel: RpcCall() error; invalid send/receive sizes (ssize=%d rsize=%d)\n",
-           (s32)sendSize, recvSize);
-  } else if (!((((u32)sendSize < 0xffff1) && (-1 < recvSize)) && (recvSize < 0xffff1))) {
-    MsgErr("dkernel: RpcCall() error; NULL send buffer (secv=0x%08x ssize=%d)\n", nullptr,
-           sendSize);
-  } else if (!(recvSize < 1) || (recvBuff != nullptr)) {
-    MsgErr("dkernel: RpcCall() error; NULL receive buffer (recv=0x%08x rsize=%d)\n", nullptr,
+      (s32)sendSize, recvSize);
+  } else if (sendSize > 0 && sendBuff == nullptr) {
+    MsgErr("dkernel: RpcCall() error; NULL send buffer (secv=0x%08x ssize=%d)\n", sendBuff,
+            sendSize);
+  } else if (recvSize > 0 && recvBuff == nullptr) {
+    MsgErr("dkernel: RpcCall() error; NULL receive buffer (recv=0x%08x rsize=%d)\n", recvBuff,
            recvSize);
   } else if ((uintptr_t)sendBuff & 0xf) {
     MsgErr("dkernel: RpcCall() error; misaligned send buffer (send=0x%08x ssize=%d)\n", sendBuff,
-           sendSize);  // added missing parenthesis
+           sendSize);
   } else if ((uintptr_t)recvBuff & 0xf) {
     MsgErr("dkernel: RpcCall() error; misaligned receive buffer (recv=0x%08x rsize=%d\n", recvBuff,
            recvSize);

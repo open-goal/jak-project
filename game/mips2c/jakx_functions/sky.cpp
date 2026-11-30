@@ -4,6 +4,26 @@
 #include "game/kernel/jakx/kscheme.h"
 using ::jakx::intern_from_c;
 namespace Mips2C::jakx {
+
+
+ExecutionContext sky_regs_vfs;
+
+namespace set_sky_vf27 {
+u64 execute(void* ctxt) {
+  auto* c = (ExecutionContext*)ctxt;
+  // sky_regs_vfs.vfs[27]
+  memcpy(&sky_regs_vfs.vfs[27].f[0], g_ee_main_mem + c->gpr_addr(a0), 16);
+  return 0;
+}
+
+void link() {
+  gLinkedFunctionTable.reg("set-sky-vf27", execute, 64);
+}
+
+}  // namespace set_sky_vf27
+
+
+
 namespace draw_large_polygon {
 struct Cache {
   void* clip_polygon_against_negative_hyperplane; // clip-polygon-against-negative-hyperplane

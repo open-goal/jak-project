@@ -411,6 +411,7 @@ namespace light_hash_count_items { extern void link(); }
 namespace light_hash_add_items { extern void link(); }
 namespace debug_line_clip { extern void link(); }
 namespace init_boundary_regs { extern void link(); }
+namespace set_sky_vf27 { extern void link(); }
 namespace draw_boundary_polygon { extern void link(); }
 namespace render_boundary_quad { extern void link(); }
 namespace render_boundary_tri { extern void link(); }
@@ -427,7 +428,7 @@ namespace moving_sphere_triangle_intersect { extern void link(); }
 namespace collide_do_primitives { extern void link(); }
 namespace foreground_check_longest_edge_asm { extern void link(); }
 namespace foreground_merc { extern void link(); }
-namespace foreground_generic_merc { extern void link(); }
+//namespace foreground_generic_merc { extern void link(); }
 namespace live_func_curve { extern void link(); }
 namespace birth_func_curve { extern void link(); }
 namespace method_11_collide_hash { extern void link(); }
@@ -784,9 +785,15 @@ PerGameVersion<std::unordered_map<std::string, std::vector<void (*)()>>> gMips2C
      {"debug",
       {
           jakx::debug_line_clip::link,
+          jakx::set_sky_vf27::link,
           jakx::init_boundary_regs::link,
           jakx::draw_boundary_polygon::link,
           jakx::render_boundary_quad::link,
+          jakx::render_boundary_tri::link
+      }},
+    {"foreground",
+      {
+        jak3::foreground_generic_merc::link
       }},
      {"generic-effect",
       {jakx::generic_light_proc::link, jakx::generic_envmap_proc::link,
@@ -798,7 +805,7 @@ PerGameVersion<std::unordered_map<std::string, std::vector<void (*)()>>> gMips2C
       {jakx::moving_sphere_triangle_intersect::link, jakx::collide_do_primitives::link}},
      {"joint",
       {
-          // jakx::cspace_parented_transformq_joint::link
+          jakx::cspace_parented_transformq_joint::link
       }},
      {"particle-curves", {jakx::live_func_curve::link, jakx::birth_func_curve::link}},
      {"collide-hash",
@@ -890,8 +897,8 @@ void LinkedFunctionTable::reg(const std::string& name, u64 (*exec)(void*), u32 s
           ::jak3::u32_in_fixed_sym(jak3_symbols::FIX_SYM_FUNCTION_TYPE), 0x40, UNKNOWN_PP));
       break;
     case GameVersion::JakX:
-      jump_to_asm = Ptr<u8>(::jak3::alloc_heap_object(
-          s7.offset + jak3_symbols::FIX_SYM_GLOBAL_HEAP,
+      jump_to_asm = Ptr<u8>(::jakx::alloc_heap_object(
+          s7.offset + jakx_symbols::FIX_SYM_GLOBAL_HEAP,
           ::jakx::u32_in_fixed_sym(jakx_symbols::FIX_SYM_FUNCTION_TYPE), 0x40, UNKNOWN_PP));
       break;
     default:

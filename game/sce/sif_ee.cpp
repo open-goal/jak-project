@@ -82,8 +82,8 @@ s32 sceSifCallRpc(sceSifClientData* bd,
                   s32 rsize,
                   void* end_func,
                   void* end_para) {
-  ASSERT(!end_func);
-  ASSERT(!end_para);
+  //ASSERT(!end_func);
+  //ASSERT(!end_para);
   ASSERT(mode == 1);  // async
   iop->kernel.sif_rpc(bd->rpcd.id, fno, mode, send, ssize, recv, rsize);
   iop->signal_run_iop();
@@ -91,10 +91,11 @@ s32 sceSifCallRpc(sceSifClientData* bd,
 }
 
 s32 sceSifCheckStatRpc(sceSifRpcData* bd) {
-  if (g_game_version != GameVersion::JakX) {
+  //if (g_game_version != GameVersion::JakX) {
     iop->signal_run_iop();
     return iop->kernel.sif_busy(bd->id);
-  } else {
+  //}
+ // } else {
     // SifRpcPktHeader_t *packet;
     // packet = (cd->hdr).pkt_addr;
     // if (((packet == (SifRpcPktHeader_t *)0x0) || ((void *)(cd->hdr).rpc_id != packet->pkt_addr))
@@ -102,26 +103,14 @@ s32 sceSifCheckStatRpc(sceSifRpcData* bd) {
     //   ((packet->rec_id & 1U) == 0)) {
     //   return 0;
     // }
-    return 1;
-  }
+  //return 1;
 }
 
 s32 sceSifBindRpc(sceSifClientData* bd, u32 request, u32 mode) {
-  if (g_game_version != GameVersion::JakX) {
-    ASSERT(mode == 1);  // async
-    bd->rpcd.id = request;
-    bd->serve = (sceSifServeData*)1;
-    return 0;
-  } else {
-    // SifrpcBindPkt_t* bind = sceRpcGetPacket(&sif_rpc_data);
-    bd->buff = nullptr;
-    bd->serve = nullptr;  // TODO
-    // if(bind){
-    //  bd->rpcd->id = bind;
-    //  bind
-    // }
-    return 0;
-  }
+  //ASSERT(mode == 1);  // async
+  bd->rpcd.id = request;
+  bd->serve = (sceSifServeData*)1;
+  return 0;
 }
 
 s32 sceOpen(const char* filename, s32 flag) {
