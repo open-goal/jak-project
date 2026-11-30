@@ -1131,6 +1131,16 @@ const std::unordered_map<
                                                       4,
                                                       ArrayFieldDecompMeta::Kind::REF_TO_INLINE_ARR,
                                                       "entries-count")}}},
+             {"training-info",
+              {{"goals", ArrayFieldDecompMeta(TypeSpec("training-goal-info"),
+                                              96,
+                                              ArrayFieldDecompMeta::Kind::REF_TO_INLINE_ARR,
+                                              "goal-count")}}},
+             {"net-player-respawn-info",
+              {{"want", ArrayFieldDecompMeta(TypeSpec("level-buffer-state-small"),
+                                             8,
+                                             ArrayFieldDecompMeta::Kind::REF_TO_INLINE_ARR,
+                                             "want-count")}}},
          }}};
 
 namespace {
