@@ -906,9 +906,57 @@ FormElement* FunctionEndOp::get_as_form(FormPool& pool, const Env&) const {
   return pool.alloc_element<AtomicOpElement>(const_cast<FunctionEndOp*>(this));
 }
 
+/*!
+ * Attempt basic expression building on asm branch delay slots, including structure pointer
+ * arithmetic and gpr/fpr moves.
+ */
+FormElement* try_delay_slot_as_expr(const AtomicOp* delay, FormPool& pool, const Env& env) {
+  auto as_set = dynamic_cast<const SetVarOp*>(delay);
+  if (!as_set || !env.has_type_analysis()) {
+    return nullptr;
+  }
+  const auto& src = as_set->src();
+  if ((src.kind() == SimpleExpression::Kind::GPR_TO_FPR ||
+       src.kind() == SimpleExpression::Kind::FPR_TO_GPR) &&
+      src.get_arg(0).is_var()) {
+    const auto& moved_type =
+        env.get_types_before_op(delay->op_id()).get(src.get_arg(0).var().reg());
+    if (moved_type.kind != TP_Type::Kind::TYPESPEC) {
+      return nullptr;
+    }
+    return pool.alloc_element<SetVarElement>(
+        as_set->dst(), pool.form<SimpleAtomElement>(src.get_arg(0)), true, moved_type.typespec());
+  }
+  if (src.kind() != SimpleExpression::Kind::ADD || src.args() != 2 || !src.get_arg(0).is_var() ||
+      !src.get_arg(1).is_int()) {
+    return nullptr;
+  }
+  const auto& arg0_var = src.get_arg(0).var();
+  const auto& arg0_tp_type = env.get_types_before_op(delay->op_id()).get(arg0_var.reg());
+  auto user_cast = env.get_user_cast_for_access(arg0_var);
+  if (!user_cast && arg0_tp_type.kind != TP_Type::Kind::TYPESPEC) {
+    return nullptr;
+  }
+  auto arg0_type = user_cast ? *user_cast : arg0_tp_type.typespec();
+  if (!env.dts->ts.tc(TypeSpec("structure"), arg0_type)) {
+    return nullptr;
+  }
+  auto type_info = env.dts->ts.lookup_type(arg0_type);
+  if (type_info->get_size_in_memory() != src.get_arg(1).get_int()) {
+    return nullptr;
+  }
+  auto step = pool.alloc_single_element_form<GenericElement>(
+      nullptr, GenericOperator::make_fixed(FixedOperatorKind::ADDITION_PTR),
+      pool.form<SimpleAtomElement>(src.get_arg(0)), pool.form<SimpleAtomElement>(src.get_arg(1)));
+  return pool.alloc_element<SetVarElement>(as_set->dst(), step, true, arg0_type);
+}
+
 FormElement* AsmBranchOp::get_as_form(FormPool& pool, const Env& env) const {
   if (m_branch_delay) {
-    auto delay = m_branch_delay->get_as_form(pool, env);
+    auto delay = try_delay_slot_as_expr(m_branch_delay, pool, env);
+    if (!delay) {
+      delay = m_branch_delay->get_as_form(pool, env);
+    }
     auto delay_form = pool.alloc_single_form(nullptr, delay);
     return pool.alloc_element<AsmBranchElement>(const_cast<AsmBranchOp*>(this), delay_form,
                                                 m_likely);
