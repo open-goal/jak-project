@@ -41,6 +41,10 @@ const std::map<InstructionKind, OpenGOALAsm::Function> MIPS_ASM_TO_OPEN_GOAL_FUN
     // {InstructionKind::PCGTH, {".pcgth", {}}},
     {InstructionKind::PCGTW, {".pcgtw", {}}},
 
+    // Parallel Min/Max
+    {InstructionKind::PMINW, {".pminw", {}}},
+    {InstructionKind::PMAXW, {".pmaxw", {}}},
+
     // Parallel Extends
     {InstructionKind::PEXTUB, {".pextub", {}}},
     {InstructionKind::PEXTUH, {".pextuh", {}}},
