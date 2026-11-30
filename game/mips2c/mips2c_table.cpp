@@ -434,18 +434,6 @@ namespace method_11_collide_hash { extern void link(); }
 namespace method_12_collide_hash { extern void link(); }
 namespace fill_bg_using_box_new { extern void link(); }
 namespace fill_bg_using_line_sphere_new { extern void link(); }
-namespace method_14_collide_mesh { extern void link(); }
-namespace method_10_collide_shape_prim_mesh { extern void link(); }
-namespace method_10_collide_shape_prim_sphere { extern void link(); }
-namespace method_10_collide_shape_prim_group { extern void link(); }
-namespace method_11_collide_shape_prim_mesh { extern void link(); }
-namespace method_11_collide_shape_prim_sphere { extern void link(); }
-namespace method_11_collide_shape_prim_group { extern void link(); }
-namespace method_9_collide_cache_prim { extern void link(); }
-namespace method_10_collide_cache_prim { extern void link(); }
-namespace method_17_collide_cache { extern void link(); }
-namespace method_9_collide_puss_work { extern void link(); }
-namespace method_10_collide_puss_work { extern void link(); }
 namespace method_22_grid_hash { extern void link(); }
 namespace method_24_grid_hash { extern void link(); }
 namespace sparticle_motion_blur { extern void link(); }
@@ -804,18 +792,6 @@ PerGameVersion<std::unordered_map<std::string, std::vector<void (*)()>>> gMips2C
      {"collide-hash",
       {jakx::method_11_collide_hash::link, jakx::method_12_collide_hash::link,
        jakx::fill_bg_using_box_new::link, jakx::fill_bg_using_line_sphere_new::link}},
-     {"collide-mesh",
-      {jakx::method_14_collide_mesh::link, jakx::method_10_collide_shape_prim_mesh::link,
-       jakx::method_11_collide_mesh::link, jakx::method_13_collide_mesh::link}},
-     {"collide-cache",
-      {jakx::method_10_collide_shape_prim_mesh::link,
-       jakx::method_10_collide_shape_prim_sphere::link,
-       jakx::method_10_collide_shape_prim_group::link,
-       jakx::method_11_collide_shape_prim_mesh::link,
-       jakx::method_11_collide_shape_prim_sphere::link,
-       jakx::method_11_collide_shape_prim_group::link, jakx::method_9_collide_cache_prim::link,
-       jakx::method_10_collide_cache_prim::link, jakx::method_17_collide_cache::link,
-       jakx::method_9_collide_puss_work::link, jakx::method_10_collide_puss_work::link}},
      {"spatial-hash",
       {
           jakx::method_22_grid_hash::link,

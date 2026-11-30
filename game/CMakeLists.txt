@@ -1,32 +1,32 @@
 # Set a more convenient ARM flag
 # match the __aarch64__ source guards
 string(TOLOWER "${CMAKE_SYSTEM_PROCESSOR}" OG_PROCESSOR_LOWER)
-if(OG_PROCESSOR_LOWER MATCHES "^(arm64|aarch64)$")
+if (OG_PROCESSOR_LOWER MATCHES "^(arm64|aarch64)$")
     set(ARM64_ARCH TRUE)
     message(STATUS "ARM64 architecture detected (${CMAKE_SYSTEM_PROCESSOR})")
-else()
+else ()
     set(ARM64_ARCH FALSE)
     message(STATUS "Non-ARM64 architecture detected (${CMAKE_SYSTEM_PROCESSOR})")
-endif()
+endif ()
 
-if(ARM64_ARCH)
+if (ARM64_ARCH)
     # Add your ARM64-specific configuration or build options here
     set(OG_ASM_FUNCS_FILE kernel/asm_funcs_arm64.s)
     enable_language(ASM)
     set(CMAKE_ASM_SOURCE_FILE_EXTENSIONS ${CMAKE_ASM_SOURCE_FILE_EXTENSIONS} s)
     # pass -arch only to Apple Clang
-    if(APPLE)
+    if (APPLE)
         set_source_files_properties(${OG_ASM_FUNCS_FILE} PROPERTIES COMPILE_FLAGS "-arch arm64 -g")
-    else()
+    else ()
         set_source_files_properties(${OG_ASM_FUNCS_FILE} PROPERTIES COMPILE_FLAGS "-g")
-    endif()
-else()
+    endif ()
+else ()
     set(OG_ASM_FUNCS_FILE kernel/asm_funcs_x86_64.asm)
     enable_language(ASM_NASM)
     set(CMAKE_ASM_NASM_SOURCE_FILE_EXTENSIONS ${CMAKE_ASM_NASM_SOURCE_FILE_EXTENSIONS} asm)
     set(CMAKE_ASM_NASM_COMPILE_OBJECT "<CMAKE_ASM_NASM_COMPILER> <INCLUDES> -f ${CMAKE_ASM_NASM_OBJECT_FORMAT} -o <OBJECT> <SOURCE>")
     set_source_files_properties(${OG_ASM_FUNCS_FILE} PROPERTIES COMPILE_FLAGS "-g")
-endif()
+endif ()
 
 set(RUNTIME_SOURCE
         external/discord_jak1.cpp
@@ -252,9 +252,7 @@ set(RUNTIME_SOURCE
         mips2c/jakx_functions/texture.cpp
         mips2c/jakx_functions/particle_curves.cpp
         mips2c/jakx_functions/cloth.cpp
-        mips2c/jakx_functions/collide_cache.cpp
         mips2c/jakx_functions/collide_hash.cpp
-        mips2c/jakx_functions/collide_mesh.cpp
         mips2c/jakx_functions/spatial_hash.cpp
         mips2c/jakx_functions/sparticle.cpp
         mips2c/jakx_functions/sparticle_launcher.cpp
@@ -381,7 +379,7 @@ set(RUNTIME_SOURCE
         tools/subtitle_editor/subtitle_editor_db.cpp
         tools/subtitle_editor/subtitle_editor_repl_client.cpp
         tools/subtitle_editor/subtitle_editor.cpp
-        )
+)
 
 add_subdirectory(sound)
 
@@ -389,14 +387,14 @@ add_subdirectory(sound)
 add_library(runtime STATIC ${RUNTIME_SOURCE} "../third-party/glad/src/glad.c")
 
 target_link_libraries(runtime common fmt SDL3::SDL3 imgui discord-rpc sound stb_image libco libcurl)
-if(WIN32)
+if (WIN32)
     target_link_libraries(runtime mman)
-else()
+else ()
     target_link_libraries(runtime pthread dl)
-endif()
+endif ()
 
 add_executable(gk main.cpp)
 target_link_libraries(gk runtime)
-if(WIN32)
+if (WIN32)
     set_target_properties(gk PROPERTIES VS_DPI_AWARE "PerMonitor")
-endif()
+endif ()
