@@ -726,7 +726,7 @@ void InitMachineScheme() {
   make_function_symbol_from_c("scf-get-inactive-timeout", (void*)DecodeInactiveTimeout);
   make_function_symbol_from_c("dma-to-iop", (void*)dma_to_iop);
   make_function_symbol_from_c("kernel-shutdown", (void*)KernelShutdown);
-  make_function_symbol_from_c("rpc-call", (void*)RpcCall);
+  //make_function_symbol_from_c("rpc-call", (void*)RpcCall);
   make_function_symbol_from_c("rpc-busy?", (void*)RpcBusy);
   make_function_symbol_from_c("test-load-dgo-c", (void*)LoadDGOTest);
 
