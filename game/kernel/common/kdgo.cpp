@@ -83,10 +83,10 @@ s32 RpcCall(s32 rpcChannel,
     MsgErr("dkernel: RpcCall() error; invalid port id %d\n", rpcChannel);
   } else if ((u32)sendSize >= 0xffff1 || recvSize < 0 || recvSize >= 0xffff1) {
     MsgErr("dkernel: RpcCall() error; invalid send/receive sizes (ssize=%d rsize=%d)\n",
-      (s32)sendSize, recvSize);
+           (s32)sendSize, recvSize);
   } else if (sendSize > 0 && sendBuff == nullptr) {
     MsgErr("dkernel: RpcCall() error; NULL send buffer (secv=0x%08x ssize=%d)\n", sendBuff,
-            sendSize);
+           sendSize);
   } else if (recvSize > 0 && recvBuff == nullptr) {
     MsgErr("dkernel: RpcCall() error; NULL receive buffer (recv=0x%08x rsize=%d)\n", recvBuff,
            recvSize);
@@ -175,45 +175,7 @@ void RpcSync(s32 channel) {
   }
 }
 
-/*!
- * Setup an RPC for Jak X
- * Remains to be seen if the two ways to call rpc bind can be merged.
- */
-s32 RpcBindJakX(s32 channel, s32 id) {
-  if (channel < NUMBER_OF_RPC_CHANNELS) {
-    bool displayedWarning = false;
-    while (true) {
-      if (sceSifBindRpc(&cd[channel], id, 0) < 0) {
-        MsgErr("dkernel: RpcBind() error; bind failed on port #%d id 0x%08x\n", channel, id);
-        return -1;
-      } else if (cd[channel].serve) {
-        MsgErr("dkernel: RpcBind() port #%d id 0x%08x bound\n", channel, id);
-        // In Jak 2 they do a sceSifCheckStatRpc, but we can just skip that.
-        return 0;
-      } else if (!displayedWarning) {
-        displayedWarning = true;
-        MsgErr("dkernel: RpcBind() warning; port #%d id 0x%08x not responding; retrying...\n",
-               channel, id);
-      }
-      // FIXME: What to do with this?
-      // DelayThread(10000);
-      // it might seem like looping here is a bad idea (unclear if sceSifBindRpc can be called
-      // multiple times!) but this actually happens sometimes, at least on development hardware!
-      // (also, it's not clear that the "serve" field having data in it really means anything -
-      // maybe the sceSifBindRpc doesn't wait for the connection to be fully set up?  This seems
-      // likely because they had to put that little delay in there before checking.)
-    }
-  } else {
-    MsgErr("dkernel: RpcBind() error; invalid port id %d\n", channel);
-    return -1;
-  }
-}
-
 s32 RpcBind(s32 channel, s32 id) {
-  if (g_game_version == GameVersion::JakX) {
-    return RpcBindJakX(channel, id);
-  }
-
   while (true) {
     if (sceSifBindRpc(&cd[channel], id, 1) < 0) {
       MsgErr("Error: RpcBind failed on port #%d [%4.4X]\n", channel, id);

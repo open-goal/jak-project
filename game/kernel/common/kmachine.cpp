@@ -129,7 +129,7 @@ void InitVideo() {
   }
   auto data = file_util::read_binary_file(path);
 
-  //Needed because JakX's splash screen files can have extra padding.
+  // Needed because JakX's splash screen files can have extra padding.
   if (g_game_version == GameVersion::JakX && data.size() == 917520)
     data.resize(917504);
   // width is always 512, height is sometimes different (e.g. demo screens), so we infer from file
