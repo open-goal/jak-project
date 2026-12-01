@@ -791,10 +791,6 @@ PerGameVersion<std::unordered_map<std::string, std::vector<void (*)()>>> gMips2C
           jakx::render_boundary_quad::link,
           jakx::render_boundary_tri::link
       }},
-    {"foreground",
-      {
-        jak3::foreground_generic_merc::link
-      }},
      {"generic-effect",
       {jakx::generic_light_proc::link, jakx::generic_envmap_proc::link,
        jakx::generic_prepare_dma_single::link, jakx::generic_warp_source_proc::link,
