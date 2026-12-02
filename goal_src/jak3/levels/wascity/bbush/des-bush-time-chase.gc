@@ -447,19 +447,20 @@
           )
     (set! (-> gp-1 max-num-crumbs) 500)
     (set! (-> gp-1 track-immediately?) #f)
-    (let* ((v1-18 (estimate-light-trail-mem-usage
-                    (the-as uint (-> gp-1 max-num-crumbs))
-                    (the-as uint (= (-> gp-1 appearance lie-mode) (lie-mode use-two-strips)))
-                    )
-                  )
-           (s5-0 (get-process *default-dead-pool* timer-chase-trail (+ v1-18 8192) 1))
-           )
-      (set! (-> self trail) (ppointer->handle (when s5-0
-                                                (let ((t9-6 (method-of-type process activate)))
-                                                  (t9-6 s5-0 self "light-trail" (the-as pointer #x70004000))
-                                                  )
-                                                (run-now-in-process s5-0 light-trail-tracker-init-by-other gp-1)
-                                                (-> s5-0 ppointer)
+    (let ((v1-18 (estimate-light-trail-mem-usage
+                   (the-as uint (-> gp-1 max-num-crumbs))
+                   (the-as uint (= (-> gp-1 appearance lie-mode) (lie-mode use-two-strips)))
+                   )
+                 )
+          )
+      (set! (-> self trail) (ppointer->handle (process-spawn
+                                                timer-chase-trail
+                                                :init light-trail-tracker-init-by-other
+                                                gp-1
+                                                :name "light-trail"
+                                                :to self
+                                                :stack-size (+ v1-18 8192)
+                                                :runtime #t
                                                 )
                                               )
             )
