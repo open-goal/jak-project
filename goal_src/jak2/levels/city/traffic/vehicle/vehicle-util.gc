@@ -177,178 +177,170 @@
   )
 
 (defmethod check-player-get-on ((this vehicle))
-  (with-pp
-    (when (< (-> this player-dist2) (square 102400.0))
-      (let ((s5-0 (new 'stack-no-clear 'mystery-vehicle-type)))
-        (set! (-> s5-0 floats 4) (+ 8192.0 (-> this root root-prim local-sphere w)))
-        (if (logtest? (rigid-body-object-flag ai-driving) (-> this flags))
-            (set! (-> s5-0 floats 4) (* 1.5 (-> s5-0 floats 4)))
-            )
-        (set! (-> s5-0 matrices 0 vector 1 quad) (-> (target-pos 0) quad))
-        (+! (-> s5-0 matrices 0 vector 1 y) 8192.0)
-        (let* ((v1-14 (-> s5-0 matrices 1))
-               (a3-0 (-> this node-list data 0 bone transform))
-               (a0-5 (-> a3-0 quad 0))
-               (a1-0 (-> a3-0 quad 1))
-               (a2-0 (-> a3-0 quad 2))
-               (a3-1 (-> a3-0 trans quad))
-               )
-          (set! (-> v1-14 quad 0) a0-5)
-          (set! (-> v1-14 quad 1) a1-0)
-          (set! (-> v1-14 quad 2) a2-0)
-          (set! (-> v1-14 trans quad) a3-1)
+  (when (< (-> this player-dist2) (square 102400.0))
+    (let ((s5-0 (new 'stack-no-clear 'mystery-vehicle-type)))
+      (set! (-> s5-0 floats 4) (+ 8192.0 (-> this root root-prim local-sphere w)))
+      (if (logtest? (rigid-body-object-flag ai-driving) (-> this flags))
+          (set! (-> s5-0 floats 4) (* 1.5 (-> s5-0 floats 4)))
           )
-        (set! (-> s5-0 matrices 0 vector 2 quad) (-> s5-0 matrices 1 trans quad))
-        (set! (-> s5-0 floats 2) (- (-> s5-0 matrices 0 vector 1 y) (-> s5-0 matrices 0 vector 2 y)))
-        (when (and (< (vector-vector-xz-distance-squared (-> s5-0 matrices 0 vector 1) (-> s5-0 matrices 0 vector 2))
-                      (square (-> s5-0 floats 4))
-                      )
-                   (< -81920.0 (-> s5-0 floats 2))
-                   (< (-> s5-0 floats 2) 20480.0)
-                   *target*
-                   (not (focus-test? *target* dead grabbed in-head under-water pole flut tube pilot dark))
-                   (or (not (focus-test? *target* edge-grab))
-                       (logtest? (-> this flags) (rigid-body-object-flag player-edge-grabbing))
-                       )
-                   (-> *setting-control* user-current pilot)
-                   (let ((a1-2 (new 'stack-no-clear 'event-message-block)))
-                     (set! (-> a1-2 from) (process->ppointer pp))
-                     (set! (-> a1-2 num-params) 1)
-                     (set! (-> a1-2 message) 'query)
-                     (set! (-> a1-2 param 0) (the-as uint 'mode))
-                     (let ((v1-37 (send-event-function *target* a1-2)))
-                       (and (or (= v1-37 #f) (= v1-37 'board))
-                            (or (logtest? (-> this flags) (rigid-body-object-flag waiting-for-player))
-                                (-> *setting-control* user-current vehicle-hijacking)
-                                )
-                            )
-                       )
+      (set! (-> s5-0 matrices 0 vector 1 quad) (-> (target-pos 0) quad))
+      (+! (-> s5-0 matrices 0 vector 1 y) 8192.0)
+      (let* ((v1-14 (-> s5-0 matrices 1))
+             (a3-0 (-> this node-list data 0 bone transform))
+             (a0-5 (-> a3-0 quad 0))
+             (a1-0 (-> a3-0 quad 1))
+             (a2-0 (-> a3-0 quad 2))
+             (a3-1 (-> a3-0 trans quad))
+             )
+        (set! (-> v1-14 quad 0) a0-5)
+        (set! (-> v1-14 quad 1) a1-0)
+        (set! (-> v1-14 quad 2) a2-0)
+        (set! (-> v1-14 trans quad) a3-1)
+        )
+      (set! (-> s5-0 matrices 0 vector 2 quad) (-> s5-0 matrices 1 trans quad))
+      (set! (-> s5-0 floats 2) (- (-> s5-0 matrices 0 vector 1 y) (-> s5-0 matrices 0 vector 2 y)))
+      (when (and (< (vector-vector-xz-distance-squared (-> s5-0 matrices 0 vector 1) (-> s5-0 matrices 0 vector 2))
+                    (square (-> s5-0 floats 4))
+                    )
+                 (< -81920.0 (-> s5-0 floats 2))
+                 (< (-> s5-0 floats 2) 20480.0)
+                 *target*
+                 (not (focus-test? *target* dead grabbed in-head under-water pole flut tube pilot dark))
+                 (or (not (focus-test? *target* edge-grab))
+                     (logtest? (-> this flags) (rigid-body-object-flag player-edge-grabbing))
                      )
-                   )
-          (let ((s2-0 #f)
-                (s4-1 #f)
-                (s3-0 #f)
-                )
-            (let ((a2-2 (get-best-seat-for-vehicle this (-> s5-0 matrices 0 vector 1) 1 0)))
-              (when (!= a2-2 -1)
-                (compute-seat-position this (-> s5-0 matrices 0 vector 2) a2-2)
-                (vector+float*!
-                  (-> s5-0 matrices 0 vector 2)
-                  (-> s5-0 matrices 0 vector 2)
-                  (-> s5-0 matrices 1 vector 1)
-                  4096.0
-                  )
-                )
-              )
-            (set! (-> s5-0 floats 1)
-                  (vector-vector-distance-squared (-> s5-0 matrices 0 vector 2) (-> s5-0 matrices 0 vector 1))
-                  )
-            (when (< (-> s5-0 floats 1) (square 81920.0))
-              (set! (-> s5-0 cquery start-pos quad) (-> s5-0 matrices 0 vector 1 quad))
-              (vector-! (-> s5-0 cquery move-dist) (-> s5-0 matrices 0 vector 2) (-> s5-0 matrices 0 vector 1))
-              (let ((v1-54 (-> s5-0 cquery)))
-                (set! (-> v1-54 radius) 4096.0)
-                (set! (-> v1-54 collide-with) (collide-spec
-                                                backgnd
-                                                crate
-                                                civilian
-                                                enemy
-                                                obstacle
-                                                hit-by-player-list
-                                                hit-by-others-list
-                                                player-list
-                                                collectable
-                                                blocking-plane
-                                                tobot
-                                                pusher
-                                                vehicle-mesh
-                                                obstacle-for-jak
-                                                )
-                      )
-                (set! (-> v1-54 ignore-process0) this)
-                (set! (-> v1-54 ignore-process1) #f)
-                (set! (-> v1-54 ignore-pat) (new 'static 'pat-surface :noentity #x1 :nojak #x1 :probe #x1 :noendlessfall #x1))
-                (set! (-> v1-54 action-mask) (collide-action solid))
-                )
-              (set! s2-0 (< (fill-and-probe-using-line-sphere *collide-cache* (-> s5-0 cquery)) 0.0))
-              0
-              )
-            (when s2-0
-              (when (and (or (< -14336.0 (-> s5-0 floats 2)) (logtest? (-> this flags) (rigid-body-object-flag player-edge-grabbing)))
-                         (not (logtest? (rigid-body-object-flag no-hijack) (-> this flags)))
-                         )
-                (set! s4-1 #t)
-                (set! (-> s5-0 floats 3) (* (-> this hit-points) (/ 40960.0 (sqrtf (-> s5-0 floats 1)))))
-                )
-              (when (and (not s4-1)
-                         (and (< (-> s5-0 floats 2) -8192.0) (not (logtest? (-> *target* focus-status) (focus-status edge-grab))))
-                         )
-                (matrix-4x4-inverse! (-> s5-0 matrices 2) (-> s5-0 matrices 1))
-                (vector-matrix*! (the-as vector (-> s5-0 matrices)) (-> s5-0 matrices 0 vector 1) (-> s5-0 matrices 2))
-                (set! (-> s5-0 floats 0) 81920.0)
-                (dotimes (s2-1 (-> this info grab-rail-count))
-                  (let ((s1-0 (-> this info grab-rail-array s2-1)))
-                    (vector-! (-> s5-0 matrices 0 trans) (the-as vector (-> s5-0 matrices)) (-> s1-0 local-pos 0))
-                    (when #t
-                      (let ((f30-0 (vector-segment-distance-point!
-                                     (the-as vector (-> s5-0 matrices))
-                                     (-> s1-0 local-pos 0)
-                                     (-> s1-0 local-pos 1)
-                                     (-> s5-0 matrices 0 trans)
-                                     )
-                                   )
+                 (-> *setting-control* user-current pilot)
+                 (let ((v1-37 (send-event *target* 'query 'mode)))
+                   (and (or (= v1-37 #f) (= v1-37 'board))
+                        (or (logtest? (-> this flags) (rigid-body-object-flag waiting-for-player))
+                            (-> *setting-control* user-current vehicle-hijacking)
                             )
-                        (when (< f30-0 (-> s5-0 floats 0))
-                          (set! (-> s5-0 floats 0) f30-0)
-                          (set! (-> s5-0 vectors 0 quad) (-> s5-0 matrices 0 trans quad))
-                          (vector-! (-> s5-0 vectors 1) (-> s1-0 local-pos 1) (-> s1-0 local-pos 0))
-                          (vector-normalize! (-> s5-0 vectors 1) 1.0)
-                          (set! s3-0 #t)
-                          (set! (-> s5-0 floats 3) (* (-> this hit-points) (/ 40960.0 f30-0)))
+                        )
+                   )
+                 )
+        (let ((s2-0 #f)
+              (s4-1 #f)
+              (s3-0 #f)
+              )
+          (let ((a2-2 (get-best-seat-for-vehicle this (-> s5-0 matrices 0 vector 1) 1 0)))
+            (when (!= a2-2 -1)
+              (compute-seat-position this (-> s5-0 matrices 0 vector 2) a2-2)
+              (vector+float*!
+                (-> s5-0 matrices 0 vector 2)
+                (-> s5-0 matrices 0 vector 2)
+                (-> s5-0 matrices 1 vector 1)
+                4096.0
+                )
+              )
+            )
+          (set! (-> s5-0 floats 1)
+                (vector-vector-distance-squared (-> s5-0 matrices 0 vector 2) (-> s5-0 matrices 0 vector 1))
+                )
+          (when (< (-> s5-0 floats 1) (square 81920.0))
+            (set! (-> s5-0 cquery start-pos quad) (-> s5-0 matrices 0 vector 1 quad))
+            (vector-! (-> s5-0 cquery move-dist) (-> s5-0 matrices 0 vector 2) (-> s5-0 matrices 0 vector 1))
+            (let ((v1-54 (-> s5-0 cquery)))
+              (set! (-> v1-54 radius) 4096.0)
+              (set! (-> v1-54 collide-with) (collide-spec
+                                              backgnd
+                                              crate
+                                              civilian
+                                              enemy
+                                              obstacle
+                                              hit-by-player-list
+                                              hit-by-others-list
+                                              player-list
+                                              collectable
+                                              blocking-plane
+                                              tobot
+                                              pusher
+                                              vehicle-mesh
+                                              obstacle-for-jak
+                                              )
+                    )
+              (set! (-> v1-54 ignore-process0) this)
+              (set! (-> v1-54 ignore-process1) #f)
+              (set! (-> v1-54 ignore-pat) (new 'static 'pat-surface :noentity #x1 :nojak #x1 :probe #x1 :noendlessfall #x1))
+              (set! (-> v1-54 action-mask) (collide-action solid))
+              )
+            (set! s2-0 (< (fill-and-probe-using-line-sphere *collide-cache* (-> s5-0 cquery)) 0.0))
+            0
+            )
+          (when s2-0
+            (when (and (or (< -14336.0 (-> s5-0 floats 2)) (logtest? (-> this flags) (rigid-body-object-flag player-edge-grabbing)))
+                       (not (logtest? (rigid-body-object-flag no-hijack) (-> this flags)))
+                       )
+              (set! s4-1 #t)
+              (set! (-> s5-0 floats 3) (* (-> this hit-points) (/ 40960.0 (sqrtf (-> s5-0 floats 1)))))
+              )
+            (when (and (not s4-1)
+                       (and (< (-> s5-0 floats 2) -8192.0) (not (logtest? (-> *target* focus-status) (focus-status edge-grab))))
+                       )
+              (matrix-4x4-inverse! (-> s5-0 matrices 2) (-> s5-0 matrices 1))
+              (vector-matrix*! (the-as vector (-> s5-0 matrices)) (-> s5-0 matrices 0 vector 1) (-> s5-0 matrices 2))
+              (set! (-> s5-0 floats 0) 81920.0)
+              (dotimes (s2-1 (-> this info grab-rail-count))
+                (let ((s1-0 (-> this info grab-rail-array s2-1)))
+                  (vector-! (-> s5-0 matrices 0 trans) (the-as vector (-> s5-0 matrices)) (-> s1-0 local-pos 0))
+                  (when #t
+                    (let ((f30-0 (vector-segment-distance-point!
+                                   (the-as vector (-> s5-0 matrices))
+                                   (-> s1-0 local-pos 0)
+                                   (-> s1-0 local-pos 1)
+                                   (-> s5-0 matrices 0 trans)
+                                   )
+                                 )
                           )
+                      (when (< f30-0 (-> s5-0 floats 0))
+                        (set! (-> s5-0 floats 0) f30-0)
+                        (set! (-> s5-0 vectors 0 quad) (-> s5-0 matrices 0 trans quad))
+                        (vector-! (-> s5-0 vectors 1) (-> s1-0 local-pos 1) (-> s1-0 local-pos 0))
+                        (vector-normalize! (-> s5-0 vectors 1) 1.0)
+                        (set! s3-0 #t)
+                        (set! (-> s5-0 floats 3) (* (-> this hit-points) (/ 40960.0 f30-0)))
                         )
                       )
                     )
-                  0
+                  )
+                0
+                )
+              )
+            (set! s3-0 (or s4-1 s3-0))
+            (when (and s3-0 (and (vehicle-hud-chooser-method-9 *vehicle-hud-chooser* (process->handle this) (-> s5-0 floats 3))
+                                 (can-display-query? this (the-as string #f) (/ 1.0 (-> s5-0 floats 3)))
+                                 )
+                       )
+              (let ((s3-1
+                      (new 'stack 'font-context *font-default-matrix* 32 320 0.0 (font-color default) (font-flags shadow kerning))
+                      )
+                    )
+                (set-width! s3-1 340)
+                (set-height! s3-1 80)
+                (set-scale! s3-1 0.9)
+                (set! (-> s3-1 flags) (font-flags shadow kerning large))
+                (print-game-text
+                  (lookup-text! *common-text* (text-id press-triangle-to-use) #f)
+                  s3-1
+                  #f
+                  44
+                  (bucket-id progress)
                   )
                 )
-              (set! s3-0 (or s4-1 s3-0))
-              (when (and s3-0 (and (vehicle-hud-chooser-method-9 *vehicle-hud-chooser* (process->handle this) (-> s5-0 floats 3))
-                                   (can-display-query? this (the-as string #f) (/ 1.0 (-> s5-0 floats 3)))
-                                   )
-                         )
-                (let ((s3-1
-                        (new 'stack 'font-context *font-default-matrix* 32 320 0.0 (font-color default) (font-flags shadow kerning))
-                        )
+              (when (cpad-pressed? 0 triangle)
+                (cond
+                  (s4-1
+                    (when (send-event *target* 'change-mode 'pilot this 0 #f)
+                      (logior! (-> this flags) (rigid-body-object-flag player-driving))
+                      (logclear! (-> this flags) (rigid-body-object-flag ai-driving))
+                      (vehicle-method-87 this)
                       )
-                  (set-width! s3-1 340)
-                  (set-height! s3-1 80)
-                  (set-scale! s3-1 0.9)
-                  (set! (-> s3-1 flags) (font-flags shadow kerning large))
-                  (print-game-text
-                    (lookup-text! *common-text* (text-id press-triangle-to-use) #f)
-                    s3-1
-                    #f
-                    44
-                    (bucket-id progress)
                     )
-                  )
-                (when (cpad-pressed? 0 triangle)
-                  (cond
-                    (s4-1
-                      (when (send-event *target* 'change-mode 'pilot this 0 #f)
-                        (logior! (-> this flags) (rigid-body-object-flag player-driving))
-                        (logclear! (-> this flags) (rigid-body-object-flag ai-driving))
-                        (vehicle-method-87 this)
+                  (else
+                    (set! (-> s5-0 handles 0) (process->handle this))
+                    (mem-copy! (the-as pointer *pilot-edge-grab-info*) (the-as pointer (-> s5-0 vectors)) 40)
+                    (if (send-event *target* 'pilot-edge-grab *pilot-edge-grab-info*)
+                        (format 0 "vehicle::check-player-get-on: (send-event *target* 'pilot-edge-grab self)~%")
                         )
-                      )
-                    (else
-                      (set! (-> s5-0 handles 0) (process->handle this))
-                      (mem-copy! (the-as pointer *pilot-edge-grab-info*) (the-as pointer (-> s5-0 vectors)) 40)
-                      (if (send-event *target* 'pilot-edge-grab *pilot-edge-grab-info*)
-                          (format 0 "vehicle::check-player-get-on: (send-event *target* 'pilot-edge-grab self)~%")
-                          )
-                      )
                     )
                   )
                 )
@@ -357,20 +349,20 @@
           )
         )
       )
-    (cond
-      ((and (logtest? (-> this flags) (rigid-body-object-flag player-driving)) *target* (!= (-> this crash-level) 3))
-       (when (focus-test? *target* pilot-riding)
-         (vehicle-controller-method-11 (-> this controller))
-         (vehicle-method-138 this)
-         )
-       )
-      (else
-        (vehicle-method-88 this)
-        )
-      )
-    0
-    (none)
     )
+  (cond
+    ((and (logtest? (-> this flags) (rigid-body-object-flag player-driving)) *target* (!= (-> this crash-level) 3))
+     (when (focus-test? *target* pilot-riding)
+       (vehicle-controller-method-11 (-> this controller))
+       (vehicle-method-138 this)
+       )
+     )
+    (else
+      (vehicle-method-88 this)
+      )
+    )
+  0
+  (none)
   )
 
 (defmethod vehicle-method-110 ((this vehicle))
