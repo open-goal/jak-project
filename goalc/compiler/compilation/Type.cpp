@@ -648,7 +648,7 @@ Val* Compiler::compile_defmethod(const goos::Object& form, const goos::Object& _
   } else if (result && !dynamic_cast<None*>(result) && result->type() != TypeSpec("none")) {
     RegVal* final_result;
     emitter::Register ret_hw_reg = emitter::reg_info(m_instr_set).get_gpr_ret_reg();
-    if (m_ts.lookup_type(result->type())->get_load_size() == 16) {
+    if (m_ts.get_load_size_allow_partial_def(result->type()) == 16) {
       ret_hw_reg = emitter::reg_info(m_instr_set).get_simd_ret_reg();
       final_result = result->to_simd128(form, new_func_env.get());
       return_reg->change_class(RegClass::INT_128);
@@ -660,7 +660,7 @@ Val* Compiler::compile_defmethod(const goos::Object& form, const goos::Object& _
 
     for (const auto& possible_type : func_block_env->return_types) {
       if (possible_type != TypeSpec("none") &&
-          m_ts.lookup_type(possible_type)->get_load_size() == 16) {
+          m_ts.get_load_size_allow_partial_def(possible_type) == 16) {
         return_reg->change_class(RegClass::INT_128);
         break;
       }
