@@ -11,6 +11,7 @@
   (:states
    bonelurker-stun))
 
+
 (defskelgroup *bonelurker-sg*
   bonelurker
   bonelurker-lod0-jg
@@ -40,39 +41,32 @@
       #t)))
 
 (defmethod attack-handler ((this bonelurker) (arg0 process) (arg1 event-message-block))
-  (with-pp
-    (set-time! (-> this state-time))
-    (let ((a1-1 (new 'stack-no-clear 'event-message-block)))
-      (set! (-> a1-1 from) pp)
-      (set! (-> a1-1 num-params) 2)
-      (set! (-> a1-1 message) 'query)
-      (set! (-> a1-1 param 0) (the-as uint 'powerup))
-      (set! (-> a1-1 param 1) (the-as uint 2))
-      (cond
-        ((or (send-event-function *target* a1-1) (= (-> arg1 param 1) 'explode))
-         (logclear! (-> this mask) (process-mask actor-pause))
-         (go (method-of-object this nav-enemy-die))
-         'die)
-        (else
-         (cond
-           (((method-of-type touching-shapes-entry prims-touching?)
-             (the-as touching-shapes-entry (-> arg1 param 0))
-             (-> this collide-info)
-             (the-as uint 2))
-            (send-event arg0 'shove (-> arg1 param 0) (static-attack-info ((shove-back (meters 4)))))
-            (go bonelurker-stun)
-            #t)
-           ((and ((method-of-type touching-shapes-entry prims-touching?)
-                  (the-as touching-shapes-entry (-> arg1 param 0))
-                  (-> this collide-info)
-                  (the-as uint 1))
-                 (= (-> this skel root-channel 0) (-> this skel channel))
-                 (let ((v1-30 (if (> (-> this skel active-channels) 0) (-> this skel root-channel 0 frame-group))))
-                   (or (= v1-30 (-> this draw art-group data 9)) (= v1-30 (-> this draw art-group data 10)))))
-            (send-event arg0 'shove (-> arg1 param 0) (static-attack-info ((shove-back (meters 4)))))
-            (set-time! (-> this bump-player-time))
-            (logclear! (-> this nav-enemy-flags) (nav-enemy-flags navenmf6))
-            'push)))))))
+  (set-time! (-> this state-time))
+  (cond
+    ((or (send-event *target* 'query 'powerup (pickup-type eco-red)) (= (-> arg1 param 1) 'explode))
+     (logclear! (-> this mask) (process-mask actor-pause))
+     (go (method-of-object this nav-enemy-die))
+     'die)
+    (else
+     (cond
+       (((method-of-type touching-shapes-entry prims-touching?)
+         (the-as touching-shapes-entry (-> arg1 param 0))
+         (-> this collide-info)
+         (the-as uint 2))
+        (send-event arg0 'shove (-> arg1 param 0) (static-attack-info ((shove-back (meters 4)))))
+        (go bonelurker-stun)
+        #t)
+       ((and ((method-of-type touching-shapes-entry prims-touching?)
+              (the-as touching-shapes-entry (-> arg1 param 0))
+              (-> this collide-info)
+              (the-as uint 1))
+             (= (-> this skel root-channel 0) (-> this skel channel))
+             (let ((v1-30 (if (> (-> this skel active-channels) 0) (-> this skel root-channel 0 frame-group))))
+               (or (= v1-30 (-> this draw art-group data 9)) (= v1-30 (-> this draw art-group data 10)))))
+        (send-event arg0 'shove (-> arg1 param 0) (static-attack-info ((shove-back (meters 4)))))
+        (set-time! (-> this bump-player-time))
+        (logclear! (-> this nav-enemy-flags) (nav-enemy-flags navenmf6))
+        'push)))))
 
 (defbehavior bonelurker-stunned-event-handler bonelurker ((arg0 process) (arg1 int) (arg2 symbol) (arg3 event-message-block))
   (case arg2

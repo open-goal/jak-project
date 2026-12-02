@@ -420,14 +420,9 @@
       (if (-> self actor-pause) (logior! (-> self mask) (process-mask actor-pause))))
   :trans
     (behavior ()
-      (let ((a1-0 (new 'stack-no-clear 'event-message-block)))
-        (set! (-> a1-0 from) self)
-        (set! (-> a1-0 num-params) 2)
-        (set! (-> a1-0 message) 'query)
-        (set! (-> a1-0 param 0) (the-as uint 'powerup))
-        (set! (-> a1-0 param 1) (the-as uint 3))
-        (if (and (not (send-event-function *target* a1-0)) (not (logtest? (-> self flags) (collectable-flags suck))))
-          (go-virtual wait))))
+      (if (and (not (send-event *target* 'query 'powerup (pickup-type eco-blue)))
+               (not (logtest? (-> self flags) (collectable-flags suck))))
+        (go-virtual wait)))
   :code
     (behavior ((arg0 handle))
       (loop
@@ -1705,14 +1700,8 @@
   :event
     (behavior ((proc process) (argc int) (message symbol) (block event-message-block))
       (if (and (or (= message 'touch) (= message 'attack))
-               (let ((a1-1 (new 'stack-no-clear 'event-message-block)))
-                 (set! (-> a1-1 from) self)
-                 (set! (-> a1-1 num-params) 2)
-                 (set! (-> a1-1 message) 'get-pickup)
-                 (set! (-> a1-1 param 0) (the-as uint (-> self fact pickup-type)))
-                 (set! (-> a1-1 param 1) (the-as uint (-> self fact pickup-amount)))
-                 (and (= (send-event-function proc a1-1) #t)
-                      (or (logtest? (-> self fact options) (fact-options powerup)) (send-event proc 'powerup)))))
+               (and (= (send-event proc 'get-pickup (-> self fact pickup-type) (-> self fact pickup-amount)) #t)
+                    (or (logtest? (-> self fact options) (fact-options powerup)) (send-event proc 'powerup))))
         (go vent-pickup (process->handle proc)))
       (vent-standard-event-handler proc argc message block))
   :code
