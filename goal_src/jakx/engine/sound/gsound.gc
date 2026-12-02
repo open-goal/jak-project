@@ -79,9 +79,9 @@
 
 (kmemopen global "sound-rpc")
 
-(define *sound-player-rpc* (new 'global 'rpc-buffer-pair (the-as uint 48) (the-as uint 128) 1))
+(define *sound-player-rpc* (new 'global 'rpc-buffer-pair (the-as uint 48) (the-as uint 128) 0))
 
-(define *sound-loader-rpc* (new 'global 'rpc-buffer-pair (the-as uint 48) (the-as uint 1) 2))
+(define *sound-loader-rpc* (new 'global 'rpc-buffer-pair (the-as uint 48) (the-as uint 1) 1))
 
 (kmemclose)
 
@@ -149,7 +149,7 @@
 
 (defun check-irx-version ()
   (let ((gp-0 (the-as sound-rpc-get-irx-version (add-element *sound-loader-rpc*))))
-    (set! (-> gp-0 command) (sound-command pause-group))
+    (set! (-> gp-0 command) (sound-command get-irx-version))
     (set! (-> gp-0 ee-addr) (&-> *sound-iop-info* freemem))
     (call *sound-loader-rpc* (the-as uint 0) (the-as pointer gp-0) (the-as uint 48))
     (sync *sound-loader-rpc* #f)
@@ -167,7 +167,7 @@
 (defun sound-bank-load ((arg0 sound-name) (arg1 int) (arg2 int))
   (let ((gp-0 (new-sound-id)))
     (let ((v1-1 (the-as sound-rpc-load-bank (add-element *sound-loader-rpc*))))
-      (set! (-> v1-1 command) (sound-command iop-store))
+      (set! (-> v1-1 command) (sound-command load-bank))
       (set! (-> v1-1 bank-name) arg0)
       (set! (-> v1-1 mode) (the-as uint arg1))
       (set! (-> v1-1 priority) (the-as uint arg2))
@@ -234,13 +234,13 @@
 
 (defun sound-command->string ((arg0 sound-command))
   (case arg0
-    (((sound-command get-irx-version))
+    (((sound-command shutdown))
      "shutdown"
      )
     (((sound-command stop-group))
      "set-language"
      )
-    (((sound-command pause-group))
+    (((sound-command get-irx-version))
      "get-irx-version"
      )
     (((sound-command set-param))
@@ -258,7 +258,7 @@
     (((sound-command set-flava))
      "set-stereo-mode"
      )
-    (((sound-command load-bank))
+    (((sound-command load-music))
      "load-music"
      )
     (((sound-command play))
@@ -282,7 +282,7 @@
     (((sound-command load-music))
      "pause-sound"
      )
-    (((sound-command iop-store))
+    (((sound-command load-bank))
      "load-bank"
      )
     (((sound-command set-sound-falloff))

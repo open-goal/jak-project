@@ -131,9 +131,9 @@ struct SoundName {
 };
 
 enum class SoundCommand : u16 {
+  LOAD_BANK = 0,
   // IOP_STORE = 0,
   // IOP_FREE = 1,
-  LOAD_BANK = 2,
   // LOAD_BANK_FROM_IOP = 3,
   // LOAD_BANK_FROM_EE = 4,
   LOAD_MUSIC = 5,
@@ -144,10 +144,10 @@ enum class SoundCommand : u16 {
   CONTINUE_SOUND = 10,
   SET_PARAM = 11,
   SET_MASTER_VOLUME = 12,
-  PAUSE_GROUP = 13,
+  GET_IRX_VERSION = 13,
   STOP_GROUP = 14,
   CONTINUE_GROUP = 15,
-  GET_IRX_VERSION = 16,
+  PAUSE_GROUP = 16,
   // SET_FALLOFF_CURVE = 17,
   // SET_SOUND_FALLOFF = 18,
   // RELOAD_INFO = 19,

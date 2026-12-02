@@ -127,9 +127,6 @@ struct GoalStackArgs {
 u64 RpcCall_wrapper(void* _args) {
   GoalStackArgs* args = (GoalStackArgs*)_args;
   auto rpcChannel = args->get_as<s32>(0);
-  if(g_game_version == GameVersion::JakX){
-    rpcChannel -= 1; //Temporary measure because goal has all of these increased by 1
-  }
   auto fno = args->get_as<u32>(1);
   auto async = args->get_as<u32>(2);
   auto send_buff = args->get_as<u64>(3);
