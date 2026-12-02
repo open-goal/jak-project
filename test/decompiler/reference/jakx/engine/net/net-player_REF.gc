@@ -227,12 +227,12 @@
 
 ;; definition for method 45 of type net-player
 ;; WARN: Return type mismatch int vs object.
-(defmethod net-player-method-45 ((this net-player) (arg0 int) (arg1 int) (arg2 int) (arg3 int))
+(defmethod spawn-death-indicator ((this net-player) (arg0 int) (arg1 int) (arg2 int) (arg3 int))
   (if (or (= -1 arg0) (= -1 arg1) (= arg0 arg1))
       (return (the-as object #f))
       )
   (cond
-    ((zero? (-> *viewport-array* mode))
+    ((= (-> *viewport-array* mode) (viewport-mode single))
      (set! (-> this death-indicator-1) (process->handle (spawn-unused-death-indicator-single)))
      (send-event (handle->process (-> this death-indicator-1)) 'set-players arg0 arg1 arg2 arg3)
      )
@@ -256,19 +256,25 @@
 
 ;; definition for method 55 of type net-player
 ;; WARN: Return type mismatch int vs none.
-(defmethod net-player-method-55 ((this net-player))
+(defmethod update-vehicle-stats ((this net-player))
   (let ((a0-2 (get-vehicle this)))
     (when a0-2
       (let ((v1-3 (the-as vehicle-weapon-slot (handle->process (-> a0-2 wpn-left))))
             (a1-5 (the-as vehicle-weapon-slot (handle->process (-> a0-2 wpn-right))))
             )
         (cond
-          ((and v1-3 (not (and (= (-> v1-3 my-type) 14) (-> v1-3 next-state) (= (-> v1-3 next-state name) 'firing))))
+          ((and v1-3
+                (not (and (= (-> v1-3 my-type) (v-wpn-type red-turbo-preventor))
+                          (-> v1-3 next-state)
+                          (= (-> v1-3 next-state name) 'firing)
+                          )
+                     )
+                )
            (set! (-> this wpn-left-type) (-> v1-3 my-type))
            (set! (-> this wpn-left-ammo) (the-as uint (-> v1-3 ammunition)))
            )
           (else
-            (set! (-> this wpn-left-type) (the-as uint 0))
+            (set! (-> this wpn-left-type) (v-wpn-type none))
             (set! (-> this wpn-left-ammo) (the-as uint 0))
             0
             )
@@ -279,14 +285,14 @@
             (set! (-> this wpn-right-ammo) (the-as uint (-> a1-5 ammunition)))
             )
           (else
-            (set! (-> this wpn-right-type) (the-as uint 0))
+            (set! (-> this wpn-right-type) (v-wpn-type none))
             (set! (-> this wpn-right-ammo) (the-as uint 0))
             0
             )
           )
         )
       (set! (-> this turbo-qty) (the-as uint (the int (* 255.0 (fmax 0.0 (fmin 1.0 (-> a0-2 turbo-supply)))))))
-      (set! (-> this dark-eco) (the-as uint (the int (* 255.0 (fmax 0.0 (fmin 1.0 (-> a0-2 unk-float1)))))))
+      (set! (-> this dark-eco) (the-as uint (the int (* 255.0 (fmax 0.0 (fmin 1.0 (-> a0-2 eco-level)))))))
       (set! (-> this health) (the-as uint (the int (* 255.0 (fmax 0.0 (fmin 1.0 (-> a0-2 health)))))))
       (set! (-> *game-info* player-info (view-get-active-index) camera-inside-view)
             (the-as symbol (send-event a0-2 'query 'camera-inside-view))
@@ -308,7 +314,7 @@
     (and arg1
          arg2
          (-> *setting-control* user-default kill-cam)
-         (zero? (-> *viewport-array* mode))
+         (= (-> *viewport-array* mode) (viewport-mode single))
          (= (-> *net-mgr* game-type) 4)
          (< (-> *net-game-mgr* scheduled-finish-time) 0)
          (and (< (vector-vector-distance-squared (get-trans arg1 0) (get-trans arg2 0)) 1048576000000.0)
@@ -346,7 +352,7 @@
 ;; definition for method 95 of type net-player
 ;; WARN: Return type mismatch int vs none.
 ;; WARN: Function (method 95 net-player) has a return type of none, but the expression builder found a return statement.
-(defmethod net-player-method-95 ((this net-player) (arg0 process) (arg1 event-message-block))
+(defmethod on-killed-vehicle ((this net-player) (arg0 process) (arg1 event-message-block))
   (if (finish-scheduled? this)
       (return #f)
       )
@@ -367,7 +373,7 @@
                   )
                (and (>= (-> this player-id) 0) (< (-> this player-id) 16))
                )
-      (net-player-method-45 this (-> this player-id) (the-as int s5-0) (the-as int s4-0) (the-as int s3-1))
+      (spawn-death-indicator this (-> this player-id) (the-as int s5-0) (the-as int s4-0) (the-as int s3-1))
       (let ((v1-22 s5-0))
         (when (and (and (>= (the-as int v1-22) 0) (< (the-as int v1-22) 24) (-> *net-players* v1-22))
                    (and (zero? (-> this player-id)) (!= s5-0 (-> this player-id)))
@@ -387,7 +393,7 @@
 
 ;; definition for method 97 of type net-player
 ;; WARN: Return type mismatch int vs none.
-(defmethod net-player-method-97 ((this net-player) (arg0 object))
+(defmethod on-game-finished ((this net-player) (arg0 object))
   (when (and (if (= (/ (-> this player-id) 2) (if *net-mgr*
                                                   (-> *net-mgr* game-state local-machine-idx)
                                                   0
@@ -399,8 +405,8 @@
              (= arg0 'finish)
              )
     (logior! (-> this flags) (net-player-flag show-results))
-    (net-player-method-55 this)
-    (net-player-method-90 this)
+    (update-vehicle-stats this)
+    (switch-vehicle-to-ai this)
     )
   0
   (none)
@@ -413,7 +419,7 @@
   (with-pp
     (case arg2
       (('game-finished)
-       (net-player-method-97 this (-> arg3 param 0))
+       (on-game-finished this (-> arg3 param 0))
        )
       (('get-vehicle)
        (get-vehicle this)
@@ -534,7 +540,7 @@
                (s5-4 (-> arg3 param 2))
                )
            (format 0 "net-player applying want-display~%")
-           (if (zero? (-> *viewport-array* mode))
+           (if (= (-> *viewport-array* mode) (viewport-mode single))
                (want-display-level s4-4 (the-as symbol gp-3) (the-as symbol s5-4))
                (load-state-method-14 s4-4 (the-as symbol gp-3) (the-as symbol s5-4) (view-get-active-index))
                )
@@ -552,7 +558,7 @@
        (let ((a0-90 (get-vehicle this)))
          (when (and a0-90 (owner-is-local? a0-90))
            (if (not (finish-scheduled? this))
-               (net-player-method-55 this)
+               (update-vehicle-stats this)
                )
            (add-death this)
            )
@@ -565,7 +571,7 @@
                   (and (>= (-> this player-id) 0) (< (-> this player-id) 16))
                   )
          (stats-player-died)
-         (net-player-method-45
+         (spawn-death-indicator
            this
            (the-as int (-> arg3 param 0))
            (-> this player-id)
@@ -580,7 +586,7 @@
        v0-0
        )
       (('you-killed-vehicle)
-       (net-player-method-95 this arg0 arg3)
+       (on-killed-vehicle this arg0 arg3)
        )
       (('vehicle-explode)
        (when (and (and (>= (-> this player-id) 0) (< (-> this player-id) 16))
@@ -591,9 +597,9 @@
                      )
                   )
          (when (not (finish-scheduled? this))
-           (vehicle-method-202 (get-vehicle this) 0)
-           (cam-reconnect *setting-control* (view-get-active-index) pp 'interp-time 'abs 0 0.0)
-           (cam-reconnect *setting-control* (view-get-active-index) pp 'mode-name 'cam-vehicle-crash 0 0.0)
+           (set-force-lod! (get-vehicle this) 0)
+           (cam-reconnect *setting-control* (view-get-active-index) pp 'interp-time 'abs 0.0 0)
+           (cam-reconnect *setting-control* (view-get-active-index) pp 'mode-name 'cam-vehicle-crash 0.0 0)
            )
          )
        (if (and (and (>= (-> this player-id) 0) (< (-> this player-id) 16))
@@ -625,7 +631,7 @@
                  'hostile
                  )
              )
-           (set! v0-0 (logclear (-> gp-4 ai flags) (wvehicle-ai-state-flag bit1 bit4 bit6)))
+           (set! v0-0 (logclear (-> gp-4 ai flags) (wvehicle-ai-state-flag use-weapons force-physics race-finished)))
            (set! (-> gp-4 ai flags) (the-as wvehicle-ai-state-flag v0-0))
            v0-0
            )
@@ -649,7 +655,7 @@
                (when (not (finish-scheduled? this))
                  (let ((gp-5 pp))
                    (set! pp s3-5)
-                   (vehicle-method-125 s3-5)
+                   (enable-camera! s3-5)
                    (set! pp gp-5)
                    )
                  )
@@ -835,7 +841,7 @@
 
 ;; definition for method 46 of type net-player
 ;; WARN: Return type mismatch int vs none.
-(defmethod net-player-method-46 ((this net-player) (arg0 mem-buffer))
+(defmethod write-player-state ((this net-player) (arg0 mem-buffer))
   (write-uint8 arg0 (the-as uint (-> this player-id)))
   (write-uint8 arg0 (the-as uint (-> this flags)))
   (write-uint8 arg0 (the-as uint (-> this player-num)))
@@ -847,7 +853,7 @@
 
 ;; definition for method 47 of type net-player
 ;; WARN: Return type mismatch int vs none.
-(defmethod net-player-method-47 ((this net-player) (arg0 mem-buffer))
+(defmethod read-player-state ((this net-player) (arg0 mem-buffer))
   (set! (-> this player-id) (the-as int (read-uint8 arg0)))
   (set! (-> this flags) (the-as net-player-flag (read-uint8 arg0)))
   (set! (-> this player-num) (the-as int (read-uint8 arg0)))
@@ -921,8 +927,8 @@
   (set! (-> this rev-mgr) (the-as handle #f))
   (set! (-> this rank) -1)
   (set! (-> this score) 0)
-  (set! (-> this wpn-left-type) (the-as uint 0))
-  (set! (-> this wpn-right-type) (the-as uint 0))
+  (set! (-> this wpn-left-type) (v-wpn-type none))
+  (set! (-> this wpn-right-type) (v-wpn-type none))
   (set! (-> this wpn-left-ammo) (the-as uint 0))
   (set! (-> this wpn-right-ammo) (the-as uint 0))
   (set! (-> this turbo-qty) (the-as uint 0))
@@ -940,7 +946,7 @@
     (set! *target-cam-off-time* 0)
     0
     )
-  (let ((v1-13 (net-player-method-71 this)))
+  (let ((v1-13 (get-driver-type this)))
     (set! (-> this speech-id)
           (the-as uint (cond
                          ((or (zero? v1-13) (= v1-13 16) (= v1-13 17))
@@ -1030,7 +1036,7 @@
            )
       (set! (-> this speech-id) (the-as uint 12))
       )
-  (speech-control-method-16 *speech-control* (the-as int (-> this speech-id)) 21)
+  (speech-control-method-16 *speech-control* (-> this speech-id) (speech-type hangtime))
   0
   (none)
   )
@@ -1039,7 +1045,7 @@
 ;; WARN: Return type mismatch int vs none.
 (defmethod init-remote ((this net-player) (arg0 mem-buffer))
   (init! this (the-as int (+ (-> this net-id) -1000)))
-  (net-player-method-47 this arg0)
+  (read-player-state this arg0)
   (format 0 "net-player::decode construction... ~A~%" this)
   (set! (-> *net-players* (-> this player-id)) this)
   (update-active-net-players)
@@ -1091,11 +1097,11 @@
 
 ;; definition for method 69 of type net-player
 ;; WARN: Return type mismatch int vs none.
-(defmethod net-player-method-69 ((this net-player))
+(defmethod respawn-vehicle-hud ((this net-player))
   (when (the-as wvehicle (handle->process (-> this vehicle)))
     (let ((gp-0 (the-as wvehicle (handle->process (-> this vehicle)))))
       (when (logtest? (-> gp-0 info flags) 4)
-        (when (= (-> gp-0 behavior) 4)
+        (when (= (-> gp-0 behavior) (vehicle-behavior player-control))
           (kill-vehicle-hud)
           (set! (-> gp-0 hud-hand) (process->handle (spawn-vehicle-hud)))
           )
@@ -1112,7 +1118,7 @@
 (defmethod setup-car-colors ((this net-player))
   (let ((v1-0 (-> this team)))
     (set! (-> this color) (the-as rgba (-> (the-as (pointer uint32) (&+ *team-colors* (* v1-0 4))))))
-    (set! (-> this font-color) (the-as uint (-> *team-font-colors* v1-0)))
+    (set! (-> this font-color) (-> *team-font-colors* v1-0))
     )
   (let ((gp-0 (-> *net-world* player-to-vehicle-slot-map-s8 (-> this player-id))))
     (set! (-> *car-level-array* data gp-0 stripe-color quad)
@@ -1189,7 +1195,7 @@
   (let ((a0-2 (get-vehicle this)))
     (when a0-2
       (if (not (and (-> a0-2 next-state) (= (-> a0-2 next-state name) 'process-drawable-art-error)))
-          (vehicle-method-201 a0-2 this)
+          (init-from-net-player! a0-2 this)
           )
       )
     )
@@ -1221,7 +1227,7 @@
     (logclear! (-> this flags) (net-player-flag endlessfall))
     (let ((a2-0 (get-minimap-class this)))
       (if a2-0
-          (set! (-> this map) (minimap-method-9 *minimap* arg0 (the-as int a2-0) #f #t 0))
+          (set! (-> this map) (add-icon! *minimap* arg0 a2-0 #f (the-as vector #t) 0))
           )
       )
     (when (and (and (>= (-> this player-id) 0) (< (-> this player-id) 16))
@@ -1312,7 +1318,7 @@
 (defmethod write-create-data ((this net-player) (arg0 mem-buffer))
   (format 0 "net-player::encode construction... ~A~%" this)
   (format 0 "team = ~d~%" (-> this team))
-  (net-player-method-46 this arg0)
+  (write-player-state this arg0)
   0
   (none)
   )
@@ -1322,7 +1328,7 @@
 (defmethod handle-net-msg ((this net-player) (arg0 symbol) (arg1 mem-buffer) (arg2 int))
   (case arg0
     (('state)
-     (net-player-method-47 this arg1)
+     (read-player-state this arg1)
      )
     (('score-changed)
      (set! (-> this score) (read-int32 arg1))
@@ -1393,14 +1399,14 @@
 ;; definition for method 77 of type net-player
 ;; INFO: Used lq/sq
 ;; WARN: Return type mismatch vehicle-spawn-params vs none.
-(defmethod net-player-method-77 ((this net-player) (arg0 net-player-respawn-info) (arg1 vehicle-spawn-params))
+(defmethod setup-spawn-params ((this net-player) (arg0 net-player-respawn-info) (arg1 vehicle-spawn-params))
   (let ((s4-0 (if *net-world*
                   (-> *net-world* net-state assigned-drivers-s8 (-> this player-id))
                   -1
                   )
               )
         )
-    (set! (-> arg1 behavior) (the-as uint 0))
+    (set! (-> arg1 behavior) (vehicle-behavior idle))
     (set! (-> arg1 nav-mesh) #f)
     (set! (-> arg1 proc) #f)
     (set! (-> arg1 handle) (the-as handle #f))
@@ -1420,7 +1426,7 @@
       (logior! (-> arg1 flags) 4)
       )
   (if (and (>= (-> this player-id) 0) (< (-> this player-id) 16))
-      (set! (-> arg1 behavior) (the-as uint 4))
+      (set! (-> arg1 behavior) (vehicle-behavior player-control))
       (init-spawn-params this arg1)
       )
   (if (and (= *lobby-local-players* 2)
@@ -1498,7 +1504,7 @@
                        (continue-point<-respawn-info! s5-3 s4-2)
                        (set-continue! *game-info* s4-2 s3-0 #f)
                        (set! (-> *net-world* cont) (-> *static-continues* s3-0))
-                       (when (and (zero? (-> *viewport-array* mode)) (not *in-end-of-race-preload*))
+                       (when (and (= (-> *viewport-array* mode) (viewport-mode single)) (not *in-end-of-race-preload*))
                          (update-load-levels *net-world* #t)
                          (want-levels *load-state* (-> *net-world-load-levels* data))
                          (dotimes (s3-1 (-> s4-2 want-count))
@@ -1507,7 +1513,7 @@
                          )
                        )
                      (when (and (levels-loaded? *net-world*) (net-player-method-78 this s5-3))
-                       (net-player-method-69 this)
+                       (respawn-vehicle-hud this)
                        #t
                        )
                      )
@@ -1524,11 +1530,11 @@
 
 ;; definition for method 78 of type net-player
 ;; WARN: Return type mismatch vehicle vs symbol.
-(defmethod net-player-method-78 ((this net-player) (arg0 object))
+(defmethod net-player-method-78 ((this net-player) (arg0 net-player-respawn-info))
   (let ((s5-0 (new 'stack-no-clear 'vehicle-spawn-params))
         (s4-0 (-> *net-world* net-state players (-> this player-id) vehicle-selection))
         )
-    (net-player-method-77 this (the-as net-player-respawn-info arg0) s5-0)
+    (setup-spawn-params this arg0 s5-0)
     (let ((s5-1 (vehicle-spawn (the-as vehicle-type (-> *net-vehicles* s4-0 vt)) s5-0)))
       (the-as symbol (when s5-1
                        (on-vehicle-spawn this (the-as wvehicle s5-1))
@@ -1542,7 +1548,7 @@
 ;; definition for method 59 of type net-player
 ;; WARN: Return type mismatch int vs none.
 (defmethod init-spawn-params ((this net-player) (arg0 vehicle-spawn-params))
-  (set! (-> arg0 behavior) (the-as uint 3))
+  (set! (-> arg0 behavior) (vehicle-behavior hostile))
   0
   (none)
   )
@@ -1564,7 +1570,7 @@
             (new 'static 'pat-surface :noentity #x1 :nojak #x1 :probe #x1 :noendlessfall #x1 :board #x1)
             )
       (set! (-> v1-4 action-mask) (collide-action solid))
-      (set! (-> v1-4 nav-mesh) #f)
+      (set! (-> v1-4 best-other-prim) #f)
       )
     (let ((f0-9 (fill-and-probe-using-line-sphere *collide-cache* (-> s5-0 cquery))))
       (cond
@@ -1651,7 +1657,7 @@
                 (new 'static 'pat-surface :noentity #x1 :nojak #x1 :probe #x1 :noendlessfall #x1 :board #x1)
                 )
           (set! (-> v1-32 action-mask) (collide-action solid))
-          (set! (-> v1-32 nav-mesh) #f)
+          (set! (-> v1-32 best-other-prim) #f)
           )
         (if (>= (fill-and-probe-using-line-sphere *collide-cache* a1-8) 0.0)
             (return #f)
@@ -1708,20 +1714,20 @@
 
 ;; definition for method 81 of type net-player
 (defmethod total-grand-prix-score-same? ((this net-player) (arg0 net-player))
-  (= (-> *game-info* cumulative-grand-prix-score-s32 (net-player-method-71 this))
-     (-> *game-info* cumulative-grand-prix-score-s32 (net-player-method-71 arg0))
+  (= (-> *game-info* cumulative-grand-prix-score-s32 (get-driver-type this))
+     (-> *game-info* cumulative-grand-prix-score-s32 (get-driver-type arg0))
      )
   )
 
 ;; definition for method 79 of type net-player
 ;; WARN: Return type mismatch int vs none.
-(defmethod net-player-method-79 ((this net-player) (arg0 vehicle))
+(defmethod set-vehicle-level ((this net-player) (arg0 vehicle))
   0
   (none)
   )
 
 ;; definition for method 71 of type net-player
-(defmethod net-player-method-71 ((this net-player))
+(defmethod get-driver-type ((this net-player))
   (if (and *net-drivers* *net-world*)
       (the-as int (-> *net-drivers*
                       (if *net-world*
@@ -1749,7 +1755,7 @@
     )
   (let* ((s5-0 (!= (net-world-method-86 *net-world* 19) -1))
          (s4-0 (!= (net-world-method-86 *net-world* 20) -1))
-         (v1-14 (net-player-method-71 this))
+         (v1-14 (get-driver-type this))
          (s3-0 (if (or (= v1-14 1) (= v1-14 4) (= v1-14 8) (= v1-14 13))
                    #f
                    #t
@@ -1804,7 +1810,7 @@
 
 ;; definition for method 82 of type net-player
 ;; WARN: Return type mismatch int vs none.
-(defmethod net-player-method-82 ((this net-player))
+(defmethod play-bumping-speech ((this net-player))
   (when (not (send-event *net-game-mgr* 'game-finished?))
     (when (time-elapsed? (-> this last-speech-time) (seconds 20))
       (play-on-channel
@@ -1825,14 +1831,14 @@
 
 ;; definition for method 83 of type net-player
 ;; WARN: Return type mismatch int vs none.
-(defmethod net-player-method-83 ((this net-player))
+(defmethod play-passing-speech ((this net-player))
   0
   (none)
   )
 
 ;; definition for method 85 of type net-player
 ;; WARN: Return type mismatch int vs none.
-(defmethod net-player-method-85 ((this net-player))
+(defmethod play-taking-hits-speech ((this net-player))
   (when (not (send-event *net-game-mgr* 'game-finished?))
     (when (time-elapsed? (-> this last-speech-time) (seconds 25))
       (play-on-channel
@@ -1853,7 +1859,7 @@
 
 ;; definition for method 86 of type net-player
 ;; WARN: Return type mismatch int vs none.
-(defmethod net-player-method-86 ((this net-player))
+(defmethod play-shooting-speech ((this net-player))
   (when (not (send-event *net-game-mgr* 'game-finished?))
     (when (time-elapsed? (-> this last-speech-time) (seconds 25))
       (let ((a0-5 (get-vehicle this)))

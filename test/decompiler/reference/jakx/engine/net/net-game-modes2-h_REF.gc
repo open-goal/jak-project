@@ -265,20 +265,19 @@
 
 ;; definition of type net-player-rushhour
 (deftype net-player-rushhour (net-player-race)
-  ((combo-score       int32)
-   (combo-count       int32)
-   (last-score-time   int32)
-   (combo-hud         uint64)
-   (drone-type        uint16)
-   (unknown-uint32-1  uint32)
-   (unknown-uint32-2  uint32)
-   (unknown-uint32-3  uint32)
-   (powerup-timer     uint64)
+  ((mgr              net-game-mgr-rushhour :override)
+   (combo-score      int32)
+   (combo-count      int32)
+   (last-score-time  int32)
+   (combo-hud        handle)
+   (drone-type       rushhour-drone-type)
+   (vehicle-part     vehicle-particle       :inline)
+   (powerup-timer    time-frame)
    )
   (:methods
-    (net-player-rushhour-method-108 () none)
-    (net-player-rushhour-method-109 () none)
-    (net-player-rushhour-method-110 () none)
+    (find-best-drone-respawn-position (_type_ float net-player-respawn-info) symbol)
+    (pos-ahead-of-focus-player? (_type_ vector) symbol)
+    (kill-drone-if-behind (_type_) none)
     )
   )
 
@@ -350,7 +349,7 @@
 
 ;; definition of type net-game-mgr-rushhour
 (deftype net-game-mgr-rushhour (net-game-mgr-race)
-  ((next-drone-spawn-time  uint64)
+  ((next-drone-spawn-time  time-frame)
    (drone-type-counter     int32)
    )
   )
@@ -426,10 +425,10 @@
 ;; definition of type net-game-mgr-king-of-hill
 (deftype net-game-mgr-king-of-hill (net-game-mgr-deathmatch)
   ((king-id      int16)
-   (kingfx-part  basic  4)
+   (kingfx-part  sparticle-launch-control  4)
    )
   (:methods
-    (net-game-mgr-king-of-hill-method-84 () none)
+    (net-game-mgr-king-of-hill-method-84 (_type_) none)
     )
   )
 
@@ -505,7 +504,8 @@
 
 ;; definition of type net-player-king-of-hill
 (deftype net-player-king-of-hill (net-player-deathmatch)
-  ((zap-interval  uint64)
+  ((mgr           net-game-mgr-king-of-hill :override)
+   (zap-interval  time-frame)
    )
   )
 
@@ -578,7 +578,8 @@
 
 ;; definition of type net-player-time-box
 (deftype net-player-time-box (net-player-race)
-  ((player-timer           float)
+  ((mgr                    net-game-mgr-time-box :override)
+   (player-timer           float)
    (start-time             uint32)
    (freeze-time-total      uint32)
    (freeze-time-current    uint32)
@@ -591,7 +592,7 @@
    (bonus-time             int32)
    )
   (:methods
-    (net-player-time-box-method-108 () none)
+    (update-timer (_type_) none)
     )
   )
 
@@ -745,7 +746,8 @@
 
 ;; definition of type net-player-time-trial
 (deftype net-player-time-trial (net-player-race)
-  ()
+  ((mgr  net-game-mgr-time-trial :override)
+   )
   )
 
 ;; definition for method 3 of type net-player-time-trial
@@ -889,9 +891,9 @@
 (deftype net-game-mgr-training (net-game-mgr-deathrace)
   ((spawn-ai-num  int32)
    (ai-num        int32)
-   (ais-move?     basic)
-   (ai-attack?    basic)
-   (can-shoot?    basic)
+   (ais-move?     symbol)
+   (ai-attack?    symbol)
+   (can-shoot?    symbol)
    )
   )
 
@@ -968,15 +970,16 @@
 
 ;; definition of type net-player-boss-battle
 (deftype net-player-boss-battle (net-player-race)
-  ((give-weapon-timer  time-frame)
+  ((mgr                net-game-mgr-boss-battle :override)
+   (give-weapon-timer  time-frame)
    )
   (:methods
     (net-player-boss-battle-method-108 (_type_) none)
     (net-player-boss-battle-method-109 (_type_) none)
-    (net-player-boss-battle-method-110 (_type_) none)
-    (net-player-boss-battle-method-111 (_type_) none)
-    (net-player-boss-battle-method-112 (_type_) none)
-    (net-player-boss-battle-method-113 (_type_) none)
+    (play-support-speech (_type_) none)
+    (play-taunt-speech (_type_) none)
+    (play-falling-behind-speech (_type_) none)
+    (play-catching-up-speech (_type_) none)
     )
   )
 
@@ -1051,7 +1054,7 @@
 (deftype net-game-mgr-boss-battle (net-game-mgr-race)
   ((player-won?   symbol)
    (player-lost?  symbol)
-   (lose-time     uint64)
+   (lose-time     time-frame)
    )
   )
 

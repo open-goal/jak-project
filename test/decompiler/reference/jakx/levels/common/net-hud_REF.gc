@@ -9,9 +9,9 @@
 
 ;; definition of type in-game-hud
 (deftype in-game-hud (hud)
-  ((real-items            basic)
+  ((real-items            (array hud-item))
    (items                 (array hud-item))
-   (manager               basic-manager)
+   (manager               hud-manager)
    (inited-strings-count  int32)
    )
   (:methods
@@ -61,7 +61,7 @@
    (parent           hud-item)
    )
   (:methods
-    (init (_type_) symbol)
+    (init (_type_) object)
     (set-fullscreen (_type_) none)
     (cleanup (_type_) none)
     (mark-position-dirty (_type_) none)
@@ -75,7 +75,7 @@
     (set-real-alpha! (_type_ float) none)
     (hide (_type_) none)
     (show (_type_) none)
-    (hud-item-method-23 (_type_ process int symbol event-message-block) object)
+    (hud-item-event-handler (_type_ process int symbol event-message-block) object)
     )
   )
 
@@ -655,7 +655,7 @@
 
 ;; definition for method 23 of type hud-item
 ;; WARN: Return type mismatch int vs object.
-(defmethod hud-item-method-23 ((this hud-item) (arg0 process) (arg1 int) (arg2 symbol) (arg3 event-message-block))
+(defmethod hud-item-event-handler ((this hud-item) (arg0 process) (arg1 int) (arg2 symbol) (arg3 event-message-block))
   (if (-> this effect)
       (hud-effect-event-handler (-> this effect) arg0 arg1 arg2 arg3)
       )
@@ -663,7 +663,7 @@
   )
 
 ;; definition for method 9 of type hud-item
-;; WARN: Return type mismatch none vs symbol.
+;; WARN: Return type mismatch none vs object.
 (defmethod init ((this hud-item))
   (logior! (-> this flags) (hud-item-flag position-dirty size-dirty draw-dirty))
   (set! (-> this real-alpha) (-> this alpha))
@@ -671,10 +671,9 @@
       (set! (-> this effect) #f)
       )
   (logior! (-> this flags) (hud-item-flag visible))
-  (the-as symbol (if (-> this effect)
-                     (init (-> this effect) this)
-                     )
-          )
+  (if (-> this effect)
+      (init (-> this effect) this)
+      )
   )
 
 ;; definition for method 21 of type hud-item
@@ -734,7 +733,7 @@
     (dotimes (s0-0 (-> this items length))
       (let ((a0-2 (-> this items s0-0)))
         (if (logtest? (-> a0-2 flags) (hud-item-flag visible))
-            (hud-item-method-23 a0-2 arg0 arg1 arg2 arg3)
+            (hud-item-event-handler a0-2 arg0 arg1 arg2 arg3)
             )
         )
       )
@@ -775,25 +774,25 @@
 ;; WARN: Return type mismatch int vs none.
 (defmethod in-game-hud-method-32 ((this in-game-hud) (arg0 hud-item) (arg1 vector))
   (cond
-    ((or (zero? (-> *viewport-array* mode)) (logtest? (-> arg0 flags) (hud-item-flag fullscreen)))
-     (let ((v1-6 (-> *viewport-array* mode)))
-       (cond
-         ((or (zero? v1-6) (= v1-6 2))
-          (set! (-> arg1 x) 15.0)
-          (set! (-> arg1 y) 15.0)
-          (set! (-> arg1 z) 482.0)
-          (set! (-> arg1 w) 386.0)
-          )
-         (else
-           (set! (-> arg1 x) 15.0)
-           (set! (-> arg1 y) 15.0)
-           (set! (-> arg1 z) 482.0)
-           (set! (-> arg1 w) 354.0)
-           )
+    ((or (= (-> *viewport-array* mode) (viewport-mode single))
+         (logtest? (-> arg0 flags) (hud-item-flag fullscreen))
+         )
+     (case (-> *viewport-array* mode)
+       (((viewport-mode single) (viewport-mode split-vertical))
+        (set! (-> arg1 x) 15.0)
+        (set! (-> arg1 y) 15.0)
+        (set! (-> arg1 z) 482.0)
+        (set! (-> arg1 w) 386.0)
+        )
+       (else
+         (set! (-> arg1 x) 15.0)
+         (set! (-> arg1 y) 15.0)
+         (set! (-> arg1 z) 482.0)
+         (set! (-> arg1 w) 354.0)
          )
        )
      )
-    ((= (-> *viewport-array* mode) 1)
+    ((= (-> *viewport-array* mode) (viewport-mode split-horizontal))
      (cond
        ((zero? (view-get-active-index))
         (set! (-> arg1 x) 15.0)
@@ -809,7 +808,7 @@
          )
        )
      )
-    ((= (-> *viewport-array* mode) 2)
+    ((= (-> *viewport-array* mode) (viewport-mode split-vertical))
      (let ((v1-33 (view-get-active-index)))
        (cond
          ((zero? v1-33)
@@ -843,7 +842,9 @@
       (let ((s2-0 (-> s5-0 s3-0)))
         (let ((f30-0 1.0))
           (in-game-hud-method-32 this s2-0 s4-0)
-          (if (and (not (logtest? (-> s2-0 flags) (hud-item-flag fullscreen))) (= (-> *viewport-array* mode) 1))
+          (if (and (not (logtest? (-> s2-0 flags) (hud-item-flag fullscreen)))
+                   (= (-> *viewport-array* mode) (viewport-mode split-horizontal))
+                   )
               (set! f30-0 0.75)
               )
           (if (logtest? (hud-item-flag size-dirty bit18) (-> s2-0 flags))
@@ -869,7 +870,7 @@
    (text-id            text-id)
    (font-effect        uint8)
    (font-effect-color  uint8)
-   (color              uint8)
+   (color              font-color)
    (font-flags         hud-string-flag)
    (has-outline        symbol)
    )
@@ -937,43 +938,42 @@
   )
 
 ;; definition for method 9 of type hud-item-string
-;; WARN: Return type mismatch string vs symbol.
+;; WARN: Return type mismatch string vs object.
 (defmethod init ((this hud-item-string))
   (let ((t9-0 (method-of-type hud-item init)))
     (t9-0 this)
     )
   (set! (-> this string) #f)
-  (the-as symbol (when (logtest? (-> this flags) (hud-item-flag visible))
-                   (let ((s5-0 *current-hud*))
-                     (alloc-string this)
-                     (set! (-> this string) (-> s5-0 strings (-> s5-0 num-strings)))
-                     (+! (-> s5-0 num-strings) 1)
-                     (when (>= (-> s5-0 num-strings) 45)
-                       (break!)
-                       0
-                       )
-                     )
-                   (let ((s5-1 (-> this string)))
-                     (if (not (-> this has-outline))
-                         (set! (-> s5-1 flags) (hud-string-flag kerning large))
-                         (set! (-> s5-1 flags) (hud-string-flag kerning large ff12))
-                         )
-                     (logior! (-> s5-1 flags) (-> this font-flags))
-                     (set! (-> s5-1 effect) (-> this font-effect))
-                     (set! (-> s5-1 effect-color) (-> this font-effect-color))
-                     (let ((s4-0 (the-as string #f)))
-                       64
-                       (when (nonzero? (-> this text-id))
-                         (set! s4-0 (lookup-text! *common-text* (-> this text-id) #f))
-                         (+ (strlen (-> s4-0 data)) 1)
-                         )
-                       (if (nonzero? (-> this text-id))
-                           (copy-string<-string (-> s5-1 text) s4-0)
-                           )
-                       )
-                     )
-                   )
+  (when (logtest? (-> this flags) (hud-item-flag visible))
+    (let ((s5-0 *current-hud*))
+      (alloc-string this)
+      (set! (-> this string) (-> s5-0 strings (-> s5-0 num-strings)))
+      (+! (-> s5-0 num-strings) 1)
+      (when (>= (-> s5-0 num-strings) 45)
+        (break!)
+        0
+        )
+      )
+    (let ((s5-1 (-> this string)))
+      (if (not (-> this has-outline))
+          (set! (-> s5-1 flags) (hud-string-flag kerning large))
+          (set! (-> s5-1 flags) (hud-string-flag kerning large ff12))
           )
+      (logior! (-> s5-1 flags) (-> this font-flags))
+      (set! (-> s5-1 effect) (-> this font-effect))
+      (set! (-> s5-1 effect-color) (-> this font-effect-color))
+      (let ((s4-0 (the-as string #f)))
+        64
+        (when (nonzero? (-> this text-id))
+          (set! s4-0 (lookup-text! *common-text* (-> this text-id) #f))
+          (+ (strlen (-> s4-0 data)) 1)
+          )
+        (if (nonzero? (-> this text-id))
+            (copy-string<-string (-> s5-1 text) s4-0)
+            )
+        )
+      )
+    )
   )
 
 ;; definition for method 21 of type hud-item-string
@@ -987,7 +987,7 @@
 ;; WARN: Return type mismatch font-color vs none.
 (defmethod set-color! ((this hud-item-string) (arg0 font-color))
   (when (!= (-> this color) arg0)
-    (set! (-> this color) (the-as uint arg0))
+    (set! (-> this color) arg0)
     (let ((v1-1 (-> this string)))
       (if v1-1
           (set! (-> v1-1 color) arg0)
@@ -1045,7 +1045,7 @@
         (set! (-> a0-2 z) (the-as int (logior #xff0000 (-> this zval))))
         )
       (set! (-> v1-1 alpha) (* 0.003921569 (the float (-> this real-alpha))))
-      (set! (-> v1-1 color) (the-as font-color (-> this color)))
+      (set! (-> v1-1 color) (-> this color))
       (set! (-> v1-1 width) (the float (-> this real-width)))
       (set! (-> v1-1 height) (the float (-> this real-height)))
       (set! (-> v1-1 scale) (* 0.00390625 (the float (-> this real-scale))))
@@ -1133,31 +1133,30 @@
   )
 
 ;; definition for method 9 of type hud-item-sprite
-;; WARN: Return type mismatch int vs symbol.
+;; WARN: Return type mismatch int vs object.
 (defmethod init ((this hud-item-sprite))
   (let ((t9-0 (method-of-type hud-item init)))
     (t9-0 this)
     )
   (set! (-> this sprite) #f)
-  (the-as symbol (when (logtest? (-> this flags) (hud-item-flag visible))
-                   (let ((s5-0 *current-hud*))
-                     (set! (-> this sprite) (-> s5-0 sprites (-> s5-0 num-sprites)))
-                     (let ((s4-0 (-> this sprite)))
-                       (mem-copy! (the-as pointer (-> s4-0 color)) (the-as pointer (-> this color)) 16)
-                       (if (logtest? (-> this flags) (hud-item-flag fullscreen))
-                           (logior! (-> this sprite-flags) (hud-sprite-flags fullscreen))
-                           )
-                       (logior! (-> s4-0 flags) (-> this sprite-flags))
-                       )
-                     (set-texture! this (lookup-texture-by-id (-> this tex-id)))
-                     (+! (-> s5-0 num-sprites) 1)
-                     (when (>= (-> s5-0 num-sprites) 50)
-                       (break!)
-                       0
-                       )
-                     )
-                   )
-          )
+  (when (logtest? (-> this flags) (hud-item-flag visible))
+    (let ((s5-0 *current-hud*))
+      (set! (-> this sprite) (-> s5-0 sprites (-> s5-0 num-sprites)))
+      (let ((s4-0 (-> this sprite)))
+        (mem-copy! (the-as pointer (-> s4-0 color)) (the-as pointer (-> this color)) 16)
+        (if (logtest? (-> this flags) (hud-item-flag fullscreen))
+            (logior! (-> this sprite-flags) (hud-sprite-flags fullscreen))
+            )
+        (logior! (-> s4-0 flags) (-> this sprite-flags))
+        )
+      (set-texture! this (lookup-texture-by-id (-> this tex-id)))
+      (+! (-> s5-0 num-sprites) 1)
+      (when (>= (-> s5-0 num-sprites) 50)
+        (break!)
+        0
+        )
+      )
+    )
   )
 
 ;; definition for method 21 of type hud-item-sprite
@@ -1336,21 +1335,22 @@
   )
 
 ;; definition for method 23 of type hud-item-group
-(defmethod hud-item-method-23 ((this hud-item-group) (arg0 process) (arg1 int) (arg2 symbol) (arg3 event-message-block))
+(defmethod hud-item-event-handler ((this hud-item-group) (arg0 process) (arg1 int) (arg2 symbol) (arg3 event-message-block))
   (dotimes (s1-0 (-> this items length))
-    (hud-item-method-23 (-> this items s1-0) arg0 arg1 arg2 arg3)
+    (hud-item-event-handler (-> this items s1-0) arg0 arg1 arg2 arg3)
     )
-  ((method-of-type hud-item hud-item-method-23) this arg0 arg1 arg2 arg3)
+  ((method-of-type hud-item hud-item-event-handler) this arg0 arg1 arg2 arg3)
   )
 
 ;; definition for method 9 of type hud-item-group
+;; WARN: Return type mismatch symbol vs object.
 (defmethod init ((this hud-item-group))
   (let ((t9-0 (method-of-type hud-item init)))
     (t9-0 this)
     )
   (when (zero? (-> this items length))
     (hide this)
-    (return #f)
+    (return (the-as object #f))
     )
   (dotimes (s5-0 (-> this items length))
     (init (-> this items s5-0))

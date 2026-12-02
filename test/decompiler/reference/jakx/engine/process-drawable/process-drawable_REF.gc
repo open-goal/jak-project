@@ -558,30 +558,30 @@
             (new 'static 'pat-surface :noentity #x1 :nojak #x1 :probe #x1 :noendlessfall #x1 :board #x1)
             )
       (set! (-> s1-0 action-mask) (collide-action solid))
-      (set! (-> s1-0 nav-mesh) #f)
+      (set! (-> s1-0 best-other-prim) #f)
       )
     (fill-using-line-sphere s2-0 s5-0)
-    (let ((f0-8 (collide-cache-method-16 s2-0 s5-0))
+    (let ((f0-8 (probe-using-line-sphere s2-0 s5-0))
           (s1-1 (the-as nav-mesh #f))
           (s2-1 (new 'stack-no-clear 'inline-array 'vector 2))
           )
       (cond
         ((>= f0-8 0.0)
-         (set! s1-1 (-> s5-0 nav-mesh extra))
+         (set! s1-1 (the-as nav-mesh (-> s5-0 best-other-prim local-sphere x)))
          (vector+float*! (-> s2-1 0) (-> s5-0 start-pos) (-> s5-0 move-dist) f0-8)
          (vector-! (-> s2-1 1) (-> s2-1 0) (-> s5-0 best-other-tri intersect))
          (vector-normalize! (-> s2-1 1) 1.0)
          )
         (arg3
-          (set! s1-1 (find-nearest-nav-mesh (-> s4-0 trans) (the-as float #x7f800000) 0))
+          (set! s1-1 (find-nearest-nav-mesh (-> s4-0 trans) (the-as float #x7f800000) 0.0))
           (when s1-1
-            (nav-mesh-method-10 s1-1 (-> s2-1 0) (-> s4-0 trans) (the-as nav-poly #f) 3)
+            (project-point-onto-mesh s1-1 (-> s2-1 0) (-> s4-0 trans) (the-as nav-poly #f) 3)
             (set! (-> s2-1 1 quad) (-> *y-vector* quad))
             )
           )
         )
       (when s1-1
-        (nav-mesh-method-27 s1-1 this #t)
+        (add-process-drawable-to-nav-mesh s1-1 this #t)
         (set! (-> this nav state current-pos quad) (-> s2-1 0 quad))
         (set! (-> this nav state virtual-current-pos-local quad) (-> s2-1 1 quad))
         (logior! (-> this nav flags) (nav-control-flag display-marks))
@@ -656,7 +656,7 @@
 (defmethod deactivate ((this process-drawable))
   "Make a process dead, clean it up, remove it from the active pool, and return to dead pool."
   (if (nonzero? (-> this part))
-      (sparticle-launch-control-method-19 (-> this part))
+      (kill-particles (-> this part))
       )
   (if (nonzero? (-> this sound))
       (stop! (-> this sound))
@@ -972,7 +972,7 @@
   )
 
 ;; definition for method 48 of type process-drawable
-(defmethod process-drawable-method-48 ((this process-drawable))
+(defmethod get-race-progress ((this process-drawable))
   -1.0
   )
 
@@ -1553,7 +1553,7 @@
     (label cfg-42)
     (let ((a0-25 (-> gp-0 effect)))
       (if a0-25
-          (effect-control-method-9 a0-25)
+          (update-effects a0-25)
           )
       )
     )
@@ -2073,7 +2073,7 @@
 
 ;; definition for function process-drawable-delay-player
 (defbehavior process-drawable-delay-player process-drawable ((arg0 time-frame))
-  (while (and (view-get-active-target) (focus-test? (the-as target (view-get-active-target)) in-air))
+  (while (and (view-get-active-target) (focus-test? (view-get-active-target) in-air))
     (suspend)
     )
   (set-time! (-> self state-time))
@@ -2155,12 +2155,7 @@
         (set! s5-0 (as-type (handle->process (-> arg1 attacker)) process-focusable))
         )
     (when (not (the-as process s5-0))
-      (let ((a1-3 (new 'stack-no-clear 'event-message-block)))
-        (set! (-> a1-3 from) (process->ppointer self))
-        (set! (-> a1-3 num-params) 0)
-        (set! (-> a1-3 message) 'get-offending-focusable)
-        (set! s5-0 (send-event-function arg0 a1-3))
-        )
+      (set! s5-0 (send-event arg0 'get-offending-focusable))
       (when (not s5-0)
         (label cfg-16)
         (b! (not arg0) cfg-24 :delay (empty-form))

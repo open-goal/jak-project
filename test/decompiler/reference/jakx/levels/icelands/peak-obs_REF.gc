@@ -99,7 +99,7 @@
         )
 
 ;; definition for method 80 of type peak-snowball
-(defmethod rigid-body-object-method-80 ((this peak-snowball) (arg0 rigid-body-impact))
+(defmethod on-impact-impulse ((this peak-snowball) (arg0 rigid-body-impact))
   (let ((s4-0
           (new 'static 'attack-info :mask (attack-mask attacker id damage vehicle-damage-factor vehicle-impulse-factor))
           )
@@ -147,13 +147,13 @@
       (transform-post)
       )
   (go (method-of-object this explode))
-  ((method-of-type rigid-body-object rigid-body-object-method-80) this arg0)
+  ((method-of-type rigid-body-object on-impact-impulse) this arg0)
   )
 
 ;; definition for method 71 of type peak-snowball
 ;; INFO: Used lq/sq
 ;; WARN: Return type mismatch int vs none.
-(defmethod rigid-body-object-method-71 ((this peak-snowball))
+(defmethod rbody-post ((this peak-snowball))
   (let ((f30-0 (seconds-per-frame)))
     (let ((v1-1 (new 'stack-no-clear 'vector)))
       (vector-! (the-as vector (&-> v1-1 x)) (-> this target-position) (-> this root trans))
@@ -173,16 +173,16 @@
               (new 'static 'pat-surface :noentity #x1 :nojak #x1 :probe #x1 :noendlessfall #x1 :board #x1)
               )
         (set! (-> a0-10 action-mask) (collide-action solid))
-        (set! (-> a0-10 nav-mesh) #f)
+        (set! (-> a0-10 best-other-prim) #f)
         )
       (fill-using-line-sphere *collide-cache* (-> v1-8 0))
       )
     (init-velocities! (-> this rbody))
     (rbody-collision (-> this root) (-> this rbody) f30-0)
     )
-  (rigid-body-object-method-70 this)
+  (do-engine-sounds this)
   (update-rbody-transform! (-> this rbody) (-> this root))
-  (rigid-body-object-method-61 this)
+  (do-effects-and-ja-post this)
   (update-transforms (-> this root))
   0
   (none)
@@ -190,7 +190,7 @@
 
 ;; definition for method 77 of type peak-snowball
 ;; WARN: Return type mismatch int vs none.
-(defmethod rigid-body-object-method-77 ((this peak-snowball))
+(defmethod go-active ((this peak-snowball))
   0
   (none)
   )
@@ -205,9 +205,9 @@
        (let ((f30-0 (read-float arg1))
              (s4-0 (new 'stack-no-clear 'vector))
              )
-         (path-control-method-14 (-> this path) s4-0 f30-0 'interp)
+         (get-point-at-percent-along-path! (-> this path) s4-0 f30-0 'interp)
          (let ((s3-0 (new 'stack-no-clear 'vector)))
-           (path-control-method-16 (-> this path) s3-0 f30-0)
+           (displacement-between-points-at-percent-normalized! (-> this path) s3-0 f30-0)
            (let ((s5-0 (new 'stack-no-clear 'peak-obs-stackvar0)))
              (quaternion-look-at! (-> s5-0 quat) s3-0 *up-vector*)
              (quaternion->matrix (-> s5-0 mat) (-> s5-0 quat))
@@ -237,13 +237,13 @@
 
 ;; definition for method 66 of type peak-snowball
 ;; WARN: Return type mismatch int vs none.
-(defmethod rigid-body-object-method-66 ((this peak-snowball))
+(defmethod init-rbody-control! ((this peak-snowball))
   (set! (-> this path) (new 'process 'path-control this 'path 0.0 (the-as entity #f) #f))
   (set! (-> this path-length) (total-distance (-> this path)))
   (set! (-> this roll-sound) (the-as uint 0))
   (set! (-> this offset) (res-lump-float (-> this entity) 'offset))
   (initialize-skeleton this (art-group-get-by-name *level* "skel-peak-snowball" (the-as (pointer level) #f)) 0)
-  (rigid-body-object-method-64 this *snowball-constants*)
+  (alloc-rbody-control! this *snowball-constants*)
   (logior! (-> this rbody flags) (rigid-body-flag enable-physics enable-penetrate-mode debug-active))
   (set! (-> this root max-iteration-count) (the-as uint 8))
   (set! (-> this part) (create-launch-control (-> *part-group-id-table* 429) this))
@@ -425,9 +425,9 @@
                 (go-virtual explode)
                 )
             (let ((s5-0 (new 'stack-no-clear 'vector)))
-              (path-control-method-14 (-> self path) s5-0 f28-1 'interp)
+              (get-point-at-percent-along-path! (-> self path) s5-0 f28-1 'interp)
               (let ((gp-0 (new 'stack-no-clear 'vector)))
-                (path-control-method-16 (-> self path) gp-0 f28-1)
+                (displacement-between-points-at-percent-normalized! (-> self path) gp-0 f28-1)
                 (let ((s4-0 (new 'stack-no-clear 'peak-obs-stackvar0)))
                   (quaternion-look-at! (-> s4-0 quat) gp-0 *up-vector*)
                   (quaternion->matrix (-> s4-0 mat) (-> s4-0 quat))
@@ -489,7 +489,7 @@
           )
         )
       )
-    (rigid-body-object-method-71 self)
+    (rbody-post self)
     )
   )
 

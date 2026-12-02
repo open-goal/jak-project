@@ -11,7 +11,7 @@
   (set! (-> self powerup-level) (the-as uint 1))
   (set! (-> self ammunition) -1)
   (set! (-> self my-type) arg1)
-  (set! (-> self in-slot) (the-as uint arg2))
+  (set! (-> self in-slot) (the-as v-wpn-slot arg2))
   (reset-weapon self)
   (go-virtual idle)
   )
@@ -188,7 +188,7 @@
         (cond
           ((= v1-0 (v-wpn-type none))
            (format #t "Player ~d gets empty weapon.~%" (-> arg1 player-id))
-           #f
+           (the-as (pointer process) #f)
            )
           ((= v1-0 (v-wpn-type success-seeker))
            (spawn-success-seeker-weapon arg1 arg0 arg2)
@@ -341,7 +341,7 @@
            )
           (else
             (format #t "ERROR: factory-vehicle-weapon-slot called with invalid weapontype ~A~%" arg0)
-            #f
+            (the-as (pointer process) #f)
             )
           )
         )
@@ -503,7 +503,7 @@
           )
       )
     (let* ((s5-1 (-> *net-players* arg0))
-           (gp-1 (logior gp-0 (send-event s5-1 'get-weapon-mask)))
+           (gp-1 (logior gp-0 (the-as uint (send-event s5-1 'get-weapon-mask))))
            )
       (when (< 0.0 (-> s5-1 last-weapon-provision))
         (let ((v1-54 (get-vehicle s5-1)))
@@ -555,6 +555,7 @@
   )
 
 ;; definition for function v-wpn-choose-random
+;; WARN: Return type mismatch int vs v-wpn-type.
 (defun v-wpn-choose-random ((arg0 int) (arg1 int) (arg2 v-wpn-ptable))
   (let ((s4-0 (v-wpn-get-mask arg1))
         (v1-0 (v-wpn-get-selection-table arg0 arg1))
@@ -577,7 +578,7 @@
                  )
           )
     (if (<= (-> v1-0 total-chance) 0)
-        (return (v-wpn-choose-increasing-lethality arg0 s4-0))
+        (return (the-as v-wpn-type (v-wpn-choose-increasing-lethality arg0 s4-0)))
         )
     (let* ((s4-1 (-> v1-0 entries-count))
            (s3-1 (-> v1-0 total-chance))
@@ -589,19 +590,20 @@
         (set! a0-9 (- a0-9 (-> s5-1 v1-1 chance)))
         (+! v1-1 1)
         (if (>= v1-1 s4-1)
-            (return 0)
+            (return (v-wpn-type none))
             )
         )
       (let ((v0-4 (the-as int (-> s5-1 v1-1 weapon-type))))
-        (cond
-          ((or (< arg1 16) (!= (the-as v-wpn-type v0-4) 14))
-           (empty)
-           v0-4
-           )
-          (else
-            8
-            )
-          )
+        (the-as v-wpn-type (cond
+                             ((or (< arg1 16) (!= (the-as v-wpn-type v0-4) 14))
+                              (empty)
+                              v0-4
+                              )
+                             (else
+                               8
+                               )
+                             )
+                )
         )
       )
     )
@@ -1067,10 +1069,11 @@
                                        )
                               )
                  )
-    (let ((a1-7 (logior (* (logand (if s4-0
-                                       (the-as int (-> s4-0 powerup-level))
-                                       0
-                                       )
+    (let ((a1-7 (logior (* (logand (the-as uint (if s4-0
+                                                    (-> s4-0 powerup-level)
+                                                    (the-as uint 0)
+                                                    )
+                                           )
                                    15
                                    )
                            16
@@ -1103,7 +1106,7 @@
   )
 
 ;; definition for function vehicle-get-weapon-level
-(defun vehicle-get-weapon-level ((arg0 vehicle) (arg1 uint))
+(defun vehicle-get-weapon-level ((arg0 vehicle) (arg1 v-wpn-type))
   (cond
     ((= (if *net-world*
             (the-as int (-> *net-world* task-node-info net-play-mode))
@@ -1119,7 +1122,7 @@
                  )
              15
              )
-          (= arg1 8)
+          (= arg1 (v-wpn-type red-mine-launcher))
           )
      3
      )
@@ -1228,7 +1231,7 @@
 ;; definition for method 10 of type rapid-fire-control
 ;; INFO: Used lq/sq
 ;; WARN: Return type mismatch quaternion vs none.
-(defmethod rapid-fire-control-method-10 ((this rapid-fire-control) (arg0 vector) (arg1 quaternion))
+(defmethod reset-origin! ((this rapid-fire-control) (arg0 vector) (arg1 quaternion))
   (set! (-> this old-origin quad) (-> arg0 quad))
   (quaternion-copy! (-> this old-rot) arg1)
   (none)
@@ -1237,7 +1240,7 @@
 ;; definition for method 9 of type rapid-fire-control
 ;; INFO: Used lq/sq
 ;; WARN: Return type mismatch vector vs none.
-(defmethod rapid-fire-control-method-9 ((this rapid-fire-control) (arg0 int) (arg1 vector))
+(defmethod set-emitter-local! ((this rapid-fire-control) (arg0 int) (arg1 vector))
   (set! (-> this emitters data arg0 quad) (-> arg1 quad))
   (none)
   )
@@ -1403,7 +1406,7 @@
                                               (-> arg1 root rotation)
                                               )
                                 )
-    (rapid-fire-control-method-9 arg0 arg3 s4-0)
+    (set-emitter-local! arg0 arg3 s4-0)
     )
   )
 
@@ -1428,7 +1431,7 @@
          )
        (vector-! (-> s4-0 4) (-> s4-0 3) (-> arg1 root trans))
        (vector-orient-by-quat! (-> s4-0 4) (-> s4-0 4) (the-as quaternion (-> s4-0 5)))
-       (rapid-fire-control-method-9 arg0 0 (-> s4-0 4))
+       (set-emitter-local! arg0 0 (-> s4-0 4))
        (matrix-remove-scale!
          (the-as matrix (-> s4-0 0))
          (-> (get-launch-bone s3-0) transform)
@@ -1436,7 +1439,7 @@
          )
        (vector-! (-> s4-0 4) (-> s4-0 3) (-> arg1 root trans))
        (vector-orient-by-quat! (-> s4-0 4) (-> s4-0 4) (the-as quaternion (-> s4-0 5)))
-       (rapid-fire-control-method-9 arg0 1 (-> s4-0 4))
+       (set-emitter-local! arg0 1 (-> s4-0 4))
        #t
        )
       (else
@@ -1486,7 +1489,3 @@
          )
     )
   )
-
-
-
-

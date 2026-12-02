@@ -1,0 +1,4541 @@
+;;-*-Lisp-*-
+(in-package goal)
+
+;; definition for symbol *hud-training-clock*, type (array hud-item)
+(define *hud-training-clock*
+  (new 'static 'boxed-array :type hud-item (new 'static 'hud-clock
+                                             :position-y 10
+                                             :scale #xcc
+                                             :flags (hud-item-flag align-right)
+                                             :effect #f
+                                             :items (new 'static 'boxed-array :type hud-item
+                                               (new 'static 'hud-item-string
+                                                 :alpha #xff
+                                                 :width #xc8
+                                                 :height 30
+                                                 :zval #xfff0
+                                                 :scale #x80
+                                                 :flags (hud-item-flag align-right)
+                                                 :effect #f
+                                                 :font-effect #x8
+                                                 :color (font-color yellow)
+                                                 :font-flags (hud-string-flag right)
+                                                 :has-outline #t
+                                                 )
+                                               (new 'static 'hud-item-group
+                                                 :position-y 5
+                                                 :scale #x100
+                                                 :flags (hud-item-flag below-prev align-right)
+                                                 :effect #f
+                                                 :items (new 'static 'boxed-array :type hud-item
+                                                   (new 'static 'hud-item-string
+                                                     :alpha #xff
+                                                     :width 50
+                                                     :height 30
+                                                     :zval #xfff0
+                                                     :scale #xd9
+                                                     :effect #f
+                                                     :font-effect #x8
+                                                     :color (font-color white)
+                                                     :font-flags (hud-string-flag right)
+                                                     :has-outline #t
+                                                     )
+                                                   (new 'static 'hud-item-string
+                                                     :alpha #xff
+                                                     :width 20
+                                                     :height 30
+                                                     :zval #xfff0
+                                                     :scale #xa6
+                                                     :flags (hud-item-flag right-of-prev)
+                                                     :effect #f
+                                                     :font-effect #x8
+                                                     :color (font-color white)
+                                                     :font-flags (hud-string-flag middle)
+                                                     :has-outline #t
+                                                     )
+                                                   (new 'static 'hud-item-string
+                                                     :alpha #xff
+                                                     :width 50
+                                                     :height 30
+                                                     :zval #xfff0
+                                                     :scale #xa6
+                                                     :flags (hud-item-flag right-of-prev)
+                                                     :effect #f
+                                                     :font-effect #x8
+                                                     :color (font-color white)
+                                                     :font-flags (hud-string-flag middle)
+                                                     :has-outline #t
+                                                     )
+                                                   (new 'static 'hud-item-string
+                                                     :alpha #xff
+                                                     :width 20
+                                                     :height 30
+                                                     :zval #xfff0
+                                                     :scale #x73
+                                                     :flags (hud-item-flag right-of-prev)
+                                                     :effect #f
+                                                     :font-effect #x8
+                                                     :color (font-color white)
+                                                     :font-flags (hud-string-flag middle)
+                                                     :has-outline #t
+                                                     )
+                                                   (new 'static 'hud-item-string
+                                                     :alpha #xff
+                                                     :width 50
+                                                     :height 30
+                                                     :zval #xfff0
+                                                     :scale #x73
+                                                     :flags (hud-item-flag right-of-prev)
+                                                     :effect #f
+                                                     :font-effect #x8
+                                                     :color (font-color white)
+                                                     :font-flags (hud-string-flag middle)
+                                                     :has-outline #t
+                                                     )
+                                                   )
+                                                 )
+                                               )
+                                             :count-up #f
+                                             :fixed-time? #t
+                                             :show-before-red #t
+                                             :red-time #x5dc
+                                             :text-id (text-id text-id-1614)
+                                             )
+                                           )
+  )
+
+;; definition for symbol *hud-training-clock-proc*, type hud-training-clock
+(define *hud-training-clock-proc* (the-as hud-training-clock #f))
+
+;; definition of type hud-training-clock
+(deftype hud-training-clock (in-game-hud)
+  ()
+  )
+
+;; definition for method 3 of type hud-training-clock
+(defmethod inspect ((this hud-training-clock))
+  (when (not this)
+    (set! this this)
+    (goto cfg-4)
+    )
+  (let ((t9-0 (method-of-type in-game-hud inspect)))
+    (t9-0 this)
+    )
+  (label cfg-4)
+  this
+  )
+
+;; definition for method 7 of type hud-training-clock
+;; WARN: Return type mismatch in-game-hud vs hud-training-clock.
+(defmethod relocate ((this hud-training-clock) (offset int))
+  (set! *hud-training-clock-proc* this)
+  (if (nonzero? *hud-training-clock-proc*)
+      (set! *hud-training-clock-proc* (&+ *hud-training-clock-proc* offset))
+      )
+  (the-as hud-training-clock ((method-of-type in-game-hud relocate) this offset))
+  )
+
+;; definition for method 26 of type hud-training-clock
+(defmethod init-callback ((this hud-training-clock))
+  (set! (-> this items) *hud-training-clock*)
+  (set! (-> this manager) (new 'static 'basic-manager))
+  (set! *hud-training-clock-proc* this)
+  ((method-of-type in-game-hud init-callback) this)
+  (none)
+  )
+
+;; definition for method 10 of type hud-training-clock
+(defmethod deactivate ((this hud-training-clock))
+  "Make a process dead, clean it up, remove it from the active pool, and return to dead pool."
+  (set! *hud-training-clock-proc* #f)
+  ((method-of-type in-game-hud deactivate) this)
+  (none)
+  )
+
+;; definition for method 24 of type hud-training-clock
+(defmethod draw ((this hud-training-clock))
+  (when *debug-hud*
+    (set! (-> this real-items) *hud-training-clock*)
+    (init-callback this)
+    )
+  ((method-of-type in-game-hud draw) this)
+  (none)
+  )
+
+;; definition for function spawn-hud-training-clock
+;; WARN: Return type mismatch process vs hud-training-clock.
+(defun spawn-hud-training-clock ()
+  (the-as
+    hud-training-clock
+    (cond
+      (*hud-training-clock-proc*
+        *hud-training-clock-proc*
+        )
+      (*net-game-mgr*
+        (let ((v0-0
+                (ppointer->process
+                  (process-spawn hud-training-clock :init hud-init-by-other :name "hud-training-clock" :to *net-game-mgr*)
+                  )
+                )
+              )
+          (when v0-0
+            (set! (-> (the-as hud-training-clock v0-0) inited-strings-count) 0)
+            0
+            )
+          v0-0
+          )
+        )
+      (else
+        (the-as process #f)
+        )
+      )
+    )
+  )
+
+;; definition of type hud-vehicle-left-training
+(deftype hud-vehicle-left-training (hud-vehicle-left)
+  ()
+  )
+
+;; definition for method 3 of type hud-vehicle-left-training
+(defmethod inspect ((this hud-vehicle-left-training))
+  (when (not this)
+    (set! this this)
+    (goto cfg-4)
+    )
+  (format #t "[~8x] ~A~%" this (-> this type))
+  (format #t "~1Talpha: ~D~%" (-> this alpha))
+  (format #t "~1Treal-alpha: ~D~%" (-> this real-alpha))
+  (format #t "~1Tposition-x: ~D~%" (-> this position-x))
+  (format #t "~1Tposition-y: ~D~%" (-> this position-y))
+  (format #t "~1Treal-position-x: ~D~%" (-> this real-position-x))
+  (format #t "~1Treal-position-y: ~D~%" (-> this real-position-y))
+  (format #t "~1Twidth: ~D~%" (-> this width))
+  (format #t "~1Theight: ~D~%" (-> this height))
+  (format #t "~1Treal-width: ~D~%" (-> this real-width))
+  (format #t "~1Treal-height: ~D~%" (-> this real-height))
+  (format #t "~1Tzval: ~D~%" (-> this zval))
+  (format #t "~1Treal-scale: ~D~%" (-> this real-scale))
+  (format #t "~1Tscale: ~D~%" (-> this scale))
+  (format #t "~1Tflags: ~D~%" (-> this flags))
+  (format #t "~1Teffect: ~A~%" (-> this effect))
+  (format #t "~1Tparent: ~A~%" (-> this parent))
+  (format #t "~1Titems: ~A~%" (-> this items))
+  (label cfg-4)
+  this
+  )
+
+;; definition for method 9 of type hud-vehicle-left-training
+(defmethod init ((this hud-vehicle-left-training))
+  (case (-> (get-open-task-node-info) level)
+    (('snow)
+     (set! (-> (the-as hud-item-sprite (-> this items 4)) tex-id)
+           (lookup-texture-id-by-name "hud-display-big-01" "snowtrn2-minimap")
+           )
+     (set! (-> (the-as hud-item-sprite (-> this items 5)) tex-id)
+           (lookup-texture-id-by-name "hud-display-big-02" "snowtrn2-minimap")
+           )
+     )
+    (('ice)
+     (set! (-> (the-as hud-item-sprite (-> this items 4)) tex-id)
+           (lookup-texture-id-by-name "hud-display-big-01" "icetrn-minimap")
+           )
+     (set! (-> (the-as hud-item-sprite (-> this items 5)) tex-id)
+           (lookup-texture-id-by-name "hud-display-big-02" "icetrn-minimap")
+           )
+     )
+    (('jungle)
+     (set! (-> (the-as hud-item-sprite (-> this items 4)) tex-id)
+           (lookup-texture-id-by-name "hud-display-big-01" "jungtrn-minimap")
+           )
+     (set! (-> (the-as hud-item-sprite (-> this items 5)) tex-id)
+           (lookup-texture-id-by-name "hud-display-big-02" "jungtrn-minimap")
+           )
+     )
+    )
+  ((method-of-type hud-vehicle-left init) this)
+  )
+
+;; definition of type hud-vehicle-right-training
+(deftype hud-vehicle-right-training (hud-vehicle-right)
+  ()
+  )
+
+;; definition for method 3 of type hud-vehicle-right-training
+(defmethod inspect ((this hud-vehicle-right-training))
+  (when (not this)
+    (set! this this)
+    (goto cfg-4)
+    )
+  (format #t "[~8x] ~A~%" this (-> this type))
+  (format #t "~1Talpha: ~D~%" (-> this alpha))
+  (format #t "~1Treal-alpha: ~D~%" (-> this real-alpha))
+  (format #t "~1Tposition-x: ~D~%" (-> this position-x))
+  (format #t "~1Tposition-y: ~D~%" (-> this position-y))
+  (format #t "~1Treal-position-x: ~D~%" (-> this real-position-x))
+  (format #t "~1Treal-position-y: ~D~%" (-> this real-position-y))
+  (format #t "~1Twidth: ~D~%" (-> this width))
+  (format #t "~1Theight: ~D~%" (-> this height))
+  (format #t "~1Treal-width: ~D~%" (-> this real-width))
+  (format #t "~1Treal-height: ~D~%" (-> this real-height))
+  (format #t "~1Tzval: ~D~%" (-> this zval))
+  (format #t "~1Treal-scale: ~D~%" (-> this real-scale))
+  (format #t "~1Tscale: ~D~%" (-> this scale))
+  (format #t "~1Tflags: ~D~%" (-> this flags))
+  (format #t "~1Teffect: ~A~%" (-> this effect))
+  (format #t "~1Tparent: ~A~%" (-> this parent))
+  (format #t "~1Titems: ~A~%" (-> this items))
+  (label cfg-4)
+  this
+  )
+
+;; definition for method 9 of type hud-vehicle-right-training
+(defmethod init ((this hud-vehicle-right-training))
+  (case (-> (get-open-task-node-info) level)
+    (('snow)
+     (set! (-> (the-as hud-item-sprite (-> this items 4)) tex-id)
+           (lookup-texture-id-by-name "hud-display-big-01" "snowtrn2-minimap")
+           )
+     (set! (-> (the-as hud-item-sprite (-> this items 5)) tex-id)
+           (lookup-texture-id-by-name "hud-display-big-02" "snowtrn2-minimap")
+           )
+     )
+    (('ice)
+     (set! (-> (the-as hud-item-sprite (-> this items 4)) tex-id)
+           (lookup-texture-id-by-name "hud-display-big-01" "icetrn-minimap")
+           )
+     (set! (-> (the-as hud-item-sprite (-> this items 5)) tex-id)
+           (lookup-texture-id-by-name "hud-display-big-02" "icetrn-minimap")
+           )
+     )
+    (('jungle)
+     (set! (-> (the-as hud-item-sprite (-> this items 4)) tex-id)
+           (lookup-texture-id-by-name "hud-display-big-01" "jungtrn-minimap")
+           )
+     (set! (-> (the-as hud-item-sprite (-> this items 5)) tex-id)
+           (lookup-texture-id-by-name "hud-display-big-02" "jungtrn-minimap")
+           )
+     )
+    )
+  ((method-of-type hud-vehicle-right init) this)
+  )
+
+;; definition for symbol *vehicle-hud-training*, type (array hud-item)
+(define *vehicle-hud-training*
+  (new 'static 'boxed-array :type hud-item
+    (new 'static 'hud-vehicle-left-training
+      :width #x70
+      :height 78
+      :scale #x100
+      :flags (hud-item-flag bit8 align-bottom bit17)
+      :effect (new 'static 'hud-effect-group
+        :items (new 'static 'boxed-array :type hud-effect
+          (new 'static 'hud-effect-scale :message 'zoom-in-left :scale-time 150.0 :target-scale 2.0 :dont-move-me #t)
+          (new 'static 'hud-effect-move :message 'zoom-in-left :offset-x 150.0 :offset-y -260.0 :move-time 150.0)
+          (new 'static 'hud-effect-scale :message 'zoom-out-left :scale-time 150.0 :target-scale 1.0 :dont-move-me #t)
+          (new 'static 'hud-effect-move :message 'zoom-out-left :offset-x -150.0 :offset-y 260.0 :move-time 150.0)
+          (new 'static 'hud-effect-slide :message 'enter :slide-type #x1 :slide-time 150.0 :message-is-enter #f)
+          )
+        )
+      :items (new 'static 'boxed-array :type hud-item
+        (new 'static 'hud-vehicle-ammo
+          :position-x 62
+          :position-y 37
+          :scale #x100
+          :flags (hud-item-flag bit17)
+          :effect #f
+          :items (new 'static 'boxed-array :type hud-item
+            (new 'static 'hud-item-sprite
+              :alpha #xff
+              :width 32
+              :height 32
+              :zval #xfff0
+              :scale #x100
+              :effect #f
+              :scale-y #x100
+              :color (new 'static 'vector4w :x #x80 :y #x80 :z #x80 :w #x80)
+              :tex-id (new 'static 'texture-id :index #x61 :page #x9)
+              :sprite-flags (hud-sprite-flags alpha-test)
+              )
+            (new 'static 'hud-item-sprite
+              :alpha #xff
+              :position-x 58
+              :position-y 32
+              :width 32
+              :height 32
+              :zval #xffe0
+              :scale #x100
+              :effect #f
+              :scale-y #x100
+              :color (new 'static 'vector4w :x #x80 :y #x80 :z #x80 :w #x80)
+              :tex-id (new 'static 'texture-id :index #x61 :page #x9)
+              :sprite-flags (hud-sprite-flags alpha-test)
+              :angle 32768.0
+              )
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :position-x 16
+              :position-y 8
+              :width 50
+              :height 32
+              :zval #xfff0
+              :scale #x80
+              :flags (hud-item-flag bit17)
+              :effect #f
+              :font-effect #x8
+              :color (font-color green)
+              :font-flags (hud-string-flag middle)
+              :has-outline #t
+              )
+            )
+          )
+        (new 'static 'hud-weapon-field
+          :position-x 11
+          :position-y 5
+          :scale #x100
+          :flags (hud-item-flag bit17)
+          :effect #f
+          :items (new 'static 'boxed-array :type hud-item
+            (new 'static 'hud-item-sprite
+              :alpha #xff
+              :width 64
+              :height 64
+              :zval #xf010
+              :scale #x100
+              :flags (hud-item-flag bit17)
+              :effect #f
+              :scale-y #x100
+              :color (new 'static 'vector4w :w #x80)
+              :tex-id (new 'static 'texture-id :index #x60 :page #x9)
+              :sprite-flags (hud-sprite-flags alpha-test)
+              )
+            (new 'static 'hud-item-sprite
+              :alpha #xff
+              :position-x 34
+              :position-y 34
+              :width 64
+              :height 64
+              :zval #xfff1
+              :scale #x100
+              :flags (hud-item-flag bit17)
+              :effect (new 'static 'hud-effect-group
+                :items (new 'static 'boxed-array :type hud-effect
+                  (new 'static 'hud-effect-throb :message 'throb :throb-time #x96 :scale 4.0 :throb-alpha 0.25 :max-alpha 1.0)
+                  )
+                )
+              :scale-y #x100
+              :color (new 'static 'vector4w :w #x80)
+              :tex-id (new 'static 'texture-id :index #x41 :page #x9)
+              :sprite-flags (hud-sprite-flags center alpha-test)
+              )
+            (new 'static 'hud-item-sprite
+              :alpha #xff
+              :position-x 32
+              :position-y 32
+              :width 64
+              :height 64
+              :zval #xfff2
+              :scale #x100
+              :flags (hud-item-flag bit17)
+              :effect (new 'static 'hud-effect-group
+                :items (new 'static 'boxed-array :type hud-effect
+                  (new 'static 'hud-effect-throb :message 'throb :throb-time #x96 :scale 4.0 :throb-alpha 0.25 :max-alpha 1.0)
+                  )
+                )
+              :scale-y #x100
+              :color (new 'static 'vector4w :x #x80 :y #x80 :z #x80 :w #x80)
+              :tex-id (new 'static 'texture-id :index #x41 :page #x9)
+              :sprite-flags (hud-sprite-flags center alpha-test)
+              )
+            (new 'static 'hud-item-sprite
+              :alpha #xff
+              :width 64
+              :height 64
+              :zval #xfff3
+              :scale #x100
+              :effect #f
+              :scale-y #x100
+              :color (new 'static 'vector4w :x #x80 :y #x80 :z #x80 :w #x80)
+              :tex-id (new 'static 'texture-id :index #x5f :page #x9)
+              :sprite-flags (hud-sprite-flags alpha-test)
+              )
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :position-x -3
+              :position-y 3
+              :width 64
+              :height 64
+              :zval #xffff
+              :scale #x100
+              :flags (hud-item-flag bit17)
+              :effect #f
+              :font-effect #x8
+              :color (font-color white)
+              :font-flags (hud-string-flag middle middle-vert)
+              :has-outline #t
+              )
+            (new 'static 'hud-item-sprite
+              :alpha #xff
+              :position-x 32
+              :position-y 32
+              :width 64
+              :height 64
+              :zval #x1
+              :scale #x100
+              :flags (hud-item-flag bit17)
+              :effect (new 'static 'hud-effect-group
+                :items (new 'static 'boxed-array :type hud-effect
+                  (new 'static 'hud-effect-throb :message 'throb :throb-time #x96 :scale 9.0 :throb-alpha 0.6)
+                  )
+                )
+              :scale-y #x100
+              :color (new 'static 'vector4w :x #x80 :y #x80 :z #x80 :w #x80)
+              :tex-id (new 'static 'texture-id :index #x16f :page #x9)
+              :sprite-flags (hud-sprite-flags center additive hsf10)
+              )
+            )
+          )
+        (new 'static 'hud-vehicle-large-bar
+          :position-x 4
+          :position-y 11
+          :scale #x10a
+          :effect #f
+          :items (new 'static 'boxed-array :type hud-item
+            (new 'static 'hud-item-sprite
+              :alpha #xff
+              :width 64
+              :height 64
+              :zval #x1
+              :scale #x100
+              :effect #f
+              :scale-y #x100
+              :color (new 'static 'vector4w :x 48 :y 48 :z 48 :w #x80)
+              :tex-id (new 'static 'texture-id :index #x63 :page #x9)
+              :sprite-flags (hud-sprite-flags alpha-test)
+              )
+            (new 'static 'hud-item-sprite
+              :alpha #xff
+              :position-x 40
+              :position-y 28
+              :width 4
+              :height 4
+              :zval #x3
+              :scale #x1400
+              :flags (hud-item-flag bit17)
+              :effect #f
+              :scale-y #x1400
+              :color (new 'static 'vector4w :x #x80 :y #x80 :z #x80 :w #x80)
+              :tex-id (new 'static 'texture-id :index #x41 :page #x9)
+              :angle -5461.3335
+              )
+            (new 'static 'hud-item-sprite
+              :alpha #xff
+              :position-x 40
+              :position-y 28
+              :width 4
+              :height 4
+              :zval #x3
+              :scale #x1400
+              :flags (hud-item-flag bit17)
+              :effect #f
+              :scale-y #x1400
+              :color (new 'static 'vector4w :x #x80 :y #x80 :z #x80 :w #x80)
+              :tex-id (new 'static 'texture-id :index #x41 :page #x9)
+              :angle -21845.334
+              )
+            (new 'static 'hud-item-sprite
+              :alpha #xff
+              :width 64
+              :height 64
+              :zval #x2
+              :scale #x100
+              :effect #f
+              :scale-y #x100
+              :color (new 'static 'vector4w :x 21 :y 64 :z 21 :w #x80)
+              :tex-id (new 'static 'texture-id :index #x128 :page #x9)
+              :sprite-flags (hud-sprite-flags alpha-test)
+              )
+            (new 'static 'hud-item-sprite
+              :alpha #xff
+              :position-x 40
+              :position-y 28
+              :width 4
+              :height 4
+              :zval #x5
+              :scale #x1400
+              :flags (hud-item-flag bit17)
+              :effect #f
+              :scale-y #x1400
+              :color (new 'static 'vector4w :x #x80 :y #x80 :z #x80 :w #x80)
+              :tex-id (new 'static 'texture-id :index #x41 :page #x9)
+              :angle -5461.3335
+              )
+            (new 'static 'hud-item-sprite
+              :alpha #xff
+              :position-x 40
+              :position-y 28
+              :width 4
+              :height 4
+              :zval #x5
+              :scale #x1400
+              :flags (hud-item-flag bit17)
+              :effect #f
+              :scale-y #x1400
+              :color (new 'static 'vector4w :x #x80 :y #x80 :z #x80 :w #x80)
+              :tex-id (new 'static 'texture-id :index #x41 :page #x9)
+              :angle -21845.334
+              )
+            (new 'static 'hud-item-sprite
+              :alpha #xff
+              :width 64
+              :height 64
+              :zval #x4
+              :scale #x100
+              :effect #f
+              :scale-y #x100
+              :color (new 'static 'vector4w :y #x80 :w #x80)
+              :tex-id (new 'static 'texture-id :index #x128 :page #x9)
+              :sprite-flags (hud-sprite-flags alpha-test)
+              )
+            )
+          )
+        (new 'static 'hud-vehicle-eco-bar
+          :position-x 21
+          :position-y 1
+          :scale #x10c
+          :effect #f
+          :items (new 'static 'boxed-array :type hud-item
+            (new 'static 'hud-item-sprite
+              :alpha #xff
+              :width 64
+              :height 64
+              :zval #xf00
+              :scale #x100
+              :effect #f
+              :scale-y #x100
+              :color (new 'static 'vector4w :x 48 :y 48 :z 48 :w #x80)
+              :tex-id (new 'static 'texture-id :index #x64 :page #x9)
+              :sprite-flags (hud-sprite-flags alpha-test)
+              )
+            (new 'static 'hud-item-sprite
+              :alpha #xff
+              :position-x 20
+              :position-y 37
+              :width 4
+              :height 4
+              :zval #xf02
+              :scale #x1400
+              :flags (hud-item-flag bit17)
+              :effect #f
+              :scale-y #x1400
+              :color (new 'static 'vector4w :x #x80 :y #x80 :z #x80 :w #x80)
+              :tex-id (new 'static 'texture-id :index #x41 :page #x9)
+              :angle -5461.3335
+              )
+            (new 'static 'hud-item-sprite
+              :alpha #xff
+              :position-x 20
+              :position-y 37
+              :width 4
+              :height 4
+              :zval #xf02
+              :scale #x1400
+              :flags (hud-item-flag bit17)
+              :effect #f
+              :scale-y #x1400
+              :color (new 'static 'vector4w :x #x80 :y #x80 :z #x80 :w #x80)
+              :tex-id (new 'static 'texture-id :index #x41 :page #x9)
+              :angle -21845.334
+              )
+            (new 'static 'hud-item-sprite
+              :alpha #xff
+              :width 64
+              :height 64
+              :zval #xf01
+              :scale #x100
+              :effect #f
+              :scale-y #x100
+              :color (new 'static 'vector4w :x 53 :y 24 :z 93 :w #x80)
+              :tex-id (new 'static 'texture-id :index #x12a :page #x9)
+              :sprite-flags (hud-sprite-flags alpha-test)
+              )
+            )
+          )
+        (new 'static 'hud-item-sprite
+          :alpha #xff
+          :width #x100
+          :height #x80
+          :zval #xfff0
+          :scale #x80
+          :effect #f
+          :scale-y #x80
+          :color (new 'static 'vector4w :x #x80 :y #x80 :z #x80 :w #x80)
+          :tex-id (new 'static 'texture-id :page #xf4a)
+          :sprite-flags (hud-sprite-flags alpha-test)
+          )
+        (new 'static 'hud-item-sprite
+          :alpha #xff
+          :width #x100
+          :height 32
+          :zval #xfff0
+          :scale #x80
+          :flags (hud-item-flag below-prev)
+          :effect #f
+          :scale-y #x80
+          :color (new 'static 'vector4w :x #x80 :y #x80 :z #x80 :w #x80)
+          :tex-id (new 'static 'texture-id :index #x1 :page #xf4a)
+          :sprite-flags (hud-sprite-flags alpha-test)
+          )
+        )
+      )
+    (new 'static 'hud-vehicle-right-training
+      :width #x70
+      :height 78
+      :scale #x100
+      :flags (hud-item-flag align-right align-bottom bit17)
+      :effect (new 'static 'hud-effect-group
+        :items (new 'static 'boxed-array :type hud-effect
+          (new 'static 'hud-effect-scale :message 'zoom-in-right :scale-time 150.0 :target-scale 2.0 :dont-move-me #t)
+          (new 'static 'hud-effect-move :message 'zoom-in-right :offset-x -260.0 :offset-y -260.0 :move-time 150.0)
+          (new 'static 'hud-effect-scale :message 'zoom-out-right :scale-time 150.0 :target-scale 1.0 :dont-move-me #t)
+          (new 'static 'hud-effect-move :message 'zoom-out-right :offset-x 260.0 :offset-y 260.0 :move-time 150.0)
+          (new 'static 'hud-effect-slide :message 'enter :slide-time 150.0 :message-is-enter #f)
+          )
+        )
+      :items (new 'static 'boxed-array :type hud-item
+        (new 'static 'hud-vehicle-ammo
+          :position-x -8
+          :position-y 37
+          :scale #x100
+          :flags (hud-item-flag bit17)
+          :effect #f
+          :items (new 'static 'boxed-array :type hud-item
+            (new 'static 'hud-item-sprite
+              :alpha #xff
+              :width 32
+              :height 32
+              :zval #xfff0
+              :scale #x100
+              :effect #f
+              :scale-y #x100
+              :color (new 'static 'vector4w :x #x80 :y #x80 :z #x80 :w #x80)
+              :tex-id (new 'static 'texture-id :index #x61 :page #x9)
+              :sprite-flags (hud-sprite-flags alpha-test)
+              )
+            (new 'static 'hud-item-sprite
+              :alpha #xff
+              :position-x 58
+              :position-y 32
+              :width 32
+              :height 32
+              :zval #xffe0
+              :scale #x100
+              :effect #f
+              :scale-y #x100
+              :color (new 'static 'vector4w :x #x80 :y #x80 :z #x80 :w #x80)
+              :tex-id (new 'static 'texture-id :index #x61 :page #x9)
+              :sprite-flags (hud-sprite-flags alpha-test)
+              :angle 32768.0
+              )
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :position-x 16
+              :position-y 8
+              :width 50
+              :height 32
+              :zval #xfff0
+              :scale #x80
+              :flags (hud-item-flag bit17)
+              :effect #f
+              :font-effect #x8
+              :color (font-color green)
+              :font-flags (hud-string-flag middle)
+              :has-outline #t
+              )
+            )
+          :side (hud-side right)
+          )
+        (new 'static 'hud-weapon-field
+          :position-x 38
+          :position-y 4
+          :scale #x100
+          :flags (hud-item-flag bit17)
+          :effect #f
+          :items (new 'static 'boxed-array :type hud-item
+            (new 'static 'hud-item-sprite
+              :alpha #xff
+              :width 64
+              :height 64
+              :zval #xf010
+              :scale #x100
+              :flags (hud-item-flag bit17)
+              :effect #f
+              :scale-y #x100
+              :color (new 'static 'vector4w :w #x80)
+              :tex-id (new 'static 'texture-id :index #x60 :page #x9)
+              :sprite-flags (hud-sprite-flags alpha-test)
+              )
+            (new 'static 'hud-item-sprite
+              :alpha #xff
+              :position-x 34
+              :position-y 34
+              :width 64
+              :height 64
+              :zval #xfff1
+              :scale #x100
+              :flags (hud-item-flag bit17)
+              :effect (new 'static 'hud-effect-group
+                :items (new 'static 'boxed-array :type hud-effect
+                  (new 'static 'hud-effect-throb :message 'throb :throb-time #x96 :scale 4.0 :throb-alpha 0.25 :max-alpha 1.0)
+                  )
+                )
+              :scale-y #x100
+              :color (new 'static 'vector4w :w #x80)
+              :tex-id (new 'static 'texture-id :index #x41 :page #x9)
+              :sprite-flags (hud-sprite-flags center alpha-test)
+              )
+            (new 'static 'hud-item-sprite
+              :alpha #xff
+              :position-x 32
+              :position-y 32
+              :width 64
+              :height 64
+              :zval #xfff2
+              :scale #x100
+              :flags (hud-item-flag bit17)
+              :effect (new 'static 'hud-effect-group
+                :items (new 'static 'boxed-array :type hud-effect
+                  (new 'static 'hud-effect-throb :message 'throb :throb-time #x96 :scale 4.0 :throb-alpha 0.25 :max-alpha 1.0)
+                  )
+                )
+              :scale-y #x100
+              :color (new 'static 'vector4w :x #x80 :y #x80 :z #x80 :w #x80)
+              :tex-id (new 'static 'texture-id :index #x41 :page #x9)
+              :sprite-flags (hud-sprite-flags center alpha-test)
+              )
+            (new 'static 'hud-item-sprite
+              :alpha #xff
+              :width 64
+              :height 64
+              :zval #xfff3
+              :scale #x100
+              :effect #f
+              :scale-y #x100
+              :color (new 'static 'vector4w :x #x80 :y #x80 :z #x80 :w #x80)
+              :tex-id (new 'static 'texture-id :index #x5f :page #x9)
+              :sprite-flags (hud-sprite-flags alpha-test)
+              )
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :position-x 1
+              :position-y 2
+              :width 64
+              :height 64
+              :zval #xffff
+              :scale #x100
+              :flags (hud-item-flag bit17)
+              :effect #f
+              :font-effect #x8
+              :color (font-color white)
+              :font-flags (hud-string-flag middle middle-vert)
+              :has-outline #t
+              )
+            (new 'static 'hud-item-sprite
+              :alpha #xff
+              :position-x 32
+              :position-y 32
+              :width 64
+              :height 64
+              :zval #x1
+              :scale #x100
+              :flags (hud-item-flag bit17)
+              :effect (new 'static 'hud-effect-group
+                :items (new 'static 'boxed-array :type hud-effect
+                  (new 'static 'hud-effect-throb :message 'throb :throb-time #x96 :scale 9.0 :throb-alpha 0.6)
+                  )
+                )
+              :scale-y #x100
+              :color (new 'static 'vector4w :x #x80 :y #x80 :z #x80 :w #x80)
+              :tex-id (new 'static 'texture-id :index #x16f :page #x9)
+              :sprite-flags (hud-sprite-flags center additive hsf10)
+              )
+            )
+          :side (hud-side right)
+          )
+        (new 'static 'hud-vehicle-large-bar
+          :position-x 46
+          :position-y 78
+          :scale #x111
+          :effect #f
+          :items (new 'static 'boxed-array :type hud-item
+            (new 'static 'hud-item-sprite
+              :alpha #xff
+              :width 64
+              :height 64
+              :zval #x1
+              :scale #x100
+              :effect #f
+              :scale-y #x100
+              :color (new 'static 'vector4w :x 48 :y 48 :z 48 :w #x80)
+              :tex-id (new 'static 'texture-id :index #x63 :page #x9)
+              :sprite-flags (hud-sprite-flags alpha-test)
+              :angle 17294.223
+              )
+            (new 'static 'hud-item-sprite
+              :alpha #xff
+              :position-x 40
+              :position-y 28
+              :width 4
+              :height 4
+              :zval #x3
+              :scale #x1400
+              :flags (hud-item-flag bit17)
+              :effect #f
+              :scale-y #x1400
+              :color (new 'static 'vector4w :x #x80 :y #x80 :z #x80 :w #x80)
+              :tex-id (new 'static 'texture-id :index #x41 :page #x9)
+              :angle -5461.3335
+              )
+            (new 'static 'hud-item-sprite
+              :alpha #xff
+              :position-x 40
+              :position-y 28
+              :width 4
+              :height 4
+              :zval #x3
+              :scale #x1400
+              :flags (hud-item-flag bit17)
+              :effect #f
+              :scale-y #x1400
+              :color (new 'static 'vector4w :x #x80 :y #x80 :z #x80 :w #x80)
+              :tex-id (new 'static 'texture-id :index #x41 :page #x9)
+              :angle -21845.334
+              )
+            (new 'static 'hud-item-sprite
+              :alpha #xff
+              :width 64
+              :height 64
+              :zval #x2
+              :scale #x100
+              :effect #f
+              :scale-y #x100
+              :color (new 'static 'vector4w :y 50 :z #x76 :w #x80)
+              :tex-id (new 'static 'texture-id :index #x128 :page #x9)
+              :sprite-flags (hud-sprite-flags alpha-test)
+              :angle 17294.223
+              )
+            (new 'static 'hud-item-sprite
+              :alpha #xff
+              :position-x 40
+              :position-y 28
+              :width 4
+              :height 4
+              :zval #x5
+              :scale #x1400
+              :flags (hud-item-flag bit17)
+              :effect #f
+              :scale-y #x1400
+              :color (new 'static 'vector4w :x #x80 :y #x80 :z #x80 :w #x80)
+              :tex-id (new 'static 'texture-id :index #x41 :page #x9)
+              :angle -5461.3335
+              )
+            (new 'static 'hud-item-sprite
+              :alpha #xff
+              :position-x 40
+              :position-y 28
+              :width 4
+              :height 4
+              :zval #x5
+              :scale #x1400
+              :flags (hud-item-flag bit17)
+              :effect #f
+              :scale-y #x1400
+              :color (new 'static 'vector4w :x #x80 :y #x80 :z #x80 :w #x80)
+              :tex-id (new 'static 'texture-id :index #x41 :page #x9)
+              :angle -21845.334
+              )
+            (new 'static 'hud-item-sprite
+              :alpha #xff
+              :width 64
+              :height 64
+              :zval #x4
+              :scale #x100
+              :effect #f
+              :scale-y #x100
+              :color (new 'static 'vector4w :y 100 :z #xeb :w #x80)
+              :tex-id (new 'static 'texture-id :index #x128 :page #x9)
+              :sprite-flags (hud-sprite-flags alpha-test)
+              :angle 17294.223
+              )
+            )
+          :angle 17294.223
+          :side (hud-side right)
+          )
+        (new 'static 'hud-vehicle-eco-bar
+          :position-x 30
+          :position-y 29
+          :scale #x111
+          :effect #f
+          :items (new 'static 'boxed-array :type hud-item
+            (new 'static 'hud-item-sprite
+              :alpha #xff
+              :width 64
+              :height 64
+              :zval #xf00
+              :scale #x100
+              :effect #f
+              :scale-y #x100
+              :color (new 'static 'vector4w :x 48 :y 48 :z 48 :w #x80)
+              :tex-id (new 'static 'texture-id :index #x64 :page #x9)
+              :sprite-flags (hud-sprite-flags alpha-test)
+              :angle 8738.134
+              )
+            (new 'static 'hud-item-sprite
+              :alpha #xff
+              :position-x 20
+              :position-y 37
+              :width 4
+              :height 4
+              :zval #xf02
+              :scale #x1400
+              :flags (hud-item-flag bit17)
+              :effect #f
+              :scale-y #x1400
+              :color (new 'static 'vector4w :x #x80 :y #x80 :z #x80 :w #x80)
+              :tex-id (new 'static 'texture-id :index #x41 :page #x9)
+              :angle -5461.3335
+              )
+            (new 'static 'hud-item-sprite
+              :alpha #xff
+              :position-x 20
+              :position-y 37
+              :width 4
+              :height 4
+              :zval #xf02
+              :scale #x1400
+              :flags (hud-item-flag bit17)
+              :effect #f
+              :scale-y #x1400
+              :color (new 'static 'vector4w :x #x80 :y #x80 :z #x80 :w #x80)
+              :tex-id (new 'static 'texture-id :index #x41 :page #x9)
+              :angle -21845.334
+              )
+            (new 'static 'hud-item-sprite
+              :alpha #xff
+              :width 64
+              :height 64
+              :zval #xf01
+              :scale #x100
+              :effect #f
+              :scale-y #x100
+              :color (new 'static 'vector4w :x 53 :y 24 :z 93 :w #x80)
+              :tex-id (new 'static 'texture-id :index #x12a :page #x9)
+              :sprite-flags (hud-sprite-flags alpha-test)
+              :angle 8738.134
+              )
+            )
+          :angle 8738.134
+          :side (hud-side right)
+          )
+        (new 'static 'hud-item-sprite
+          :alpha #xff
+          :position-x -15
+          :width #x100
+          :height #x80
+          :zval #xfff0
+          :scale #x80
+          :effect #f
+          :scale-y #x80
+          :color (new 'static 'vector4w :x #x80 :y #x80 :z #x80 :w #x80)
+          :tex-id (new 'static 'texture-id :index #x3 :page #x1)
+          :sprite-flags (hud-sprite-flags flip-x alpha-test)
+          )
+        (new 'static 'hud-item-sprite
+          :alpha #xff
+          :position-x -15
+          :width #x100
+          :height 32
+          :zval #xfff0
+          :scale #x80
+          :flags (hud-item-flag below-prev)
+          :effect #f
+          :scale-y #x80
+          :color (new 'static 'vector4w :x #x80 :y #x80 :z #x80 :w #x80)
+          :tex-id (new 'static 'texture-id :index #x3 :page #x1)
+          :sprite-flags (hud-sprite-flags flip-x alpha-test)
+          )
+        )
+      )
+    )
+  )
+
+;; definition for symbol *vehicle-hud-training-proc*, type vehicle-hud-training
+(define *vehicle-hud-training-proc* (the-as vehicle-hud-training #f))
+
+;; definition of type vehicle-hud-training
+(deftype vehicle-hud-training (in-game-hud)
+  ()
+  )
+
+;; definition for method 3 of type vehicle-hud-training
+(defmethod inspect ((this vehicle-hud-training))
+  (when (not this)
+    (set! this this)
+    (goto cfg-4)
+    )
+  (let ((t9-0 (method-of-type in-game-hud inspect)))
+    (t9-0 this)
+    )
+  (label cfg-4)
+  this
+  )
+
+;; definition for method 7 of type vehicle-hud-training
+;; WARN: Return type mismatch in-game-hud vs vehicle-hud-training.
+(defmethod relocate ((this vehicle-hud-training) (offset int))
+  (set! *vehicle-hud-training-proc* this)
+  (if (nonzero? *vehicle-hud-training-proc*)
+      (set! *vehicle-hud-training-proc* (&+ *vehicle-hud-training-proc* offset))
+      )
+  (the-as vehicle-hud-training ((method-of-type in-game-hud relocate) this offset))
+  )
+
+;; definition for method 26 of type vehicle-hud-training
+(defmethod init-callback ((this vehicle-hud-training))
+  (set! (-> this items) *vehicle-hud-training*)
+  (set! (-> this manager) (new 'static 'basic-manager))
+  (set! *vehicle-hud-training-proc* this)
+  ((method-of-type in-game-hud init-callback) this)
+  (none)
+  )
+
+;; definition for method 10 of type vehicle-hud-training
+(defmethod deactivate ((this vehicle-hud-training))
+  "Make a process dead, clean it up, remove it from the active pool, and return to dead pool."
+  (set! *vehicle-hud-training-proc* #f)
+  ((method-of-type in-game-hud deactivate) this)
+  (none)
+  )
+
+;; definition for method 24 of type vehicle-hud-training
+(defmethod draw ((this vehicle-hud-training))
+  (when *debug-hud*
+    (set! (-> this real-items) *vehicle-hud-training*)
+    (init-callback this)
+    )
+  ((method-of-type in-game-hud draw) this)
+  (none)
+  )
+
+;; definition for function spawn-vehicle-hud-training
+;; WARN: Return type mismatch process vs vehicle-hud-training.
+(defun spawn-vehicle-hud-training ()
+  (the-as
+    vehicle-hud-training
+    (cond
+      (*vehicle-hud-training-proc*
+        *vehicle-hud-training-proc*
+        )
+      (*net-game-mgr*
+        (let ((v0-0
+                (ppointer->process
+                  (process-spawn vehicle-hud-training :init hud-init-by-other :name "vehicle-hud-training" :to *net-game-mgr*)
+                  )
+                )
+              )
+          (when v0-0
+            (set! (-> (the-as vehicle-hud-training v0-0) inited-strings-count) 0)
+            0
+            )
+          v0-0
+          )
+        )
+      (else
+        (the-as process #f)
+        )
+      )
+    )
+  )
+
+;; definition for function kill-vehicle-hud-training
+;; WARN: Return type mismatch int vs object.
+(defun kill-vehicle-hud-training ()
+  (if *vehicle-hud-training-proc*
+      (deactivate *vehicle-hud-training-proc*)
+      )
+  0
+  )
+
+;; definition of type training-goal-info
+(deftype training-goal-info (structure)
+  ((i-rog-select  int8)
+   (goal-pos      vector                   :inline)
+   (respawn-info  net-player-respawn-info  :inline)
+   )
+  )
+
+;; definition for method 3 of type training-goal-info
+(defmethod inspect ((this training-goal-info))
+  (when (not this)
+    (set! this this)
+    (goto cfg-4)
+    )
+  (format #t "[~8x] ~A~%" this 'training-goal-info)
+  (format #t "~1Ti-rog-select: ~D~%" (-> this i-rog-select))
+  (format #t "~1Tgoal-pos: #<vector @ #x~X>~%" (-> this goal-pos))
+  (format #t "~1Trespawn-info: #<net-player-respawn-info @ #x~X>~%" (-> this respawn-info))
+  (label cfg-4)
+  this
+  )
+
+;; definition of type training-info
+(deftype training-info (structure)
+  ((goal-count  int8)
+   (goals       (inline-array training-goal-info))
+   )
+  )
+
+;; definition for method 3 of type training-info
+(defmethod inspect ((this training-info))
+  (when (not this)
+    (set! this this)
+    (goto cfg-4)
+    )
+  (format #t "[~8x] ~A~%" this 'training-info)
+  (format #t "~1Tgoal-count: ~D~%" (-> this goal-count))
+  (format #t "~1Tgoals: #x~X~%" (-> this goals))
+  (label cfg-4)
+  this
+  )
+
+;; definition of type net-player-training
+(deftype net-player-training (net-player-deathrace)
+  ((mgr                      net-game-mgr-training :override)
+   (explained-dark-eco       symbol)
+   (explained-mult-weapons   symbol)
+   (explained-full-dark-eco  symbol)
+   (complete                 symbol)
+   (race-info                basic)
+   (info                     training-info)
+   (goal-pos                 vector                 :inline)
+   (player-pos               vector                 :inline)
+   (player-vel               vector                 :inline)
+   (player-mat               matrix                 :inline)
+   (player-controls          vehicle-controls       :inline)
+   (mask-controls            vehicle-controls)
+   (locked-controls          vehicle-controls)
+   (arrow                    handle)
+   (hud-timer                handle)
+   (start-time               time-frame             :offset 728)
+   (time-limit               time-frame)
+   (test-time                time-frame)
+   (player-health            float)
+   (prev-player-health       float)
+   (goal-dist                float)
+   (desired-letterbox        float)
+   (letterbox                float)
+   (fail-dist                float)
+   (max-count                int16)
+   (i-goal                   int8)
+   (show-message?            symbol)
+   (bot                      handle)
+   (lap-distance             float)
+   (lap-count                int8)
+   )
+  (:state-methods
+    failed
+    restart
+    )
+  (:methods
+    (get-lap-distance (_type_ process-drawable) float)
+    (show-training-text (_type_ text-id int float font-color float) none)
+    (set-complete! (_type_) none)
+    (fail-goal (_type_) none)
+    (spawn-goal-arrow (_type_) none)
+    (kill-goal-arrow (_type_) none)
+    (update-fail-dist (_type_) none)
+    (check-fail-dist (_type_) none)
+    (set-goal! (_type_ int) none)
+    (next-goal! (_type_) none)
+    (freeze-time (_type_) none)
+    (unfreeze-time (_type_) none)
+    (reset-control-mask (_type_) none)
+    (start-timer (_type_ time-frame) none)
+    (update-timer (_type_) none)
+    (spawn-hud-timer (_type_) none)
+    (kill-hud-timer (_type_) none)
+    (lock-controls (_type_) none)
+    (unlock-controls (_type_) none)
+    )
+  )
+
+;; definition for method 3 of type net-player-training
+(defmethod inspect ((this net-player-training))
+  (when (not this)
+    (set! this this)
+    (goto cfg-4)
+    )
+  (let ((t9-0 (method-of-type net-player-deathrace inspect)))
+    (t9-0 this)
+    )
+  (format #t "~2Texplained-dark-eco: ~A~%" (-> this explained-dark-eco))
+  (format #t "~2Texplained-mult-weapons: ~A~%" (-> this explained-mult-weapons))
+  (format #t "~2Texplained-full-dark-eco: ~A~%" (-> this explained-full-dark-eco))
+  (format #t "~2Tcomplete: ~A~%" (-> this complete))
+  (format #t "~2Trace-info: ~A~%" (-> this race-info))
+  (format #t "~2Tinfo: #<training-info @ #x~X>~%" (-> this info))
+  (format #t "~2Tgoal-pos: #<vector @ #x~X>~%" (-> this goal-pos))
+  (format #t "~2Tplayer-pos: #<vector @ #x~X>~%" (-> this player-pos))
+  (format #t "~2Tplayer-vel: #<vector @ #x~X>~%" (-> this player-vel))
+  (format #t "~2Tplayer-mat: #<matrix @ #x~X>~%" (-> this player-mat))
+  (format #t "~2Tplayer-controls: #<vehicle-controls @ #x~X>~%" (-> this player-controls))
+  (format #t "~2Tmask-controls: #<vehicle-controls @ #x~X>~%" (-> this mask-controls))
+  (format #t "~2Tlocked-controls: #<vehicle-controls @ #x~X>~%" (-> this locked-controls))
+  (format #t "~2Tarrow: ~D~%" (-> this arrow))
+  (format #t "~2Thud-timer: ~D~%" (-> this hud-timer))
+  (format #t "~2Tstate-time: ~D~%" (-> this state-time))
+  (format #t "~2Tstart-time: ~D~%" (-> this start-time))
+  (format #t "~2Ttime-limit: ~D~%" (-> this time-limit))
+  (format #t "~2Ttest-time: ~D~%" (-> this test-time))
+  (format #t "~2Tplayer-health: ~f~%" (-> this player-health))
+  (format #t "~2Tprev-player-health: ~f~%" (-> this prev-player-health))
+  (format #t "~2Tgoal-dist: ~f~%" (-> this goal-dist))
+  (format #t "~2Tdesired-letterbox: ~f~%" (-> this desired-letterbox))
+  (format #t "~2Tletterbox: ~f~%" (-> this letterbox))
+  (format #t "~2Tfail-dist: ~f~%" (-> this fail-dist))
+  (format #t "~2Tmax-count: ~D~%" (-> this max-count))
+  (format #t "~2Ti-goal: ~D~%" (-> this i-goal))
+  (format #t "~2Tshow-message?: ~A~%" (-> this show-message?))
+  (format #t "~2Tbot: ~D~%" (-> this bot))
+  (format #t "~2Tlap-distance: ~f~%" (-> this lap-distance))
+  (format #t "~2Tlap-count: ~D~%" (-> this lap-count))
+  (label cfg-4)
+  this
+  )
+
+;; definition for function net-player-training-init-remote
+;; WARN: Return type mismatch int vs object.
+(defbehavior net-player-training-init-remote net-player-training ((arg0 mem-buffer))
+  (register self -1 #xffff)
+  (init-remote self arg0)
+  (post-init-remote self)
+  0
+  )
+
+;; definition for method 41 of type net-player-training
+(defmethod spawn-remote ((this net-player-training) (arg0 mem-buffer))
+  (ppointer->process
+    (process-spawn net-player-training :init net-player-training-init-remote arg0 :name "net-player-training")
+    )
+  )
+
+;; definition for method 37 of type net-player-training
+;; WARN: Return type mismatch int vs none.
+(defmethod write-msg-map ((this net-player-training) (arg0 net-process-class-info))
+  0
+  (none)
+  )
+
+;; definition for symbol *msg-map-net-player-training*, type (array symbol)
+(define *msg-map-net-player-training* (new 'static 'boxed-array :type symbol :length 0 :allocated-length 64))
+
+;; definition for symbol *net-process-class-info-net-player-training*, type net-process-class-info
+(define *net-process-class-info-net-player-training* (new 'static 'net-process-class-info))
+
+;; failed to figure out what this is:
+(set! (-> *net-process-class-info-net-player-training* msg-map) *msg-map-net-player-training*)
+
+;; failed to figure out what this is:
+(write-msg-map-rec net-player-training *net-process-class-info-net-player-training*)
+
+;; failed to figure out what this is:
+(set! (-> *net-process-class-info-net-player-training* owner-type) net-player-training)
+
+;; failed to figure out what this is:
+(net-process-class-register *net-process-class-info-net-player-training*)
+
+;; definition for method 40 of type net-player-training
+(defmethod get-class-info ((this net-player-training))
+  *net-process-class-info-net-player-training*
+  )
+
+;; definition for method 115 of type net-player-training
+;; WARN: Return type mismatch symbol vs none.
+(defmethod set-complete! ((this net-player-training))
+  (set! (-> this complete) #t)
+  (none)
+  )
+
+;; definition for method 116 of type net-player-training
+;; WARN: Return type mismatch object vs none.
+(defmethod fail-goal ((this net-player-training))
+  (if (not (-> this complete))
+      (go (method-of-object this failed))
+      )
+  (none)
+  )
+
+;; definition for method 79 of type net-player-training
+;; WARN: Return type mismatch level vs none.
+(defmethod set-vehicle-level ((this net-player-training) (arg0 vehicle))
+  (case (-> (get-open-task-node-info) level)
+    (('kras)
+     (set! (-> arg0 level) (level-get *level* 'krastrn))
+     )
+    (('ice)
+     (set! (-> arg0 level) (level-get *level* 'icetrn))
+     )
+    (('snow)
+     (set! (-> arg0 level) (level-get *level* 'snowtrn2))
+     )
+    )
+  (none)
+  )
+
+;; definition for method 10 of type net-player-training
+(defmethod deactivate ((this net-player-training))
+  "Make a process dead, clean it up, remove it from the active pool, and return to dead pool."
+  (unfreeze-time this)
+  ((method-of-type net-player-deathrace deactivate) this)
+  (none)
+  )
+
+;; definition for method 114 of type net-player-training
+;; WARN: Return type mismatch int vs none.
+(defmethod show-training-text ((this net-player-training) (arg0 text-id) (arg1 int) (arg2 float) (arg3 font-color) (arg4 float))
+  (let ((s5-0 (new 'stack 'font-context *font-default-matrix* 70 20 8396850.0 arg3 (font-flags shadow kerning))))
+    (set-scale! s5-0 arg4)
+    (set-width! s5-0 350)
+    (set-height! s5-0 110)
+    (when (!= arg1 8)
+      (set! (-> s5-0 effect) (the-as uint arg1))
+      (let ((v1-7 s5-0))
+        (set! (-> v1-7 effect-time) arg2)
+        )
+      )
+    (set! (-> s5-0 origin x) (the float (- 256 (the int (/ (-> s5-0 width) 2)))))
+    (set! (-> s5-0 origin y) 240.0)
+    (set! (-> s5-0 origin z) 16711680.0)
+    (set! (-> s5-0 flags) (font-flags shadow kerning middle middle-vert large))
+    (logior! (-> s5-0 flags) (font-flags ff8))
+    (let ((s4-1 print-game-text))
+      (let ((s3-1 format)
+            (s2-1 (clear *temp-string*))
+            (a1-3 (lookup-text! *common-text* arg0 #f))
+            )
+        1
+        (s3-1 s2-1 a1-3)
+        )
+      (s4-1 *temp-string* s5-0 #f 44 (bucket-id hud-draw-hud-alpha) (the-as string #f) (the-as dma-buffer #f))
+      )
+    )
+  0
+  (none)
+  )
+
+;; definition for method 117 of type net-player-training
+;; INFO: Used lq/sq
+;; WARN: Return type mismatch int vs none.
+(defmethod spawn-goal-arrow ((this net-player-training))
+  (let ((s5-0 (new 'stack-no-clear 'task-arrow-params)))
+    (set! (-> s5-0 pos quad) (-> this goal-pos quad))
+    (quaternion-identity! (-> s5-0 quat))
+    (set! (-> s5-0 flags) (task-arrow-flags))
+    (set! (-> s5-0 map-icon) (the-as uint 9))
+    (set! (-> this arrow) (process->handle (task-arrow-spawn s5-0 this)))
+    )
+  0
+  (none)
+  )
+
+;; definition for method 118 of type net-player-training
+;; WARN: Return type mismatch int vs none.
+(defmethod kill-goal-arrow ((this net-player-training))
+  (send-event (handle->process (-> this arrow)) 'leave)
+  (set! (-> this arrow) (the-as handle #f))
+  0
+  (none)
+  )
+
+;; definition for method 120 of type net-player-training
+;; WARN: Return type mismatch int vs none.
+(defmethod check-fail-dist ((this net-player-training))
+  (if (< (-> this fail-dist) (-> this goal-dist))
+      (fail-goal this)
+      )
+  0
+  (none)
+  )
+
+;; definition for method 119 of type net-player-training
+;; WARN: Return type mismatch int vs none.
+(defmethod update-fail-dist ((this net-player-training))
+  (set! (-> this fail-dist) (fmin (-> this fail-dist) (+ 122880.0 (-> this goal-dist))))
+  0
+  (none)
+  )
+
+;; definition for method 121 of type net-player-training
+;; INFO: Used lq/sq
+;; WARN: Return type mismatch int vs none.
+(defmethod set-goal! ((this net-player-training) (arg0 int))
+  (set! (-> this i-goal) arg0)
+  (set! (-> this goal-pos quad) (-> this info goals arg0 goal-pos quad))
+  0
+  (none)
+  )
+
+;; definition for method 122 of type net-player-training
+;; WARN: Return type mismatch int vs none.
+(defmethod next-goal! ((this net-player-training))
+  (set-goal! this (+ (-> this i-goal) 1))
+  (let ((v1-4 (make-sound-instance snd-artifact-pickup (new 'static 'sound-id) (the-as handle #f))))
+    (cond
+      (v1-4
+        (logior! (-> v1-4 flags) (sound-spec-flag needs-update non-positional))
+        (-> v1-4 id)
+        )
+      (else
+        0
+        )
+      )
+    )
+  (kill-goal-arrow this)
+  (set! (-> this start-time) 0)
+  (kill-hud-timer this)
+  0
+  (none)
+  )
+
+;; definition for method 125 of type net-player-training
+;; WARN: Return type mismatch int vs none.
+(defmethod reset-control-mask ((this net-player-training))
+  (let ((gp-0 (-> this mask-controls))
+        (s5-0 (-> this i-goal))
+        )
+    (mem-clear! (the-as pointer gp-0) 24)
+    (set! (-> gp-0 lean-z) (the-as float #xffffffff))
+    (when (>= s5-0 2)
+      (set! (-> gp-0 throttle) (the-as float #xffffffff))
+      (set! (-> gp-0 steering) (the-as float #xffffffff))
+      )
+    (if (>= s5-0 3)
+        (set! (-> gp-0 brake) (the-as float #xffffffff))
+        )
+    (if (>= s5-0 2)
+        (set! (-> gp-0 handbrake) (the-as float #xffffffff))
+        )
+    (if (>= s5-0 4)
+        (logior! (-> gp-0 flags) (vehicle-controls-flag jump))
+        )
+    (if (>= s5-0 9)
+        (logior! (-> gp-0 flags) (vehicle-controls-flag turbo))
+        )
+    (if (>= s5-0 10)
+        (logior! (-> gp-0 flags) (vehicle-controls-flag fire-left))
+        )
+    (if (>= s5-0 10)
+        (logior! (-> gp-0 flags) (vehicle-controls-flag fire-right))
+        )
+    )
+  0
+  (none)
+  )
+
+;; definition for method 130 of type net-player-training
+;; WARN: Return type mismatch int vs none.
+(defmethod lock-controls ((this net-player-training))
+  (let ((v1-1 (get-vehicle this)))
+    (if v1-1
+        (set! (-> v1-1 control-mask) (-> this locked-controls))
+        )
+    )
+  0
+  (none)
+  )
+
+;; definition for method 131 of type net-player-training
+;; WARN: Return type mismatch int vs none.
+(defmethod unlock-controls ((this net-player-training))
+  (let ((v1-1 (get-vehicle this)))
+    (if v1-1
+        (set! (-> v1-1 control-mask) (-> this mask-controls))
+        )
+    )
+  0
+  (none)
+  )
+
+;; definition for method 126 of type net-player-training
+;; WARN: Return type mismatch int vs none.
+(defmethod start-timer ((this net-player-training) (arg0 time-frame))
+  (set! (-> this start-time) (the-as time-frame (- (- (if *net-mgr*
+                                                          (-> *net-mgr* game-state time)
+                                                          0
+                                                          )
+                                                      (if *net-world*
+                                                          (-> *net-world* net-state game-start-time)
+                                                          0
+                                                          )
+                                                      )
+                                                   (if *net-world*
+                                                       (-> *net-world* net-state total-pause-time)
+                                                       0
+                                                       )
+                                                   )
+                                     )
+        )
+  (set! (-> this time-limit) arg0)
+  0
+  (none)
+  )
+
+;; definition for method 127 of type net-player-training
+;; WARN: Return type mismatch int vs none.
+(defmethod update-timer ((this net-player-training))
+  (let ((v1-2 (- (+ (-> this time-limit) (-> this start-time))
+                 (the-as time-frame (- (- (if *net-mgr*
+                                              (-> *net-mgr* game-state time)
+                                              0
+                                              )
+                                          (if *net-world*
+                                              (-> *net-world* net-state game-start-time)
+                                              0
+                                              )
+                                          )
+                                       (if *net-world*
+                                           (-> *net-world* net-state total-pause-time)
+                                           0
+                                           )
+                                       )
+                         )
+                 )
+              )
+        )
+    (if (< v1-2 0)
+        (fail-goal this)
+        (send-event (handle->process (-> this hud-timer)) 'set-clock-time v1-2 0)
+        )
+    )
+  0
+  (none)
+  )
+
+;; definition for method 128 of type net-player-training
+;; WARN: Return type mismatch int vs none.
+(defmethod spawn-hud-timer ((this net-player-training))
+  (if (not (handle->process (-> this hud-timer)))
+      (set! (-> this hud-timer) (process->handle (spawn-hud-training-clock)))
+      )
+  0
+  (none)
+  )
+
+;; definition for method 129 of type net-player-training
+;; WARN: Return type mismatch int vs none.
+(defmethod kill-hud-timer ((this net-player-training))
+  (send-event (handle->process (-> this hud-timer)) 'hide-and-die)
+  (send-event (handle->process (-> this hud-timer)) 'die)
+  (send-event (handle->process (-> this hud-timer)) 'hide)
+  (send-event (handle->process (-> this hud-timer)) 'go-die)
+  0
+  (none)
+  )
+
+;; definition for method 123 of type net-player-training
+;; WARN: Return type mismatch int vs none.
+(defmethod freeze-time ((this net-player-training))
+  (set! (-> *display* entity-clock clock-ratio) 0.0001)
+  0
+  (none)
+  )
+
+;; definition for method 124 of type net-player-training
+;; WARN: Return type mismatch int vs none.
+(defmethod unfreeze-time ((this net-player-training))
+  (set! (-> *display* entity-clock clock-ratio) 1.0)
+  0
+  (none)
+  )
+
+;; definition for symbol *training-info*, type training-info
+(define *training-info* (new 'static 'training-info
+                          :goal-count 13
+                          :goals (new 'static 'inline-array training-goal-info 13
+                            (new 'static 'training-goal-info
+                              :respawn-info (new 'static 'net-player-respawn-info
+                                :position (new 'static 'vector :x 2102167.5 :y 89969.46 :z -697672.5 :w 1.0)
+                                :quat (new 'static 'quaternion :x -0.006 :y 0.9762 :z -0.0275 :w -0.2146)
+                                :velocity (new 'static 'vector :w 1.0)
+                                :want-count 3
+                                :want (new 'static 'inline-array level-buffer-state-small 3
+                                  (new 'static 'level-buffer-state-small :name 'krasw :display? 'display)
+                                  (new 'static 'level-buffer-state-small :name 'krasa :display? 'display)
+                                  (new 'static 'level-buffer-state-small :name 'krasb :display? #f)
+                                  )
+                                )
+                              )
+                            (new 'static 'training-goal-info
+                              :respawn-info (new 'static 'net-player-respawn-info
+                                :position (new 'static 'vector :x 2102167.5 :y 89969.46 :z -697672.5 :w 1.0)
+                                :quat (new 'static 'quaternion :x -0.006 :y 0.9762 :z -0.0275 :w -0.2146)
+                                :velocity (new 'static 'vector :w 1.0)
+                                :want-count 3
+                                :want (new 'static 'inline-array level-buffer-state-small 3
+                                  (new 'static 'level-buffer-state-small :name 'krasw :display? 'display)
+                                  (new 'static 'level-buffer-state-small :name 'krasa :display? 'display)
+                                  (new 'static 'level-buffer-state-small :name 'krasb :display? #f)
+                                  )
+                                )
+                              )
+                            (new 'static 'training-goal-info
+                              :i-rog-select 1
+                              :respawn-info (new 'static 'net-player-respawn-info
+                                :position (new 'static 'vector :x 1415077.1 :y 89966.59 :z -1950373.9 :w 1.0)
+                                :quat (new 'static 'quaternion :x -0.0075 :y 0.967 :z -0.0272 :w -0.2529)
+                                :velocity (new 'static 'vector :w 1.0)
+                                :want-count 3
+                                :want (new 'static 'inline-array level-buffer-state-small 3
+                                  (new 'static 'level-buffer-state-small :name 'krasw :display? 'display)
+                                  (new 'static 'level-buffer-state-small :name 'krasa :display? 'display)
+                                  (new 'static 'level-buffer-state-small :name 'krasb :display? #f)
+                                  )
+                                )
+                              )
+                            (new 'static 'training-goal-info
+                              :i-rog-select 2
+                              :respawn-info (new 'static 'net-player-respawn-info
+                                :position (new 'static 'vector :x 1957194.1 :y 3448776.2 :z 6592053.0 :w 1.0)
+                                :quat (new 'static 'quaternion :x 0.0293 :y 0.6404 :z -0.0318 :w 0.7667)
+                                :velocity (new 'static 'vector :w 1.0)
+                                :want-count 4
+                                :want (new 'static 'inline-array level-buffer-state-small 4
+                                  (new 'static 'level-buffer-state-small :name 'icew :display? 'display)
+                                  (new 'static 'level-buffer-state-small :name 'iceb :display? 'display)
+                                  (new 'static 'level-buffer-state-small :name 'iced :display? 'display)
+                                  (new 'static 'level-buffer-state-small :name 'ices :display? 'display)
+                                  )
+                                )
+                              )
+                            (new 'static 'training-goal-info
+                              :i-rog-select 2
+                              :respawn-info (new 'static 'net-player-respawn-info
+                                :position (new 'static 'vector :x 1957194.1 :y 3448776.2 :z 6592053.0 :w 1.0)
+                                :quat (new 'static 'quaternion :x 0.0293 :y 0.6404 :z -0.0318 :w 0.7667)
+                                :velocity (new 'static 'vector :w 1.0)
+                                :want-count 4
+                                :want (new 'static 'inline-array level-buffer-state-small 4
+                                  (new 'static 'level-buffer-state-small :name 'icew :display? 'display)
+                                  (new 'static 'level-buffer-state-small :name 'iceb :display? 'display)
+                                  (new 'static 'level-buffer-state-small :name 'iced :display? 'display)
+                                  (new 'static 'level-buffer-state-small :name 'ices :display? 'display)
+                                  )
+                                )
+                              )
+                            (new 'static 'training-goal-info
+                              :i-rog-select 2
+                              :respawn-info (new 'static 'net-player-respawn-info
+                                :position (new 'static 'vector :x 881594.4 :y 213182.88 :z -516731.7 :w 1.0)
+                                :quat (new 'static 'quaternion :x 0.0076 :y -0.9267 :z 0.0086 :w 0.3756)
+                                :velocity (new 'static 'vector :w 1.0)
+                                :want-count 1
+                                :want (new 'static 'inline-array level-buffer-state-small 1
+                                  (new 'static 'level-buffer-state-small :name 'snow :display? 'display)
+                                  )
+                                )
+                              )
+                            (new 'static 'training-goal-info
+                              :i-rog-select 2
+                              :respawn-info (new 'static 'net-player-respawn-info
+                                :position (new 'static 'vector :x 881594.4 :y 213182.88 :z -516731.7 :w 1.0)
+                                :quat (new 'static 'quaternion :x 0.0076 :y -0.9267 :z 0.0086 :w 0.3756)
+                                :velocity (new 'static 'vector :w 1.0)
+                                :want-count 1
+                                :want (new 'static 'inline-array level-buffer-state-small 1
+                                  (new 'static 'level-buffer-state-small :name 'snow :display? 'display)
+                                  )
+                                )
+                              )
+                            (new 'static 'training-goal-info
+                              :i-rog-select 2
+                              :respawn-info (new 'static 'net-player-respawn-info
+                                :position (new 'static 'vector :x 7147520.0 :y 110592.0 :z -13466624.0 :w 1.0)
+                                :quat (new 'static 'quaternion :x 0.0357 :y -0.7444 :z -0.0106 :w 0.6666)
+                                :velocity (new 'static 'vector :w 1.0)
+                                :want-count 4
+                                :want (new 'static 'inline-array level-buffer-state-small 4
+                                  (new 'static 'level-buffer-state-small :name 'junglew :display? 'display)
+                                  (new 'static 'level-buffer-state-small :name 'junglea :display? 'display)
+                                  (new 'static 'level-buffer-state-small :name 'jungleb :display? 'display)
+                                  (new 'static 'level-buffer-state-small :name 'jungles :display? 'display)
+                                  )
+                                )
+                              )
+                            (new 'static 'training-goal-info
+                              :i-rog-select 2
+                              :respawn-info (new 'static 'net-player-respawn-info
+                                :position (new 'static 'vector :x 6208850.5 :y 89688.48 :z -13511196.0 :w 1.0)
+                                :quat (new 'static 'quaternion :x 0.0477 :y -0.7175 :z -0.0147 :w 0.6947)
+                                :velocity (new 'static 'vector :w 1.0)
+                                :want-count 4
+                                :want (new 'static 'inline-array level-buffer-state-small 4
+                                  (new 'static 'level-buffer-state-small :name 'junglew :display? 'display)
+                                  (new 'static 'level-buffer-state-small :name 'junglea :display? 'display)
+                                  (new 'static 'level-buffer-state-small :name 'jungleb :display? 'display)
+                                  (new 'static 'level-buffer-state-small :name 'jungles :display? 'display)
+                                  )
+                                )
+                              )
+                            (new 'static 'training-goal-info
+                              :i-rog-select 2
+                              :respawn-info (new 'static 'net-player-respawn-info
+                                :position (new 'static 'vector :x 7147520.0 :y 110592.0 :z -13466624.0 :w 1.0)
+                                :quat (new 'static 'quaternion :x 0.0357 :y -0.7444 :z -0.0106 :w 0.6666)
+                                :velocity (new 'static 'vector :w 1.0)
+                                :want-count 4
+                                :want (new 'static 'inline-array level-buffer-state-small 4
+                                  (new 'static 'level-buffer-state-small :name 'junglew :display? 'display)
+                                  (new 'static 'level-buffer-state-small :name 'junglea :display? 'display)
+                                  (new 'static 'level-buffer-state-small :name 'jungleb :display? 'display)
+                                  (new 'static 'level-buffer-state-small :name 'jungles :display? 'display)
+                                  )
+                                )
+                              )
+                            (new 'static 'training-goal-info
+                              :i-rog-select 2
+                              :respawn-info (new 'static 'net-player-respawn-info
+                                :position (new 'static 'vector :x 3792922.5 :y 734513.1 :z 4563124.5 :w 1.0)
+                                :quat (new 'static 'quaternion :x -0.016 :y -0.1302 :z 0.0101 :w -0.9913)
+                                :velocity (new 'static 'vector :w 1.0)
+                                :want-count 2
+                                :want (new 'static 'inline-array level-buffer-state-small 2
+                                  (new 'static 'level-buffer-state-small :name 'cliffss :display? 'display)
+                                  (new 'static 'level-buffer-state-small :name 'cliffs :display? 'display)
+                                  )
+                                )
+                              )
+                            (new 'static 'training-goal-info
+                              :i-rog-select 2
+                              :respawn-info (new 'static 'net-player-respawn-info
+                                :position (new 'static 'vector :x 3792922.5 :y 734513.1 :z 4563124.5 :w 1.0)
+                                :quat (new 'static 'quaternion :x -0.016 :y -0.1302 :z 0.0101 :w -0.9913)
+                                :velocity (new 'static 'vector :w 1.0)
+                                :want-count 2
+                                :want (new 'static 'inline-array level-buffer-state-small 2
+                                  (new 'static 'level-buffer-state-small :name 'cliffss :display? 'display)
+                                  (new 'static 'level-buffer-state-small :name 'cliffs :display? 'display)
+                                  )
+                                )
+                              )
+                            (new 'static 'training-goal-info
+                              :i-rog-select 2
+                              :respawn-info (new 'static 'net-player-respawn-info
+                                :position (new 'static 'vector :x 3792922.5 :y 734513.1 :z 4563124.5 :w 1.0)
+                                :quat (new 'static 'quaternion :x -0.016 :y -0.1302 :z 0.0101 :w -0.9913)
+                                :velocity (new 'static 'vector :w 1.0)
+                                :want-count 2
+                                :want (new 'static 'inline-array level-buffer-state-small 2
+                                  (new 'static 'level-buffer-state-small :name 'cliffss :display? 'display)
+                                  (new 'static 'level-buffer-state-small :name 'cliffs :display? 'display)
+                                  )
+                                )
+                              )
+                            )
+                          )
+        )
+
+;; definition for method 54 of type net-player-training
+;; INFO: Used lq/sq
+(defmethod get-respawn-info ((this net-player-training) (arg0 net-player-respawn-info))
+  (setting-pers *setting-control* #f (seconds 0.05) 'region-mode #f 0.0 0)
+  (cond
+    ((< (-> this player-id) 16)
+     (let ((v1-5 (-> this info goals (-> this i-goal))))
+       (mem-copy! (the-as pointer arg0) (the-as pointer (-> v1-5 respawn-info)) 56)
+       )
+     #t
+     )
+    ((let ((v1-7 (-> (get-open-task-node-info) level)))
+       (= v1-7 'snow)
+       )
+     ((method-of-type net-player-deathrace get-respawn-info) this arg0)
+     )
+    (else
+      (set! (-> arg0 want-count) 0)
+      (cond
+        ((and (-> this next-state) (= (-> this next-state name) 'running))
+         (cond
+           ((or (and (>= (-> this player-id) 0) (< (-> this player-id) 16))
+                (!= (-> (get-open-task-node-info) level) 'snow)
+                )
+            (when (find-best-respawn-position this (-> arg0 position) (-> arg0 quat))
+              (vector-z-quaternion! (-> arg0 velocity) (-> arg0 quat))
+              (set! (-> arg0 velocity quad) (the-as uint128 0))
+              #t
+              )
+            )
+           (else
+             (let ((f30-0 163840.0))
+               (let ((v1-27 (get-vehicle (-> *active-net-players* (-> this focus-player-index)))))
+                 (if v1-27
+                     (set! f30-0 (lerp-scale 40960.0 573440.0 (vector-length (-> v1-27 root transv)) 163840.0 409600.0))
+                     )
+                 )
+               (when (and arg0 (find-best-drone-respawn-position this f30-0 arg0))
+                 (vector-z-quaternion! (-> arg0 velocity) (-> arg0 quat))
+                 (vector-normalize! (-> arg0 velocity) f30-0)
+                 #t
+                 )
+               )
+             )
+           )
+         )
+        ((and (-> this next-state) (= (-> this next-state name) 'waiting))
+         (set! (-> arg0 position quad) (-> this rstate start-position quad))
+         (forward-up-nopitch->quaternion (-> arg0 quat) (-> *race-state* start-dir) *y-vector*)
+         (vector-reset! (-> arg0 velocity))
+         #t
+         )
+        )
+      )
+    )
+  )
+
+;; definition for method 91 of type net-player-training
+;; WARN: Return type mismatch symbol vs object.
+(defmethod use-target-cam? ((this net-player-training) (arg0 wvehicle))
+  #f
+  )
+
+;; definition for method 51 of type net-player-training
+;; WARN: Return type mismatch int vs none.
+(defmethod init! ((this net-player-training) (arg0 int))
+  (set! (-> this complete) #f)
+  (stack-size-set! (-> this main-thread) 512)
+  (set! (-> this letterbox) 1.0)
+  (set! (-> this desired-letterbox) 1.0)
+  (set! (-> this info) *training-info*)
+  (let ((t9-1 (method-of-type net-player-deathrace init!)))
+    (t9-1 this arg0)
+    )
+  (set! (-> this mask-controls) (new 'static 'vehicle-controls))
+  (set! (-> this locked-controls) (new 'static 'vehicle-controls))
+  (set! (-> this locked-controls brake) 1.0)
+  (set! (-> this locked-controls handbrake) 1.0)
+  (case (-> (get-open-task-node-info) level)
+    (('kras)
+     (set! (-> this i-goal) 1)
+     )
+    (('jungle)
+     (set! (-> this i-goal) 7)
+     )
+    (('cliffs)
+     (set! (-> this i-goal) 10)
+     )
+    (('ice)
+     (set! (-> this i-goal) 3)
+     )
+    (('snow)
+     (set! (-> this i-goal) 5)
+     )
+    )
+  (set! (-> this hud-timer) (the-as handle #f))
+  (cond
+    ((and (>= (-> this player-id) 0) (< (-> this player-id) 16))
+     (set! (-> *net-world* net-state players (-> this player-id) team-id) (the-as uint 0))
+     0
+     )
+    (else
+      (set! (-> *net-world* net-state players (-> this player-id) team-id) (the-as uint 1))
+      )
+    )
+  0
+  (none)
+  )
+
+;; failed to figure out what this is:
+(defstate waiting-race-start (net-game-mgr-training)
+  :virtual #t
+  :enter (behavior ()
+    (set-blackout-frames 0)
+    (set-blackout-frames (seconds 0.007))
+    )
+  :trans (behavior ()
+    (if (and (!= (-> self intro-end-time) -1) (>= (- (- (- (if *net-mgr*
+                                                               (-> *net-mgr* game-state time)
+                                                               0
+                                                               )
+                                                           (if *net-world*
+                                                               (-> *net-world* net-state game-start-time)
+                                                               0
+                                                               )
+                                                           )
+                                                        (if *net-world*
+                                                            (-> *net-world* net-state total-pause-time)
+                                                            0
+                                                            )
+                                                        )
+                                                     (-> self intro-end-time)
+                                                     )
+                                                  0
+                                                  )
+             )
+        (go-virtual racing)
+        )
+    )
+  )
+
+;; definition for function training-wait-for-speech-end
+;; WARN: Return type mismatch int vs object.
+(defbehavior training-wait-for-speech-end net-player-training ()
+  (let ((gp-0 (-> *display* real-clock frame-counter)))
+    (until (>= (- (-> *display* real-clock frame-counter) gp-0) (seconds 0.2))
+      (suspend)
+      )
+    )
+  (while (not (-> *setting-control* user-current speech-control))
+    (suspend)
+    )
+  (let ((gp-1 (-> *display* real-clock frame-counter)))
+    (until (>= (- (-> *display* real-clock frame-counter) gp-1) (seconds 0.1))
+      (suspend)
+      )
+    )
+  0
+  )
+
+;; definition for function training-trans
+;; INFO: Used lq/sq
+;; WARN: Return type mismatch none vs object.
+(defbehavior training-trans net-player-training ()
+  (+! (-> self letterbox) (* 0.05 (- (-> self desired-letterbox) (-> self letterbox))))
+  (if (and (< (-> self letterbox) 0.05) (= (-> self desired-letterbox) 0.0))
+      (remove-setting! 'letterbox)
+      (set-setting! 'letterbox 'abs (-> self letterbox) 0)
+      )
+  (let ((gp-0 (get-vehicle self)))
+    (when gp-0
+      (set! (-> self player-pos quad) (-> gp-0 rbody position quad))
+      (set! (-> self player-vel quad) (-> gp-0 rbody lin-velocity quad))
+      (matrix-copy! (-> self player-mat) (-> gp-0 rbody matrix))
+      (copy-vehicle-controls! gp-0 (-> self player-controls))
+      (set! (-> self goal-dist) (vector-vector-xz-distance (-> self player-pos) (-> self goal-pos)))
+      (set! (-> self player-health) (get-hit-points gp-0))
+      (if (and (< (-> self i-goal) 2) (not (logtest? (-> self mask-controls flags) (vehicle-controls-flag turbo))))
+          (set! (-> gp-0 turbo-supply) 0.0)
+          )
+      (if (focus-test? gp-0 dead)
+          (fail-goal self)
+          )
+      )
+    )
+  )
+
+;; definition for method 105 of type net-player-training
+;; WARN: Return type mismatch object vs none.
+(defmethod update-wrong-way ((this net-player-training) (arg0 wvehicle))
+  (case (-> (get-open-task-node-info) level)
+    (('cliffs)
+     0
+     )
+    (('kras)
+     0
+     )
+    (else
+      ((method-of-type net-player-deathrace update-wrong-way) this arg0)
+      )
+    )
+  (none)
+  )
+
+;; definition for function disable-green-eco-for-entity
+;; WARN: Return type mismatch entity-perm-status vs object.
+(defun disable-green-eco-for-entity ((arg0 entity-actor))
+  (let ((v1-1 (the-as eco-perm (-> arg0 extra perm))))
+    (logior! (-> v1-1 flags) (eco-perm-flag no-respawn))
+    )
+  (let ((v0-0 (logior (-> arg0 extra perm status) (entity-perm-status dead))))
+    (set! (-> arg0 extra perm status) v0-0)
+    v0-0
+    )
+  )
+
+;; definition for function disable-green-eco
+;; WARN: Return type mismatch symbol vs object.
+(defun disable-green-eco ()
+  (disable-green-eco-for-entity (the-as entity-actor (entity-by-name "eco-green-45")))
+  (disable-green-eco-for-entity (the-as entity-actor (entity-by-name "eco-green-46")))
+  (disable-green-eco-for-entity (the-as entity-actor (entity-by-name "eco-green-47")))
+  (disable-green-eco-for-entity (the-as entity-actor (entity-by-name "eco-green-48")))
+  (disable-green-eco-for-entity (the-as entity-actor (entity-by-name "eco-green-49")))
+  (disable-green-eco-for-entity (the-as entity-actor (entity-by-name "eco-green-50")))
+  (disable-green-eco-for-entity (the-as entity-actor (entity-by-name "eco-green-51")))
+  (kill-by-type eco-green *active-pool*)
+  )
+
+;; definition for function training1-goal1
+;; INFO: Used lq/sq
+;; WARN: Return type mismatch int vs object.
+;; WARN: new jak 2 until loop case, check carefully
+;; WARN: new jak 2 until loop case, check carefully
+(defbehavior training1-goal1 net-player-training ()
+  (reset-control-mask self)
+  (disable-green-eco)
+  (lock-controls self)
+  (send-event (handle->process (-> self bot)) 'exit)
+  (set! (-> self bot) (process->handle (wrong-way-spawn #t (get-vehicle self) #f)))
+  (set! (-> self desired-letterbox) 1.0)
+  (talker-spawn-func (-> *talker-speech* 7) *entity-pool* (target-pos 0) (the-as region #f))
+  (training-wait-for-speech-end)
+  (set! (-> self desired-letterbox) 0.0)
+  (set! (-> self desired-letterbox) 0.01)
+  (let ((v1-18 (make-sound-instance snd-start-beep (new 'static 'sound-id) (the-as handle #f))))
+    (if v1-18
+        (-> v1-18 id)
+        0
+        )
+    )
+  (suspend-for (seconds 0.75)
+    )
+  (let ((v1-27 (make-sound-instance snd-start-beep (new 'static 'sound-id) (the-as handle #f))))
+    (if v1-27
+        (-> v1-27 id)
+        0
+        )
+    )
+  (send-event (handle->process (-> self bot)) 'set-light 'yellow)
+  (suspend-for (seconds 0.75)
+    )
+  (let ((v1-44 (make-sound-instance snd-start-beep-last (new 'static 'sound-id) (the-as handle #f))))
+    (if v1-44
+        (-> v1-44 id)
+        0
+        )
+    )
+  (send-event (handle->process (-> self bot)) 'set-light 'green)
+  (suspend-for (seconds 0.25)
+    )
+  (unlock-controls self)
+  (set! (-> self mask-controls throttle) (the-as float #xffffffff))
+  (set! (-> self desired-letterbox) 1.0)
+  (talker-spawn-func (-> *talker-speech* 78) *entity-pool* (target-pos 0) (the-as region #f))
+  (set! (-> self desired-letterbox) 0.0)
+  (set! (-> self desired-letterbox) 0.01)
+  (let ((gp-6 (new 'stack-no-clear 'inline-array 'vector 1)))
+    (set! (-> gp-6 0 quad) (-> (get-vehicle self) root trans quad))
+    (until #f
+      (if (< 819200.0 (vector-vector-distance (-> gp-6 0) (-> (get-vehicle self) root trans)))
+          (goto cfg-46)
+          )
+      (show-training-text self (text-id text-id-1670) 8 0.0 (font-color orange) 0.7)
+      (suspend)
+      )
+    #f
+    (label cfg-46)
+    (set! (-> self mask-controls brake) (the-as float #xffffffff))
+    (set! (-> self mask-controls throttle) 0.0)
+    (set! (-> self desired-letterbox) 1.0)
+    (set-training-camera-lifetime 5.0)
+    (cam-reconnect *setting-control* (view-get-active-index) self 'interp-time 'abs 0.0 0)
+    (cam-reconnect *setting-control* (view-get-active-index) self 'mode-name 'cam-training 0.0 0)
+    (freeze-time self)
+    (let ((s5-7 (-> *display* real-clock frame-counter)))
+      (talker-spawn-func (-> *talker-speech* 11) *entity-pool* (target-pos 0) (the-as region #f))
+      (training-wait-for-speech-end)
+      (while (< (- (-> *display* real-clock frame-counter) s5-7) (seconds 5))
+        (suspend)
+        )
+      )
+    (cam-reconnect *setting-control* (view-get-active-index) self 'interp-time 'abs 150.0 0)
+    (cam-disconnect *setting-control* (view-get-active-index) self 'mode-name)
+    (set! (-> self desired-letterbox) 0.0)
+    (let ((s5-10 (-> *display* real-clock frame-counter)))
+      (until (>= (- (-> *display* real-clock frame-counter) s5-10) (seconds 0.5))
+        (set! (-> *display* entity-clock clock-ratio)
+              (* 0.0033333334 (the float (- (-> *display* real-clock frame-counter) s5-10)))
+              )
+        (suspend)
+        )
+      )
+    (unfreeze-time self)
+    (send-event (handle->process (-> self bot)) 'set-light 'red)
+    (set! (-> self desired-letterbox) 1.0)
+    (talker-spawn-func (-> *talker-speech* 80) *entity-pool* (target-pos 0) (the-as region #f))
+    (set! (-> self desired-letterbox) 0.0)
+    (set! (-> self desired-letterbox) 0.01)
+    (while (< 4096.0 (vector-length (-> self player-vel)))
+      (if (< 1843200.0 (vector-vector-distance (-> gp-6 0) (-> (get-vehicle self) root trans)))
+          (fail-goal self)
+          )
+      (show-training-text self (text-id text-id-1671) 8 0.0 (font-color orange) 0.7)
+      (suspend)
+      )
+    )
+  (suspend-for (seconds 0.2)
+    )
+  (lock-controls self)
+  (set! (-> self desired-letterbox) 1.0)
+  (talker-spawn-func (-> *talker-speech* 13) *entity-pool* (target-pos 0) (the-as region #f))
+  (training-wait-for-speech-end)
+  (set! (-> self desired-letterbox) 0.0)
+  (unlock-controls self)
+  (set! (-> self desired-letterbox) 0.01)
+  (let ((gp-9 (new 'stack-no-clear 'inline-array 'vector 2)))
+    (set! (-> gp-9 0 quad) (-> (get-vehicle self) root trans quad))
+    (set! (-> gp-9 1 quad) (-> (get-vehicle self) node-list data 0 bone transform fvec quad))
+    (until #f
+      (let ((s5-16 (new 'stack-no-clear 'vector)))
+        (vector-! (the-as vector (&-> s5-16 x)) (-> (get-vehicle self) root trans) (-> gp-9 0))
+        (if (< 122880.0 (vector-dot (the-as vector (&-> s5-16 x)) (-> gp-9 1)))
+            (fail-goal self)
+            )
+        (if (< (vector-dot (the-as vector (&-> s5-16 x)) (-> gp-9 1)) -204800.0)
+            (goto cfg-72)
+            )
+        )
+      (show-training-text self (text-id text-id-1672) 8 0.0 (font-color orange) 0.7)
+      (suspend)
+      )
+    )
+  #f
+  (label cfg-72)
+  (send-event (handle->process (-> self bot)) 'exit)
+  (next-goal! self)
+  (suspend-for (seconds 0.25)
+    )
+  (lock-controls self)
+  (set! (-> self desired-letterbox) 1.0)
+  (talker-spawn-func (-> *talker-speech* 35) *entity-pool* (target-pos 0) (the-as region #f))
+  (training-wait-for-speech-end)
+  (set! (-> self desired-letterbox) 0.0)
+  0
+  )
+
+;; definition for function spawn-green-eco-for-entity
+;; WARN: Return type mismatch entity-perm-status vs object.
+(defun spawn-green-eco-for-entity ((arg0 entity-actor))
+  (let ((v1-1 (the-as structure (-> arg0 extra perm))))
+    (logclear! (-> (the-as eco-perm v1-1) flags) (eco-perm-flag no-respawn))
+    )
+  (let ((v0-0 (logclear (-> arg0 extra perm status) (entity-perm-status dead))))
+    (set! (-> arg0 extra perm status) v0-0)
+    v0-0
+    )
+  )
+
+;; definition for function spawn-green-eco
+(defun spawn-green-eco ()
+  (spawn-green-eco-for-entity (the-as entity-actor (entity-by-name "eco-green-45")))
+  (spawn-green-eco-for-entity (the-as entity-actor (entity-by-name "eco-green-46")))
+  (spawn-green-eco-for-entity (the-as entity-actor (entity-by-name "eco-green-47")))
+  (spawn-green-eco-for-entity (the-as entity-actor (entity-by-name "eco-green-48")))
+  (spawn-green-eco-for-entity (the-as entity-actor (entity-by-name "eco-green-49")))
+  (spawn-green-eco-for-entity (the-as entity-actor (entity-by-name "eco-green-50")))
+  (spawn-green-eco-for-entity (the-as entity-actor (entity-by-name "eco-green-51")))
+  )
+
+;; definition for function training1-goal2
+;; INFO: Used lq/sq
+;; WARN: Return type mismatch none vs object.
+(defbehavior training1-goal2 net-player-training ()
+  (disable-green-eco)
+  (lock-controls self)
+  (spawn-green-eco)
+  (set! (-> self prev-player-health) (-> self player-health))
+  (set-hit-points (get-vehicle self) 0.5)
+  (set! (-> self player-health) 0.5)
+  (let ((gp-0 (new 'stack-no-clear 'inline-array 'vector 2)))
+    (set! (-> gp-0 0 quad) (-> (get-vehicle self) root trans quad))
+    (set! (-> gp-0 1 quad) (-> (get-vehicle self) node-list data 0 bone transform fvec quad))
+    (set! (-> self desired-letterbox) 1.0)
+    (talker-spawn-func (-> *talker-speech* 77) *entity-pool* (target-pos 0) (the-as region #f))
+    (training-wait-for-speech-end)
+    (set! (-> self desired-letterbox) 0.0)
+    (start-timer self (seconds 60))
+    (reset-control-mask self)
+    (unlock-controls self)
+    (set! (-> self mask-controls brake) (the-as float #xffffffff))
+    (set! (-> self mask-controls throttle) (the-as float #xffffffff))
+    (set! (-> self mask-controls steering) (the-as float #xffffffff))
+    (while (>= 0.5 (-> self player-health))
+      (suspend)
+      (let ((s5-3 (new 'stack-no-clear 'vector)))
+        (vector-! (the-as vector (&-> s5-3 x)) (-> (get-vehicle self) root trans) (-> gp-0 0))
+        (if (< (vector-dot (the-as vector (&-> s5-3 x)) (-> gp-0 1)) -1228800.0)
+            (fail-goal self)
+            )
+        )
+      (update-timer self)
+      (show-training-text self (text-id text-id-1682) 8 0.0 (font-color orange) 0.7)
+      )
+    )
+  (set-complete! self)
+  (set! (-> self desired-letterbox) 0.0)
+  (talker-spawn-func (-> *talker-speech* 83) *entity-pool* (target-pos 0) (the-as region #f))
+  (next-goal! self)
+  (lock-controls self)
+  )
+
+;; definition for method 113 of type net-player-training
+;; INFO: Used lq/sq
+(defmethod get-lap-distance ((this net-player-training) (arg0 process-drawable))
+  (let ((gp-0 (new 'stack-no-clear 'race-mesh-slice-query)))
+    (let ((v1-1 (-> this rstate last-slice)))
+      (set! (-> gp-0 search-sphere quad) (-> arg0 root trans quad))
+      (set! (-> gp-0 search-sphere r) 122880.0)
+      (set! (-> gp-0 slice-range 0) (+ v1-1 -6))
+      (set! (-> gp-0 slice-range 1) (+ v1-1 6))
+      )
+    (set! (-> gp-0 race-line) (-> this rstate last-race-line))
+    (find-slice (-> *race-state* mesh) (the-as race-mesh-slice-query (-> gp-0 search-sphere)))
+    (if (< (-> gp-0 slice-id) 0)
+        -1.0
+        (-> gp-0 lap-dist)
+        )
+    )
+  )
+
+;; definition for function training2-goal1
+;; INFO: Used lq/sq
+;; WARN: Return type mismatch none vs object.
+;; WARN: new jak 2 until loop case, check carefully
+;; WARN: new jak 2 until loop case, check carefully
+;; WARN: new jak 2 until loop case, check carefully
+(defbehavior training2-goal1 net-player-training ()
+  (reset-control-mask self)
+  (lock-controls self)
+  (set! (-> self desired-letterbox) 1.0)
+  (talker-spawn-func (-> *talker-speech* 8) *entity-pool* (target-pos 0) (the-as region #f))
+  (training-wait-for-speech-end)
+  (set! (-> self desired-letterbox) 0.0)
+  (set! (-> self desired-letterbox) 1.0)
+  (talker-spawn-func (-> *talker-speech* 52) *entity-pool* (target-pos 0) (the-as region #f))
+  (training-wait-for-speech-end)
+  (set! (-> self desired-letterbox) 0.0)
+  (set! (-> self desired-letterbox) 1.0)
+  (talker-spawn-func (-> *talker-speech* 51) *entity-pool* (target-pos 0) (the-as region #f))
+  (training-wait-for-speech-end)
+  (set! (-> self desired-letterbox) 0.0)
+  (unlock-controls self)
+  (set! (-> self mask-controls brake) (the-as float #xffffffff))
+  (set! (-> self mask-controls throttle) (the-as float #xffffffff))
+  (set! (-> self mask-controls steering) (the-as float #xffffffff))
+  (set! (-> (get-vehicle self) turbo-supply) 0.0)
+  (let ((gp-3 (new 'stack-no-clear 'inline-array 'vector 2)))
+    (until #f
+      (let ((v1-21 (get-vehicle self)))
+        (when v1-21
+          (set! (-> gp-3 1 quad) (-> v1-21 node-list data 0 bone transform fvec quad))
+          (set! (-> gp-3 0 quad) (-> v1-21 root trans quad))
+          (goto cfg-5)
+          )
+        )
+      (suspend)
+      )
+    #f
+    (until #f
+      (label cfg-5)
+      (let ((s5-3 (new 'stack-no-clear 'vector)))
+        (vector-! (the-as vector (&-> s5-3 x)) (-> (get-vehicle self) root trans) (-> gp-3 0))
+        (if (< (vector-dot (the-as vector (&-> s5-3 x)) (-> gp-3 1)) -204800.0)
+            (fail-goal self)
+            )
+        (if (< 819200.0 (vector-dot (the-as vector (&-> s5-3 x)) (-> gp-3 1)))
+            (fail-goal self)
+            )
+        )
+      (let ((v1-45 (get-vehicle self)))
+        (when v1-45
+          (if (< 0.2 (-> v1-45 turbo-supply))
+              (goto cfg-14)
+              )
+          )
+        )
+      (show-training-text self (text-id text-id-1680) 8 0.0 (font-color orange) 0.7)
+      (suspend)
+      )
+    #f
+    (label cfg-14)
+    (send-event (handle->process (-> (get-vehicle self) hud-hand)) 'zoom-in-right)
+    (set-training-camera-lifetime 5.0)
+    (cam-reconnect *setting-control* (view-get-active-index) self 'interp-time 'abs 0.0 0)
+    (cam-reconnect *setting-control* (view-get-active-index) self 'mode-name 'cam-training 0.0 0)
+    (freeze-time self)
+    (let ((s5-7 (-> *display* real-clock frame-counter)))
+      (talker-spawn-func (-> *talker-speech* 53) *entity-pool* (target-pos 0) (the-as region #f))
+      (training-wait-for-speech-end)
+      (while (< (- (-> *display* real-clock frame-counter) s5-7) (seconds 5))
+        (suspend)
+        )
+      )
+    (cam-reconnect *setting-control* (view-get-active-index) self 'interp-time 'abs 150.0 0)
+    (cam-disconnect *setting-control* (view-get-active-index) self 'mode-name)
+    (set! (-> self desired-letterbox) 0.0)
+    (let ((s5-10 (-> *display* real-clock frame-counter)))
+      (until (>= (- (-> *display* real-clock frame-counter) s5-10) (seconds 0.5))
+        (set! (-> *display* entity-clock clock-ratio)
+              (* 0.0033333334 (the float (- (-> *display* real-clock frame-counter) s5-10)))
+              )
+        (suspend)
+        )
+      )
+    (unfreeze-time self)
+    (send-event (handle->process (-> (get-vehicle self) hud-hand)) 'zoom-out-right)
+    (logior! (-> self mask-controls flags) (vehicle-controls-flag turbo))
+    (set! (-> gp-3 0 quad) (-> (get-vehicle self) root trans quad))
+    (until #f
+      (if (logtest? (-> self player-controls flags) (vehicle-controls-flag turbo))
+          (goto cfg-40)
+          )
+      (let ((s5-13 (new 'stack-no-clear 'vector)))
+        (vector-! (the-as vector (&-> s5-13 x)) (-> (get-vehicle self) root trans) (-> gp-3 0))
+        (if (< (vector-dot (the-as vector (&-> s5-13 x)) (-> gp-3 1)) -204800.0)
+            (fail-goal self)
+            )
+        )
+      (show-training-text self (text-id text-id-1681) 8 0.0 (font-color orange) 0.7)
+      (suspend)
+      )
+    )
+  #f
+  (label cfg-40)
+  (set! (-> self desired-letterbox) 1.0)
+  (talker-spawn-func (-> *talker-speech* 54) *entity-pool* (target-pos 0) (the-as region #f))
+  (set! (-> self desired-letterbox) 0.0)
+  (next-goal! self)
+  )
+
+;; definition for symbol *training2-race-hud*, type (array hud-item)
+(define *training2-race-hud*
+  (new 'static 'boxed-array :type hud-item
+    (new 'static 'hud-clock
+      :scale #x14c
+      :flags (hud-item-flag below-prev align-right)
+      :effect (new 'static 'hud-effect-group
+        :items (new 'static 'boxed-array :type hud-effect
+          (new 'static 'hud-effect-fade :message 'exit :fade-time 150.0 :fade-out-on 'exit)
+          (new 'static 'hud-effect-slide :message 'enter :slide-time 150.0 :message-is-enter #f)
+          )
+        )
+      :items (new 'static 'boxed-array :type hud-item
+        (new 'static 'hud-item-string
+          :alpha #xff
+          :width #xc8
+          :height 30
+          :zval #xfff0
+          :scale #x80
+          :flags (hud-item-flag align-right)
+          :effect #f
+          :font-effect #x8
+          :color (font-color yellow)
+          :font-flags (hud-string-flag right)
+          :has-outline #t
+          )
+        (new 'static 'hud-item-group
+          :position-y 5
+          :scale #x100
+          :flags (hud-item-flag below-prev align-right)
+          :effect #f
+          :items (new 'static 'boxed-array :type hud-item
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :width 50
+              :height 30
+              :zval #xfff0
+              :scale #xd9
+              :effect #f
+              :font-effect #x8
+              :color (font-color white)
+              :font-flags (hud-string-flag right)
+              :has-outline #t
+              )
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :width 20
+              :height 30
+              :zval #xfff0
+              :scale #xa6
+              :flags (hud-item-flag right-of-prev)
+              :effect #f
+              :font-effect #x8
+              :color (font-color white)
+              :font-flags (hud-string-flag middle)
+              :has-outline #t
+              )
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :width 50
+              :height 30
+              :zval #xfff0
+              :scale #xa6
+              :flags (hud-item-flag right-of-prev)
+              :effect #f
+              :font-effect #x8
+              :color (font-color white)
+              :font-flags (hud-string-flag middle)
+              :has-outline #t
+              )
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :width 20
+              :height 30
+              :zval #xfff0
+              :scale #x73
+              :flags (hud-item-flag right-of-prev)
+              :effect #f
+              :font-effect #x8
+              :color (font-color white)
+              :font-flags (hud-string-flag middle)
+              :has-outline #t
+              )
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :width 50
+              :height 30
+              :zval #xfff0
+              :scale #x73
+              :flags (hud-item-flag right-of-prev)
+              :effect #f
+              :font-effect #x8
+              :color (font-color white)
+              :font-flags (hud-string-flag middle)
+              :has-outline #t
+              )
+            )
+          )
+        )
+      :count-up #f
+      :fixed-time? #t
+      :show-before-red #t
+      :red-time #x5dc
+      :text-id (text-id text-id-1614)
+      )
+    )
+  )
+
+;; definition for symbol *training2-race-hud-proc*, type training2-race-hud
+(define *training2-race-hud-proc* (the-as training2-race-hud #f))
+
+;; definition of type training2-race-hud
+(deftype training2-race-hud (in-game-hud)
+  ()
+  )
+
+;; definition for method 3 of type training2-race-hud
+(defmethod inspect ((this training2-race-hud))
+  (when (not this)
+    (set! this this)
+    (goto cfg-4)
+    )
+  (let ((t9-0 (method-of-type in-game-hud inspect)))
+    (t9-0 this)
+    )
+  (label cfg-4)
+  this
+  )
+
+;; definition for method 7 of type training2-race-hud
+;; WARN: Return type mismatch in-game-hud vs training2-race-hud.
+(defmethod relocate ((this training2-race-hud) (offset int))
+  (set! *training2-race-hud-proc* this)
+  (if (nonzero? *training2-race-hud-proc*)
+      (set! *training2-race-hud-proc* (&+ *training2-race-hud-proc* offset))
+      )
+  (the-as training2-race-hud ((method-of-type in-game-hud relocate) this offset))
+  )
+
+;; definition for method 26 of type training2-race-hud
+(defmethod init-callback ((this training2-race-hud))
+  (set! (-> this items) *training2-race-hud*)
+  (set! (-> this manager) (new 'static 'basic-manager))
+  (set! *training2-race-hud-proc* this)
+  ((method-of-type in-game-hud init-callback) this)
+  (none)
+  )
+
+;; definition for method 10 of type training2-race-hud
+(defmethod deactivate ((this training2-race-hud))
+  "Make a process dead, clean it up, remove it from the active pool, and return to dead pool."
+  (set! *training2-race-hud-proc* #f)
+  ((method-of-type in-game-hud deactivate) this)
+  (none)
+  )
+
+;; definition for method 24 of type training2-race-hud
+(defmethod draw ((this training2-race-hud))
+  (when *debug-hud*
+    (set! (-> this real-items) *training2-race-hud*)
+    (init-callback this)
+    )
+  ((method-of-type in-game-hud draw) this)
+  (none)
+  )
+
+;; definition for function spawn-training2-race-hud
+;; WARN: Return type mismatch process vs training2-race-hud.
+(defun spawn-training2-race-hud ()
+  (the-as
+    training2-race-hud
+    (cond
+      (*training2-race-hud-proc*
+        *training2-race-hud-proc*
+        )
+      (*net-game-mgr*
+        (let ((v0-0
+                (ppointer->process
+                  (process-spawn training2-race-hud :init hud-init-by-other :name "training2-race-hud" :to *net-game-mgr*)
+                  )
+                )
+              )
+          (when v0-0
+            (set! (-> (the-as training2-race-hud v0-0) inited-strings-count) 0)
+            0
+            )
+          v0-0
+          )
+        )
+      (else
+        (the-as process #f)
+        )
+      )
+    )
+  )
+
+;; definition for function training2-goal2
+;; WARN: Return type mismatch none vs object.
+(defbehavior training2-goal2 net-player-training ()
+  (reset-control-mask self)
+  (set! (-> self lap-count) 0)
+  (set! (-> self mask-controls brake) (the-as float #xffffffff))
+  (set! (-> self mask-controls throttle) (the-as float #xffffffff))
+  (set! (-> self mask-controls steering) (the-as float #xffffffff))
+  (logior! (-> self mask-controls flags) (vehicle-controls-flag turbo))
+  (set! (-> self lap-distance) (get-lap-distance self (get-vehicle self)))
+  (send-event *training2-race-hud-proc* 'kill-hud-instant)
+  (let ((gp-1 (new 'stack-no-clear 'array 'handle 1)))
+    (set! (-> gp-1 0) (process->handle (spawn-training2-race-hud)))
+    (let ((f30-0 (+ (-> self lap-distance) (the float (-> self lap-count)))))
+      (set! (-> self lap-distance) (get-lap-distance self (get-vehicle self)))
+      (suspend-for (seconds 120)
+        (let ((s4-1 (- (current-time) time)))
+          0.0
+          (if (and (< (seconds 3) s4-1) (< s4-1 (seconds 8)))
+              (show-training-text self (text-id text-id-1834) 8 0.0 (font-color orange) 0.7)
+              )
+          (when (get-vehicle self)
+            (let ((f28-0 (get-lap-distance self (get-vehicle self))))
+              (when (< 0.0 f28-0)
+                (if (< f28-0 (+ -0.8 (-> self lap-distance)))
+                    (+! (-> self lap-count) 1)
+                    )
+                (if (< (+ 0.8 (-> self lap-distance)) f28-0)
+                    (+! (-> self lap-count) -1)
+                    )
+                (let ((f0-14 (+ (the float (-> self lap-count)) f28-0)))
+                  (if (< f30-0 f0-14)
+                      (set! f30-0 f0-14)
+                      )
+                  (if (< f0-14 (+ -0.05 f30-0))
+                      (fail-goal self)
+                      )
+                  )
+                (set! (-> self lap-distance) f28-0)
+                )
+              )
+            )
+          (if (< 0.578 (-> self lap-distance))
+              (goto cfg-36)
+              )
+          (set! (-> (the-as hud-clock (-> *training2-race-hud* 0)) fixed-time-val) (the-as int (- (seconds 120) s4-1)))
+          )
+        )
+      )
+    (send-event (handle->process (-> gp-1 0)) 'exit)
+    )
+  (label cfg-36)
+  (if (or (not (get-vehicle self)) (< (-> self lap-distance) 0.578))
+      (fail-goal self)
+      )
+  (set-complete! self)
+  (lock-controls self)
+  (set! (-> self desired-letterbox) 1.0)
+  (talker-spawn-func (-> *talker-speech* 84) *entity-pool* (target-pos 0) (the-as region #f))
+  (set! (-> self desired-letterbox) 0.0)
+  (next-goal! self)
+  )
+
+;; definition for function reset-training-table
+;; WARN: Return type mismatch int vs none.
+(defun reset-training-table ()
+  (set! (-> *weapon-select-table-yellow-training* entries-array 0 weapon-type)
+        (v-wpn-type yellow-guided-missile)
+        )
+  (none)
+  )
+
+;; definition for function training3-goal1
+;; WARN: Return type mismatch none vs object.
+;; WARN: new jak 2 until loop case, check carefully
+;; WARN: new jak 2 until loop case, check carefully
+(defbehavior training3-goal1 net-player-training ()
+  (set! (-> self explained-dark-eco) #f)
+  (set! (-> self explained-mult-weapons) #f)
+  (set! (-> self explained-full-dark-eco) #f)
+  (reset-training-table)
+  (reset-control-mask self)
+  (lock-controls self)
+  (set! (-> self desired-letterbox) 1.0)
+  (talker-spawn-func (-> *talker-speech* 24) *entity-pool* (target-pos 0) (the-as region #f))
+  (training-wait-for-speech-end)
+  (set! (-> self desired-letterbox) 0.0)
+  (set! (-> self desired-letterbox) 1.0)
+  (talker-spawn-func (-> *talker-speech* 28) *entity-pool* (target-pos 0) (the-as region #f))
+  (training-wait-for-speech-end)
+  (set! (-> self desired-letterbox) 0.0)
+  (unlock-controls self)
+  (set! (-> self mask-controls brake) (the-as float #xffffffff))
+  (set! (-> self mask-controls throttle) (the-as float #xffffffff))
+  (set! (-> self mask-controls steering) (the-as float #xffffffff))
+  (set! (-> self mask-controls handbrake) (the-as float #xffffffff))
+  (logior! (-> self mask-controls flags) (vehicle-controls-flag turbo))
+  (until #f
+    (let ((v1-22 (get-vehicle self)))
+      (when v1-22
+        (let ((v1-24 (the-as vehicle-weapon-slot (handle->process (-> v1-22 wpn-right)))))
+          (if (and v1-24 (= (-> v1-24 my-type) (v-wpn-type yellow-guided-missile)))
+              (goto cfg-14)
+              )
+          )
+        )
+      )
+    (show-training-text self (text-id text-id-1674) 8 0.0 (font-color orange) 0.7)
+    (suspend)
+    )
+  #f
+  (label cfg-14)
+  (set! (-> self desired-letterbox) 0.0)
+  (talker-spawn-func (-> *talker-speech* 29) *entity-pool* (target-pos 0) (the-as region #f))
+  (training-wait-for-speech-end)
+  (send-event (handle->process (-> (get-vehicle self) hud-hand)) 'zoom-in-right)
+  (set! (-> self desired-letterbox) 0.0)
+  (talker-spawn-func (-> *talker-speech* 36) *entity-pool* (target-pos 0) (the-as region #f))
+  (training-wait-for-speech-end)
+  (send-event (handle->process (-> (get-vehicle self) hud-hand)) 'zoom-out-right)
+  (set! (-> self mgr spawn-ai-num) 6)
+  (logior! (-> self mask-controls flags) (vehicle-controls-flag fire-right))
+  (until #f
+    (if (logtest? (-> self player-controls flags) (vehicle-controls-flag fire-right))
+        (goto cfg-33)
+        )
+    (show-training-text self (text-id text-id-1675) 8 0.0 (font-color orange) 0.7)
+    (suspend)
+    )
+  #f
+  (label cfg-33)
+  (next-goal! self)
+  )
+
+;; definition for symbol *training3-race-hud*, type (array hud-item)
+(define *training3-race-hud*
+  (new 'static 'boxed-array :type hud-item
+    (new 'static 'hud-score-single
+      :scale #x14c
+      :flags (hud-item-flag align-right bit10)
+      :effect (new 'static 'hud-effect-group
+        :items (new 'static 'boxed-array :type hud-effect
+          (new 'static 'hud-effect-trigger-sound :message 'update-score-sound2 :soundname #x268)
+          (new 'static 'hud-effect-trigger-score-sound :message 'update-score-sound1 :soundname #x143)
+          (new 'static 'hud-effect-group
+            :items (new 'static 'boxed-array :type hud-effect
+              (new 'static 'hud-effect-fade :message 'enter :fade-time 150.0 :fade-out-on 'exit)
+              (new 'static 'hud-effect-fade :message 'exit :fade-time 150.0 :fade-out-on 'exit)
+              )
+            )
+          )
+        )
+      :items (new 'static 'boxed-array :type hud-item
+        (new 'static 'hud-item-string
+          :alpha #xff
+          :width #xc8
+          :height 32
+          :zval #xfff0
+          :scale #x73
+          :flags (hud-item-flag align-right)
+          :effect #f
+          :text-id (text-id text-id-1613)
+          :font-effect #x8
+          :color (font-color yellow)
+          :font-flags (hud-string-flag right)
+          :has-outline #t
+          )
+        (new 'static 'hud-item-group
+          :position-y 5
+          :scale #x100
+          :flags (hud-item-flag below-prev align-right)
+          :effect #f
+          :items (new 'static 'boxed-array :type hud-item (new 'static 'hud-item-string
+                                                     :alpha #xff
+                                                     :width #x80
+                                                     :height 32
+                                                     :zval #xfff0
+                                                     :scale #x14c
+                                                     :effect (new 'static 'hud-effect-throb
+                                                       :message 'update-score
+                                                       :throb-time 37
+                                                       :scale 0.6
+                                                       :throb-alpha 1.0
+                                                       :max-alpha 1.0
+                                                       )
+                                                     :font-effect #x8
+                                                     :color (font-color orange)
+                                                     :font-flags (hud-string-flag right)
+                                                     :has-outline #t
+                                                     )
+                                                   )
+          )
+        )
+      :need-event-before-update #t
+      :other-human #f
+      )
+    )
+  )
+
+;; definition for symbol *training3-race-hud-proc*, type training3-race-hud
+(define *training3-race-hud-proc* (the-as training3-race-hud #f))
+
+;; definition of type training3-race-hud
+(deftype training3-race-hud (in-game-hud)
+  ()
+  )
+
+;; definition for method 3 of type training3-race-hud
+(defmethod inspect ((this training3-race-hud))
+  (when (not this)
+    (set! this this)
+    (goto cfg-4)
+    )
+  (let ((t9-0 (method-of-type in-game-hud inspect)))
+    (t9-0 this)
+    )
+  (label cfg-4)
+  this
+  )
+
+;; definition for method 7 of type training3-race-hud
+;; WARN: Return type mismatch in-game-hud vs training3-race-hud.
+(defmethod relocate ((this training3-race-hud) (offset int))
+  (set! *training3-race-hud-proc* this)
+  (if (nonzero? *training3-race-hud-proc*)
+      (set! *training3-race-hud-proc* (&+ *training3-race-hud-proc* offset))
+      )
+  (the-as training3-race-hud ((method-of-type in-game-hud relocate) this offset))
+  )
+
+;; definition for method 26 of type training3-race-hud
+(defmethod init-callback ((this training3-race-hud))
+  (set! (-> this items) *training3-race-hud*)
+  (set! (-> this manager) (new 'static 'basic-manager))
+  (set! *training3-race-hud-proc* this)
+  ((method-of-type in-game-hud init-callback) this)
+  (none)
+  )
+
+;; definition for method 10 of type training3-race-hud
+(defmethod deactivate ((this training3-race-hud))
+  "Make a process dead, clean it up, remove it from the active pool, and return to dead pool."
+  (set! *training3-race-hud-proc* #f)
+  ((method-of-type in-game-hud deactivate) this)
+  (none)
+  )
+
+;; definition for method 24 of type training3-race-hud
+(defmethod draw ((this training3-race-hud))
+  (when *debug-hud*
+    (set! (-> this real-items) *training3-race-hud*)
+    (init-callback this)
+    )
+  ((method-of-type in-game-hud draw) this)
+  (none)
+  )
+
+;; definition for function spawn-training3-race-hud
+;; WARN: Return type mismatch process vs training3-race-hud.
+(defun spawn-training3-race-hud ()
+  (the-as
+    training3-race-hud
+    (cond
+      (*training3-race-hud-proc*
+        *training3-race-hud-proc*
+        )
+      (*net-game-mgr*
+        (let ((v0-0
+                (ppointer->process
+                  (process-spawn training3-race-hud :init hud-init-by-other :name "training3-race-hud" :to *net-game-mgr*)
+                  )
+                )
+              )
+          (when v0-0
+            (set! (-> (the-as training3-race-hud v0-0) inited-strings-count) 0)
+            0
+            )
+          v0-0
+          )
+        )
+      (else
+        (the-as process #f)
+        )
+      )
+    )
+  )
+
+;; definition for function change-weapon-table
+;; WARN: Return type mismatch int vs object.
+(defun change-weapon-table ()
+  (let* ((v1-2 (-> *weapon-select-table-yellow-training* entries-array 0 weapon-type))
+         (v0-0 (cond
+                 ((= v1-2 (v-wpn-type yellow-guided-missile))
+                  2
+                  )
+                 ((= v1-2 (v-wpn-type yellow-chain-gun))
+                  3
+                  )
+                 ((= v1-2 (v-wpn-type yellow-grenade))
+                  4
+                  )
+                 (else
+                   4
+                   )
+                 )
+               )
+         )
+    (set! (-> *weapon-select-table-yellow-training* entries-array 0 weapon-type) (the-as v-wpn-type v0-0))
+    v0-0
+    )
+  )
+
+;; definition for method 70 of type net-player-training
+(defmethod finish-scheduled? ((this net-player-training))
+  #f
+  )
+
+;; definition for method 96 of type net-player-training
+;; WARN: Return type mismatch object vs none.
+(defmethod score-kill ((this net-player-training) (arg0 int))
+  (local-vars (s4-0 object))
+  (let ((v1-0 (-> (get-open-task-node-info) level)))
+    (set! s4-0
+          (when (= v1-0 'snow)
+            (when (and (or (owner-is-local? this) (and (not (and (>= (-> this player-id) 0) (< (-> this player-id) 16)))
+                                                       (= (if *net-mgr*
+                                                              (-> *net-mgr* game-state local-machine-idx)
+                                                              0
+                                                              )
+                                                          (-> *net-mgr* game-state session-master-idx)
+                                                          )
+                                                       )
+                           )
+                       (not (finish-scheduled? this))
+                       )
+              (when (!= arg0 (-> this player-id))
+                (let ((s5-1 (-> this mgr net-players arg0)))
+                  (when s5-1
+                    (when (!= (-> s5-1 team) (-> this team))
+                      (let ((t9-3 view-push-context)
+                            (v1-17 (-> this view))
+                            )
+                        (t9-3 (if v1-17
+                                  (-> v1-17 index)
+                                  -1
+                                  )
+                              )
+                        )
+                      (set! s4-0 (create-points-icon (get-vehicle s5-1) 1 (the-as vector #f)))
+                      (view-pop-context)
+                      s4-0
+                      )
+                    )
+                  )
+                )
+              )
+            )
+          )
+    )
+  (none)
+  )
+
+;; definition for function training3-goal2
+;; WARN: Return type mismatch none vs object.
+(defbehavior training3-goal2 net-player-training ()
+  (unlock-controls self)
+  (logior! (-> self mask-controls flags) (vehicle-controls-flag fire-right))
+  (set! (-> self mask-controls brake) (the-as float #xffffffff))
+  (set! (-> self mask-controls throttle) (the-as float #xffffffff))
+  (set! (-> self mask-controls handbrake) (the-as float #xffffffff))
+  (set! (-> self mask-controls steering) (the-as float #xffffffff))
+  (logior! (-> self mask-controls flags) (vehicle-controls-flag turbo))
+  (let ((gp-0 (process->handle (spawn-training3-race-hud))))
+    (let ((s5-0 (current-time))
+          (s4-0 #f)
+          )
+      -1
+      (set! (-> self mgr stats-hud 0) (the-as handle gp-0))
+      (while (< (-> (the-as hud-score-single (-> *training3-race-hud* 0)) display-score) 20)
+        (set! (-> self score) (-> (the-as hud-score-single (-> *training3-race-hud* 0)) display-score))
+        (let ((v1-25 (get-vehicle self)))
+          (if v1-25
+              (set! (-> v1-25 eco-level) (fmin 1.0 (* 0.09090909 (the float (-> self score)))))
+              )
+          )
+        (when (and (-> self explained-mult-weapons) (not (-> self explained-dark-eco)) (>= (-> self score) 5))
+          (training-wait-for-speech-end)
+          (set! (-> self desired-letterbox) 0.0)
+          (talker-spawn-func (-> *talker-speech* 61) *entity-pool* (target-pos 0) (the-as region #f))
+          (set! (-> self explained-dark-eco) #t)
+          )
+        (when (and (-> self explained-dark-eco) (not (-> self explained-full-dark-eco)) (>= (-> self score) 11))
+          (training-wait-for-speech-end)
+          (set! (-> self desired-letterbox) 0.0)
+          (talker-spawn-func (-> *talker-speech* 93) *entity-pool* (target-pos 0) (the-as region #f))
+          (set! (-> self explained-full-dark-eco) #t)
+          )
+        (when (and (not (-> self explained-mult-weapons)) (< 1 (-> self score)))
+          (training-wait-for-speech-end)
+          (set! (-> self desired-letterbox) 0.0)
+          (talker-spawn-func (-> *talker-speech* 30) *entity-pool* (target-pos 0) (the-as region #f))
+          (set! (-> self explained-mult-weapons) #t)
+          )
+        (let ((v1-47 (get-vehicle self)))
+          (when v1-47
+            (let ((s3-3 (the-as vehicle-weapon-slot (handle->process (-> v1-47 wpn-right)))))
+              (when (and (not s4-0) s3-3 (nonzero? (-> s3-3 my-type)))
+                (change-weapon-table)
+                (set! s4-0 #t)
+                )
+              (if (or (not s3-3) (zero? (-> s3-3 my-type)))
+                  (set! s4-0 #f)
+                  )
+              )
+            )
+          )
+        (if (not (time-elapsed? s5-0 (seconds 15)))
+            (show-training-text self (text-id text-id-1878) 8 0.0 (font-color orange) 0.7)
+            )
+        (suspend)
+        )
+      )
+    (send-event (handle->process gp-0) 'exit)
+    )
+  (lock-controls self)
+  (set-complete! self)
+  (set! (-> self desired-letterbox) 0.0)
+  (talker-spawn-func (-> *talker-speech* 95) *entity-pool* (target-pos 0) (the-as region #f))
+  (next-goal! self)
+  )
+
+;; definition for function do-mine-training
+;; WARN: Return type mismatch matrix vs object.
+(defbehavior do-mine-training camera-slave ()
+  (set! (-> self fov) 16384.0)
+  (let ((a0-0 (-> *net-players* 0)))
+    (when a0-0
+      (let ((gp-0 (get-vehicle a0-0)))
+        (when gp-0
+          (vector-matrix*!
+            (-> self trans)
+            (new 'static 'vector :x -40960.0 :y 22528.0 :z -12288.0 :w 1.0)
+            (-> gp-0 node-list data 0 bone transform)
+            )
+          (let ((s5-0 (new 'stack-no-clear 'inline-array 'quaternion 1)))
+            (matrix->quaternion (-> s5-0 0) (-> gp-0 node-list data 0 bone transform))
+            (quaternion-rotate-y! (-> s5-0 0) (-> s5-0 0) 16384.0)
+            (quaternion-rotate-x! (-> s5-0 0) (-> s5-0 0) 4551.1113)
+            (quaternion->matrix (-> self tracking inv-mat) (-> s5-0 0))
+            )
+          )
+        )
+      )
+    )
+  )
+
+;; failed to figure out what this is:
+(defstate training-mine (camera-slave)
+  :enter (behavior ()
+    (set-setting! 'letterbox 'abs 0.01 0)
+    )
+  :exit (behavior ()
+    (remove-setting! 'letterbox)
+    )
+  :code (behavior ()
+    (until #f
+      (do-mine-training)
+      (suspend)
+      )
+    #f
+    )
+  )
+
+;; definition for function training4-goal1
+;; INFO: Used lq/sq
+;; WARN: Return type mismatch none vs object.
+;; WARN: new jak 2 until loop case, check carefully
+;; WARN: new jak 2 until loop case, check carefully
+;; WARN: new jak 2 until loop case, check carefully
+(defbehavior training4-goal1 net-player-training ()
+  (let ((gp-0 (new 'stack-no-clear 'inline-array 'vector 1)))
+    (set! (-> gp-0 0 quad) (-> (get-vehicle self) node-list data 0 bone transform fvec quad))
+    (reset-control-mask self)
+    (lock-controls self)
+    (set! (-> self desired-letterbox) 1.0)
+    (talker-spawn-func (-> *talker-speech* 41) *entity-pool* (target-pos 0) (the-as region #f))
+    (training-wait-for-speech-end)
+    (set! (-> self desired-letterbox) 0.0)
+    (set! (-> self desired-letterbox) 1.0)
+    (talker-spawn-func (-> *talker-speech* 42) *entity-pool* (target-pos 0) (the-as region #f))
+    (training-wait-for-speech-end)
+    (set! (-> self desired-letterbox) 0.0)
+    (set! (-> self desired-letterbox) 1.0)
+    (talker-spawn-func (-> *talker-speech* 43) *entity-pool* (target-pos 0) (the-as region #f))
+    (training-wait-for-speech-end)
+    (set! (-> self desired-letterbox) 0.0)
+    (unlock-controls self)
+    (logior! (-> self mask-controls flags) (vehicle-controls-flag fire-right))
+    (set! (-> self mask-controls brake) (the-as float #xffffffff))
+    (set! (-> self mask-controls throttle) (the-as float #xffffffff))
+    (set! (-> self mask-controls steering) (the-as float #xffffffff))
+    (logior! (-> self mask-controls flags) (vehicle-controls-flag turbo))
+    (until #f
+      (let ((v1-33 (the-as vehicle-weapon-slot (handle->process (-> (get-vehicle self) wpn-left)))))
+        (if (and v1-33 (= (-> v1-33 my-type) (v-wpn-type red-mine-launcher)))
+            (goto cfg-13)
+            )
+        )
+      (show-training-text self (text-id text-id-1676) 8 0.0 (font-color orange) 0.7)
+      (suspend)
+      )
+    #f
+    (label cfg-13)
+    (let ((s5-4 (new 'stack-no-clear 'inline-array 'vector 1)))
+      (set! (-> s5-4 0 quad) (-> (get-vehicle self) root trans quad))
+      (until #f
+        (let ((s4-4 (new 'stack-no-clear 'inline-array 'vector 1)))
+          (vector-! (-> s4-4 0) (-> (get-vehicle self) root trans) (-> s5-4 0))
+          (if (< (vector-dot (-> s4-4 0) (-> gp-0 0)) -204800.0)
+              (fail-goal self)
+              )
+          (if (< 409600.0 (vector-dot (-> s4-4 0) (-> gp-0 0)))
+              (goto cfg-20)
+              )
+          )
+        (suspend)
+        )
+      )
+    )
+  #f
+  (label cfg-20)
+  (lock-controls self)
+  (suspend-for (seconds 1.5)
+    )
+  (let ((a0-26 (-> *net-players* 0)))
+    (when a0-26
+      (let ((v1-74 (get-vehicle a0-26)))
+        (if v1-74
+            (logclear! (-> v1-74 rbody flags) (rigid-body-flag enable-physics))
+            )
+        )
+      )
+    )
+  (send-event (handle->process (-> (get-vehicle self) hud-hand)) 'zoom-in-left)
+  (set! (-> self desired-letterbox) 0.0)
+  (talker-spawn-func (-> *talker-speech* 44) *entity-pool* (target-pos 0) (the-as region #f))
+  (training-wait-for-speech-end)
+  (send-event (handle->process (-> (get-vehicle self) hud-hand)) 'zoom-out-left)
+  (set! (-> self desired-letterbox) 0.0)
+  (talker-spawn-func (-> *talker-speech* 45) *entity-pool* (target-pos 0) (the-as region #f))
+  (training-wait-for-speech-end)
+  (set! (-> self desired-letterbox) 0.0)
+  (talker-spawn-func (-> *talker-speech* 46) *entity-pool* (target-pos 0) (the-as region #f))
+  (training-wait-for-speech-end)
+  (unlock-controls self)
+  (set! (-> self mask-controls brake) 0.0)
+  (set! (-> self mask-controls handbrake) 1.0)
+  (set! (-> self mask-controls throttle) 0.0)
+  (set! (-> self mask-controls steering) 0.0)
+  (logior! (-> self mask-controls flags) (vehicle-controls-flag fire-left))
+  (set! V_R_MINE1_ARMED? #f)
+  (until #f
+    (let ((v1-108 (the-as vehicle-weapon-slot (handle->process (-> (get-vehicle self) wpn-left)))))
+      (if (or (not v1-108) (zero? (-> v1-108 my-type)))
+          (goto cfg-52)
+          )
+      )
+    (show-training-text self (text-id text-id-1678) 8 0.0 (font-color orange) 0.7)
+    (suspend)
+    )
+  #f
+  (label cfg-52)
+  (cam-reconnect *setting-control* (view-get-active-index) self 'interp-time 'abs 0.0 0)
+  (cam-reconnect *setting-control* (view-get-active-index) self 'mode-name 'training-mine 0.0 0)
+  (set! (-> self desired-letterbox) 0.0)
+  (talker-spawn-func (-> *talker-speech* 47) *entity-pool* (target-pos 0) (the-as region #f))
+  (training-wait-for-speech-end)
+  (set! (-> self desired-letterbox) 0.0)
+  (talker-spawn-func (-> *talker-speech* 48) *entity-pool* (target-pos 0) (the-as region #f))
+  (training-wait-for-speech-end)
+  (let ((a0-60 (-> *net-players* 0)))
+    (when a0-60
+      (let ((v1-125 (get-vehicle a0-60)))
+        (if v1-125
+            (logior! (-> v1-125 rbody flags) (rigid-body-flag enable-physics))
+            )
+        )
+      )
+    )
+  (unlock-controls self)
+  (logior! (-> self mask-controls flags) (vehicle-controls-flag fire-right))
+  (logior! (-> self mask-controls flags) (vehicle-controls-flag fire-left))
+  (set! (-> self mask-controls brake) (the-as float #xffffffff))
+  (set! (-> self mask-controls throttle) (the-as float #xffffffff))
+  (set! (-> self mask-controls steering) (the-as float #xffffffff))
+  (logior! (-> self mask-controls flags) (vehicle-controls-flag turbo))
+  (suspend-for (seconds 2)
+    )
+  (kill-by-type mine-a *active-pool*)
+  (cam-disconnect *setting-control* (view-get-active-index) self 'mode-name)
+  (next-goal! self)
+  )
+
+;; definition for function training4-goal2
+;; INFO: Used lq/sq
+;; WARN: Return type mismatch none vs object.
+;; WARN: new jak 2 until loop case, check carefully
+;; WARN: new jak 2 until loop case, check carefully
+;; WARN: new jak 2 until loop case, check carefully
+(defbehavior training4-goal2 net-player-training ()
+  (lock-controls self)
+  (set! (-> self mgr ai-attack?) #f)
+  (set! (-> self mgr spawn-ai-num) 6)
+  (set! (-> self desired-letterbox) 0.0)
+  (talker-spawn-func (-> *talker-speech* 96) *entity-pool* (target-pos 0) (the-as region #f))
+  (training-wait-for-speech-end)
+  (training-wait-for-speech-end)
+  (logclear! (-> self mask-controls flags) (vehicle-controls-flag fire-left))
+  (let ((a0-7 (-> *net-players* 0)))
+    (when a0-7
+      (let ((a0-8 (get-vehicle a0-7)))
+        (if a0-8
+            (send-event a0-8 'pickup 'red)
+            )
+        )
+      )
+    )
+  (suspend-for (seconds 0.5)
+    )
+  (reset-control-mask self)
+  (unlock-controls self)
+  (logior! (-> self mask-controls flags) (vehicle-controls-flag fire-right))
+  (logior! (-> self mask-controls flags) (vehicle-controls-flag fire-left))
+  (set! (-> self mask-controls brake) 0.0)
+  (set! (-> self mask-controls throttle) 0.0)
+  (set! (-> self mask-controls steering) 0.0)
+  (logclear! (-> self mask-controls flags) (vehicle-controls-flag turbo))
+  (set! V_YELLOW_GUIDED_MISSILE_STANDOFF_TIME 1500)
+  (let ((gp-2 #f))
+    (until #f
+      (let ((s4-1 (get-vehicle self)))
+        (when s4-1
+          (let ((s5-1 (new 'stack-no-clear 'training-missile-work)))
+            (vector-!
+              (-> s5-1 dir)
+              (-> s4-1 root trans)
+              (new 'static 'vector :x 7549151.0 :y 105903.72 :z -13433530.0 :w 1.0)
+              )
+            (vector-normalize! (-> s5-1 dir) 40960.0)
+            (set! (-> s5-1 params ent) #f)
+            (set! (-> s5-1 params charge) 1.0)
+            (set! (-> s5-1 params options) (projectile-options))
+            (set! (-> s5-1 params pos quad)
+                  (-> (new 'static 'vector :x 7549151.0 :y 105903.72 :z -13433530.0 :w 1.0) quad)
+                  )
+            (set! (-> s5-1 params vel quad) (-> s5-1 dir quad))
+            (set! (-> s5-1 params notify-handle) (the-as handle #f))
+            (set! (-> s5-1 params owner-handle) (the-as handle #f))
+            (set! (-> s5-1 params target-handle) (process->handle s4-1))
+            (set! (-> s5-1 params target-pos quad) (the-as uint128 0))
+            (set! (-> s5-1 params ignore-handle) (the-as handle #f))
+            (let* ((v1-48 *game-info*)
+                   (a0-28 (+ (-> v1-48 attack-id) 1))
+                   )
+              (set! (-> v1-48 attack-id) a0-28)
+              (set! (-> s5-1 params attack-id) a0-28)
+              )
+            (set! (-> s5-1 params timeout) (seconds 4))
+            (set! (-> s5-1 params wpn-type) (the-as uint 0))
+            (set! (-> s5-1 params damage) 10.0)
+            (set! (-> s5-1 params vehicle-damage-factor) 1.0)
+            (set! (-> s5-1 params vehicle-impulse-factor) 1.0)
+            (process->handle
+              (ppointer->process
+                (spawn-net-projectile v-yellow-guided-missile (-> s5-1 params) *locker-pool* *default-dead-pool*)
+                )
+              )
+            )
+          )
+        )
+      (until #f
+        (let ((a0-34 (-> *net-players* 0)))
+          (when a0-34
+            (let ((a0-35 (get-vehicle a0-34)))
+              (when a0-35
+                (let ((v1-63 (handle->process (-> a0-35 reticle-on-me))))
+                  (if (and v1-63 (-> v1-63 next-state) (= (-> v1-63 next-state name) 'missile-incoming))
+                      (goto cfg-38)
+                      )
+                  )
+                )
+              )
+            )
+          )
+        (suspend)
+        )
+      #f
+      (label cfg-38)
+      (when (not gp-2)
+        (set! gp-2 #t)
+        (set! (-> self desired-letterbox) 0.0)
+        (talker-spawn-func (-> *talker-speech* 65) *entity-pool* (target-pos 0) (the-as region #f))
+        )
+      (until #f
+        (let ((a0-44 (-> *net-players* 0)))
+          (when a0-44
+            (let ((v1-77 (get-vehicle a0-44)))
+              (when v1-77
+                (let ((a0-46 (handle->process (-> v1-77 reticle-on-me))))
+                  (cond
+                    ((and a0-46 (-> a0-46 next-state) (= (-> a0-46 next-state name) 'missile-incoming))
+                     (let ((v1-79 (the-as vehicle-weapon-slot (handle->process (-> v1-77 wpn-left)))))
+                       (if (or (not v1-79) (zero? (-> v1-79 my-type)))
+                           (goto cfg-69)
+                           )
+                       )
+                     )
+                    (else
+                      (goto cfg-68)
+                      )
+                    )
+                  )
+                )
+              )
+            )
+          )
+        (show-training-text self (text-id text-id-2432) 8 0.0 (font-color orange) 0.7)
+        (suspend)
+        )
+      #f
+      (label cfg-68)
+      )
+    )
+  #f
+  (label cfg-69)
+  (training-wait-for-speech-end)
+  (set! (-> self desired-letterbox) 0.0)
+  (talker-spawn-func (-> *talker-speech* 66) *entity-pool* (target-pos 0) (the-as region #f))
+  (training-wait-for-speech-end)
+  (set! V_YELLOW_GUIDED_MISSILE_STANDOFF_TIME 300)
+  (next-goal! self)
+  )
+
+;; definition for function training4-goal3
+;; WARN: Return type mismatch none vs object.
+;; WARN: new jak 2 until loop case, check carefully
+(defbehavior training4-goal3 net-player-training ()
+  (logior! (-> self mask-controls flags) (vehicle-controls-flag fire-right))
+  (logior! (-> self mask-controls flags) (vehicle-controls-flag fire-left))
+  (set! (-> self mask-controls brake) (the-as float #xffffffff))
+  (set! (-> self mask-controls throttle) (the-as float #xffffffff))
+  (set! (-> self mask-controls steering) (the-as float #xffffffff))
+  (logior! (-> self mask-controls flags) (vehicle-controls-flag turbo))
+  (set! (-> self mgr ai-attack?) #t)
+  (let ((gp-0 (current-time)))
+    (until #f
+      (if (= (-> self wpn-left-type) (v-wpn-type red-mine-launcher))
+          (set! (-> self mgr can-shoot?) #t)
+          )
+      (let ((a0-6 (-> *net-players* 0)))
+        (when a0-6
+          (let ((v1-22 (get-vehicle a0-6)))
+            (when v1-22
+              (if (< (vector-vector-distance
+                       (-> v1-22 root trans)
+                       (new 'static 'vector :x 7102464.0 :y 794624.0 :z -17793024.0 :w 1.0)
+                       )
+                     819200.0
+                     )
+                  (goto cfg-11)
+                  )
+              )
+            )
+          )
+        )
+      (if (not (time-elapsed? gp-0 (seconds 5)))
+          (show-training-text self (text-id text-id-2181) 8 0.0 (font-color orange) 0.7)
+          )
+      (suspend)
+      )
+    )
+  #f
+  (label cfg-11)
+  (kill-by-type v-yellow-guided-missile *active-pool*)
+  (set! (-> self mgr ai-attack?) #f)
+  (lock-controls self)
+  (set! (-> self mgr ais-move?) #f)
+  (set-complete! self)
+  (set! (-> self desired-letterbox) 0.0)
+  (talker-spawn-func (-> *talker-speech* 98) *entity-pool* (target-pos 0) (the-as region #f))
+  (training-wait-for-speech-end)
+  (set! V_YELLOW_GUIDED_MISSILE_STANDOFF_TIME 300)
+  (next-goal! self)
+  )
+
+;; definition for function training5-goal1
+;; INFO: Used lq/sq
+;; WARN: Return type mismatch none vs object.
+;; WARN: new jak 2 until loop case, check carefully
+;; WARN: new jak 2 until loop case, check carefully
+;; WARN: new jak 2 until loop case, check carefully
+(defbehavior training5-goal1 net-player-training ()
+  (reset-control-mask self)
+  (lock-controls self)
+  (set! (-> self desired-letterbox) 1.0)
+  (talker-spawn-func (-> *talker-speech* 15) *entity-pool* (target-pos 0) (the-as region #f))
+  (training-wait-for-speech-end)
+  (set! (-> self desired-letterbox) 0.0)
+  (unlock-controls self)
+  (set! (-> self mask-controls brake) (the-as float #xffffffff))
+  (set! (-> self mask-controls throttle) (the-as float #xffffffff))
+  (set! (-> self mask-controls steering) (the-as float #xffffffff))
+  (logior! (-> self mask-controls flags) (vehicle-controls-flag fire-left))
+  (logior! (-> self mask-controls flags) (vehicle-controls-flag fire-right))
+  (logior! (-> self mask-controls flags) (vehicle-controls-flag turbo))
+  (logior! (-> self mask-controls flags) (vehicle-controls-flag jump))
+  (let ((gp-1 0)
+        (s5-1 #f)
+        (s4-1 #f)
+        (s3-0 #f)
+        )
+    (until #f
+      (let ((a0-9 (-> *net-players* 0)))
+        (when a0-9
+          (let ((s2-0 (get-vehicle a0-9)))
+            (when s2-0
+              (if (< 204800.0 (-> s2-0 slide-distance))
+                  (goto cfg-23)
+                  )
+              (let ((v1-32 (get-vehicle self)))
+                (if v1-32
+                    (set! (-> v1-32 turbo-supply) 1.0)
+                    )
+                )
+              (let ((v1-33 gp-1))
+                (cond
+                  ((zero? v1-33)
+                   (when (and (not s4-1) s3-0)
+                     (set! s4-1 #t)
+                     (set! (-> self desired-letterbox) 0.0)
+                     (talker-spawn-func (-> *talker-speech* 90) *entity-pool* (target-pos 0) (the-as region #f))
+                     )
+                   (show-training-text self (text-id text-id-2476) 8 0.0 (font-color orange) 0.7)
+                   (if (< 409600.0 (vector-length (-> s2-0 root transv)))
+                       (set! gp-1 1)
+                       )
+                   )
+                  ((= v1-33 1)
+                   (set! s3-0 #t)
+                   (when (not s5-1)
+                     (set! s5-1 #t)
+                     (set! (-> self desired-letterbox) 0.0)
+                     (talker-spawn-func (-> *talker-speech* 89) *entity-pool* (target-pos 0) (the-as region #f))
+                     )
+                   (show-training-text self (text-id text-id-2480) 8 0.0 (font-color orange) 0.7)
+                   (if (< (vector-length (-> s2-0 root transv)) 286720.0)
+                       (set! gp-1 0)
+                       )
+                   )
+                  )
+                )
+              )
+            )
+          )
+        )
+      (suspend)
+      )
+    )
+  #f
+  (until #f
+    (label cfg-23)
+    (let ((a0-22 (-> *net-players* 0)))
+      (when a0-22
+        (let ((v1-61 (get-vehicle a0-22)))
+          (when v1-61
+            (if (= (-> v1-61 slide-distance) 0.0)
+                (goto cfg-33)
+                )
+            (b! (< 614400.0 (-> v1-61 slide-distance)) cfg-42)
+            )
+          )
+        )
+      )
+    (let ((v1-64 (get-vehicle self)))
+      (if v1-64
+          (set! (-> v1-64 turbo-supply) 1.0)
+          )
+      )
+    (suspend)
+    )
+  #f
+  (label cfg-33)
+  (training-wait-for-speech-end)
+  (set! (-> self desired-letterbox) 0.0)
+  (talker-spawn-func (-> *talker-speech* 94) *entity-pool* (target-pos 0) (the-as region #f))
+  (training-wait-for-speech-end)
+  (set! (-> self desired-letterbox) 0.0)
+  (talker-spawn-func (-> *talker-speech* 17) *entity-pool* (target-pos 0) (the-as region #f))
+  (training-wait-for-speech-end)
+  (until #f
+    (let ((a0-33 (-> *net-players* 0)))
+      (when a0-33
+        (let ((v1-70 (get-vehicle a0-33)))
+          (when v1-70
+            (if (< 614400.0 (-> v1-70 slide-distance))
+                (goto cfg-42)
+                )
+            )
+          )
+        )
+      )
+    (let ((v1-74 (get-vehicle self)))
+      (if v1-74
+          (set! (-> v1-74 turbo-supply) 1.0)
+          )
+      )
+    (show-training-text self (text-id text-id-2477) 8 0.0 (font-color orange) 0.7)
+    (suspend)
+    )
+  #f
+  (label cfg-42)
+  (training-wait-for-speech-end)
+  (set! (-> self desired-letterbox) 0.0)
+  (talker-spawn-func (-> *talker-speech* 92) *entity-pool* (target-pos 0) (the-as region #f))
+  (training-wait-for-speech-end)
+  (suspend-for (seconds 1)
+    (let ((v1-80 (get-vehicle self)))
+      (if v1-80
+          (set! (-> v1-80 turbo-supply) 1.0)
+          )
+      )
+    )
+  (next-goal! self)
+  )
+
+;; definition for function training5-goal2
+;; INFO: Used lq/sq
+;; WARN: Return type mismatch none vs object.
+;; WARN: new jak 2 until loop case, check carefully
+(defbehavior training5-goal2 net-player-training ()
+  (reset-control-mask self)
+  (lock-controls self)
+  (unlock-controls self)
+  (set! (-> self mask-controls brake) (the-as float #xffffffff))
+  (set! (-> self mask-controls throttle) (the-as float #xffffffff))
+  (set! (-> self mask-controls steering) (the-as float #xffffffff))
+  (logior! (-> self mask-controls flags) (vehicle-controls-flag fire-left))
+  (logior! (-> self mask-controls flags) (vehicle-controls-flag fire-right))
+  (logior! (-> self mask-controls flags) (vehicle-controls-flag turbo))
+  (logior! (-> self mask-controls flags) (vehicle-controls-flag jump))
+  (set! (-> self desired-letterbox) 0.0)
+  (talker-spawn-func (-> *talker-speech* 87) *entity-pool* (target-pos 0) (the-as region #f))
+  (training-wait-for-speech-end)
+  (set! (-> self desired-letterbox) 0.0)
+  (talker-spawn-func (-> *talker-speech* 88) *entity-pool* (target-pos 0) (the-as region #f))
+  (training-wait-for-speech-end)
+  (let ((gp-2 0)
+        (s2-0 -1)
+        (s5-2 (new 'stack-no-clear 'vector))
+        (s4-2 #f)
+        (s3-0 #f)
+        )
+    (until #f
+      (let ((v1-24 (get-vehicle self)))
+        (if v1-24
+            (set! (-> v1-24 turbo-supply) 1.0)
+            )
+        )
+      (let ((a0-15 (-> *net-players* 0)))
+        (when a0-15
+          (let ((s1-0 (get-vehicle a0-15)))
+            (when s1-0
+              (cond
+                ((or (logtest? (-> s1-0 v-flags) (vehicle-flag in-air))
+                     (and (!= -1 s2-0) (>= 0.1 (-> s1-0 controls handbrake)))
+                     )
+                 (set! s2-0 -1)
+                 )
+                ((and (= -1 s2-0) (< 0.1 (-> s1-0 controls handbrake)))
+                 (set! s2-0 (- (- (if *net-mgr*
+                                      (-> *net-mgr* game-state time)
+                                      0
+                                      )
+                                  (if *net-world*
+                                      (-> *net-world* net-state game-start-time)
+                                      0
+                                      )
+                                  )
+                               (if *net-world*
+                                   (-> *net-world* net-state total-pause-time)
+                                   0
+                                   )
+                               )
+                       )
+                 (set! (-> s5-2 quad) (-> s1-0 node-list data 0 bone transform fvec quad))
+                 )
+                )
+              (if (and (!= -1 s2-0) (< (vector-dot s5-2 (-> s1-0 node-list data 0 bone transform fvec)) -0.8))
+                  (goto cfg-51)
+                  )
+              )
+            (let ((v1-55 gp-2))
+              (cond
+                ((zero? v1-55)
+                 (when (= s2-0 -1)
+                   (when (and s4-2 (not s3-0))
+                     (set! s3-0 #t)
+                     (set! (-> self desired-letterbox) 0.0)
+                     (talker-spawn-func (-> *talker-speech* 91) *entity-pool* (target-pos 0) (the-as region #f))
+                     )
+                   (show-training-text self (text-id text-id-2476) 8 0.0 (font-color orange) 0.7)
+                   (if (< 409600.0 (vector-length (-> s1-0 root transv)))
+                       (set! gp-2 1)
+                       )
+                   )
+                 )
+                ((= v1-55 1)
+                 (when (= s2-0 -1)
+                   (set! s4-2 #t)
+                   (show-training-text self (text-id text-id-3757) 8 0.0 (font-color orange) 0.7)
+                   (if (< (vector-length (-> s1-0 root transv)) 286720.0)
+                       (set! gp-2 0)
+                       )
+                   )
+                 )
+                )
+              )
+            )
+          )
+        )
+      (suspend)
+      )
+    )
+  #f
+  (label cfg-51)
+  (training-wait-for-speech-end)
+  (set! (-> self desired-letterbox) 0.0)
+  (talker-spawn-func (-> *talker-speech* 19) *entity-pool* (target-pos 0) (the-as region #f))
+  (training-wait-for-speech-end)
+  (suspend-for (seconds 1)
+    (let ((v1-85 (get-vehicle self)))
+      (if v1-85
+          (set! (-> v1-85 turbo-supply) 1.0)
+          )
+      )
+    )
+  (next-goal! self)
+  )
+
+;; definition for function training5-goal3
+;; WARN: Return type mismatch none vs object.
+;; WARN: new jak 2 until loop case, check carefully
+;; WARN: new jak 2 until loop case, check carefully
+;; WARN: new jak 2 until loop case, check carefully
+;; WARN: new jak 2 until loop case, check carefully
+(defbehavior training5-goal3 net-player-training ()
+  (reset-control-mask self)
+  (lock-controls self)
+  (unlock-controls self)
+  (set! (-> self mask-controls brake) (the-as float #xffffffff))
+  (set! (-> self mask-controls throttle) (the-as float #xffffffff))
+  (set! (-> self mask-controls steering) (the-as float #xffffffff))
+  (logior! (-> self mask-controls flags) (vehicle-controls-flag fire-left))
+  (logior! (-> self mask-controls flags) (vehicle-controls-flag fire-right))
+  (logior! (-> self mask-controls flags) (vehicle-controls-flag turbo))
+  (logior! (-> self mask-controls flags) (vehicle-controls-flag jump))
+  (set! (-> self desired-letterbox) 0.0)
+  (talker-spawn-func (-> *talker-speech* 20) *entity-pool* (target-pos 0) (the-as region #f))
+  (training-wait-for-speech-end)
+  (until #f
+    (let ((v1-26 (get-vehicle self)))
+      (if v1-26
+          (set! (-> v1-26 turbo-supply) 1.0)
+          )
+      )
+    (let ((a0-13 (-> *net-players* 0)))
+      (when a0-13
+        (let ((a0-14 (get-vehicle a0-13)))
+          (when a0-14
+            (if (= (-> a0-14 hang-time) 0.0)
+                (goto cfg-9)
+                )
+            )
+          )
+        )
+      )
+    (suspend)
+    )
+  #f
+  (label cfg-9)
+  (let ((f30-0 0.0))
+    (until #f
+      (let ((v1-36 (get-vehicle self)))
+        (if v1-36
+            (set! (-> v1-36 turbo-supply) 1.0)
+            )
+        )
+      (let ((a0-19 (-> *net-players* 0)))
+        (when a0-19
+          (let ((v1-39 (get-vehicle a0-19)))
+            (when v1-39
+              (set! f30-0 (fmax f30-0 (-> v1-39 hang-time)))
+              (b! (and (not (logtest? (-> v1-39 v-flags) (vehicle-flag in-air))) (< 1.5 f30-0)) cfg-49 :delay (nop!))
+              (when (and (not (logtest? (-> v1-39 v-flags) (vehicle-flag in-air))) (< 0.75 (-> v1-39 hang-time)))
+                (set! *freeze-hangtime* #t)
+                (goto cfg-27)
+                )
+              )
+            )
+          )
+        )
+      (show-training-text self (text-id text-id-2478) 8 0.0 (font-color orange) 0.7)
+      (suspend)
+      )
+    )
+  #f
+  (label cfg-27)
+  (set! (-> self desired-letterbox) 0.0)
+  (talker-spawn-func (-> *talker-speech* 21) *entity-pool* (target-pos 0) (the-as region #f))
+  (training-wait-for-speech-end)
+  (set! (-> self desired-letterbox) 0.0)
+  (talker-spawn-func (-> *talker-speech* 23) *entity-pool* (target-pos 0) (the-as region #f))
+  (training-wait-for-speech-end)
+  (set! *freeze-hangtime* #f)
+  0.0
+  (until #f
+    (let ((v1-50 (get-vehicle self)))
+      (if v1-50
+          (set! (-> v1-50 turbo-supply) 1.0)
+          )
+      )
+    (let ((a0-37 (-> *net-players* 0)))
+      (when a0-37
+        (let ((v1-54 (get-vehicle a0-37)))
+          (when v1-54
+            (if (= (-> v1-54 hang-time) 0.0)
+                (goto cfg-36)
+                )
+            )
+          )
+        )
+      )
+    (suspend)
+    0
+    )
+  #f
+  (label cfg-36)
+  (let ((f30-1 0.0))
+    (until #f
+      (let ((v1-60 (get-vehicle self)))
+        (if v1-60
+            (set! (-> v1-60 turbo-supply) 1.0)
+            )
+        )
+      (let ((a0-44 (-> *net-players* 0)))
+        (when a0-44
+          (let ((v1-63 (get-vehicle a0-44)))
+            (when v1-63
+              (set! f30-1 (fmax f30-1 (-> v1-63 hang-time)))
+              (if (and (not (logtest? (-> v1-63 v-flags) (vehicle-flag in-air))) (< 1.5 f30-1))
+                  (goto cfg-49)
+                  )
+              )
+            )
+          )
+        )
+      (show-training-text self (text-id text-id-2479) 8 0.0 (font-color orange) 0.7)
+      (suspend)
+      )
+    )
+  #f
+  (label cfg-49)
+  (lock-controls self)
+  (set-complete! self)
+  (training-wait-for-speech-end)
+  (set! (-> self desired-letterbox) 0.0)
+  (talker-spawn-func (-> *talker-speech* 86) *entity-pool* (target-pos 0) (the-as region #f))
+  (training-wait-for-speech-end)
+  (next-goal! self)
+  )
+
+;; failed to figure out what this is:
+(defstate waiting (net-player-training)
+  :virtual #t
+  :trans (behavior ()
+    (let ((gp-0 (get-vehicle self)))
+      (when gp-0
+        (send-event gp-0 'set 'player-wait)
+        (send-event gp-0 'set 'force-lod 0)
+        (go-virtual running)
+        )
+      )
+    (when (can-spawn-vehicle? self)
+      (set! (-> self wpn-left-type) (v-wpn-type none))
+      (set! (-> self wpn-right-type) (v-wpn-type none))
+      (set! (-> self wpn-left-ammo) (the-as uint 0))
+      (set! (-> self wpn-right-ammo) (the-as uint 0))
+      (respawn self)
+      )
+    )
+  :code sleep-code
+  )
+
+;; failed to figure out what this is:
+(defstate failed (net-player-training)
+  :virtual #t
+  :code (behavior ()
+    (mem-clear! (the-as pointer (-> self mask-controls)) 24)
+    (set! (-> self mask-controls brake) 1.0)
+    (set! (-> self mask-controls handbrake) 1.0)
+    (kill-hud-timer self)
+    (let ((f30-0 0.0))
+      (suspend-for (seconds 1)
+        (show-training-text self (text-id text-id-1696) 11 f30-0 (font-color font-color-54) 1.5)
+        (+! f30-0 (seconds-per-frame))
+        )
+      (while (not (-> *setting-control* user-current speech-control))
+        (show-training-text self (text-id text-id-1696) 11 f30-0 (font-color font-color-54) 1.5)
+        (+! f30-0 (seconds-per-frame))
+        (suspend)
+        )
+      )
+    (until #f
+      (let ((a0-5 (get-vehicle self)))
+        (if (not a0-5)
+            (goto cfg-15)
+            )
+        (when a0-5
+          (if (not (focus-test? a0-5 dead))
+              (send-event a0-5 'go 'die)
+              )
+          )
+        )
+      (suspend)
+      )
+    #f
+    (label cfg-15)
+    (suspend)
+    (go-virtual waiting)
+    )
+  )
+
+;; failed to figure out what this is:
+(defstate restart (net-player-training)
+  :virtual #t
+  :code (behavior ()
+    (lock-controls self)
+    (kill-hud-timer self)
+    (training-wait-for-speech-end)
+    (let ((gp-0 (get-vehicle self)))
+      (when gp-0
+        (send-event gp-0 'set 'player-wait)
+        (when (not (focus-test? gp-0 dead))
+          (send-event gp-0 'go 'die)
+          (while (get-vehicle self)
+            (suspend)
+            )
+          )
+        )
+      )
+    (go-virtual waiting)
+    )
+  )
+
+;; failed to figure out what this is:
+(defstate running (net-player-training)
+  :virtual #t
+  :event (behavior ((proc process) (argc int) (message symbol) (block event-message-block))
+    (local-vars (a0-4 symbol))
+    (let ((v1-2 (if *net-mgr*
+                    (-> *net-mgr* game-state local-machine-idx)
+                    0
+                    )
+                )
+          (a0-2 (/ (-> self player-id) 2))
+          )
+      (cond
+        ((if (= a0-2 v1-2)
+             #t
+             #f
+             )
+         (let ((v1-4 message))
+           (cond
+             ((= v1-4 'begin-race)
+              0
+              )
+             ((begin (set! a0-4 'vehicle-destroyed) (= v1-4 a0-4))
+              (fail-goal self)
+              )
+             (else
+               (let ((t9-1 (-> (method-of-type net-player-deathrace running) event)))
+                 (if t9-1
+                     (t9-1 (the-as process a0-4) argc message block)
+                     )
+                 )
+               )
+             )
+           )
+         )
+        (else
+          (let ((t9-2 (-> (method-of-type net-player-deathrace running) event)))
+            (if t9-2
+                (t9-2 (the-as process a0-2) argc message block)
+                )
+            )
+          )
+        )
+      )
+    )
+  :enter (behavior ()
+    (let ((t9-0 (-> (method-of-type net-player-deathrace running) enter)))
+      (if t9-0
+          (t9-0)
+          )
+      )
+    (set! (-> self bot) (the-as handle #f))
+    (when (if (= (/ (-> self player-id) 2) (if *net-mgr*
+                                               (-> *net-mgr* game-state local-machine-idx)
+                                               0
+                                               )
+                 )
+              #t
+              #f
+              )
+      (set-time! (-> self state-time))
+      (set! (-> self arrow) (the-as handle #f))
+      (let ((gp-0 (get-vehicle self)))
+        (when gp-0
+          (send-event gp-0 'begin-race)
+          (send-event gp-0 'set 'force-lod -1)
+          (set! (-> gp-0 control-mask) (-> self mask-controls))
+          (mem-clear! (the-as pointer (-> self mask-controls)) 24)
+          )
+        )
+      )
+    )
+  :exit (behavior ()
+    (let ((t9-0 (-> (method-of-type net-player-deathrace running) exit)))
+      (if t9-0
+          (t9-0)
+          )
+      )
+    (send-event (handle->process (-> self bot)) 'exit)
+    (if (if (= (/ (-> self player-id) 2) (if *net-mgr*
+                                             (-> *net-mgr* game-state local-machine-idx)
+                                             0
+                                             )
+               )
+            #t
+            #f
+            )
+        (send-event (handle->process (-> self arrow)) 'leave)
+        )
+    (set! *freeze-hangtime* #f)
+    (set! V_R_MINE1_ARMED? #t)
+    (set! V_YELLOW_GUIDED_MISSILE_STANDOFF_TIME 300)
+    )
+  :trans (behavior ()
+    (if (if (= (/ (-> self player-id) 2) (if *net-mgr*
+                                             (-> *net-mgr* game-state local-machine-idx)
+                                             0
+                                             )
+               )
+            #t
+            #f
+            )
+        (training-trans)
+        )
+    (when (and (!= (-> *net-game-mgr* scheduled-finish-time) -1)
+               (>= (- (- (- (if *net-mgr*
+                                (-> *net-mgr* game-state time)
+                                0
+                                )
+                            (if *net-world*
+                                (-> *net-world* net-state game-start-time)
+                                0
+                                )
+                            )
+                         (if *net-world*
+                             (-> *net-world* net-state total-pause-time)
+                             0
+                             )
+                         )
+                      (-> *net-game-mgr* scheduled-finish-time)
+                      )
+                   0
+                   )
+               )
+      (case (-> *net-game-mgr* scheduled-finish-mode)
+        (('restart)
+         (when (< (-> *event-queue* length) (-> *event-queue* allocated-length))
+           (let ((v1-25 (-> *event-queue* data (-> *event-queue* length))))
+             (+! (-> *event-queue* length) 1)
+             (set! (-> v1-25 from-handle) (process->handle self))
+             (set! (-> v1-25 to-handle) (process->handle *net-world*))
+             (set! (-> v1-25 num-params) 0)
+             (set! (-> v1-25 message) 'restart-game)
+             )
+           )
+         )
+        (('abort)
+         (let ((v1-27 (-> *game-info* sub-task-list)))
+           (dotimes (a0-28 (-> v1-27 length))
+             (when (nonzero? a0-28)
+               (let ((a1-12 (-> v1-27 a0-28)))
+                 (if (and (-> *game-info* play-list (-> a1-12 task) play-continue)
+                          (or (= (-> a1-12 net-play-mode) (net-play-mode training))
+                              (= (-> a1-12 net-play-mode) (net-play-mode training2))
+                              )
+                          )
+                     (set! (-> a1-12 play-count) (the-as uint 1))
+                     )
+                 )
+               )
+             )
+           )
+         (when (< (-> *event-queue* length) (-> *event-queue* allocated-length))
+           (let ((v1-36 (-> *event-queue* data (-> *event-queue* length))))
+             (+! (-> *event-queue* length) 1)
+             (set! (-> v1-36 from-handle) (process->handle self))
+             (set! (-> v1-36 to-handle) (process->handle *net-world*))
+             (set! (-> v1-36 num-params) 1)
+             (set! (-> v1-36 message) 'return-to-staging)
+             (set! (-> v1-36 param 0) (the-as uint (-> *net-game-mgr* scheduled-finish-mode)))
+             )
+           )
+         )
+        (else
+          (when (< (-> *event-queue* length) (-> *event-queue* allocated-length))
+            (let ((v1-43 (-> *event-queue* data (-> *event-queue* length))))
+              (+! (-> *event-queue* length) 1)
+              (set! (-> v1-43 from-handle) (process->handle self))
+              (set! (-> v1-43 to-handle) (process->handle *net-world*))
+              (set! (-> v1-43 num-params) 1)
+              (set! (-> v1-43 message) 'return-to-staging)
+              (set! (-> v1-43 param 0) (the-as uint (-> *net-game-mgr* scheduled-finish-mode)))
+              )
+            )
+          )
+        )
+      )
+    (let ((t9-1 (-> (method-of-type net-player-deathrace running) trans)))
+      (if t9-1
+          (t9-1)
+          )
+      )
+    )
+  :code (behavior ()
+    -1
+    (b! (not *net-mgr*) cfg-2 :delay (nop!))
+    (let ((v1-3 (-> *net-mgr* game-state local-machine-idx)))
+      (b! #t cfg-3 :delay (nop!))
+      (label cfg-2)
+      (set! v1-3 0)
+      (label cfg-3)
+      (b! (!= (/ (-> self player-id) 2) v1-3) cfg-5 :delay (nop!))
+      )
+    (let ((v1-4 #t))
+      (b! #t cfg-6 :delay (nop!))
+      (label cfg-5)
+      (set! v1-4 #f)
+      (label cfg-6)
+      (b! (not v1-4) cfg-54 :delay (nop!))
+      )
+    (set-time! (-> self test-time))
+    (let ((gp-0 (-> self i-goal)))
+      (set-goal! self gp-0)
+      (b! (= gp-0 1) cfg-20 :delay (nop!))
+      (b! (= gp-0 2) cfg-21 :delay (nop!))
+      (b! (= gp-0 3) cfg-22 :delay (nop!))
+      (b! (= gp-0 4) cfg-23 :delay (nop!))
+      (b! (= gp-0 5) cfg-24 :delay (nop!))
+      (b! (= gp-0 6) cfg-25 :delay (nop!))
+      (b! (= gp-0 7) cfg-26 :delay (nop!))
+      (b! (= gp-0 8) cfg-27 :delay (nop!))
+      (b! (= gp-0 9) cfg-28 :delay (nop!))
+      (b! (= gp-0 10) cfg-29 :delay (nop!))
+      (b! (= gp-0 11) cfg-30 :delay (nop!))
+      (b! (= gp-0 12) cfg-31 :delay (nop!))
+      )
+    (set-goal! self 1)
+    (label cfg-20)
+    (training1-goal1)
+    (label cfg-21)
+    (training1-goal2)
+    (let ((gp-1 1))
+      (b! #t cfg-32 :delay (nop!))
+      (label cfg-22)
+      (training2-goal1)
+      (label cfg-23)
+      (training2-goal2)
+      (set! gp-1 2)
+      (b! #t cfg-32 :delay (nop!))
+      (label cfg-24)
+      (training3-goal1)
+      (label cfg-25)
+      (training3-goal2)
+      (set! gp-1 3)
+      (b! #t cfg-32 :delay (nop!))
+      (label cfg-26)
+      (training4-goal1)
+      (label cfg-27)
+      (training4-goal2)
+      (label cfg-28)
+      (training4-goal3)
+      (set! gp-1 4)
+      (b! #t cfg-32 :delay (nop!))
+      (label cfg-29)
+      (training5-goal1)
+      (label cfg-30)
+      (training5-goal2)
+      (label cfg-31)
+      (training5-goal3)
+      (set! gp-1 5)
+      (label cfg-32)
+      (+! (-> self i-goal) -1)
+      (set! (-> self mgr scheduled-finish-time) (+ (- (- 1800 (if *net-world*
+                                                                  (-> *net-world* net-state total-pause-time)
+                                                                  0
+                                                                  )
+                                                         )
+                                                      (if *net-world*
+                                                          (-> *net-world* net-state game-start-time)
+                                                          0
+                                                          )
+                                                      )
+                                                   (if *net-mgr*
+                                                       (-> *net-mgr* game-state time)
+                                                       0
+                                                       )
+                                                   )
+            )
+      (report-score 3.0)
+      (let ((f30-0 0.0))
+        (until #f
+          (case gp-1
+            ((1)
+             (show-training-text self (text-id text-id-3043) 11 f30-0 (font-color font-color-54) 0.9)
+             )
+            ((2)
+             (show-training-text self (text-id text-id-3044) 11 f30-0 (font-color font-color-54) 0.9)
+             )
+            ((3)
+             (show-training-text self (text-id text-id-3046) 11 f30-0 (font-color font-color-54) 0.9)
+             )
+            ((4)
+             (show-training-text self (text-id text-id-1823) 11 f30-0 (font-color font-color-54) 0.9)
+             )
+            ((5)
+             (show-training-text self (text-id text-id-3045) 11 f30-0 (font-color font-color-54) 0.9)
+             )
+            )
+          (suspend)
+          (+! f30-0 (seconds-per-frame))
+          )
+        )
+      )
+    #f
+    (b! #t cfg-56 :delay (nop!))
+    (label cfg-54)
+    (let ((t9-20 (-> (method-of-type net-player-deathrace running) code)))
+      (if t9-20
+          ((the-as (function none) t9-20))
+          )
+      )
+    (label cfg-56)
+    )
+  )
+
+;; definition for method 102 of type net-player-training
+;; INFO: Used lq/sq
+(defmethod find-best-respawn-position ((this net-player-training) (arg0 vector) (arg1 quaternion))
+  (-> *net-players* 0)
+  (case (-> (get-open-task-node-info) level)
+    (('snow)
+     ((method-of-type net-player-deathrace find-best-respawn-position) this arg0 arg1)
+     )
+    (else
+      (let ((s3-0 (-> *net-players* 0)))
+        (if (not s3-0)
+            (return #f)
+            )
+        (let ((sv-192 (new 'stack 'race-line-query-info)))
+          (let ((sv-196 (new-stack-vector0)))
+            )
+          (let ((sv-200 (new-stack-vector0)))
+            )
+          (let ((sv-204 (new 'stack-no-clear 'vector)))
+            )
+          (let ((sv-208 (new 'stack-no-clear 'vector)))
+            )
+          (let ((sv-212 (-> (the-as net-player-training s3-0) last-on-track-pos)))
+            (let ((sv-216 (-> (the-as net-player-training s3-0) rstate)))
+              (quaternion-copy! arg1 (-> this last-on-track-rot))
+              (let ((a0-6 (get-vehicle s3-0)))
+                (if (not a0-6)
+                    (return #f)
+                    )
+                (set! (-> sv-192 query-position quad) (-> a0-6 root trans quad))
+                )
+              (set! (-> sv-192 angle-sum-distance) 0.0)
+              (set! (-> sv-192 look-ahead-distance) 0.0)
+              (set! (-> sv-192 current-slice) (-> sv-216 last-slice))
+              (set! (-> sv-192 current-line) (the-as race-line 0))
+              (let ((s3-1 (the-as racer-state (send-event (-> *net-players* 0) 'get-racer-state))))
+                (set! (-> this rstate last-slice) (-> s3-1 last-slice))
+                (set! (-> this rstate last-race-line) (-> s3-1 last-race-line))
+                (let ((v1-30 (get-vehicle this)))
+                  (if v1-30
+                      (set! (-> v1-30 race line) (-> s3-1 last-race-line))
+                      )
+                  )
+                )
+              (if (not (-> sv-216 last-race-line))
+                  (return #f)
+                  )
+              (let ((a0-18 (-> sv-216 last-race-line)))
+                (when (not (and a0-18 (query-line-info a0-18 sv-192)))
+                  (format 0 "ERROR: <DL> Failed to find race-line in net-player-race::find-best-respawn-position~%")
+                  (return #f)
+                  )
+                )
+              )
+            (vector+float*! (-> sv-192 nearest-position) (-> sv-192 nearest-position) (-> sv-192 direction) -409600.0)
+            (set! (-> sv-192 query-position quad) (-> sv-192 nearest-position quad))
+            (if (not (adjust-spawn-position this arg0 (-> arg1 vec) (-> sv-192 direction) (-> sv-192 nearest-position) sv-212)
+                     )
+                (return #f)
+                )
+            )
+          (set! (-> arg0 quad) (-> sv-192 nearest-position quad))
+          (quaternion-look-at! arg1 (-> sv-192 direction) *up-vector*)
+          )
+        )
+      #t
+      )
+    )
+  )
+
+;; definition for method 101 of type net-player-training
+;; WARN: Return type mismatch object vs none.
+(defmethod net-player-race-method-101 ((this net-player-training) (arg0 object))
+  (case (-> (get-open-task-node-info) level)
+    (('cliffs)
+     0
+     )
+    (else
+      ((method-of-type net-player-deathrace net-player-race-method-101) this arg0)
+      )
+    )
+  (none)
+  )
+
+;; definition for method 109 of type net-player-training
+(defmethod pos-ahead-of-focus-player? ((this net-player-training) (arg0 vector))
+  (case (-> (get-open-task-node-info) level)
+    (('snow)
+     ((method-of-type net-player-deathrace pos-ahead-of-focus-player?) this arg0)
+     )
+    (else
+      (let ((s3-0 (get-vehicle (-> *active-net-players* (-> this focus-player-index)))))
+        (when s3-0
+          (let ((s2-0 (vector-z-quaternion! (new 'stack-no-clear 'vector) (get-quat s3-0 0)))
+                (s4-1 (new 'stack-no-clear 'vector))
+                )
+            (vector+float*! s4-1 (get-trans s3-0 0) s2-0 -81920.0)
+            (< (vector-vector-distance s4-1 arg0) 1638400.0)
+            )
+          )
+        )
+      )
+    )
+  )
+
+;; definition for method 52 of type net-player-training
+;; WARN: Return type mismatch object vs symbol.
+(defmethod can-spawn-vehicle? ((this net-player-training))
+  (the-as
+    symbol
+    (and (< (-> this next-spawn-time) (current-time))
+         (not (get-vehicle this))
+         (or (and (>= (-> this player-id) 0) (< (-> this player-id) 16))
+             (and (< (-> this mgr ai-num) (-> this mgr spawn-ai-num))
+                  (-> *active-net-players* (-> this focus-player-index))
+                  (let ((a0-12 (get-vehicle (-> *active-net-players* (-> this focus-player-index)))))
+                    (if a0-12
+                        (not (logtest? (-> a0-12 focus-status) (focus-status dead)))
+                        )
+                    )
+                  )
+             )
+         (and (or (and (>= (-> this player-id) 0) (< (-> this player-id) 16)) (send-event (-> this mgr) 'respawn-time?))
+              (-> this rstate)
+              )
+         )
+    )
+  )
+
+;; definition for method 60 of type net-player-training
+;; INFO: Used lq/sq
+;; WARN: Return type mismatch float vs none.
+(defmethod on-vehicle-spawn ((this net-player-training) (arg0 wvehicle))
+  (case (-> (get-open-task-node-info) level)
+    (('cliffs)
+     ((method-of-type net-player on-vehicle-spawn) this arg0)
+     )
+    (('jungle)
+     (let ((t9-2 (method-of-type net-player-deathrace on-vehicle-spawn)))
+       (t9-2 this arg0)
+       )
+     (when (not (and (>= (-> this player-id) 0) (< (-> this player-id) 16)))
+       (set! (-> *launch-matrix* trans quad) (-> *null-vector* quad))
+       (set! (-> *part-tracker-params-default* group) (-> *part-group-id-table* 482))
+       (vector-reset! (-> *part-tracker-params-default* local-offset))
+       (set! (-> *part-tracker-params-default* duration) (the-as uint -1))
+       (set! (-> *part-tracker-params-default* callback) #f)
+       (set! (-> *part-tracker-params-default* userdata) (the-as uint #f))
+       (set! (-> *part-tracker-params-default* target) arg0)
+       (set! (-> *part-tracker-params-default* mat-joint) 3)
+       (set! (-> *part-tracker-params-default* local-space-param) 0)
+       (set! (-> *part-tracker-params-default* local-space-callback) #f)
+       (set! (-> *part-tracker-params-default* subsampler-num) 1.0)
+       *part-tracker-params-default*
+       (if (logtest? (-> *part-group-id-table* 482 flags) (sp-group-flag sp13))
+           (process-spawn
+             part-tracker-subsampler
+             :init part-tracker-subsampler-init
+             *part-tracker-params-default*
+             :name "part-tracker-subsampler"
+             :to arg0
+             :unk 0
+             )
+           (process-spawn
+             part-tracker
+             :init part-tracker-init
+             *part-tracker-params-default*
+             :name "part-tracker"
+             :to arg0
+             :unk 0
+             )
+           )
+       (let ((v1-37 (make-sound-instance snd-drone-spawn (new 'static 'sound-id) (the-as handle #f))))
+         (cond
+           (v1-37
+             (set! (-> v1-37 trans quad) (-> arg0 root trans quad))
+             (logior! (-> v1-37 flags) (sound-spec-flag no-track needs-update))
+             (-> v1-37 id)
+             )
+           (else
+             0
+             )
+           )
+         )
+       )
+     )
+    (else
+      ((method-of-type net-player-deathrace on-vehicle-spawn) this arg0)
+      )
+    )
+  (set! (-> arg0 health) 1.0)
+  (none)
+  )
+
+;; definition for method 78 of type net-player-training
+(defmethod net-player-method-78 ((this net-player-training) (arg0 net-player-respawn-info))
+  (case (-> (get-open-task-node-info) level)
+    (('cliffs)
+     ((method-of-type net-player net-player-method-78) this arg0)
+     )
+    (('jungle)
+     ((method-of-type net-player-race net-player-method-78) this arg0)
+     )
+    (else
+      ((method-of-type net-player-deathrace net-player-method-78) this arg0)
+      )
+    )
+  )
+
+;; definition for method 67 of type net-game-mgr-training
+(defmethod update-vehicles ((this net-game-mgr-training) (arg0 net-game-mgr-vehicle-info))
+  (case (-> (get-open-task-node-info) level)
+    (('cliffs)
+     ((method-of-type net-game-mgr update-vehicles) this arg0)
+     )
+    (else
+      ((method-of-type net-game-mgr-deathrace update-vehicles) this arg0)
+      )
+    )
+  (none)
+  )
+
+;; definition for method 56 of type net-player-training
+;; WARN: Return type mismatch object vs none.
+(defmethod vehicle-update ((this net-player-training) (arg0 wvehicle))
+  (case (-> (get-open-task-node-info) level)
+    (('cliffs)
+     ((method-of-type net-player vehicle-update) this arg0)
+     )
+    (('jungle)
+     (let ((t9-2 (method-of-type net-player-deathrace vehicle-update)))
+       (t9-2 this arg0)
+       )
+     (when arg0
+       (let ((a0-5 (-> *net-players* 0)))
+         (when a0-5
+           (logclear! (-> arg0 ai flags) (wvehicle-ai-state-flag use-weapons))
+           (let ((s4-0 (get-vehicle a0-5)))
+             (when (and s4-0 (!= s4-0 arg0))
+               (let ((v1-12 (the-as vehicle-weapon-slot (handle->process (-> s4-0 wpn-left)))))
+                 (cond
+                   ((and s4-0
+                         (and (!= s4-0 arg0)
+                              v1-12
+                              (nonzero? (-> v1-12 my-type))
+                              (<= (-> s4-0 wpn-spin-done-left) 0)
+                              (-> this mgr ai-attack?)
+                              (let ((v1-20 (handle->process (-> s4-0 reticle-on-me))))
+                                (or (not v1-20) (not (and (-> v1-20 next-state) (= (-> v1-20 next-state name) 'missile-incoming))))
+                                )
+                              )
+                         )
+                    (let ((v1-26 (the-as vehicle-weapon-slot (handle->process (-> arg0 wpn-right)))))
+                      (if (or (not v1-26) (zero? (-> v1-26 my-type)))
+                          (send-event arg0 'weapon 'equipped 4 'right)
+                          )
+                      )
+                    (send-event arg0 'set 'ai-target-process s4-0)
+                    (logior! (-> arg0 ai flags) (wvehicle-ai-state-flag use-weapons))
+                    )
+                   (else
+                     (send-event arg0 'weapon 'equipped 0 'right)
+                     (logclear! (-> arg0 ai flags) (wvehicle-ai-state-flag use-weapons))
+                     )
+                   )
+                 )
+               )
+             )
+           )
+         )
+       )
+     (logior! (-> arg0 ai flags) (wvehicle-ai-state-flag race-finished))
+     (if (not (-> this mgr ais-move?))
+         (set! (-> arg0 ai desired-speed) 0.0)
+         (reset-ai-state! arg0)
+         )
+     )
+    (else
+      ((method-of-type net-player-deathrace vehicle-update) this arg0)
+      )
+    )
+  (none)
+  )
+
+;; definition for function count-ai
+;; WARN: Return type mismatch int vs object.
+(defun count-ai ()
+  (let ((gp-0 0))
+    (dotimes (s5-0 (+ *active-net-player-count* -1))
+      (if (and (-> *active-net-players* (+ s5-0 1)) (get-vehicle (-> *active-net-players* (+ s5-0 1))))
+          (+! gp-0 1)
+          )
+      )
+    gp-0
+    )
+  )
+
+;; failed to figure out what this is:
+(defstate racing (net-game-mgr-training)
+  :virtual #t
+  :trans (behavior ()
+    (set! (-> self ai-num) (the-as int (count-ai)))
+    (let ((t9-1 (-> (method-of-type net-game-mgr-deathrace racing) trans)))
+      (if t9-1
+          (t9-1)
+          )
+      )
+    )
+  )
+
+;; definition for method 58 of type net-game-mgr-training
+(defmethod spawn-huds ((this net-game-mgr-training))
+  ((method-of-type net-game-mgr spawn-huds) this)
+  (none)
+  )
+
+;; failed to figure out what this is:
+(defstate startup (net-game-mgr-training)
+  :virtual #t
+  :code (behavior ()
+    (net-game-mgr-race-startup)
+    (go-virtual waiting-race-start)
+    )
+  )
+
+;; definition for method 57 of type net-game-mgr-training
+(defmethod init-common ((this net-game-mgr-training))
+  (set! (-> this spawn-ai-num) 0)
+  (set! (-> this ai-num) 0)
+  (set! (-> this ai-attack?) #t)
+  (set! (-> this can-shoot?) #f)
+  (set! (-> this ais-move?) #t)
+  (set! (-> this stats-hud 0) (the-as handle #f))
+  (set! (-> this stats-hud 1) (the-as handle #f))
+  (case (-> (get-open-task-node-info) level)
+    (('cliffs)
+     ((method-of-type net-game-mgr init-common) this)
+     )
+    (else
+      ((method-of-type net-game-mgr-deathrace init-common) this)
+      )
+    )
+  (none)
+  )
+
+;; definition for method 53 of type net-game-mgr-training
+;; WARN: Return type mismatch int vs none.
+(defmethod spawn-hud-indicators ((this net-game-mgr-training) (arg0 vehicle))
+  0
+  (none)
+  )
+
+;; definition for method 52 of type net-game-mgr-training
+;; WARN: Return type mismatch int vs net-player.
+(defmethod spawn-net-player ((this net-game-mgr-training) (arg0 int))
+  (let ((v1-1 (process-spawn net-player-training :init net-player-init-local arg0 :name "net-player-training")))
+    (if v1-1
+        (-> v1-1 0 self)
+        )
+    )
+  (the-as net-player 0)
+  )
+
+;; definition for method 49 of type net-game-mgr-training
+;; WARN: Return type mismatch int vs none.
+(defmethod running-post ((this net-game-mgr-training))
+  0
+  (none)
+  )

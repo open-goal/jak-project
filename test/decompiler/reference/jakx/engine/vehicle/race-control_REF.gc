@@ -1,0 +1,69 @@
+;;-*-Lisp-*-
+(in-package goal)
+
+;; definition of type race-control
+(deftype race-control (structure)
+  ((state        race-state)
+   (racer-state  racer-state)
+   (mesh         race-mesh)
+   (line         race-line)
+   )
+  :pack-me
+  (:methods
+    (init! (_type_ wvehicle race-state racer-state) none)
+    )
+  )
+
+;; definition for method 3 of type race-control
+(defmethod inspect ((this race-control))
+  (when (not this)
+    (set! this this)
+    (goto cfg-4)
+    )
+  (format #t "[~8x] ~A~%" this 'race-control)
+  (format #t "~1Tstate: #<race-state @ #x~X>~%" (-> this state))
+  (format #t "~1Tracer-state: #<racer-state @ #x~X>~%" (-> this racer-state))
+  (format #t "~1Tmesh: ~A~%" (-> this mesh))
+  (format #t "~1Tline: #<race-line @ #x~X>~%" (-> this line))
+  (label cfg-4)
+  this
+  )
+
+;; definition for method 9 of type race-control
+;; WARN: Return type mismatch int vs none.
+(defmethod init! ((this race-control) (arg0 wvehicle) (arg1 race-state) (arg2 racer-state))
+  (set! (-> this state) arg1)
+  (set! (-> this racer-state) arg2)
+  (set! (-> this racer-state racer) (process->handle arg0))
+  (set! (-> this mesh) (-> arg1 mesh))
+  (set! (-> this line) #f)
+  0
+  (none)
+  )
+
+;; definition for function output-race-mesh
+(defun output-race-mesh ((arg0 entity-race-mesh))
+  (when (and arg0 (-> arg0 race-mesh))
+    (let ((gp-0 (-> arg0 race-mesh)))
+      (dotimes (s5-0 (-> gp-0 edge-count))
+        (format
+          #t
+          "~d ~f  ~m ~m ~m  "
+          s5-0
+          (-> gp-0 edges s5-0 lap-dist)
+          (-> gp-0 edges s5-0 left x)
+          (-> gp-0 edges s5-0 left y)
+          (-> gp-0 edges s5-0 left z)
+          )
+        (format
+          #t
+          "~m ~m ~m~%"
+          (-> gp-0 edges s5-0 right x)
+          (-> gp-0 edges s5-0 right y)
+          (-> gp-0 edges s5-0 right z)
+          )
+        )
+      )
+    #f
+    )
+  )

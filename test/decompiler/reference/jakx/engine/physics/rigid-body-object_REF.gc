@@ -2,13 +2,13 @@
 (in-package goal)
 
 ;; definition for method 57 of type rigid-body-object
-(defmethod process-focusable-method-57 ((this rigid-body-object))
+(defmethod get-inv-mass ((this rigid-body-object))
   (-> this info info inv-mass)
   )
 
 ;; definition for method 68 of type rigid-body-object
 ;; WARN: Return type mismatch int vs none.
-(defmethod rigid-body-object-method-68 ((this rigid-body-object) (arg0 rigid-body-info) (arg1 symbol))
+(defmethod set-rbody-info! ((this rigid-body-object) (arg0 rigid-body-info) (arg1 symbol))
   (set! (-> this info) (the-as rigid-body-object-constants arg0))
   (set! (-> this rbody info) (the-as rigid-body-object-constants (&-> arg0 max-time-step)))
   (if arg1
@@ -20,20 +20,20 @@
 
 ;; definition for method 69 of type rigid-body-object
 ;; WARN: Return type mismatch int vs none.
-(defmethod rigid-body-object-method-69 ((this rigid-body-object))
+(defmethod reload-info-and-callbacks! ((this rigid-body-object))
   (let ((a1-0 (get-sym-val (-> this info))))
     (if (and a1-0 (!= a1-0 (-> this info)))
-        (rigid-body-object-method-68 this (-> a1-0 info) #t)
+        (set-rbody-info! this (-> a1-0 info) #t)
         )
     )
-  (set! (-> this rbody force-callback) (method-of-object this rigid-body-object-method-62))
+  (set! (-> this rbody force-callback) (method-of-object this apply-gravity!))
   0
   (none)
   )
 
 ;; definition for method 62 of type rigid-body-object
 ;; WARN: Return type mismatch int vs none.
-(defmethod rigid-body-object-method-62 ((this rigid-body-object) (arg0 float))
+(defmethod apply-gravity! ((this rigid-body-object) (arg0 float))
   (let ((a1-1 (new 'stack-no-clear 'vector)))
     (vector-reset! a1-1)
     (set! (-> a1-1 y) (* -1.0 (-> this info info gravity) (-> this rbody info info mass)))
@@ -45,7 +45,7 @@
 
 ;; definition for method 63 of type rigid-body-object
 ;; WARN: Return type mismatch int vs none.
-(defmethod rigid-body-object-method-63 ((this rigid-body-object))
+(defmethod simulate-frame! ((this rigid-body-object))
   (simulate! (-> this rbody) this (seconds-per-frame) (-> this max-time-step))
   0
   (none)
@@ -53,21 +53,21 @@
 
 ;; definition for method 85 of type rigid-body-object
 ;; WARN: Return type mismatch int vs none.
-(defmethod rigid-body-object-method-85 ((this rigid-body-object))
+(defmethod clear-impact-impulses! ((this rigid-body-object))
   0
   (none)
   )
 
 ;; definition for method 86 of type rigid-body-object
 ;; WARN: Return type mismatch int vs none.
-(defmethod rigid-body-object-method-86 ((this rigid-body-object))
+(defmethod fill-collide-cache ((this rigid-body-object))
   0
   (none)
   )
 
 ;; definition for method 87 of type rigid-body-object
 ;; WARN: Return type mismatch int vs none.
-(defmethod rigid-body-object-method-87 ((this rigid-body-object))
+(defmethod simulate-remaining-time! ((this rigid-body-object))
   (simulate! (-> this rbody) this (-> this rbody time-remaining) (-> this max-time-step))
   0
   (none)
@@ -75,14 +75,14 @@
 
 ;; definition for method 88 of type rigid-body-object
 ;; WARN: Return type mismatch int vs none.
-(defmethod rigid-body-object-method-88 ((this rigid-body-object))
+(defmethod finish-simulate! ((this rigid-body-object))
   0
   (none)
   )
 
 ;; definition for method 67 of type rigid-body-object
 ;; WARN: Return type mismatch int vs none.
-(defmethod rigid-body-object-method-67 ((this rigid-body-object))
+(defmethod go-idle ((this rigid-body-object))
   (go (method-of-object this idle))
   0
   (none)
@@ -90,7 +90,7 @@
 
 ;; definition for method 64 of type rigid-body-object
 ;; WARN: Return type mismatch int vs none.
-(defmethod rigid-body-object-method-64 ((this rigid-body-object) (arg0 rigid-body-object-constants))
+(defmethod alloc-rbody-control! ((this rigid-body-object) (arg0 rigid-body-object-constants))
   (set! (-> this info) arg0)
   (set! (-> this rbody) (new 'process 'rigid-body-control this))
   (update-transforms (-> this root))
@@ -99,10 +99,10 @@
     (-> arg0 info)
     (-> this root trans)
     (-> this root rotation)
-    (method-of-object this rigid-body-object-method-62)
+    (method-of-object this apply-gravity!)
     )
-  (rigid-body-object-method-68 this (-> arg0 info) #t)
-  (rigid-body-object-method-69 this)
+  (set-rbody-info! this (-> arg0 info) #t)
+  (reload-info-and-callbacks! this)
   (set! (-> this max-time-step) (-> arg0 info max-time-step))
   (set! (-> this root max-iteration-count) (the-as uint 4))
   (when (nonzero? (-> this skel))
@@ -164,8 +164,8 @@
 
 ;; definition for method 66 of type rigid-body-object
 ;; WARN: Return type mismatch int vs none.
-(defmethod rigid-body-object-method-66 ((this rigid-body-object))
-  (rigid-body-object-method-64 this *rigid-body-object-constants*)
+(defmethod init-rbody-control! ((this rigid-body-object))
+  (alloc-rbody-control! this *rigid-body-object-constants*)
   0
   (none)
   )
@@ -175,21 +175,21 @@
 (defmethod init-from-entity! ((this rigid-body-object) (arg0 entity-actor))
   (init-collision! this)
   (process-drawable-from-entity! this arg0)
-  (rigid-body-object-method-66 this)
-  (rigid-body-object-method-67 this)
+  (init-rbody-control! this)
+  (go-idle this)
   0
   )
 
 ;; definition for method 70 of type rigid-body-object
 ;; WARN: Return type mismatch int vs none.
-(defmethod rigid-body-object-method-70 ((this rigid-body-object))
+(defmethod do-engine-sounds ((this rigid-body-object))
   0
   (none)
   )
 
 ;; definition for method 61 of type rigid-body-object
 ;; WARN: Return type mismatch int vs none.
-(defmethod rigid-body-object-method-61 ((this rigid-body-object))
+(defmethod do-effects-and-ja-post ((this rigid-body-object))
   (ja-post)
   0
   (none)
@@ -197,11 +197,11 @@
 
 ;; definition for method 71 of type rigid-body-object
 ;; WARN: Return type mismatch int vs none.
-(defmethod rigid-body-object-method-71 ((this rigid-body-object))
-  (rigid-body-object-method-63 this)
-  (rigid-body-object-method-70 this)
+(defmethod rbody-post ((this rigid-body-object))
+  (simulate-frame! this)
+  (do-engine-sounds this)
   (update-rbody-transform! (-> this rbody) (-> this root))
-  (rigid-body-object-method-61 this)
+  (do-effects-and-ja-post this)
   (update-transforms (-> this root))
   0
   (none)
@@ -267,7 +267,7 @@
 
 ;; definition for method 77 of type rigid-body-object
 ;; WARN: Return type mismatch int vs none.
-(defmethod rigid-body-object-method-77 ((this rigid-body-object))
+(defmethod go-active ((this rigid-body-object))
   (go (method-of-object this active))
   0
   (none)
@@ -282,14 +282,14 @@
 
 ;; definition for method 80 of type rigid-body-object
 ;; WARN: Return type mismatch int vs symbol.
-(defmethod rigid-body-object-method-80 ((this rigid-body-object) (arg0 rigid-body-impact))
+(defmethod on-impact-impulse ((this rigid-body-object) (arg0 rigid-body-impact))
   (the-as symbol 0)
   )
 
 ;; definition for method 84 of type rigid-body-object
 ;; INFO: Used lq/sq
 ;; WARN: Return type mismatch int vs none.
-(defmethod rigid-body-object-method-84 ((this rigid-body-object) (arg0 rigid-body-impact) (arg1 touching-shapes-entry))
+(defmethod init-rbody-impact-from-tshape! ((this rigid-body-object) (arg0 rigid-body-impact) (arg1 touching-shapes-entry))
   (set! (-> arg0 process) #f)
   (set! (-> arg0 prim-id) (the-as uint 0))
   (vector-reset! (-> arg0 normal))
@@ -321,7 +321,7 @@
 
 ;; definition for method 79 of type rigid-body-object
 ;; WARN: Return type mismatch int vs none.
-(defmethod rigid-body-object-method-79 ((this rigid-body-object) (arg0 rigid-body-impact) (arg1 attack-info))
+(defmethod impulse-force<-attack-info ((this rigid-body-object) (arg0 rigid-body-impact) (arg1 attack-info))
   (local-vars (f1-1 float))
   0.0
   (let ((f0-1 0.0))
@@ -356,12 +356,12 @@
                           )
   (when arg2
     (let ((s5-0 (new 'stack-no-clear 'rigid-body-impact)))
-      (rigid-body-object-method-84 this s5-0 arg2)
+      (init-rbody-impact-from-tshape! this s5-0 arg2)
       (if (logtest? (attack-mask attacker-velocity) (-> arg1 mask))
           (set! (-> s5-0 velocity quad) (-> arg1 attacker-velocity quad))
           (vector-! (-> s5-0 velocity) (-> s5-0 point) (-> arg0 root trans))
           )
-      (rigid-body-object-method-79 this s5-0 arg1)
+      (impulse-force<-attack-info this s5-0 arg1)
       (on-impact this)
       (let ((s4-1 (new 'stack-no-clear 'vector)))
         (set! (-> s4-1 quad) (-> s5-0 velocity quad))
@@ -375,10 +375,10 @@
           (add-debug-vector #t (bucket-id debug-no-zbuf1) (-> s5-0 point) s4-1 (meters 0.00024414062) *color-blue*)
           )
         )
-      (rigid-body-object-method-80 this s5-0)
+      (on-impact-impulse this s5-0)
       )
     (if (and (-> this next-state) (= (-> this next-state name) 'idle))
-        (rigid-body-object-method-77 this)
+        (go-active this)
         )
     #t
     )
@@ -389,8 +389,8 @@
 ;; WARN: Return type mismatch symbol vs object.
 (defmethod touch-handler ((this rigid-body-object) (arg0 process-focusable) (arg1 touching-shapes-entry))
   (let ((s5-0 (new 'stack-no-clear 'inline-array 'rigid-body-impact 2)))
-    (set! (-> s5-0 1 velocity x) (process-focusable-method-57 arg0))
-    (rigid-body-object-method-84 this (-> s5-0 0) arg1)
+    (set! (-> s5-0 1 velocity x) (get-inv-mass arg0))
+    (init-rbody-impact-from-tshape! this (-> s5-0 0) arg1)
     (if (logtest? (-> this rbody flags) (rigid-body-flag enable-physics))
         (get-velocity-at-point (-> this rbody) (-> s5-0 0 point) (-> s5-0 0 velocity))
         (set! (-> s5-0 0 velocity quad) (-> this root transv quad))
@@ -425,9 +425,9 @@
             *color-blue*
             )
           )
-        (rigid-body-object-method-80 this (-> s5-0 0))
+        (on-impact-impulse this (-> s5-0 0))
         (if (and (-> this next-state) (= (-> this next-state name) 'idle))
-            (rigid-body-object-method-77 this)
+            (go-active this)
             )
         )
       )
@@ -436,17 +436,17 @@
   )
 
 ;; definition for method 81 of type rigid-body-object
-(defmethod rigid-body-object-method-81 ((this rigid-body-object) (arg0 process) (arg1 int) (arg2 symbol) (arg3 event-message-block))
+(defmethod rbody-event-handler ((this rigid-body-object) (arg0 process) (arg1 int) (arg2 symbol) (arg3 event-message-block))
   (case arg2
     (('impact-impulse)
      (let ((s5-1 (-> arg3 param 0)))
        (if (!= this arg0)
            (on-impact this)
            )
-       (rigid-body-object-method-80 this (the-as rigid-body-impact s5-1))
+       (on-impact-impulse this (the-as rigid-body-impact s5-1))
        )
      (if (and (-> this next-state) (= (-> this next-state name) 'idle))
-         (rigid-body-object-method-77 this)
+         (go-active this)
          )
      #t
      )
@@ -487,7 +487,7 @@
 
 ;; definition for function rigid-body-object-event-handler
 (defbehavior rigid-body-object-event-handler rigid-body-object ((arg0 process) (arg1 int) (arg2 symbol) (arg3 event-message-block))
-  (rigid-body-object-method-81 self arg0 arg1 arg2 arg3)
+  (rbody-event-handler self arg0 arg1 arg2 arg3)
   )
 
 ;; failed to figure out what this is:
@@ -506,6 +506,6 @@
     )
   :code sleep-code
   :post (behavior ()
-    (rigid-body-object-method-71 self)
+    (rbody-post self)
     )
   )

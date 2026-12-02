@@ -644,7 +644,7 @@
                     (new 'static 'pat-surface :nocamera #x1 :nogrind #x1 :nojak #x1 :probe #x1 :noendlessfall #x1 :board #x1)
                     )
               (set! (-> v1-60 action-mask) (collide-action solid))
-              (set! (-> v1-60 nav-mesh) #f)
+              (set! (-> v1-60 best-other-prim) #f)
               )
             )
           (set! (-> s4-3 0 start-pos quad) (-> (the-as camera-master (view-get-active-camera)) tpos-curr quad))
@@ -686,7 +686,7 @@
                     (new 'static 'pat-surface :nocamera #x1 :nogrind #x1 :nojak #x1 :probe #x1 :noendlessfall #x1 :board #x1)
                     )
               (set! (-> v1-81 action-mask) (collide-action solid))
-              (set! (-> v1-81 nav-mesh) #f)
+              (set! (-> v1-81 best-other-prim) #f)
               )
             )
           (set! (-> s4-4 0 start-pos quad) (-> (the-as camera-master (view-get-active-camera)) tpos-curr quad))
@@ -780,7 +780,9 @@
         )
       )
     (let ((f30-5 1.0))
-      (if (or (= (-> *viewport-array* mode) 1) (= (-> *viewport-array* mode) 2))
+      (if (or (= (-> *viewport-array* mode) (viewport-mode split-horizontal))
+              (= (-> *viewport-array* mode) (viewport-mode split-vertical))
+              )
           (set! f30-5 1.1)
           )
       (set! (-> self fov) (* f30-5 (-> (the-as camera-master (view-get-active-camera)) settings fov)))
@@ -1039,7 +1041,7 @@
             (new 'static 'pat-surface :noentity #x1 :nojak #x1 :probe #x1 :noendlessfall #x1 :board #x1)
             )
       (set! (-> v1-10 action-mask) (collide-action solid))
-      (set! (-> v1-10 nav-mesh) #f)
+      (set! (-> v1-10 best-other-prim) #f)
       )
     (let ((f0-1 (fill-and-probe-using-line-sphere *collide-cache* gp-0)))
       (cond
@@ -1641,9 +1643,9 @@
 (define *target-time-speed* 1.0)
 
 ;; definition for function target-time-go-slow
-;; WARN: Return type mismatch hud-slowmo vs object.
+;; WARN: Return type mismatch process vs object.
 (defun target-time-go-slow ((arg0 float) (arg1 symbol))
-  (when (and (zero? (-> *viewport-array* mode)) (= (-> *net-mgr* game-type) 4))
+  (when (and (= (-> *viewport-array* mode) (viewport-mode single)) (= (-> *net-mgr* game-type) 4))
     (set! (-> *display* entity-clock clock-ratio) arg0)
     (set! (-> *display* camera-clock clock-ratio) arg0)
     (set! (-> *display* bg-clock clock-ratio) arg0)
@@ -1792,7 +1794,7 @@
           0
           )
         )
-    (if (zero? (-> *viewport-array* mode))
+    (if (= (-> *viewport-array* mode) (viewport-mode single))
         (set-setting! 'letterbox 'abs 0.01 0)
         )
     )
@@ -2727,7 +2729,7 @@
               (new 'static 'pat-surface :nocamera #x1 :nogrind #x1 :nojak #x1 :probe #x1 :noendlessfall #x1 :board #x1)
               )
         (set! (-> v1-4 action-mask) (collide-action solid))
-        (set! (-> v1-4 nav-mesh) #f)
+        (set! (-> v1-4 best-other-prim) #f)
         )
       (let ((f0-1 (fill-and-probe-using-line-sphere *collide-cache* (-> gp-0 0))))
         (if (< 0.0 f0-1)
@@ -2746,7 +2748,7 @@
             (new 'static 'pat-surface :nocamera #x1 :nogrind #x1 :nojak #x1 :probe #x1 :noendlessfall #x1 :board #x1)
             )
       (set! (-> v1-12 action-mask) (collide-action solid))
-      (set! (-> v1-12 nav-mesh) #f)
+      (set! (-> v1-12 best-other-prim) #f)
       )
     (let ((f0-3 (fill-and-probe-using-line-sphere *collide-cache* (-> gp-0 0))))
       (if (< 0.0 f0-3)
@@ -2927,7 +2929,7 @@
                                       (new 'static 'pat-surface :noentity #x1 :nojak #x1 :probe #x1 :noendlessfall #x1 :board #x1)
                                       )
                                 (set! (-> v1-3 action-mask) (collide-action solid))
-                                (set! (-> v1-3 nav-mesh) #f)
+                                (set! (-> v1-3 best-other-prim) #f)
                                 )
                               (< (fill-and-probe-using-line-sphere *collide-cache* gp-0) 0.0)
                               )
@@ -3125,8 +3127,8 @@
 (defun camera-go-target ((arg0 handle))
   (with-pp
     (set! (-> *target-camera-runtime* shot) arg0)
-    (cam-reconnect *setting-control* (view-get-active-index) pp 'interp-time 'abs #x42b40000 0.0)
-    (cam-reconnect *setting-control* (view-get-active-index) pp 'mode-name 'cam-vehicle-shot 0 0.0)
+    (cam-reconnect *setting-control* (view-get-active-index) pp 'interp-time 'abs 90.0 0)
+    (cam-reconnect *setting-control* (view-get-active-index) pp 'mode-name 'cam-vehicle-shot 0.0 0)
     (set-setting! 'blur-a 'abs 0.5 0)
     0
     )
@@ -3155,7 +3157,7 @@
             )
         (if v1-30
             (send-event
-              (handle->process (-> (the-as vehicle v1-30) vehicle-unk-handle1 0))
+              (handle->process (-> (the-as vehicle v1-30) rider-array 0))
               'look-at
               (the-as process-drawable (handle->process (-> *target-camera-runtime* shot)))
               3000
@@ -3181,7 +3183,7 @@
     (set! *explosion-effect-suppress* #f)
     (let ((v1-5 (as-type (handle->process (-> (the-as camera-master (view-get-active-camera)) focus handle)) vehicle)))
       (if v1-5
-          (send-event (handle->process (-> (the-as vehicle v1-5) vehicle-unk-handle1 0)) 'look-at #f 0)
+          (send-event (handle->process (-> (the-as vehicle v1-5) rider-array 0)) 'look-at #f 0)
           )
       )
     (send-event
@@ -3267,7 +3269,7 @@
       90.0
       (cond
         (gp-0
-          (if (zero? (-> *viewport-array* mode))
+          (if (= (-> *viewport-array* mode) (viewport-mode single))
               (set-setting! 'letterbox 'abs 0.9 0)
               )
           (copy-crash-cam! gp-0 (the-as crash-camera s4-0))
@@ -3280,7 +3282,7 @@
               'interp-time
               'abs
               (* 90.0 *target-time-speed*)
-              0.0
+              0
               )
             (if (crash-camera-method-15 gp-0)
                 (goto cfg-31)
