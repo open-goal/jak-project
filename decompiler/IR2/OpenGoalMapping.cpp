@@ -16,10 +16,12 @@ const std::map<InstructionKind, OpenGOALAsm::Function> MIPS_ASM_TO_OPEN_GOAL_FUN
     {InstructionKind::MTC0, {".mtc0", {}}},
     {InstructionKind::MTPC, {".mtpc", {}}},
     {InstructionKind::MFPC, {".mfpc", {}}},
+    {InstructionKind::MFC0, {".mfc0", {}}},
     {InstructionKind::SYNCP, {".sync.p", {}}},
     {InstructionKind::SYNCL, {".sync.l", {}}},
 
     // Shifts and such
+    {InstructionKind::SLL, {".sll", {}}},
     {InstructionKind::PSLLW, {".pw.sll", {}}},
     {InstructionKind::PSRAW, {".pw.sra", {}}},
     {InstructionKind::PSUBW, {".psubw", {}}},
@@ -62,7 +64,6 @@ const std::map<InstructionKind, OpenGOALAsm::Function> MIPS_ASM_TO_OPEN_GOAL_FUN
     // NOTE - depending on how this is used, this may case issues! Be Warned!
     // lots of implicit logic in OpenGOAL depending on argument types!
     {InstructionKind::MFC1, {".mov", {}}},
-    {InstructionKind::RSQRTS, {".rsqrt.s", {}}},
 
     {InstructionKind::MOVN, {"move-if-not-zero", {}}},  // s7 special case is handled elsewhere
     {InstructionKind::SLT, {"set-on-less-than", {}}},
@@ -94,6 +95,7 @@ const std::map<InstructionKind, OpenGOALAsm::Function> MIPS_ASM_TO_OPEN_GOAL_FUN
     {InstructionKind::VADD_BC, {".add.{}.vf", {MOD::BROADCAST, MOD::DEST_MASK}}},
     {InstructionKind::VADDA, {".add.vf", {MOD::DEST_MASK}}},
     {InstructionKind::VADDA_BC, {".add.{}.vf", {MOD::BROADCAST, MOD::DEST_MASK}}},
+    {InstructionKind::ADDIU, {".addiu", {}}},
 
     // Subtraction
     {InstructionKind::VSUB, {".sub.vf", {MOD::DEST_MASK}}},
@@ -132,6 +134,7 @@ const std::map<InstructionKind, OpenGOALAsm::Function> MIPS_ASM_TO_OPEN_GOAL_FUN
     // Square-root
     {InstructionKind::VSQRT, {".sqrt.vf", {MOD::FTF}}},
     {InstructionKind::VRSQRT, {".isqrt.vf", {MOD::FTF, MOD::FSF}}},
+    {InstructionKind::RSQRTS, {".rsqrt.s", {}}},
 
     // Operations using the result of division
     {InstructionKind::VADDQ, {".add.vf", {MOD::DEST_MASK}}},
