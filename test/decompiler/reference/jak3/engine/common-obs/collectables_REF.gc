@@ -1140,16 +1140,11 @@
         )
     )
   :trans (behavior ()
-    (let ((a1-0 (new 'stack-no-clear 'event-message-block)))
-      (set! (-> a1-0 from) (process->ppointer self))
-      (set! (-> a1-0 num-params) 2)
-      (set! (-> a1-0 message) 'query)
-      (set! (-> a1-0 param 0) (the-as uint 'powerup))
-      (set! (-> a1-0 param 1) (the-as uint 3))
-      (if (and (not (send-event-function *target* a1-0)) (not (logtest? (-> self flags) (collectable-flag suck-in))))
-          (go-virtual wait)
-          )
-      )
+    (if (and (not (send-event *target* 'query 'powerup (pickup-type eco-blue)))
+             (not (logtest? (-> self flags) (collectable-flag suck-in)))
+             )
+        (go-virtual wait)
+        )
     )
   :code (behavior ((arg0 handle))
     (until #f
@@ -2882,55 +2877,59 @@
                     (else
                       (cond
                         ((= v1-30 (pickup-type eco-red))
-                         (let ((s1-2 (get-process *pickup-dead-pool* eco-red #x4000 1)))
-                           (set! sv-40 (when s1-2
-                                         (let ((t9-8 (method-of-type eco-red activate)))
-                                           (t9-8 (the-as eco-red s1-2) arg4 "eco-red" (the-as pointer #x70004000))
-                                           )
-                                         (run-now-in-process s1-2 initialize-eco-by-other arg0 sv-32 sv-56)
-                                         (-> s1-2 ppointer)
-                                         )
-                                 )
-                           )
+                         (set! sv-40 (process-spawn
+                                       eco-red
+                                       :init initialize-eco-by-other
+                                       arg0
+                                       sv-32
+                                       sv-56
+                                       :name "eco-red"
+                                       :from *pickup-dead-pool*
+                                       :to arg4
+                                       )
+                               )
                          )
                         ((= v1-30 (pickup-type eco-blue))
-                         (let ((s1-3 (get-process *pickup-dead-pool* eco-blue #x4000 1)))
-                           (set! sv-40 (when s1-3
-                                         (let ((t9-11 (method-of-type eco-blue activate)))
-                                           (t9-11 (the-as eco-blue s1-3) arg4 "eco-blue" (the-as pointer #x70004000))
-                                           )
-                                         (run-now-in-process s1-3 initialize-eco-by-other arg0 sv-32 sv-56)
-                                         (-> s1-3 ppointer)
-                                         )
-                                 )
-                           )
+                         (set! sv-40 (process-spawn
+                                       eco-blue
+                                       :init initialize-eco-by-other
+                                       arg0
+                                       sv-32
+                                       sv-56
+                                       :name "eco-blue"
+                                       :from *pickup-dead-pool*
+                                       :to arg4
+                                       )
+                               )
                          )
                         ((= v1-30 (pickup-type eco-green))
-                         (let ((s1-4 (get-process *pickup-dead-pool* eco-green #x4000 1)))
-                           (set! sv-40 (when s1-4
-                                         (let ((t9-14 (method-of-type eco-green activate)))
-                                           (t9-14 (the-as eco-green s1-4) arg4 "eco-green" (the-as pointer #x70004000))
-                                           )
-                                         (run-now-in-process s1-4 initialize-eco-by-other arg0 sv-32 sv-56)
-                                         (-> s1-4 ppointer)
-                                         )
-                                 )
-                           )
+                         (set! sv-40 (process-spawn
+                                       eco-green
+                                       :init initialize-eco-by-other
+                                       arg0
+                                       sv-32
+                                       sv-56
+                                       :name "eco-green"
+                                       :from *pickup-dead-pool*
+                                       :to arg4
+                                       )
+                               )
                          )
                         ((= v1-30 (pickup-type health))
                          (if (not (logtest? (actor-option dont-override-fact) (-> sv-56 options)))
                              (set! (-> sv-56 pickup-spawn-amount) arg2)
                              )
-                         (let ((s1-5 (get-process *pickup-dead-pool* health #x4000 1)))
-                           (set! sv-40 (when s1-5
-                                         (let ((t9-17 (method-of-type health activate)))
-                                           (t9-17 (the-as health s1-5) arg4 "health" (the-as pointer #x70004000))
-                                           )
-                                         (run-now-in-process s1-5 initialize-eco-by-other arg0 sv-32 sv-56)
-                                         (-> s1-5 ppointer)
-                                         )
-                                 )
-                           )
+                         (set! sv-40 (process-spawn
+                                       health
+                                       :init initialize-eco-by-other
+                                       arg0
+                                       sv-32
+                                       sv-56
+                                       :name "health"
+                                       :from *pickup-dead-pool*
+                                       :to arg4
+                                       )
+                               )
                          (set! sv-48 0)
                          0
                          )
@@ -2955,16 +2954,17 @@
                                       )
                                )
                            (set! (-> sv-56 pickup-spawn-amount) (the float sv-64))
-                           (let ((s1-6 (get-process *pickup-dead-pool* eco-pill #x4000 1)))
-                             (set! sv-40 (when s1-6
-                                           (let ((t9-20 (method-of-type eco-pill activate)))
-                                             (t9-20 (the-as eco-pill s1-6) arg4 "eco-pill" (the-as pointer #x70004000))
-                                             )
-                                           (run-now-in-process s1-6 initialize-eco-by-other arg0 sv-32 sv-56)
-                                           (-> s1-6 ppointer)
-                                           )
-                                   )
-                             )
+                           (set! sv-40 (process-spawn
+                                         eco-pill
+                                         :init initialize-eco-by-other
+                                         arg0
+                                         sv-32
+                                         sv-56
+                                         :name "eco-pill"
+                                         :from *pickup-dead-pool*
+                                         :to arg4
+                                         )
+                                 )
                            (set! sv-48 (- sv-48 (+ sv-64 -1)))
                            )
                          )
@@ -2991,16 +2991,17 @@
                                       )
                                )
                            (set! (-> sv-56 pickup-spawn-amount) (the float sv-72))
-                           (let ((s1-7 (get-process *pickup-dead-pool* ammo-collectable #x4000 1)))
-                             (set! sv-40 (when s1-7
-                                           (let ((t9-23 (method-of-type ammo-collectable activate)))
-                                             (t9-23 (the-as ammo-collectable s1-7) arg4 "ammo-collectable" (the-as pointer #x70004000))
-                                             )
-                                           (run-now-in-process s1-7 initialize-ammo-by-other arg0 sv-32 sv-56)
-                                           (-> s1-7 ppointer)
-                                           )
-                                   )
-                             )
+                           (set! sv-40 (process-spawn
+                                         ammo-collectable
+                                         :init initialize-ammo-by-other
+                                         arg0
+                                         sv-32
+                                         sv-56
+                                         :name "ammo-collectable"
+                                         :from *pickup-dead-pool*
+                                         :to arg4
+                                         )
+                                 )
                            (set! sv-48 (- sv-48 (+ sv-72 -1)))
                            )
                          )
@@ -3018,17 +3019,18 @@
                              (= v1-30 (pickup-type gun-dark-3))
                              (= v1-30 (pickup-type board))
                              )
-                         (let ((s1-8 (get-process *pickup-dead-pool* upgrade-collectable #x4000 1)))
-                           (set! sv-40
-                                 (when s1-8
-                                   (let ((t9-26 (method-of-type upgrade-collectable activate)))
-                                     (t9-26 (the-as upgrade-collectable s1-8) arg4 "upgrade-collectable" (the-as pointer #x70004000))
-                                     )
-                                   (run-now-in-process s1-8 initialize-upgrade-by-other arg0 sv-32 sv-56 (-> self entity))
-                                   (-> s1-8 ppointer)
-                                   )
-                                 )
-                           )
+                         (set! sv-40 (process-spawn
+                                       upgrade-collectable
+                                       :init initialize-upgrade-by-other
+                                       arg0
+                                       sv-32
+                                       sv-56
+                                       (-> self entity)
+                                       :name "upgrade-collectable"
+                                       :from *pickup-dead-pool*
+                                       :to arg4
+                                       )
+                               )
                          (set! sv-48 0)
                          0
                          )
@@ -3036,57 +3038,47 @@
                          (if (not (logtest? (actor-option dont-override-fact) (-> sv-56 options)))
                              (set! (-> sv-56 pickup-spawn-amount) arg2)
                              )
-                         (let ((s1-9 (get-process *pickup-dead-pool* trick-point #x4000 1)))
-                           (set! sv-40 (when s1-9
-                                         (let ((t9-29 (method-of-type trick-point activate)))
-                                           (t9-29 (the-as trick-point s1-9) arg4 "trick-point" (the-as pointer #x70004000))
-                                           )
-                                         (run-now-in-process s1-9 initialize-ammo-by-other arg0 sv-32 sv-56)
-                                         (-> s1-9 ppointer)
-                                         )
-                                 )
-                           )
+                         (set! sv-40 (process-spawn
+                                       trick-point
+                                       :init initialize-ammo-by-other
+                                       arg0
+                                       sv-32
+                                       sv-56
+                                       :name "trick-point"
+                                       :from *pickup-dead-pool*
+                                       :to arg4
+                                       )
+                               )
                          (set! sv-48 0)
                          0
                          )
                         ((= v1-30 (pickup-type money))
-                         (let ((s1-10 (get-process *pickup-dead-pool* money #x4000 1)))
-                           (set! sv-40 (when s1-10
-                                         (let ((t9-32 (method-of-type money activate)))
-                                           (t9-32 (the-as money s1-10) arg4 "money" (the-as pointer #x70004000))
-                                           )
-                                         (run-now-in-process s1-10 money-init-by-other arg0 sv-32 sv-56 (-> self entity) 0)
-                                         (-> s1-10 ppointer)
-                                         )
-                                 )
-                           )
+                         (set! sv-40
+                               (process-spawn money arg0 sv-32 sv-56 (-> self entity) 0 :name "money" :from *pickup-dead-pool* :to arg4)
+                               )
                          )
                         ((= v1-30 (pickup-type trick-point))
-                         (let ((s1-11 (get-process *pickup-dead-pool* money #x4000 1)))
-                           (set! sv-40 (when s1-11
-                                         (let ((t9-35 (method-of-type money activate)))
-                                           (t9-35 (the-as money s1-11) arg4 "money" (the-as pointer #x70004000))
-                                           )
-                                         (run-now-in-process s1-11 money-init-by-other arg0 sv-32 sv-56 (-> self entity) 4500)
-                                         (-> s1-11 ppointer)
-                                         )
-                                 )
-                           )
+                         (set! sv-40
+                               (process-spawn money arg0 sv-32 sv-56 (-> self entity) 4500 :name "money" :from *pickup-dead-pool* :to arg4)
+                               )
                          )
                         ((= v1-30 (pickup-type gem))
                          (if (>= (-> *game-info* live-gem-count) 20)
                              (return (the-as (pointer process) #f))
                              )
-                         (let ((s1-12 (get-process *pickup-dead-pool* gem #x4000 1)))
-                           (set! sv-40 (when s1-12
-                                         (let ((t9-38 (method-of-type gem activate)))
-                                           (t9-38 (the-as gem s1-12) arg4 "gem" (the-as pointer #x70004000))
-                                           )
-                                         (run-now-in-process s1-12 money-init-by-other arg0 sv-32 sv-56 (-> self entity) 4500)
-                                         (-> s1-12 ppointer)
-                                         )
-                                 )
-                           )
+                         (set! sv-40 (process-spawn
+                                       gem
+                                       :init money-init-by-other
+                                       arg0
+                                       sv-32
+                                       sv-56
+                                       (-> self entity)
+                                       4500
+                                       :name "gem"
+                                       :from *pickup-dead-pool*
+                                       :to arg4
+                                       )
+                               )
                          )
                         ((= v1-30 (pickup-type skill))
                          (when (>= arg2 (-> *FACT-bank* super-skill-inc))
@@ -3096,16 +3088,19 @@
                            (set! sv-48 0)
                            0
                            )
-                         (let ((s1-13 (get-process *pickup-dead-pool* skill #x4000 1)))
-                           (set! sv-40 (when s1-13
-                                         (let ((t9-41 (method-of-type skill activate)))
-                                           (t9-41 (the-as skill s1-13) arg4 "skill" (the-as pointer #x70004000))
-                                           )
-                                         (run-now-in-process s1-13 money-init-by-other arg0 sv-32 sv-56 (-> self entity) 0)
-                                         (-> s1-13 ppointer)
-                                         )
-                                 )
-                           )
+                         (set! sv-40 (process-spawn
+                                       skill
+                                       :init money-init-by-other
+                                       arg0
+                                       sv-32
+                                       sv-56
+                                       (-> self entity)
+                                       0
+                                       :name "skill"
+                                       :from *pickup-dead-pool*
+                                       :to arg4
+                                       )
+                               )
                          )
                         (else
                           (format 0 "ERROR: unknown type of eco ~d~%" s2-0)
