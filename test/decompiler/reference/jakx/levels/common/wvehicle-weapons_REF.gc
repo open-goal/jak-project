@@ -1,0 +1,3476 @@
+;;-*-Lisp-*-
+(in-package goal)
+
+;; definition for method 53 of type vehicle-weapon-slot
+(defmethod get-ammo ((this vehicle-weapon-slot))
+  (-> this ammunition)
+  )
+
+;; definition for method 55 of type vehicle-weapon-slot
+;; WARN: Return type mismatch int vs none.
+(defmethod reset-weapon ((this vehicle-weapon-slot))
+  0
+  (none)
+  )
+
+;; definition for method 51 of type vehicle-weapon-slot
+;; WARN: Return type mismatch vector vs none.
+(defmethod get-launch-offset ((this vehicle-weapon-slot) (arg0 vector))
+  (vector-reset! arg0)
+  (none)
+  )
+
+;; definition for method 54 of type vehicle-weapon-slot
+(defmethod get-max-ammo ((this vehicle-weapon-slot))
+  1
+  )
+
+;; definition for method 57 of type vehicle-weapon-slot
+;; WARN: Return type mismatch symbol vs handle.
+(defmethod find-target ((this vehicle-weapon-slot))
+  (the-as handle #f)
+  )
+
+;; definition for method 10 of type vehicle-weapon-slot
+(defmethod deactivate ((this vehicle-weapon-slot))
+  "Make a process dead, clean it up, remove it from the active pool, and return to dead pool."
+  (let ((a0-2 (the-as wvehicle (handle->process (-> this owning-vehicle)))))
+    (if (and a0-2 (= (-> a0-2 wpn-slots (-> this in-slot)) (process->handle this)))
+        (send-event a0-2 'weapon :from this 'removed)
+        )
+    )
+  ((method-of-type process-drawable deactivate) this)
+  (none)
+  )
+
+;; definition for function vws-focus-search-base
+;; INFO: Used lq/sq
+;; WARN: Return type mismatch int vs handle.
+(defun vws-focus-search-base ((arg0 vehicle-weapon-slot) (arg1 float) (arg2 float) (arg3 float) (arg4 vector) (arg5 float) (arg6 symbol))
+  (let ((s4-0 (the-as wvehicle (handle->process (-> arg0 owning-vehicle))))
+        (s0-0 (new 'stack-no-clear 'vws-focus-work))
+        )
+    (get-launch-pos arg0 (-> s0-0 gun-pos))
+    (if arg4
+        (vector-rotate*! (-> s0-0 dir) arg4 (-> s4-0 rbody matrix))
+        (set! (-> s0-0 dir quad) (-> s4-0 rbody matrix fvec quad))
+        )
+    (let ((gp-1 (new 'stack-no-clear 'find-sorted-targets-params)))
+      (let ((s5-0 (the-as find-sorted-targets-params (-> gp-1 near-point))))
+        (set! (-> s5-0 near-point quad) (-> s0-0 gun-pos quad))
+        (set! (-> s5-0 in-dir quad) (-> s0-0 dir quad))
+        (set! (-> s5-0 min-dist) (fmax 4096.0 arg5))
+        (set! (-> s5-0 max-dist) arg2)
+        (set! (-> s5-0 reject-inside-dist) arg5)
+        (set! (-> s5-0 inv-slope-dist) (/ 1.0 (+ -4096.0 arg2)))
+        (set! (-> s5-0 min-angle-cos) 1.0)
+        (set! (-> s5-0 max-angle-cos) (cos arg3))
+        (set! (-> s5-0 inv-slope-ang) (/ 1.0 (- (-> s5-0 min-angle-cos) (-> s5-0 max-angle-cos))))
+        (set! (-> s5-0 required-flags) (search-info-flag attackable enemy attackable-priority high-priority))
+        (set! (-> s5-0 priority-flags) (search-info-flag attackable-priority high-priority))
+        (set! (-> s5-0 reject-team) (the-as int (-> *net-players* (-> s4-0 player-id) team)))
+        (set! (-> s5-0 validate) #f)
+        (set! (-> s5-0 validator-params) #f)
+        (set-vector! (-> s5-0 weights) 1.0 1.5 0.25 0.0)
+        )
+      (let ((s5-1 (the-as (array process-drawable) (new 'stack 'boxed-array process-drawable 16))))
+        (let ((a1-8 (the-as (array float) (new 'stack 'boxed-array float 16))))
+          (find-sorted-targets-faster!
+            s5-1
+            a1-8
+            (the-as find-sorted-targets-params (-> gp-1 near-point))
+            (the-as (array process-focusable) #f)
+            )
+          )
+        (the-as handle (process->handle (if (> (-> s5-1 length) 0)
+                                            (-> s5-1 0)
+                                            (the-as process-drawable #f)
+                                            )
+                                        )
+                )
+        )
+      )
+    )
+  )
+
+;; definition for method 58 of type vehicle-weapon-slot
+;; INFO: Used lq/sq
+(defmethod send-countermeasure ((this vehicle-weapon-slot) (arg0 process))
+  (let ((s5-0 (the-as wvehicle (handle->process (-> this owning-vehicle))))
+        (s2-0 (if arg0
+                  'countermeasure-retarget
+                  'countermeasure-drop-target
+                  )
+              )
+        (gp-0 0)
+        )
+    (when s5-0
+      (let ((s1-0 (-> *locker-pool* child)))
+        (while s1-0
+          (if (send-event (ppointer->process s1-0) s2-0 :from s5-0 arg0)
+              (+! gp-0 1)
+              )
+          (set! s1-0 (-> s1-0 0 brother))
+          )
+        )
+      )
+    (when (> gp-0 0)
+      (new 'stack-no-clear 'vector)
+      (set! (-> *launch-matrix* trans quad) (-> *null-vector* quad))
+      (set! (-> *part-tracker-params-default* group) (-> *part-group-id-table* 274))
+      (set! (-> *part-tracker-params-default* local-offset quad) (-> s5-0 info hardpoint local-pos-array 2 quad))
+      (set! (-> *part-tracker-params-default* duration) (the-as uint 600))
+      (set! (-> *part-tracker-params-default* callback) #f)
+      (set! (-> *part-tracker-params-default* userdata) (the-as uint (-> this owning-vehicle)))
+      (set! (-> *part-tracker-params-default* target) s5-0)
+      (set! (-> *part-tracker-params-default* mat-joint) (the-as object 0))
+      (set! (-> *part-tracker-params-default* local-space-param) 0)
+      (set! (-> *part-tracker-params-default* local-space-callback) #f)
+      (set! (-> *part-tracker-params-default* subsampler-num) 1.0)
+      *part-tracker-params-default*
+      (if (logtest? (-> *part-group-id-table* 274 flags) (sp-group-flag sp13))
+          (process-spawn
+            part-tracker-subsampler
+            :init part-tracker-subsampler-init
+            *part-tracker-params-default*
+            :name "part-tracker-subsampler"
+            :to s5-0
+            :unk 0
+            )
+          (process-spawn
+            part-tracker
+            :init part-tracker-init
+            *part-tracker-params-default*
+            :name "part-tracker"
+            :to s5-0
+            :unk 0
+            )
+          )
+      )
+    gp-0
+    )
+  )
+
+;; failed to figure out what this is:
+(defskelgroup skel-chaingun gun gun-lod0-jg gun-idle-ja
+              ((gun-lod0-mg (meters 999999)))
+              :bounds (static-spherem 0 0 0 4)
+              :texture-level 18
+              )
+
+;; definition for function gunmount-common-trans
+;; INFO: Used lq/sq
+;; WARN: Return type mismatch object vs none.
+(defbehavior gunmount-common-trans gunmount-drawable ()
+  (let ((a0-1 (the-as wvehicle (handle->process (-> self mounted-on)))))
+    (cond
+      (a0-1
+        (let ((gp-0 (new 'stack-no-clear 'vector)))
+          (set! (-> gp-0 quad) (-> self root scale quad))
+          (get-hardpoint-transform a0-1 (the-as transformq (-> self root trans)) (-> self hardpoint))
+          (set! (-> self root scale quad) (-> gp-0 quad))
+          )
+        )
+      (else
+        (go empty-state)
+        )
+      )
+    )
+  (none)
+  )
+
+;; definition for function gunmount-common-post
+(defbehavior gunmount-common-post gunmount-generic-drawable ()
+  (if (and (< 1 (-> self powerup-level))
+           (let ((v1-2 (the-as wvehicle (handle->process (-> self mounted-on)))))
+             (and v1-2
+                  (if (= (/ (-> v1-2 player-id) 2) (if *net-mgr*
+                                                       (-> *net-mgr* game-state local-machine-idx)
+                                                       0
+                                                       )
+                         )
+                      #t
+                      #f
+                      )
+                  (not (logtest? (vehicle-flag camera-inside-view) (-> v1-2 v-flags)))
+                  )
+             )
+           )
+      (spawn-from-mat (-> self part) (-> self node-list data 0 bone transform))
+      )
+  (if (logtest? (-> self draw status) (draw-control-status no-draw))
+      (draw-control-method-14 (-> self draw) (-> self node-list) (-> self skel))
+      (ja-post)
+      )
+  (none)
+  )
+
+;; definition for function gunmount-drawable-init-by-other
+(defbehavior gunmount-drawable-init-by-other gunmount-drawable ((arg0 wvehicle) (arg1 int) (arg2 int))
+  (stack-size-set! (-> self main-thread) 32)
+  (set! (-> self root) (new 'process 'trsqv))
+  (set! (-> self hardpoint) arg1)
+  (set! (-> self mounted-on) (process->handle arg0))
+  (initialize-skeleton self (art-group-get-by-name *level* "skel-chaingun" (the-as (pointer level) #f)) 0)
+  (when (nonzero? (-> self draw))
+    (set! (-> self draw light-index) (-> arg0 draw light-index))
+    (set! (-> self draw lights) (-> arg0 draw lights))
+    )
+  (set-vector!
+    (-> self root scale)
+    (if (zero? arg2)
+        -1.0
+        1.0
+        )
+    1.0
+    1.0
+    1.0
+    )
+  (init-gunmount! self)
+  (gunmount-common-trans)
+  (ja-post)
+  (go-virtual idle)
+  )
+
+;; definition for method 51 of type gunmount-drawable
+;; WARN: Return type mismatch int vs none.
+(defmethod init-gunmount! ((this gunmount-drawable))
+  0
+  (none)
+  )
+
+;; definition for method 53 of type gunmount-drawable
+;; WARN: Return type mismatch int vs none.
+(defmethod modify-draw-status ((this gunmount-drawable) (arg0 draw-control-status) (arg1 draw-control-status))
+  (set! (-> this draw status) (logclear (logior (-> this draw status) arg0) arg1))
+  0
+  (none)
+  )
+
+;; definition for function gunmount-event-handler
+;; INFO: Used lq/sq
+(defbehavior gunmount-event-handler gunmount-drawable ((arg0 process) (arg1 int) (arg2 symbol) (arg3 event-message-block))
+  (case arg2
+    (('expire)
+     (go empty-state)
+     )
+    (('modify-draw-status)
+     (let ((a1-1 (-> arg3 param 0))
+           (a2-1 (-> arg3 param 1))
+           )
+       (modify-draw-status self (the-as draw-control-status a1-1) (the-as draw-control-status a2-1))
+       )
+     )
+    (('get-launchpoint)
+     (let ((v0-0 (the-as object (-> arg3 param 0))))
+       (set! (-> (the-as vector v0-0) quad) (-> self node-list data 4 bone transform trans quad))
+       v0-0
+       )
+     )
+    )
+  )
+
+;; failed to figure out what this is:
+(defstate idle (gunmount-drawable)
+  :virtual #t
+  :event gunmount-event-handler
+  :trans gunmount-common-trans
+  :code sleep-code
+  :post ja-post
+  )
+
+;; failed to figure out what this is:
+(defskelgroup skel-muzzle-flash muzzle-flash muzzle-flash-lod0-jg muzzle-flash-idle-ja
+              ((muzzle-flash-lod0-mg (meters 999999)))
+              :bounds (static-spherem 0 0 0 18)
+              :texture-level 18
+              )
+
+;; definition of type muzzle-flash
+(deftype muzzle-flash (process-drawable)
+  ((glued-to        handle)
+   (glued-joint     int32)
+   (local-rotation  quaternion  :inline)
+   )
+  (:state-methods
+    lit
+    idle
+    )
+  )
+
+;; definition for method 3 of type muzzle-flash
+(defmethod inspect ((this muzzle-flash))
+  (when (not this)
+    (set! this this)
+    (goto cfg-4)
+    )
+  (let ((t9-0 (method-of-type process-drawable inspect)))
+    (t9-0 this)
+    )
+  (format #t "~2Tglued-to: ~D~%" (-> this glued-to))
+  (format #t "~2Tglued-joint: ~D~%" (-> this glued-joint))
+  (format #t "~2Tlocal-rotation: #<quaternion @ #x~X>~%" (-> this local-rotation))
+  (label cfg-4)
+  this
+  )
+
+;; definition for function muzzle-flash-event-handler
+(defbehavior muzzle-flash-event-handler muzzle-flash ((arg0 process) (arg1 int) (arg2 symbol) (arg3 event-message-block))
+  (case arg2
+    (('on)
+     (if (> arg1 0)
+         (quaternion-copy! (-> self local-rotation) (the-as quaternion (-> arg3 param 0)))
+         )
+     (let ((v1-3 (the-as object (-> arg3 param 1))))
+       (if (or (not (the-as uint v1-3))
+               (not (if (= (/ (-> (the-as wvehicle v1-3) player-id) 2) (if *net-mgr*
+                                                                           (-> *net-mgr* game-state local-machine-idx)
+                                                                           0
+                                                                           )
+                           )
+                        #t
+                        #f
+                        )
+                    )
+               (not (logtest? (vehicle-flag camera-inside-view) (-> (the-as wvehicle v1-3) v-flags)))
+               )
+           (go-virtual lit)
+           )
+       )
+     )
+    (('off)
+     (go-virtual idle)
+     )
+    )
+  )
+
+;; failed to figure out what this is:
+(defstate idle (muzzle-flash)
+  :virtual #t
+  :event muzzle-flash-event-handler
+  :enter (behavior ()
+    (logior! (-> self draw status) (draw-control-status no-draw disable-fog))
+    )
+  :code sleep-code
+  )
+
+;; failed to figure out what this is:
+(defstate lit (muzzle-flash)
+  :virtual #t
+  :event muzzle-flash-event-handler
+  :enter (behavior ()
+    (logclear! (-> self draw status) (draw-control-status no-draw))
+    (set! (-> self draw color-mult quad) (the-as uint128 0))
+    )
+  :trans (behavior ()
+    (let* ((v1-2 (-> self glued-to process 0))
+           (a2-0 (-> v1-2 node-list data (-> self glued-joint) bone))
+           (gp-0 (new 'stack-no-clear 'matrix))
+           )
+      (set! (-> self root trans quad) (-> a2-0 transform trans quad))
+      (scale-matrix! gp-0 (-> v1-2 root scale) (-> a2-0 transform))
+      (matrix->quat gp-0 (-> self root rotation))
+      )
+    (quaternion*! (-> self root rotation) (-> self root rotation) (-> self local-rotation))
+    )
+  :code (behavior ()
+    3.047619
+    (suspend-for (seconds 0.14)
+      (let ((f0-2 (* 0.023809524 (the float (- (seconds 0.14) (- (current-time) time))))))
+        (set-vector! (-> self draw color-emissive) f0-2 f0-2 f0-2 f0-2)
+        )
+      )
+    (go-virtual idle)
+    )
+  :post ja-post
+  )
+
+;; definition for method 11 of type muzzle-flash
+(defmethod init-from-entity! ((this muzzle-flash) (arg0 entity-actor))
+  (stack-size-set! (-> this main-thread) 64)
+  (set! (-> this root) (new 'process 'trsqv))
+  (process-drawable-from-entity! this arg0)
+  (initialize-skeleton this (art-group-get-by-name *level* "skel-muzzle-flash" (the-as (pointer level) #f)) 0)
+  (logior! (-> this draw status) (draw-control-status disable-fog))
+  (go (method-of-object this idle))
+  )
+
+;; definition for function muzzle-flash-init-by-other
+(defbehavior muzzle-flash-init-by-other muzzle-flash ((arg0 handle) (arg1 int))
+  (stack-size-set! (-> self main-thread) 64)
+  (set! (-> self root) (new 'process 'trsqv))
+  (initialize-skeleton self (art-group-get-by-name *level* "skel-muzzle-flash" (the-as (pointer level) #f)) 0)
+  (set! (-> self glued-to) arg0)
+  (set! (-> self glued-joint) arg1)
+  (quaternion-identity! (-> self local-rotation))
+  (go-virtual idle)
+  )
+
+;; definition for method 51 of type gunmount-generic-drawable
+(defmethod init-gunmount! ((this gunmount-generic-drawable))
+  (set! (-> this config) (the-as uint 0))
+  (set! (-> this changeover-anim) (the-as int #f))
+  (set! (-> this flash)
+        (ppointer->handle (process-spawn muzzle-flash (process->handle this) 4 :name "muzzle-flash" :to this))
+        )
+  (logior! (-> this skel status) (joint-control-status sync-math))
+  (set! (-> this part) (create-launch-control (-> *part-group-id-table* 271) this))
+  (let* ((s5-1 (-> this part))
+         (s4-0 (method-of-object s5-1 set-local-space-info))
+         (s3-0 (the-as
+                 particle-local-space-info
+                 (add-connection *part-local-space-engine* this local-space-proc-joint 0 0 0)
+                 )
+               )
+         (v1-15 (the-as handle #f))
+         )
+    (s4-0 s5-1 (cond
+                 (s3-0
+                   (if (= v1-15 #f)
+                       (set! v1-15 (process->handle this))
+                       )
+                   (set! (-> s3-0 hand) (the-as handle v1-15))
+                   (matrix-identity! (-> s3-0 mat-new))
+                   (matrix-identity! (-> s3-0 mat-prev))
+                   (set! (-> s3-0 flags) (part-local-space-flags))
+                   s3-0
+                   )
+                 (else
+                   (format 0 "out of local-space connections. ~A~%" this)
+                   (format *stdebug* "out of local-space connections. ~A~%" this)
+                   (the-as particle-local-space-info #f)
+                   )
+                 )
+          )
+    )
+  (none)
+  )
+
+;; definition for function gunmount-get-change-anim
+;; WARN: Return type mismatch int vs object.
+(defbehavior gunmount-get-change-anim gunmount-generic-drawable ((arg0 uint) (arg1 uint))
+  (let ((v1-0 arg0))
+    (cond
+      ((zero? v1-0)
+       (let ((v1-1 arg1))
+         (cond
+           ((zero? v1-1)
+            (the-as int #f)
+            )
+           ((= v1-1 1)
+            3
+            )
+           ((= v1-1 2)
+            8
+            )
+           (else
+             (the-as int #f)
+             )
+           )
+         )
+       )
+      ((= v1-0 1)
+       (let ((v1-2 arg1))
+         (cond
+           ((zero? v1-2)
+            6
+            )
+           ((= v1-2 1)
+            (the-as int #f)
+            )
+           ((= v1-2 2)
+            4
+            )
+           (else
+             (the-as int #f)
+             )
+           )
+         )
+       )
+      ((= v1-0 2)
+       (let ((v1-3 arg1))
+         (cond
+           ((zero? v1-3)
+            5
+            )
+           ((= v1-3 1)
+            7
+            )
+           ((= v1-3 2)
+            (the-as int #f)
+            )
+           (else
+             (the-as int #f)
+             )
+           )
+         )
+       )
+      )
+    )
+  )
+
+;; definition for method 52 of type gunmount-generic-drawable
+(defmethod get-launch-bone ((this gunmount-generic-drawable))
+  (let ((v1-0 (-> this config)))
+    (cond
+      ((zero? v1-0)
+       (-> this node-list data 4 bone)
+       )
+      ((= v1-0 1)
+       (-> this node-list data 6 bone)
+       )
+      ((= v1-0 2)
+       (-> this node-list data 8 bone)
+       )
+      (else
+        (format
+          #t
+          "ERROR: get-launchpoint called on gunmount-generic-drawable for unknown config type ~A~%"
+          (-> this config)
+          )
+        (-> this node-list data 4 bone)
+        )
+      )
+    )
+  )
+
+;; definition for function gunmount-generic-event-handler
+;; INFO: Used lq/sq
+(defbehavior gunmount-generic-event-handler gunmount-generic-drawable ((arg0 process) (arg1 int) (arg2 symbol) (arg3 event-message-block))
+  (local-vars (s5-0 object))
+  (case arg2
+    (('get-launchpoint)
+     (set! s5-0 (-> arg3 param 0))
+     (set! (-> (the-as vector s5-0) quad) (-> (get-launch-bone self) transform trans quad))
+     s5-0
+     )
+    (('change-config)
+     (let* ((gp-0 (-> arg3 param 0))
+            (v1-5 (gunmount-get-change-anim (-> self config) gp-0))
+            )
+       (when v1-5
+         (set! (-> self config) gp-0)
+         (set! (-> self changeover-anim) (the-as int v1-5))
+         (go-virtual changing)
+         )
+       )
+     )
+    (('armed)
+     #t
+     )
+    (('flash)
+     (let ((gp-1 (new 'stack-no-clear 'matrix)))
+       (cond
+         ((> arg1 0)
+          (vector-normalize-copy! (-> gp-1 uvec) (the-as vector (-> arg3 param 0)) 1.0)
+          (vector-orient-by-quat! (-> gp-1 fvec) (new 'static 'vector :z 1.0 :w 1.0) (-> self root rotation))
+          (quaternion-from-two-vectors! (the-as quaternion (-> gp-1 rvec)) (-> gp-1 fvec) (-> gp-1 uvec))
+          )
+         (else
+           (quaternion-identity! (the-as quaternion (-> gp-1 rvec)))
+           )
+         )
+       (if (not (and (-> self next-state) (= (-> self next-state name) 'changing)))
+           (send-event
+             (handle->process (-> self flash))
+             'on
+             (-> gp-1 rvec)
+             (the-as wvehicle (handle->process (-> self mounted-on)))
+             )
+           )
+       )
+     )
+    (('weapon-powerup-changed)
+     (set! s5-0 (-> arg3 param 0))
+     (set! (-> self powerup-level) (the-as int s5-0))
+     s5-0
+     )
+    (else
+      (gunmount-event-handler arg0 arg1 arg2 arg3)
+      )
+    )
+  )
+
+;; failed to figure out what this is:
+(defstate idle (gunmount-generic-drawable)
+  :virtual #t
+  :event gunmount-generic-event-handler
+  :enter (behavior ()
+    (let ((v1-0 (-> self config)))
+      (cond
+        ((zero? v1-0)
+         (setup-masks (-> self draw) 4 3)
+         )
+        ((= v1-0 1)
+         (setup-masks (-> self draw) 2 5)
+         )
+        ((= v1-0 2)
+         (setup-masks (-> self draw) 1 6)
+         )
+        )
+      )
+    (if *lobby-menu-manager*
+        (go-virtual lobby)
+        )
+    )
+  :trans gunmount-common-trans
+  :code sleep-code
+  :post gunmount-common-post
+  )
+
+;; failed to figure out what this is:
+(defstate lobby (gunmount-generic-drawable)
+  :virtual #t
+  :event gunmount-generic-event-handler
+  :trans gunmount-common-trans
+  :code sleep-code
+  :post ja-post
+  )
+
+;; failed to figure out what this is:
+(defstate changing (gunmount-generic-drawable)
+  :virtual #t
+  :event gunmount-generic-event-handler
+  :enter (behavior ()
+    (let* ((a0-0 (-> self draw))
+           (t9-0 (method-of-object a0-0 setup-masks))
+           (v1-1 (-> self config))
+           )
+      (t9-0
+        a0-0
+        (cond
+          ((zero? v1-1)
+           4
+           )
+          ((= v1-1 1)
+           2
+           )
+          ((= v1-1 2)
+           1
+           )
+          (else
+            0
+            )
+          )
+        0
+        )
+      )
+    )
+  :trans gunmount-common-trans
+  :code (behavior ()
+    (ja-no-eval :group! (-> self draw art-group data (-> self changeover-anim)) :num! (seek!) :frame-num 0.0)
+    (until (ja-done? 0)
+      (suspend)
+      (ja :num! (seek!))
+      )
+    (go-virtual idle)
+    )
+  :post gunmount-common-post
+  )
+
+;; failed to figure out what this is:
+(let ((v1-56
+        (new 'static 'rapid-fire-params
+          :rof #x15
+          :shot-radius 2048.0
+          :shot-range 614400.0
+          :beam-effect #x357
+          :wpn-type #x2
+          :wpn-powerup-level 1
+          )
+        )
+      )
+  (when (zero? rapid-fire-callback-gun-hitspang)
+    (break!)
+    0
+    )
+  (set! (-> v1-56 impact-callback)
+        (the-as
+          (function rapid-fire-control collide-query float rapid-fire-callback-gun-hitspang-params object)
+          rapid-fire-callback-gun-hitspang
+          )
+        )
+  (set! (-> v1-56 impact-callback-params) v-wpn-yellow-chaingun-1-hitspang-params)
+  (set! v-wpn-yellow-chain-gun-I-rapid-fire-control-params v1-56)
+  )
+
+;; failed to figure out what this is:
+(let ((v1-57
+        (new 'static 'rapid-fire-params
+          :rof #x15
+          :shot-radius 2048.0
+          :shot-range 614400.0
+          :beam-effect #x35a
+          :wpn-type #x2
+          :wpn-powerup-level 2
+          )
+        )
+      )
+  (when (zero? rapid-fire-callback-gun-hitspang)
+    (break!)
+    0
+    )
+  (set! (-> v1-57 impact-callback)
+        (the-as
+          (function rapid-fire-control collide-query float rapid-fire-callback-gun-hitspang-params object)
+          rapid-fire-callback-gun-hitspang
+          )
+        )
+  (set! (-> v1-57 impact-callback-params) v-wpn-yellow-chaingun-2-hitspang-params)
+  (set! v-wpn-yellow-chain-gun-II-rapid-fire-control-params v1-57)
+  )
+
+;; definition of type v-wpn-yellow-chain-gun
+(deftype v-wpn-yellow-chain-gun (vehicle-weapon-slot)
+  ((last-fire-event  time-frame)
+   (firecontrol      rapid-fire-control)
+   (blam             sound-id)
+   )
+  (:state-methods
+    firing
+    )
+  )
+
+;; definition for method 3 of type v-wpn-yellow-chain-gun
+(defmethod inspect ((this v-wpn-yellow-chain-gun))
+  (when (not this)
+    (set! this this)
+    (goto cfg-4)
+    )
+  (let ((t9-0 (method-of-type vehicle-weapon-slot inspect)))
+    (t9-0 this)
+    )
+  (format #t "~2Tlast-fire-event: ~D~%" (-> this last-fire-event))
+  (format #t "~2Tfirecontrol: ~A~%" (-> this firecontrol))
+  (format #t "~2Tblam: ~D~%" (-> this blam))
+  (label cfg-4)
+  this
+  )
+
+;; definition for method 7 of type v-wpn-yellow-chain-gun
+(defmethod relocate ((this v-wpn-yellow-chain-gun) (offset int))
+  (if (nonzero? (-> this firecontrol))
+      (&+! (-> this firecontrol) offset)
+      )
+  (call-parent-method this offset)
+  )
+
+;; definition for method 55 of type v-wpn-yellow-chain-gun
+;; WARN: Return type mismatch rapid-fire-control vs none.
+(defmethod reset-weapon ((this v-wpn-yellow-chain-gun))
+  (set! (-> this ammunition) (get-max-ammo this))
+  (set! (-> this firecontrol)
+        (new 'process 'rapid-fire-control v-wpn-yellow-chain-gun-I-rapid-fire-control-params 2 this)
+        )
+  (none)
+  )
+
+;; definition for method 51 of type v-wpn-yellow-chain-gun
+;; WARN: Return type mismatch vector vs none.
+(defmethod get-launch-offset ((this v-wpn-yellow-chain-gun) (arg0 vector))
+  (set-vector! arg0 0.0 4096.0 16384.0 1.0)
+  (none)
+  )
+
+;; definition for method 52 of type v-wpn-yellow-chain-gun
+;; WARN: Return type mismatch object vs none.
+(defmethod get-launch-pos ((this v-wpn-yellow-chain-gun) (arg0 vector))
+  (let ((v1-3 (as-type (the-as wvehicle (handle->process (-> this owning-vehicle))) wvehicle)))
+    (if v1-3
+        (send-event
+          (handle->process (-> v1-3 wpn-drawables (logand (-> this firecontrol next-shot-from) 1)))
+          'get-launchpoint
+          arg0
+          )
+        )
+    )
+  (none)
+  )
+
+;; definition for method 54 of type v-wpn-yellow-chain-gun
+(defmethod get-max-ammo ((this v-wpn-yellow-chain-gun))
+  50
+  )
+
+;; definition for method 57 of type v-wpn-yellow-chain-gun
+(defmethod find-target ((this v-wpn-yellow-chain-gun))
+  (vws-focus-search-base this 32768.0 614400.0 16384.0 (the-as vector #f) 0.0 #f)
+  )
+
+;; failed to figure out what this is:
+(defstate idle (v-wpn-yellow-chain-gun)
+  :virtual #t
+  :event (behavior ((proc process) (argc int) (message symbol) (block event-message-block))
+    (case message
+      (('fire)
+       (let ((v1-2 (the-as wvehicle (handle->process (-> self owning-vehicle)))))
+         (when (if v1-2
+                   (send-event (the-as gunmount-drawable (handle->process (-> v1-2 wpn-drawable-left))) 'armed)
+                   )
+           (set-time! (-> self last-fire-event))
+           (go-virtual firing)
+           )
+         )
+       )
+      (else
+        (v-wpn-event-base proc argc message block)
+        )
+      )
+    )
+  :trans v-wpn-base-common-trans
+  :code sleep-code
+  )
+
+;; failed to figure out what this is:
+(defstate firing (v-wpn-yellow-chain-gun)
+  :virtual #t
+  :event (behavior ((proc process) (argc int) (message symbol) (block event-message-block))
+    (case message
+      (('fire)
+       (let ((v0-0 (the-as object (current-time))))
+         (set! (-> self last-fire-event) (the-as time-frame v0-0))
+         v0-0
+         )
+       )
+      (else
+        (v-wpn-event-base proc argc message block)
+        )
+      )
+    )
+  :enter (behavior ()
+    (let ((a1-0 (the-as wvehicle (handle->process (-> self owning-vehicle)))))
+      (rapid-fire-control-initialize-from-vehicle (-> self firecontrol) a1-0)
+      )
+    (set! (-> self blam) (new-sound-id))
+    )
+  :exit (behavior ()
+    (if (-> self blam)
+        (sound-stop (-> self blam) #t)
+        )
+    (set! (-> self blam) (the-as sound-id #f))
+    )
+  :trans (behavior ()
+    (v-wpn-base-common-trans)
+    (if (time-elapsed? (-> self last-fire-event) (seconds 0.1))
+        (go-virtual idle)
+        )
+    (set! (-> self firecontrol params) (if (= (-> self powerup-level) 1)
+                                           v-wpn-yellow-chain-gun-I-rapid-fire-control-params
+                                           v-wpn-yellow-chain-gun-II-rapid-fire-control-params
+                                           )
+          )
+    )
+  :code (behavior ()
+    (let ((v1-1 (the-as wvehicle (handle->process (-> self owning-vehicle)))))
+      (reset-origin! (-> self firecontrol) (-> v1-1 root trans) (-> v1-1 root rotation))
+      )
+    (sleep-code)
+    )
+  :post (behavior ()
+    (local-vars (f1-1 float))
+    (rlet ((acc :class vf)
+           (Q :class vf)
+           (vf0 :class vf)
+           (vf1 :class vf)
+           (vf2 :class vf)
+           (vf3 :class vf)
+           )
+      (init-vf0-vector)
+      (let ((gp-0 (the-as wvehicle (handle->process (-> self owning-vehicle)))))
+        (send-event
+          (the-as wvehicle (handle->process (-> self owning-vehicle)))
+          'weapon
+          'fire-discrete
+          (-> self in-slot)
+          )
+        (let ((s5-0 (new 'stack-no-clear 'inline-array 'vector 4)))
+          (let ((s4-0 (as-type (the-as process-focusable (handle->process (-> gp-0 wpn-current-target))) process-focusable))
+                (f30-0 0.99)
+                (f28-0 0.6)
+                )
+            (let ((a0-13 (handle->process (-> gp-0 wpn-drawables (logclear 1 (-> self firecontrol next-shot-from))))))
+              (if a0-13
+                  (set! (-> s5-0 3 quad) (-> (get-launch-bone (the-as gunmount-drawable a0-13)) transform trans quad))
+                  (set! (-> s5-0 3 quad) (-> gp-0 root trans quad))
+                  )
+              )
+            (cond
+              (s4-0
+                (set! (-> s5-0 1 quad) (-> (get-trans s4-0 3) quad))
+                (vector-! (-> s5-0 0) (-> s5-0 1) (-> s5-0 3))
+                (vector-inv-orient-by-quat! (-> s5-0 2) (-> s5-0 0) (-> gp-0 root rotation))
+                (let ((f24-0 (vector-length (-> s5-0 2))))
+                  (vector-normalize! (-> s5-0 2) 1.0)
+                  (let ((f26-0 (lerp-scale-clamp (* 0.85 f30-0) f30-0 f24-0 40960.0 102400.0))
+                        (f30-1 (-> s5-0 2 y))
+                        (f0-2 (lerp-scale-clamp 1.0 f28-0 f24-0 0.0 61440.0))
+                        )
+                    (let* ((v1-41 (-> s5-0 2))
+                           (a0-22 (new 'static 'vector :z 1.0 :w 1.0))
+                           (f1-0 (-> v1-41 x))
+                           (f2-0 (-> v1-41 z))
+                           (f3-0 (-> a0-22 x))
+                           (f4-0 (-> a0-22 z))
+                           )
+                      (.mula.s f1-0 f3-0)
+                      (.madd.s f1-1 f2-0 f4-0)
+                      )
+                    (cond
+                      ((or (< f1-1 f26-0) (< f0-2 f30-1) (< f30-1 (fmax -1.0 (* -1.2 f0-2))))
+                       (get-settle-forward-dir gp-0 (-> s5-0 2))
+                       (vector-inv-orient-by-quat! (-> s5-0 2) (-> s5-0 2) (-> gp-0 root rotation))
+                       (let ((f30-2 -0.08)
+                             (f28-1 0.16)
+                             )
+                         (set! (-> s5-0 2 x) (+ f30-2 (* f28-1 (rand-float-gen)) (-> s5-0 2 x)))
+                         )
+                       (let ((f30-3 -0.02)
+                             (f28-2 0.099999994)
+                             )
+                         (set! (-> s5-0 2 y) (+ f30-3 (* f28-2 (rand-float-gen)) (-> s5-0 2 y)))
+                         )
+                       (let ((v1-63 (-> s5-0 2)))
+                         (let ((f0-17 1.0))
+                           (.lvf vf1 (&-> v1-63 quad))
+                           (.mul.vf.xyz vf2 vf1 vf1)
+                           (let ((a0-32 f0-17))
+                             (.mov vf3 a0-32)
+                             )
+                           )
+                         (.mul.x.vf.w acc vf0 vf2)
+                         (.add.mul.y.vf.w acc vf0 vf2 acc)
+                         (.add.mul.z.vf.w vf2 vf0 vf2 acc)
+                         (.isqrt.vf Q vf3 vf2 :fsf #b0 :ftf #b11)
+                         (.wait.vf)
+                         (.mul.vf.xyz vf1 vf1 Q)
+                         (.nop.vf)
+                         (.nop.vf)
+                         (.nop.vf)
+                         (.svf (&-> v1-63 quad) vf1)
+                         )
+                       )
+                      (else
+                        )
+                      )
+                    )
+                  )
+                )
+              (else
+                (get-settle-forward-dir gp-0 (-> s5-0 2))
+                (vector-inv-orient-by-quat! (-> s5-0 2) (-> s5-0 2) (-> gp-0 root rotation))
+                (let ((f30-4 -0.08)
+                      (f28-3 0.16)
+                      )
+                  (set! (-> s5-0 2 x) (+ f30-4 (* f28-3 (rand-float-gen)) (-> s5-0 2 x)))
+                  )
+                (let ((f30-5 -0.02)
+                      (f28-4 0.099999994)
+                      )
+                  (set! (-> s5-0 2 y) (+ f30-5 (* f28-4 (rand-float-gen)) (-> s5-0 2 y)))
+                  )
+                (let ((v1-80 (-> s5-0 2)))
+                  (let ((f0-30 1.0))
+                    (.lvf vf1 (&-> v1-80 quad))
+                    (.mul.vf.xyz vf2 vf1 vf1)
+                    (let ((a0-42 f0-30))
+                      (.mov vf3 a0-42)
+                      )
+                    )
+                  (.mul.x.vf.w acc vf0 vf2)
+                  (.add.mul.y.vf.w acc vf0 vf2 acc)
+                  (.add.mul.z.vf.w vf2 vf0 vf2 acc)
+                  (.isqrt.vf Q vf3 vf2 :fsf #b0 :ftf #b11)
+                  (.wait.vf)
+                  (.mul.vf.xyz vf1 vf1 Q)
+                  (.nop.vf)
+                  (.nop.vf)
+                  (.nop.vf)
+                  (.svf (&-> v1-80 quad) vf1)
+                  )
+                )
+              )
+            )
+          (let* ((a0-43 (-> self firecontrol))
+                 (t9-16 (method-of-object a0-43 fire-shots))
+                 (a1-16 (-> gp-0 root trans))
+                 (a2-6 (-> gp-0 root rotation))
+                 (v1-84 (-> self powerup-level))
+                 (s5-1 (t9-16
+                         a0-43
+                         a1-16
+                         a2-6
+                         (if (= v1-84 2)
+                             3.75
+                             2.75
+                             )
+                         gp-0
+                         (-> s5-0 2)
+                         )
+                       )
+                 )
+            (when (> s5-1 0)
+              (case (-> self powerup-level)
+                ((1)
+                 (let ((v1-88 (make-sound-instance snd-machinegun2 (-> self blam) (-> self owning-vehicle))))
+                   (if v1-88
+                       (-> v1-88 id)
+                       0
+                       )
+                   )
+                 )
+                (else
+                  (let ((v1-92 (make-sound-instance snd-machinegun3 (-> self blam) (-> self owning-vehicle))))
+                    (if v1-92
+                        (-> v1-92 id)
+                        0
+                        )
+                    )
+                  )
+                )
+              (send-event
+                (handle->process (-> gp-0 wpn-drawables (logclear 1 (-> self firecontrol next-shot-from))))
+                'flash
+                (-> gp-0 rbody matrix fvec)
+                )
+              )
+            (when (and (owner-is-local? gp-0) (>= (-> self ammunition) 0))
+              (let ((v1-115 (- (-> self ammunition) s5-1)))
+                (set! (-> self ammunition) v1-115)
+                (if (<= v1-115 0)
+                    (go empty-state)
+                    )
+                )
+              )
+            )
+          )
+        )
+      )
+    )
+  )
+
+;; definition of type v-wpn-yellow-default-gun
+(deftype v-wpn-yellow-default-gun (vehicle-weapon-slot)
+  ((last-fire-event  handle)
+   (firecontrol      rapid-fire-control)
+   (blam             sound-id)
+   )
+  (:state-methods
+    firing
+    )
+  )
+
+;; definition for method 3 of type v-wpn-yellow-default-gun
+(defmethod inspect ((this v-wpn-yellow-default-gun))
+  (when (not this)
+    (set! this this)
+    (goto cfg-4)
+    )
+  (let ((t9-0 (method-of-type vehicle-weapon-slot inspect)))
+    (t9-0 this)
+    )
+  (format #t "~2Tlast-fire-event: ~D~%" (-> this last-fire-event))
+  (format #t "~2Tfirecontrol: ~A~%" (-> this firecontrol))
+  (format #t "~2Tblam: ~D~%" (-> this blam))
+  (label cfg-4)
+  this
+  )
+
+;; definition for function hack-sparticle-track-gun
+;; WARN: Return type mismatch int vs none.
+(defun hack-sparticle-track-gun ((arg0 sparticle-system) (arg1 sparticle-cpuinfo) (arg2 sprite-vec-data-3d))
+  (local-vars (v1-14 float) (v1-15 float))
+  (rlet ((vf0 :class vf)
+         (vf1 :class vf)
+         (vf2 :class vf)
+         )
+    (init-vf0-vector)
+    (let ((v1-4
+            (the-as wvehicle (handle->process (-> (the-as vehicle-weapon-slot (-> arg1 key 0 proc)) owning-vehicle)))
+            )
+          )
+      (when v1-4
+        (let* ((v1-11 (-> (the-as
+                            gunmount-drawable
+                            (handle->process (-> v1-4 wpn-drawables (logand (the-as int (-> arg1 user-float)) 1)))
+                            )
+                          node-list
+                          data
+                          4
+                          bone
+                          )
+                      )
+               (a0-13 (-> v1-11 transform trans))
+               (s4-0 (new 'stack-no-clear 'quaternion))
+               )
+          (set! (-> arg2 x-y-z-sx x) (-> a0-13 x))
+          (set! (-> arg2 x-y-z-sx y) (-> a0-13 y))
+          (set! (-> arg2 x-y-z-sx z) (-> a0-13 z))
+          (let ((v1-12 (-> v1-11 transform))
+                (s3-0 (new 'stack-no-clear 'quaternion))
+                )
+            (forward-up->quaternion s4-0 (-> v1-12 fvec) (-> v1-12 uvec))
+            (quaternion-set! s3-0 0.0 0.0 (sqrtf (- 1.0 (-> arg1 omega))) (sqrtf (-> arg1 omega)))
+            (quaternion*! s4-0 s4-0 s3-0)
+            )
+          (cond
+            ((< (-> s4-0 w) 0.0)
+             (.lvf vf1 (&-> arg2 qx-qy-qz-sy quad))
+             (.lvf vf2 (&-> s4-0 quad))
+             (.sub.vf.xyz vf1 vf0 vf2)
+             (.svf (&-> arg2 qx-qy-qz-sy quad) vf1)
+             (.mov v1-14 vf1)
+             )
+            (else
+              (.lvf vf1 (&-> arg2 qx-qy-qz-sy quad))
+              (.lvf vf2 (&-> s4-0 quad))
+              (.add.vf.xyz vf1 vf0 vf2)
+              (.svf (&-> arg2 qx-qy-qz-sy quad) vf1)
+              (.mov v1-15 vf1)
+              )
+            )
+          )
+        )
+      )
+    0
+    (none)
+    )
+  )
+
+;; failed to figure out what this is:
+(defpartgroup group-gun-tiny-muzzle-flash-test
+  :id 282
+  :bounds (static-bspherem 0 0 0 8)
+  :parts ((sp-item 1027 :flags (is-3d sp6)))
+  )
+
+;; failed to figure out what this is:
+(defpart 1027
+  :init-specs ((:texture (gun-yellow-muzzleflash-small level-default-sprite))
+    (:num 1.0)
+    (:scale-x (meters 0.5) (meters 1))
+    (:scale-y (meters 5) (meters 0.3))
+    (:r 128.0)
+    (:g 110.0)
+    (:b 64.0)
+    (:a 128.0)
+    (:omega (degrees 0))
+    (:scalevel-x (meters 0.04))
+    (:fade-r -3.2)
+    (:fade-g -3.2)
+    (:fade-b -6.4)
+    (:fade-a -6.4)
+    (:timer (seconds 0.067))
+    (:flags (sp-cpuinfo-flag-2 sp-cpuinfo-flag-3 sp-cpuinfo-flag-14 right-multiply-quat))
+    (:userdata 0.0)
+    )
+  )
+
+;; definition for method 7 of type v-wpn-yellow-default-gun
+(defmethod relocate ((this v-wpn-yellow-default-gun) (offset int))
+  (if (nonzero? (-> this firecontrol))
+      (&+! (-> this firecontrol) offset)
+      )
+  (call-parent-method this offset)
+  )
+
+;; failed to figure out what this is:
+(let ((v1-75
+        (new 'static 'rapid-fire-params
+          :rof #x2d
+          :shot-radius 2048.0
+          :shot-range 614400.0
+          :beam-effect #x354
+          :wpn-type #x1
+          :wpn-powerup-level 1
+          )
+        )
+      )
+  (when (zero? rapid-fire-callback-gun-hitspang)
+    (break!)
+    0
+    )
+  (set! (-> v1-75 impact-callback)
+        (the-as
+          (function rapid-fire-control collide-query float rapid-fire-callback-gun-hitspang-params object)
+          rapid-fire-callback-gun-hitspang
+          )
+        )
+  (set! (-> v1-75 impact-callback-params) v-yellow-defaultgun-hitspang-params)
+  (set! v-wpn-yellow-default-gun-rapid-fire-control-params v1-75)
+  )
+
+;; definition for method 55 of type v-wpn-yellow-default-gun
+;; WARN: Return type mismatch rapid-fire-control vs none.
+(defmethod reset-weapon ((this v-wpn-yellow-default-gun))
+  (set! (-> this ammunition) (get-max-ammo this))
+  (set! (-> this firecontrol)
+        (new 'process 'rapid-fire-control v-wpn-yellow-default-gun-rapid-fire-control-params 2 this)
+        )
+  (none)
+  )
+
+;; definition for method 51 of type v-wpn-yellow-default-gun
+;; INFO: Used lq/sq
+;; WARN: Return type mismatch vector vs none.
+(defmethod get-launch-offset ((this v-wpn-yellow-default-gun) (arg0 vector))
+  (set! (-> arg0 quad) (the-as uint128 0))
+  (none)
+  )
+
+;; definition for method 52 of type v-wpn-yellow-default-gun
+;; WARN: Return type mismatch object vs none.
+(defmethod get-launch-pos ((this v-wpn-yellow-default-gun) (arg0 vector))
+  (let ((v1-3 (as-type (the-as wvehicle (handle->process (-> this owning-vehicle))) wvehicle)))
+    (if v1-3
+        (send-event
+          (handle->process (-> v1-3 wpn-drawables (logand (-> this firecontrol next-shot-from) 1)))
+          'get-launchpoint
+          arg0
+          )
+        )
+    )
+  (none)
+  )
+
+;; definition for method 54 of type v-wpn-yellow-default-gun
+(defmethod get-max-ammo ((this v-wpn-yellow-default-gun))
+  -1
+  )
+
+;; definition for method 57 of type v-wpn-yellow-default-gun
+(defmethod find-target ((this v-wpn-yellow-default-gun))
+  (vws-focus-search-base this 32768.0 614400.0 16384.0 (the-as vector #f) 0.0 #f)
+  )
+
+;; failed to figure out what this is:
+(defstate idle (v-wpn-yellow-default-gun)
+  :virtual #t
+  :event (behavior ((proc process) (argc int) (message symbol) (block event-message-block))
+    (case message
+      (('fire)
+       (let ((v1-2 (the-as wvehicle (handle->process (-> self owning-vehicle)))))
+         (when (if v1-2
+                   (send-event (the-as gunmount-drawable (handle->process (-> v1-2 wpn-drawable-left))) 'armed)
+                   )
+           (set! (-> self last-fire-event) (the-as handle (current-time)))
+           (go-virtual firing)
+           )
+         )
+       )
+      (else
+        (v-wpn-event-base proc argc message block)
+        )
+      )
+    )
+  :trans v-wpn-base-common-trans
+  :code sleep-code
+  )
+
+;; failed to figure out what this is:
+(defstate firing (v-wpn-yellow-default-gun)
+  :virtual #t
+  :event (behavior ((proc process) (argc int) (message symbol) (block event-message-block))
+    (case message
+      (('fire)
+       (let ((v0-0 (the-as object (current-time))))
+         (set! (-> self last-fire-event) (the-as handle v0-0))
+         v0-0
+         )
+       )
+      (else
+        (v-wpn-event-base proc argc message block)
+        )
+      )
+    )
+  :enter (behavior ()
+    (let ((a1-0 (the-as wvehicle (handle->process (-> self owning-vehicle)))))
+      (rapid-fire-control-initialize-from-vehicle (-> self firecontrol) a1-0)
+      )
+    (set! (-> self blam) (new-sound-id))
+    )
+  :exit (behavior ()
+    (if (-> self blam)
+        (sound-stop (-> self blam) #t)
+        )
+    (set! (-> self blam) (the-as sound-id #f))
+    )
+  :trans (behavior ()
+    (v-wpn-base-common-trans)
+    (if (time-elapsed? (the-as int (-> self last-fire-event)) (seconds 0.1))
+        (go-virtual idle)
+        )
+    )
+  :code (behavior ()
+    (let ((v1-1 (the-as wvehicle (handle->process (-> self owning-vehicle)))))
+      (reset-origin! (-> self firecontrol) (-> v1-1 root trans) (-> v1-1 root rotation))
+      )
+    (sleep-code)
+    )
+  :post (behavior ()
+    (local-vars (f1-1 float))
+    (rlet ((acc :class vf)
+           (Q :class vf)
+           (vf0 :class vf)
+           (vf1 :class vf)
+           (vf2 :class vf)
+           (vf3 :class vf)
+           )
+      (init-vf0-vector)
+      (let ((gp-0 (the-as wvehicle (handle->process (-> self owning-vehicle)))))
+        (send-event
+          (the-as wvehicle (handle->process (-> self owning-vehicle)))
+          'weapon
+          'fire-discrete
+          (-> self in-slot)
+          )
+        (let ((s5-0 (new 'stack-no-clear 'inline-array 'vector 4)))
+          (let ((a0-9 (handle->process (-> gp-0 wpn-drawables (logclear 1 (-> self firecontrol next-shot-from))))))
+            (if a0-9
+                (set! (-> s5-0 3 quad) (-> (get-launch-bone (the-as gunmount-drawable a0-9)) transform trans quad))
+                (set! (-> s5-0 3 quad) (-> gp-0 root trans quad))
+                )
+            )
+          (let ((a0-16 (as-type (the-as process-focusable (handle->process (-> gp-0 wpn-current-target))) process-focusable))
+                (f30-0 0.99)
+                (f28-0 0.6)
+                )
+            (cond
+              (a0-16
+                (set! (-> s5-0 1 quad) (-> (get-trans a0-16 3) quad))
+                (vector-! (-> s5-0 0) (-> s5-0 1) (-> s5-0 3))
+                (vector-inv-orient-by-quat! (-> s5-0 2) (-> s5-0 0) (-> gp-0 root rotation))
+                (let ((f24-0 (vector-length (-> s5-0 2))))
+                  (vector-normalize! (-> s5-0 2) 1.0)
+                  (let ((f26-0 (lerp-scale-clamp (* 0.85 f30-0) f30-0 f24-0 40960.0 102400.0))
+                        (f30-1 (-> s5-0 2 y))
+                        (f0-2 (lerp-scale-clamp 1.0 f28-0 f24-0 0.0 61440.0))
+                        )
+                    (let* ((v1-41 (-> s5-0 2))
+                           (a0-22 (new 'static 'vector :z 1.0 :w 1.0))
+                           (f1-0 (-> v1-41 x))
+                           (f2-0 (-> v1-41 z))
+                           (f3-0 (-> a0-22 x))
+                           (f4-0 (-> a0-22 z))
+                           )
+                      (.mula.s f1-0 f3-0)
+                      (.madd.s f1-1 f2-0 f4-0)
+                      )
+                    (cond
+                      ((or (< f1-1 f26-0) (< f0-2 f30-1) (< f30-1 (fmax -1.0 (* -1.2 f0-2))))
+                       (get-settle-forward-dir gp-0 (-> s5-0 2))
+                       (vector-inv-orient-by-quat! (-> s5-0 2) (-> s5-0 2) (-> gp-0 root rotation))
+                       (let ((f30-2 -0.08)
+                             (f28-1 0.16)
+                             )
+                         (set! (-> s5-0 2 x) (+ f30-2 (* f28-1 (rand-float-gen)) (-> s5-0 2 x)))
+                         )
+                       (let ((f30-3 -0.02)
+                             (f28-2 0.099999994)
+                             )
+                         (set! (-> s5-0 2 y) (+ f30-3 (* f28-2 (rand-float-gen)) (-> s5-0 2 y)))
+                         )
+                       (let ((v1-63 (-> s5-0 2)))
+                         (let ((f0-17 1.0))
+                           (.lvf vf1 (&-> v1-63 quad))
+                           (.mul.vf.xyz vf2 vf1 vf1)
+                           (let ((a0-32 f0-17))
+                             (.mov vf3 a0-32)
+                             )
+                           )
+                         (.mul.x.vf.w acc vf0 vf2)
+                         (.add.mul.y.vf.w acc vf0 vf2 acc)
+                         (.add.mul.z.vf.w vf2 vf0 vf2 acc)
+                         (.isqrt.vf Q vf3 vf2 :fsf #b0 :ftf #b11)
+                         (.wait.vf)
+                         (.mul.vf.xyz vf1 vf1 Q)
+                         (.nop.vf)
+                         (.nop.vf)
+                         (.nop.vf)
+                         (.svf (&-> v1-63 quad) vf1)
+                         )
+                       )
+                      (else
+                        )
+                      )
+                    )
+                  )
+                )
+              (else
+                (get-settle-forward-dir gp-0 (-> s5-0 2))
+                (vector-inv-orient-by-quat! (-> s5-0 2) (-> s5-0 2) (-> gp-0 root rotation))
+                (let ((f30-4 -0.08)
+                      (f28-3 0.16)
+                      )
+                  (set! (-> s5-0 2 x) (+ f30-4 (* f28-3 (rand-float-gen)) (-> s5-0 2 x)))
+                  )
+                (let ((f30-5 -0.02)
+                      (f28-4 0.099999994)
+                      )
+                  (set! (-> s5-0 2 y) (+ f30-5 (* f28-4 (rand-float-gen)) (-> s5-0 2 y)))
+                  )
+                (let ((v1-80 (-> s5-0 2)))
+                  (let ((f0-30 1.0))
+                    (.lvf vf1 (&-> v1-80 quad))
+                    (.mul.vf.xyz vf2 vf1 vf1)
+                    (let ((a0-42 f0-30))
+                      (.mov vf3 a0-42)
+                      )
+                    )
+                  (.mul.x.vf.w acc vf0 vf2)
+                  (.add.mul.y.vf.w acc vf0 vf2 acc)
+                  (.add.mul.z.vf.w vf2 vf0 vf2 acc)
+                  (.isqrt.vf Q vf3 vf2 :fsf #b0 :ftf #b11)
+                  (.wait.vf)
+                  (.mul.vf.xyz vf1 vf1 Q)
+                  (.nop.vf)
+                  (.nop.vf)
+                  (.nop.vf)
+                  (.svf (&-> v1-80 quad) vf1)
+                  )
+                )
+              )
+            )
+          (let ((s5-1 (fire-shots (-> self firecontrol) (-> gp-0 root trans) (-> gp-0 root rotation) 1.8 gp-0 (-> s5-0 2))))
+            (when (> s5-1 0)
+              (let ((v1-86 (make-sound-instance snd-machinegun1 (-> self blam) (-> self owning-vehicle))))
+                (if v1-86
+                    (-> v1-86 id)
+                    0
+                    )
+                )
+              (send-event
+                (handle->process (-> gp-0 wpn-drawables (logclear 1 (-> self firecontrol next-shot-from))))
+                'flash
+                (-> gp-0 rbody matrix fvec)
+                )
+              )
+            (when (and (owner-is-local? gp-0) (>= (-> self ammunition) 0))
+              (let ((v1-109 (- (-> self ammunition) s5-1)))
+                (set! (-> self ammunition) v1-109)
+                (if (<= v1-109 0)
+                    (go empty-state)
+                    )
+                )
+              )
+            )
+          )
+        )
+      )
+    )
+  )
+
+;; definition of type v-wpn-yellow-grenade
+(deftype v-wpn-yellow-grenade (vehicle-weapon-slot)
+  ((next-shot-allowed  uint64)
+   (next-to-fire       uint8)
+   )
+  )
+
+;; definition for method 3 of type v-wpn-yellow-grenade
+(defmethod inspect ((this v-wpn-yellow-grenade))
+  (when (not this)
+    (set! this this)
+    (goto cfg-4)
+    )
+  (let ((t9-0 (method-of-type vehicle-weapon-slot inspect)))
+    (t9-0 this)
+    )
+  (format #t "~2Tnext-shot-allowed: ~D~%" (-> this next-shot-allowed))
+  (format #t "~2Tnext-to-fire: ~D~%" (-> this next-to-fire))
+  (label cfg-4)
+  this
+  )
+
+;; definition for method 55 of type v-wpn-yellow-grenade
+;; WARN: Return type mismatch time-frame vs none.
+(defmethod reset-weapon ((this v-wpn-yellow-grenade))
+  (set! (-> this next-shot-allowed) (the-as uint -1))
+  (set! (-> this ammunition) (get-max-ammo this))
+  (set! (-> this next-to-fire) (the-as uint (logand (current-time) 1)))
+  (none)
+  )
+
+;; definition for method 10 of type v-wpn-yellow-grenade
+(defmethod deactivate ((this v-wpn-yellow-grenade))
+  "Make a process dead, clean it up, remove it from the active pool, and return to dead pool."
+  (call-parent-method this)
+  (none)
+  )
+
+;; definition for method 54 of type v-wpn-yellow-grenade
+(defmethod get-max-ammo ((this v-wpn-yellow-grenade))
+  3
+  )
+
+;; definition for method 52 of type v-wpn-yellow-grenade
+;; WARN: Return type mismatch object vs none.
+(defmethod get-launch-pos ((this v-wpn-yellow-grenade) (arg0 vector))
+  (let ((v1-3 (as-type (the-as wvehicle (handle->process (-> this owning-vehicle))) wvehicle)))
+    (if v1-3
+        (send-event (handle->process (-> v1-3 wpn-drawables (-> this next-to-fire))) 'get-launchpoint arg0)
+        )
+    )
+  (none)
+  )
+
+;; definition for method 57 of type v-wpn-yellow-grenade
+(defmethod find-target ((this v-wpn-yellow-grenade))
+  (vws-focus-search-base this 184320.0 573440.0 5461.3335 (the-as vector #f) 0.0 #f)
+  )
+
+;; definition for method 56 of type v-wpn-yellow-grenade
+;; INFO: Used lq/sq
+;; WARN: Return type mismatch symbol vs handle.
+;; ERROR: Unsupported inline assembly instruction kind - [mula.s f0, f2]
+;; ERROR: Unsupported inline assembly instruction kind - [madd.s f0, f1, f3]
+(defmethod fire-projectile ((this v-wpn-yellow-grenade))
+  (local-vars (f0-21 float))
+  (let* ((sv-16 (the-as wvehicle (handle->process (-> this owning-vehicle))))
+         (sv-20 (-> sv-16 rbody matrix))
+         (sv-24 (the-as process-focusable (handle->process (-> sv-16 wpn-current-target))))
+         (sv-28 (if sv-24
+                    (get-trans sv-24 3)
+                    (the-as vector #f)
+                    )
+                )
+         (sv-48 (new 'stack-no-clear 'vector))
+         (s5-0 (new 'stack-no-clear 'grenade-aim-work))
+         )
+    (let ((a2-0 (-> sv-16 rbody lin-velocity))
+          (a1-3 (-> sv-20 fvec))
+          )
+      (vector+float*!
+        sv-48
+        (vector-float*! (new 'stack-no-clear 'vector) a1-3 (vector-dot a2-0 a1-3))
+        (-> sv-20 fvec)
+        491520.0
+        )
+      )
+    (get-launch-pos this (-> s5-0 gun-pos))
+    (cond
+      (sv-24
+        (vector-! (-> s5-0 to-target) sv-28 (-> sv-20 trans))
+        (set! (-> s5-0 dist-sq) (vector-length-squared (-> s5-0 to-target)))
+        (let* ((f1-1 (/ 1.0 (-> s5-0 dist-sq)))
+               (f0-6 (sqrtf (-> s5-0 dist-sq)))
+               (v1-27 (vector-float*!
+                        (new 'stack-no-clear 'vector)
+                        (-> s5-0 to-target)
+                        (* (vector-dot (-> sv-16 rbody lin-velocity) (-> s5-0 to-target)) f1-1)
+                        )
+                      )
+               (a0-18 (vector-float*!
+                        (new 'stack-no-clear 'vector)
+                        (-> s5-0 to-target)
+                        (* (vector-dot (-> sv-24 root transv) (-> s5-0 to-target)) f1-1)
+                        )
+                      )
+               (a1-16 (vector-! (new 'stack-no-clear 'vector) v1-27 a0-18))
+               (f2-5 (vector-length (vector+! (new 'stack-no-clear 'vector) (-> s5-0 to-target) a1-16)))
+               )
+          (set! (-> s5-0 time) (fmax 0.01 (fmin 1.0 (/ f0-6 (+ 491520.0 f2-5)))))
+          )
+        (when (< (-> s5-0 time) 0.35)
+          (let ((a1-17 (new 'stack-no-clear 'collide-query)))
+            (vector+! (-> a1-17 start-pos) (-> s5-0 gun-pos) (new 'static 'vector :y 10240.0 :w 1.0))
+            (set! (-> a1-17 move-dist quad) (-> s5-0 to-target quad))
+            (let ((v1-37 a1-17))
+              (set! (-> v1-37 radius) 4096.0)
+              (set! (-> v1-37 collide-with) (collide-spec backgnd))
+              (set! (-> v1-37 ignore-process0) #f)
+              (set! (-> v1-37 ignore-process1) #f)
+              (set! (-> v1-37 ignore-pat)
+                    (new 'static 'pat-surface :noentity #x1 :nojak #x1 :probe #x1 :noendlessfall #x1 :board #x1)
+                    )
+              (set! (-> v1-37 action-mask) (collide-action solid))
+              (set! (-> v1-37 best-other-prim) #f)
+              )
+            (when (!= (fill-and-probe-using-line-sphere *collide-cache* a1-17) -100000000.0)
+              (+! (-> s5-0 time) 0.4)
+              0
+              )
+            )
+          )
+        (let ((s4-0 (new 'stack-no-clear 'vector)))
+          (vector+float*! s4-0 (-> sv-24 root transv) (-> s5-0 to-target) (/ 1.0 (-> s5-0 time)))
+          (when (type? sv-24 vehicle)
+            (let ((v1-47 (new 'stack-no-clear 'vector)))
+              (set! (-> v1-47 quad) (-> (the-as vehicle sv-24) lin-acceleration quad))
+              (set! (-> v1-47 y) 0.0)
+              (vector+float*! s4-0 s4-0 v1-47 (/ (-> s5-0 time) 2))
+              )
+            )
+          (let* ((a0-39 s4-0)
+                 (v1-48 sv-48)
+                 (f0-20 (-> a0-39 x))
+                 (f1-9 (-> a0-39 z))
+                 (f2-7 (-> v1-48 x))
+                 (f3-1 (-> v1-48 z))
+                 )
+            (.mula.s f0-20 f2-7)
+            (.madd.s f0-21 f1-9 f3-1)
+            )
+          (let* ((f0-22 f0-21)
+                 (v1-50 s4-0)
+                 (v1-52 sv-48)
+                 (f0-23 (/ f0-22 (* (sqrtf (+ (* (-> v1-50 x) (-> v1-50 x)) (* (-> v1-50 z) (-> v1-50 z))))
+                                    (sqrtf (+ (* (-> v1-52 x) (-> v1-52 x)) (* (-> v1-52 z) (-> v1-52 z))))
+                                    )
+                           )
+                        )
+                 )
+            (cond
+              ((< 0.9396926 f0-23)
+               (let ((f0-24 (-> s5-0 time)))
+                 (set! (-> s4-0 y)
+                       (+ (/ (- (-> (vector+float*! (new 'stack-no-clear 'vector) (-> s5-0 gun-pos) s4-0 f0-24) y) (-> s5-0 gun-pos y))
+                             f0-24
+                             )
+                          (* 81920.0 f0-24)
+                          )
+                       )
+                 )
+               )
+              (else
+                (vector+! s4-0 sv-48 (new 'static 'vector :y 131072.0 :w 1.0))
+                )
+              )
+            )
+          (set! (-> sv-48 quad) (-> s4-0 quad))
+          )
+        )
+      (else
+        (vector+! sv-48 sv-48 (new 'static 'vector :y 131072.0 :w 1.0))
+        )
+      )
+    (let ((sv-976 (new 'stack 'projectile-init-by-other-params))
+          (sv-980
+            (if sv-24
+                (lerp-scale-clamp 0.9975641 0.9999229 (-> s5-0 dist-sq) 1677721600.0 167772160000.0)
+                (lerp-scale-clamp 0.9975641 0.9999348 (vector-length (-> sv-16 rbody lin-velocity)) 122880.0 614400.0)
+                )
+            )
+          (sv-984 (new 'stack-no-clear 'vector))
+          (sv-988 (new 'stack-no-clear 'vector))
+          (sv-992 (new 'stack-no-clear 'quaternion))
+          )
+      (set! (-> sv-976 ent) (-> this entity))
+      (set! (-> sv-976 charge) 1.0)
+      (set! (-> sv-976 options) (projectile-options))
+      (set! (-> sv-976 pos quad) (-> s5-0 gun-pos quad))
+      (set! (-> sv-976 vel quad) (-> sv-48 quad))
+      (set! (-> sv-976 notify-handle) (the-as handle #f))
+      (set! (-> sv-976 owner-handle) (process->handle sv-16))
+      (set! (-> sv-976 target-handle) (the-as handle #f))
+      (set! (-> sv-976 target-pos quad) (the-as uint128 0))
+      (set! (-> sv-976 ignore-handle) (process->handle sv-16))
+      (let* ((v1-88 *game-info*)
+             (a0-66 (+ (-> v1-88 attack-id) 1))
+             )
+        (set! (-> v1-88 attack-id) a0-66)
+        (set! (-> sv-976 attack-id) a0-66)
+        )
+      (set! (-> sv-976 timeout) (seconds 4))
+      (set! (-> sv-976 wpn-type) (the-as uint (logior (if (= (-> this powerup-level) 2)
+                                                          128
+                                                          0
+                                                          )
+                                                      3
+                                                      )
+                                         )
+            )
+      (let ((v1-94 (-> this powerup-level)))
+        (set! (-> sv-976 damage) (cond
+                                   ((= v1-94 1)
+                                    7.0
+                                    )
+                                   ((= v1-94 2)
+                                    8.5
+                                    )
+                                   (else
+                                     7.0
+                                     )
+                                   )
+              )
+        )
+      (set! (-> sv-976 vehicle-damage-factor) 1.0)
+      (set! (-> sv-976 vehicle-impulse-factor) 1.0)
+      (let ((v1-101
+              (ppointer->process (spawn-net-projectile v-toad-shot sv-976 *rigid-body-queue-manager* *default-dead-pool*))
+              )
+            )
+        (set! (-> (the-as v-toad-shot v1-101) powerup-level) (-> this powerup-level))
+        )
+      (let ((s4-1 (+ (if (= (-> this powerup-level) 1)
+                         3
+                         5
+                         )
+                     -1
+                     )
+                  )
+            )
+        (dotimes (s3-0 s4-1)
+          (let ((s2-0 sv-984))
+            (let ((f30-0 -4096.0)
+                  (f28-0 8192.0)
+                  )
+              (set! (-> s2-0 x) (+ f30-0 (* f28-0 (rand-float-gen))))
+              )
+            (let ((f30-1 -4096.0)
+                  (f28-1 8192.0)
+                  )
+              (set! (-> s2-0 y) (+ f30-1 (* f28-1 (rand-float-gen))))
+              )
+            (let ((f30-2 -4096.0)
+                  (f28-2 8192.0)
+                  )
+              (set! (-> s2-0 z) (+ f30-2 (* f28-2 (rand-float-gen))))
+              )
+            (set! (-> s2-0 w) 1.0)
+            )
+          (let ((a2-13 sv-984)
+                (a0-85 sv-984)
+                (t0-2 sv-48)
+                (a1-28 (new 'stack-no-clear 'vector))
+                )
+            (vector-float*! a1-28 t0-2 (/ (vector-dot a0-85 t0-2) (vector-length-squared t0-2)))
+            (vector-! a2-13 a0-85 a1-28)
+            )
+          (let* ((f30-3 sv-980)
+                 (f30-4 (+ f30-3 (* (rand-float-gen) (- 1.0 sv-980))))
+                 )
+            (let ((f0-58 (sqrtf (- 1.0 (square f30-4)))))
+              (vector-normalize-copy! (the-as vector (&-> sv-992 x)) sv-984 f0-58)
+              )
+            (set! (-> sv-992 w) f30-4)
+            )
+          (vector-orient-by-quat! sv-988 sv-48 sv-992)
+          (let ((f0-60 (- (-> sv-988 y) (-> sv-48 y))))
+            (if (< f0-60 -40960.0)
+                (+! (-> sv-988 y) (* -2.0 f0-60))
+                )
+            )
+          (set! (-> sv-976 ent) (-> this entity))
+          (set! (-> sv-976 charge) 1.0)
+          (set! (-> sv-976 options) (projectile-options po14))
+          (set! (-> sv-976 pos quad) (-> s5-0 gun-pos quad))
+          (set! (-> sv-976 vel quad) (-> sv-988 quad))
+          (set! (-> sv-976 notify-handle) (the-as handle #f))
+          (set! (-> sv-976 owner-handle) (process->handle sv-16))
+          (set! (-> sv-976 target-handle) (the-as handle #f))
+          (set! (-> sv-976 target-pos quad) (the-as uint128 0))
+          (set! (-> sv-976 ignore-handle) (process->handle sv-16))
+          (let* ((v1-160 *game-info*)
+                 (a0-108 (+ (-> v1-160 attack-id) 1))
+                 )
+            (set! (-> v1-160 attack-id) a0-108)
+            (set! (-> sv-976 attack-id) a0-108)
+            )
+          (set! (-> sv-976 timeout) (seconds 4))
+          (set! (-> sv-976 wpn-type) (the-as uint 0))
+          (let ((v1-164 (-> this powerup-level)))
+            (set! (-> sv-976 damage) (cond
+                                       ((= v1-164 1)
+                                        7.0
+                                        )
+                                       ((= v1-164 2)
+                                        8.5
+                                        )
+                                       (else
+                                         7.0
+                                         )
+                                       )
+                  )
+            )
+          (set! (-> sv-976 vehicle-damage-factor) 1.0)
+          (set! (-> sv-976 vehicle-impulse-factor) 1.0)
+          (let ((v1-171
+                  (ppointer->process (spawn-net-projectile v-toad-shot sv-976 *rigid-body-queue-manager* *default-dead-pool*))
+                  )
+                )
+            (set! (-> (the-as v-toad-shot v1-171) powerup-level) (-> this powerup-level))
+            )
+          )
+        )
+      )
+    )
+  (let ((v1-176 (make-sound-instance snd-grenade-launch (new 'static 'sound-id) (-> this owning-vehicle))))
+    (if v1-176
+        (-> v1-176 id)
+        0
+        )
+    )
+  (cpad-set-buzz! (-> *cpad-list* cpads (view-get-active-index)) 0 255 (seconds 0.06))
+  (the-as handle #f)
+  )
+
+;; failed to figure out what this is:
+(defstate idle (v-wpn-yellow-grenade)
+  :virtual #t
+  :event (behavior ((proc process) (argc int) (message symbol) (block event-message-block))
+    (case message
+      (('fire)
+       (let ((a0-2 (the-as wvehicle (handle->process (-> self owning-vehicle)))))
+         (when (and a0-2
+                    (and (owner-is-local? a0-2)
+                         (< (the-as time-frame (-> self next-shot-allowed)) (current-time))
+                         (let ((v1-8 (the-as wvehicle (handle->process (-> self owning-vehicle)))))
+                           (if v1-8
+                               (send-event (handle->process (-> v1-8 wpn-drawables (-> self next-to-fire))) 'armed)
+                               )
+                           )
+                         )
+                    )
+           (set! (-> self next-shot-allowed) (the-as uint (+ (current-time) (seconds 0.8))))
+           (send-event
+             (the-as wvehicle (handle->process (-> self owning-vehicle)))
+             'weapon
+             'fire-discrete
+             (-> self in-slot)
+             )
+           (fire-projectile self)
+           (when (>= (-> self ammunition) 0)
+             (let ((v1-30 (+ (-> self ammunition) -1)))
+               (set! (-> self ammunition) v1-30)
+               (if (<= v1-30 0)
+                   (go empty-state)
+                   )
+               )
+             )
+           )
+         )
+       )
+      (else
+        (v-wpn-event-base proc argc message block)
+        )
+      )
+    )
+  :trans v-wpn-base-common-trans
+  :code sleep-code
+  )
+
+;; definition of type v-wpn-yellow-guided-missile
+(deftype v-wpn-yellow-guided-missile (vehicle-weapon-slot)
+  ((next-shot-allowed         uint64)
+   (next-to-fire              uint8)
+   (targ-list                 handle  4)
+   (run-targeting-this-frame  int8)
+   )
+  (:state-methods
+    firing
+    )
+  )
+
+;; definition for method 3 of type v-wpn-yellow-guided-missile
+(defmethod inspect ((this v-wpn-yellow-guided-missile))
+  (when (not this)
+    (set! this this)
+    (goto cfg-4)
+    )
+  (let ((t9-0 (method-of-type vehicle-weapon-slot inspect)))
+    (t9-0 this)
+    )
+  (format #t "~2Tnext-shot-allowed: ~D~%" (-> this next-shot-allowed))
+  (format #t "~2Tnext-to-fire: ~D~%" (-> this next-to-fire))
+  (format #t "~2Ttarg-list[4] @ #x~X~%" (-> this targ-list))
+  (format #t "~2Trun-targeting-this-frame: ~D~%" (-> this run-targeting-this-frame))
+  (label cfg-4)
+  this
+  )
+
+;; definition for function v-wpn-yellow-guided-missile-init-remote
+;; WARN: Return type mismatch int vs object.
+(defbehavior v-wpn-yellow-guided-missile-init-remote v-wpn-yellow-guided-missile ((arg0 mem-buffer))
+  (register self -1 #xffff)
+  (init-remote self arg0)
+  (post-init-remote self)
+  0
+  )
+
+;; definition for method 41 of type v-wpn-yellow-guided-missile
+(defmethod spawn-remote ((this v-wpn-yellow-guided-missile) (arg0 mem-buffer))
+  (ppointer->process (process-spawn
+                       v-wpn-yellow-guided-missile
+                       :init v-wpn-yellow-guided-missile-init-remote
+                       arg0
+                       :name "v-wpn-yellow-guided-missile"
+                       )
+                     )
+  )
+
+;; definition for method 37 of type v-wpn-yellow-guided-missile
+;; WARN: Return type mismatch int vs none.
+(defmethod write-msg-map ((this v-wpn-yellow-guided-missile) (arg0 net-process-class-info))
+  0
+  (none)
+  )
+
+;; definition for symbol *msg-map-v-wpn-yellow-guided-missile*, type (array symbol)
+(define *msg-map-v-wpn-yellow-guided-missile*
+  (new 'static 'boxed-array :type symbol :length 0 :allocated-length 64)
+  )
+
+;; definition for symbol *net-process-class-info-v-wpn-yellow-guided-missile*, type net-process-class-info
+(define *net-process-class-info-v-wpn-yellow-guided-missile* (new 'static 'net-process-class-info))
+
+;; failed to figure out what this is:
+(set! (-> *net-process-class-info-v-wpn-yellow-guided-missile* msg-map) *msg-map-v-wpn-yellow-guided-missile*)
+
+;; failed to figure out what this is:
+(write-msg-map-rec v-wpn-yellow-guided-missile *net-process-class-info-v-wpn-yellow-guided-missile*)
+
+;; failed to figure out what this is:
+(set! (-> *net-process-class-info-v-wpn-yellow-guided-missile* owner-type) v-wpn-yellow-guided-missile)
+
+;; failed to figure out what this is:
+(net-process-class-register *net-process-class-info-v-wpn-yellow-guided-missile*)
+
+;; definition for method 40 of type v-wpn-yellow-guided-missile
+(defmethod get-class-info ((this v-wpn-yellow-guided-missile))
+  *net-process-class-info-v-wpn-yellow-guided-missile*
+  )
+
+;; definition for method 55 of type v-wpn-yellow-guided-missile
+;; WARN: Return type mismatch int vs none.
+(defmethod reset-weapon ((this v-wpn-yellow-guided-missile))
+  (set! (-> this next-shot-allowed) (the-as uint -1))
+  (set! (-> this ammunition) (get-max-ammo this))
+  (dotimes (v1-3 4)
+    (set! (-> this targ-list v1-3) (the-as handle #f))
+    )
+  (set! (-> this run-targeting-this-frame) -1)
+  (none)
+  )
+
+;; definition for method 10 of type v-wpn-yellow-guided-missile
+(defmethod deactivate ((this v-wpn-yellow-guided-missile))
+  "Make a process dead, clean it up, remove it from the active pool, and return to dead pool."
+  (call-parent-method this)
+  (none)
+  )
+
+;; definition for method 54 of type v-wpn-yellow-guided-missile
+(defmethod get-max-ammo ((this v-wpn-yellow-guided-missile))
+  2
+  )
+
+;; definition for method 52 of type v-wpn-yellow-guided-missile
+;; WARN: Return type mismatch object vs none.
+(defmethod get-launch-pos ((this v-wpn-yellow-guided-missile) (arg0 vector))
+  (let ((v1-3 (as-type (the-as wvehicle (handle->process (-> this owning-vehicle))) wvehicle)))
+    (if v1-3
+        (send-event (handle->process (-> v1-3 wpn-drawables (-> this next-to-fire))) 'get-launchpoint arg0)
+        )
+    )
+  (none)
+  )
+
+;; definition for method 57 of type v-wpn-yellow-guided-missile
+(defmethod find-target ((this v-wpn-yellow-guided-missile))
+  (vws-focus-search-base
+    this
+    204800.0
+    2457600.0
+    11832.889
+    (new 'static 'vector :y 0.0871 :z 0.9961 :w 1.0)
+    122880.0
+    #f
+    )
+  )
+
+;; definition for function guided-missile-gen-proj-no-targ-helper
+;; INFO: Used lq/sq
+;; WARN: Return type mismatch int vs object.
+(defun guided-missile-gen-proj-no-targ-helper ((arg0 v-wpn-yellow-guided-missile) (arg1 wvehicle) (arg2 wvehicle))
+  (let ((gp-0 (new 'stack-no-clear 'missile-spawn-work)))
+    (let ((v1-0 (-> arg0 powerup-level)))
+      (set! (-> gp-0 damage) (cond
+                               ((= v1-0 1)
+                                15.0
+                                )
+                               ((= v1-0 2)
+                                15.01
+                                )
+                               (else
+                                 15.0
+                                 )
+                               )
+            )
+      )
+    (get-launch-pos arg0 (-> gp-0 pos))
+    (let* ((f0-1 (vector-length (-> arg1 rbody lin-velocity)))
+           (f1-1 (+ 81920.0 f0-1))
+           (f0-2 7004.5728)
+           )
+      (vector-float*! (-> gp-0 dir) (-> arg1 rbody matrix fvec) f1-1)
+      (vector+float*! (-> gp-0 dir) (-> gp-0 dir) (-> arg1 rbody matrix uvec) f0-2)
+      )
+    (vector-rotate-around-y!
+      (-> gp-0 dir)
+      (-> gp-0 dir)
+      (if (zero? (-> arg0 next-to-fire))
+          (* 182.04445 (the float (+ (logand (rand-uint31-gen *random-generator*) 15) 10)))
+          (* 182.04445 (the float (- (the-as int (+ (logand (rand-uint31-gen *random-generator*) 15) 10)))))
+          )
+      )
+    (set! (-> gp-0 params ent) (-> arg1 entity))
+    (set! (-> gp-0 params charge) 1.0)
+    (set! (-> gp-0 params options) (projectile-options))
+    (set! (-> gp-0 params pos quad) (-> gp-0 pos quad))
+    (set! (-> gp-0 params vel quad) (-> gp-0 dir quad))
+    (set! (-> gp-0 params notify-handle) (the-as handle #f))
+    (set! (-> gp-0 params owner-handle) (process->handle arg1))
+    (set! (-> gp-0 params target-handle) (the-as handle #f))
+    (set! (-> gp-0 params target-pos quad) (the-as uint128 0))
+    (set! (-> gp-0 params ignore-handle) (process->handle arg1))
+    (let* ((v1-32 *game-info*)
+           (a0-22 (+ (-> v1-32 attack-id) 1))
+           )
+      (set! (-> v1-32 attack-id) a0-22)
+      (set! (-> gp-0 params attack-id) a0-22)
+      )
+    (set! (-> gp-0 params timeout) (seconds 4))
+    (set! (-> gp-0 params wpn-type) (the-as uint (logior (if (= (-> arg0 powerup-level) 2)
+                                                             128
+                                                             0
+                                                             )
+                                                         4
+                                                         )
+                                            )
+          )
+    (set! (-> gp-0 params damage) (-> gp-0 damage))
+    (set! (-> gp-0 params vehicle-damage-factor) 1.0)
+    (set! (-> gp-0 params vehicle-impulse-factor) 1.0)
+    (process->handle
+      (ppointer->process
+        (spawn-net-projectile v-yellow-guided-missile (-> gp-0 params) *locker-pool* *default-dead-pool*)
+        )
+      )
+    )
+  )
+
+;; definition for function guided-missile-gen-proj-targ-helper
+;; INFO: Used lq/sq
+;; WARN: Return type mismatch int vs object.
+(defun guided-missile-gen-proj-targ-helper ((arg0 v-wpn-yellow-guided-missile) (arg1 wvehicle) (arg2 wvehicle))
+  (let ((gp-0 (new 'stack-no-clear 'missile-spawn-work)))
+    (let ((v1-0 (-> arg0 powerup-level)))
+      (set! (-> gp-0 damage) (cond
+                               ((= v1-0 1)
+                                15.0
+                                )
+                               ((= v1-0 2)
+                                15.01
+                                )
+                               (else
+                                 15.0
+                                 )
+                               )
+            )
+      )
+    (get-launch-pos arg0 (-> gp-0 pos))
+    (let* ((f0-1 (vector-length (-> arg2 rbody lin-velocity)))
+           (f0-2 (+ 40960.0 f0-1))
+           (f30-0 70944.8)
+           )
+      (vector-xz-normalize-copy! (-> gp-0 dir) (-> arg2 rbody matrix fvec) f0-2)
+      (vector+float*! (-> gp-0 dir) (-> gp-0 dir) (-> arg2 rbody matrix uvec) f30-0)
+      )
+    (vector-rotate-around-y!
+      (-> gp-0 dir)
+      (-> gp-0 dir)
+      (if (zero? (-> arg0 next-to-fire))
+          (* 182.04445 (the float (+ (mod (the-as int (rand-uint31-gen *random-generator*)) 21) 15)))
+          (* 182.04445 (the float (- (+ (mod (the-as int (rand-uint31-gen *random-generator*)) 21) 15))))
+          )
+      )
+    (set! (-> gp-0 params ent) (-> arg2 entity))
+    (set! (-> gp-0 params charge) 1.0)
+    (set! (-> gp-0 params options) (projectile-options))
+    (set! (-> gp-0 params pos quad) (-> gp-0 pos quad))
+    (set! (-> gp-0 params vel quad) (-> gp-0 dir quad))
+    (set! (-> gp-0 params notify-handle) (the-as handle #f))
+    (set! (-> gp-0 params owner-handle) (process->handle arg2))
+    (set! (-> gp-0 params target-handle) (process->handle arg1))
+    (set! (-> gp-0 params target-pos quad) (the-as uint128 0))
+    (set! (-> gp-0 params ignore-handle) (process->handle arg2))
+    (let* ((v1-36 *game-info*)
+           (a0-24 (+ (-> v1-36 attack-id) 1))
+           )
+      (set! (-> v1-36 attack-id) a0-24)
+      (set! (-> gp-0 params attack-id) a0-24)
+      )
+    (set! (-> gp-0 params timeout) (seconds 4))
+    (set! (-> gp-0 params wpn-type) (the-as uint (logior (if (= (-> arg0 powerup-level) 2)
+                                                             128
+                                                             0
+                                                             )
+                                                         4
+                                                         )
+                                            )
+          )
+    (set! (-> gp-0 params damage) (-> gp-0 damage))
+    (set! (-> gp-0 params vehicle-damage-factor) 1.0)
+    (set! (-> gp-0 params vehicle-impulse-factor) 1.0)
+    (process->handle
+      (ppointer->process
+        (spawn-net-projectile v-yellow-guided-missile (-> gp-0 params) *locker-pool* *default-dead-pool*)
+        )
+      )
+    )
+  )
+
+;; definition for method 56 of type v-wpn-yellow-guided-missile
+;; INFO: Used lq/sq
+;; WARN: Return type mismatch uint vs handle.
+(defmethod fire-projectile ((this v-wpn-yellow-guided-missile))
+  (let ((s4-0 (the-as wvehicle (handle->process (-> this owning-vehicle))))
+        (s5-0 (new 'stack-no-clear 'missile-spawn-work))
+        )
+    (let ((v1-3 (-> this powerup-level)))
+      (set! (-> s5-0 damage) (cond
+                               ((= v1-3 1)
+                                15.0
+                                )
+                               ((= v1-3 2)
+                                15.01
+                                )
+                               (else
+                                 15.0
+                                 )
+                               )
+            )
+      )
+    (get-launch-pos this (-> s5-0 pos))
+    (let ((s3-0 (as-type (the-as process-focusable (handle->process (-> s4-0 wpn-current-target))) process-focusable)))
+      (cond
+        (s3-0
+          (let* ((f0-1 (vector-length (-> s4-0 rbody lin-velocity)))
+                 (f0-2 (+ 40960.0 f0-1))
+                 (f30-0 70944.8)
+                 )
+            (vector-xz-normalize-copy! (-> s5-0 dir) (-> s4-0 rbody matrix fvec) f0-2)
+            (vector+float*! (-> s5-0 dir) (-> s5-0 dir) (-> s4-0 rbody matrix uvec) f30-0)
+            )
+          (vector-rotate-around-y!
+            (-> s5-0 dir)
+            (-> s5-0 dir)
+            (if (zero? (-> this next-to-fire))
+                (* 182.04445 (the float (+ (mod (the-as int (rand-uint31-gen *random-generator*)) 21) 15)))
+                (* 182.04445 (the float (- (+ (mod (the-as int (rand-uint31-gen *random-generator*)) 21) 15))))
+                )
+            )
+          )
+        (else
+          (let* ((f0-9 (vector-length (-> s4-0 rbody lin-velocity)))
+                 (f1-2 (+ 81920.0 f0-9))
+                 (f0-10 7004.5728)
+                 )
+            (vector-float*! (-> s5-0 dir) (-> s4-0 rbody matrix fvec) f1-2)
+            (vector+float*! (-> s5-0 dir) (-> s5-0 dir) (-> s4-0 rbody matrix uvec) f0-10)
+            )
+          (vector-rotate-around-y!
+            (-> s5-0 dir)
+            (-> s5-0 dir)
+            (if (zero? (-> this next-to-fire))
+                (* 182.04445 (the float (+ (logand (rand-uint31-gen *random-generator*) 15) 10)))
+                (* 182.04445 (the float (- (the-as int (+ (logand (rand-uint31-gen *random-generator*) 15) 10)))))
+                )
+            )
+          )
+        )
+      (set! (-> s5-0 params ent) (-> s4-0 entity))
+      (set! (-> s5-0 params charge) 1.0)
+      (set! (-> s5-0 params options) (projectile-options))
+      (set! (-> s5-0 params pos quad) (-> s5-0 pos quad))
+      (set! (-> s5-0 params vel quad) (-> s5-0 dir quad))
+      (set! (-> s5-0 params notify-handle) (the-as handle #f))
+      (set! (-> s5-0 params owner-handle) (process->handle s4-0))
+      (set! (-> s5-0 params target-handle) (process->handle s3-0))
+      (set! (-> s5-0 params target-pos quad) (the-as uint128 0))
+      (set! (-> s5-0 params ignore-handle) (process->handle s4-0))
+      (let* ((v1-61 *game-info*)
+             (a0-39 (+ (-> v1-61 attack-id) 1))
+             )
+        (set! (-> v1-61 attack-id) a0-39)
+        (set! (-> s5-0 params attack-id) a0-39)
+        )
+      (set! (-> s5-0 params timeout) (seconds 4))
+      (set! (-> s5-0 params wpn-type) (the-as uint (logior (if (= (-> this powerup-level) 2)
+                                                               128
+                                                               0
+                                                               )
+                                                           4
+                                                           )
+                                              )
+            )
+      (set! (-> s5-0 params damage) (-> s5-0 damage))
+      (set! (-> s5-0 params vehicle-damage-factor) 1.0)
+      (set! (-> s5-0 params vehicle-impulse-factor) 1.0)
+      (let ((v1-68 (spawn-net-projectile v-yellow-guided-missile (-> s5-0 params) *locker-pool* *default-dead-pool*)))
+        (if v1-68
+            (-> v1-68 0 self)
+            )
+        )
+      (set! (-> this next-to-fire) (logand (+ (-> this next-to-fire) 1) 1))
+      (the-as
+        handle
+        (when #t
+          (get-launch-pos this (-> s5-0 pos))
+          (cond
+            (s3-0
+              (let* ((f0-21 (vector-length (-> s4-0 rbody lin-velocity)))
+                     (f0-22 (+ 40960.0 f0-21))
+                     (f30-5 70944.8)
+                     )
+                (vector-xz-normalize-copy! (-> s5-0 dir) (-> s4-0 rbody matrix fvec) f0-22)
+                (set! (-> s5-0 dir y) f30-5)
+                )
+              (vector-rotate-around-y!
+                (-> s5-0 dir)
+                (-> s5-0 dir)
+                (if (zero? (-> this next-to-fire))
+                    (* 182.04445 (the float (+ (mod (the-as int (rand-uint31-gen *random-generator*)) 21) 25)))
+                    (* 182.04445 (the float (- (+ (mod (the-as int (rand-uint31-gen *random-generator*)) 21) 25))))
+                    )
+                )
+              )
+            (else
+              (let* ((f0-29 (vector-length (-> s4-0 rbody lin-velocity)))
+                     (f1-5 (* 0.9396926 (+ 81920.0 f0-29)))
+                     (f0-31 7004.5728)
+                     )
+                (vector-float*! (-> s5-0 dir) (-> s4-0 rbody matrix fvec) f1-5)
+                (vector+float*! (-> s5-0 dir) (-> s5-0 dir) (-> s4-0 rbody matrix uvec) f0-31)
+                )
+              (vector-rotate-around-y!
+                (-> s5-0 dir)
+                (-> s5-0 dir)
+                (if (zero? (-> this next-to-fire))
+                    (* 182.04445 (the float (+ (logand (rand-uint31-gen *random-generator*) 15) 20)))
+                    (* 182.04445 (the float (- (the-as int (+ (logand (rand-uint31-gen *random-generator*) 15) 20)))))
+                    )
+                )
+              )
+            )
+          (set! (-> s5-0 params ent) (-> s4-0 entity))
+          (set! (-> s5-0 params charge) 1.0)
+          (set! (-> s5-0 params options) (projectile-options po14))
+          (set! (-> s5-0 params pos quad) (-> s5-0 pos quad))
+          (set! (-> s5-0 params vel quad) (-> s5-0 dir quad))
+          (set! (-> s5-0 params notify-handle) (the-as handle #f))
+          (set! (-> s5-0 params owner-handle) (process->handle s4-0))
+          (set! (-> s5-0 params target-handle) (process->handle s3-0))
+          (set! (-> s5-0 params target-pos quad) (the-as uint128 0))
+          (set! (-> s5-0 params ignore-handle) (process->handle s4-0))
+          (let* ((v1-129 *game-info*)
+                 (a0-70 (+ (-> v1-129 attack-id) 1))
+                 )
+            (set! (-> v1-129 attack-id) a0-70)
+            (set! (-> s5-0 params attack-id) a0-70)
+            )
+          (set! (-> s5-0 params timeout) (seconds 4))
+          (set! (-> s5-0 params wpn-type) (the-as uint (logior (if (= (-> this powerup-level) 2)
+                                                                   128
+                                                                   0
+                                                                   )
+                                                               4
+                                                               )
+                                                  )
+                )
+          (set! (-> s5-0 params damage) (-> s5-0 damage))
+          (set! (-> s5-0 params vehicle-damage-factor) 1.0)
+          (set! (-> s5-0 params vehicle-impulse-factor) 1.0)
+          (process->handle
+            (ppointer->process
+              (spawn-net-projectile v-yellow-guided-missile (-> s5-0 params) *locker-pool* *default-dead-pool*)
+              )
+            )
+          (let ((v0-10 (logand (+ (-> this next-to-fire) 1) 1)))
+            (set! (-> this next-to-fire) v0-10)
+            v0-10
+            )
+          )
+        )
+      )
+    )
+  )
+
+;; failed to figure out what this is:
+(defstate idle (v-wpn-yellow-guided-missile)
+  :virtual #t
+  :event (behavior ((proc process) (argc int) (message symbol) (block event-message-block))
+    (case message
+      (('fire)
+       (when (owner-is-local? (the-as wvehicle (handle->process (-> self owning-vehicle))))
+         (if (and (< (the-as time-frame (-> self next-shot-allowed)) (current-time))
+                  (let ((v1-8 (the-as wvehicle (handle->process (-> self owning-vehicle)))))
+                    (if v1-8
+                        (send-event (handle->process (-> v1-8 wpn-drawables (-> self next-to-fire))) 'armed)
+                        )
+                    )
+                  )
+             (go-virtual firing)
+             )
+         )
+       )
+      (else
+        (v-wpn-event-base proc argc message block)
+        )
+      )
+    )
+  :trans v-wpn-base-common-trans
+  :code sleep-code
+  )
+
+;; failed to figure out what this is:
+(defstate firing (v-wpn-yellow-guided-missile)
+  :virtual #t
+  :event v-wpn-event-base
+  :trans v-wpn-base-common-trans
+  :code (behavior ()
+    (send-event
+      (the-as wvehicle (handle->process (-> self owning-vehicle)))
+      'weapon
+      'fire-discrete
+      (-> self in-slot)
+      )
+    (let* ((v1-9 (-> self powerup-level))
+           (gp-0 (if (= v1-9 2)
+                     4
+                     2
+                     )
+                 )
+           )
+      (set! (-> self run-targeting-this-frame) gp-0)
+      (suspend)
+      (let ((t9-1 make-sound-instance)
+            (a0-6 snd-missile-blast)
+            (a1-1 0)
+            (a2-1 (the-as object (-> self owning-vehicle)))
+            )
+        (let ((v1-11 (t9-1 a0-6 (the-as sound-id a1-1) (the-as (handle wvehicle) a2-1))))
+          (if v1-11
+              (-> v1-11 id)
+              0
+              )
+          )
+        (dotimes (s5-0 gp-0)
+          (let ((a1-4 (as-type (handle->process (-> self targ-list s5-0)) process-focusable)))
+            (cond
+              (a1-4
+                (let ((t9-3 guided-missile-gen-proj-targ-helper))
+                  (set! a2-1 (the-as wvehicle (handle->process (-> self owning-vehicle))))
+                  (t9-3 self (the-as wvehicle a1-4) (the-as wvehicle a2-1))
+                  )
+                )
+              (else
+                (guided-missile-gen-proj-no-targ-helper
+                  self
+                  (the-as wvehicle (handle->process (-> self owning-vehicle)))
+                  (the-as wvehicle a2-1)
+                  )
+                )
+              )
+            )
+          (set! (-> self next-to-fire) (logand (+ (-> self next-to-fire) 1) 1))
+          (suspend-for (seconds 0.2)
+            )
+          )
+        )
+      )
+    (set! (-> self next-to-fire) (logand (+ (-> self next-to-fire) 1) 1))
+    (set! (-> self next-shot-allowed) (the-as uint (+ (current-time) (seconds 0.8))))
+    (if (and (>= (-> self ammunition) 0) (let ((v1-46 (+ (-> self ammunition) -1)))
+                                           (set! (-> self ammunition) v1-46)
+                                           (<= v1-46 0)
+                                           )
+             )
+        (go empty-state)
+        (go-virtual idle)
+        )
+    )
+  :post (behavior ()
+    (when (> (-> self run-targeting-this-frame) 0)
+      (let* ((s4-0 (the-as wvehicle (handle->process (-> self owning-vehicle))))
+             (gp-0 (as-type (the-as process-focusable (handle->process (-> s4-0 wpn-current-target))) process-focusable))
+             )
+        (cond
+          (gp-0
+            (let* ((s5-1 (-> self run-targeting-this-frame))
+                   (v1-7 (-> self powerup-level))
+                   (f30-0 (if (= v1-7 2)
+                              15.01
+                              15.0
+                              )
+                          )
+                   (s3-0 0)
+                   )
+              (let ((f28-0 (process-focusable-method-58 gp-0))
+                    (s2-0 (new 'stack-no-clear 'vector))
+                    )
+                (get-launch-pos self s2-0)
+                (format #t "cur-targ-dam returns ~f~%" f28-0)
+                (cond
+                  ((sorted-targ-validator-player-needs-los
+                     (the-as find-sorted-targets-params #f)
+                     gp-0
+                     s2-0
+                     (vector+! (new 'stack-no-clear 'vector) (-> gp-0 root trans) (new 'static 'vector :y 8192.0 :w 1.0))
+                     )
+                   (if (< f28-0 0.0)
+                       (set! f28-0 1.0)
+                       )
+                   (format #t "target has ~f hitpoints" f28-0)
+                   (while (and (< s3-0 s5-1) (>= f28-0 0.0))
+                     (set! (-> self targ-list s3-0) (process->handle gp-0))
+                     (+! s3-0 1)
+                     (set! f28-0 (- f28-0 f30-0))
+                     )
+                   )
+                  (else
+                    (set! gp-0 (the-as process-focusable #f))
+                    )
+                  )
+                )
+              (when (< s3-0 s5-1)
+                (let ((s2-1 (new 'stack-no-clear 'guided-missile-target-work)))
+                  (vector-float*! (-> s2-1 dir) (-> s4-0 rbody matrix fvec) 3072000.0)
+                  (get-launch-pos self (-> s2-1 gun-pos))
+                  (let ((s1-0 (-> s2-1 params)))
+                    (set! (-> s1-0 near-point quad) (-> s2-1 gun-pos quad))
+                    (set! (-> s1-0 in-dir quad) (-> s2-1 dir quad))
+                    (set! (-> s1-0 min-dist) 122880.0)
+                    (set! (-> s1-0 max-dist) 3072000.0)
+                    (set! (-> s1-0 reject-inside-dist) 122880.0)
+                    (set! (-> s1-0 inv-slope-dist) 0.00000032595545)
+                    (set! (-> s1-0 min-angle-cos) 1.0)
+                    (set! (-> s1-0 max-angle-cos) (cos 11832.889))
+                    (set! (-> s1-0 inv-slope-ang) (/ 1.0 (- (-> s1-0 min-angle-cos) (-> s1-0 max-angle-cos))))
+                    (set! (-> s1-0 required-flags) (search-info-flag attackable enemy attackable-priority high-priority))
+                    (set! (-> s1-0 priority-flags) (search-info-flag attackable-priority high-priority))
+                    (set! (-> s1-0 reject-team) (the-as int (-> *net-players* (-> s4-0 player-id) team)))
+                    (set! (-> s1-0 validate) sorted-targ-validator-player-needs-los)
+                    (set! (-> s1-0 validator-params) #f)
+                    (set-vector! (-> s1-0 weights) 1.0 1.0 0.65 0.0)
+                    )
+                  (let ((s1-1 (the-as (array process-drawable) (new 'stack 'boxed-array process-drawable 4))))
+                    (let ((a1-11 (the-as (array float) (new 'stack 'boxed-array float 4))))
+                      (find-sorted-targets-faster! s1-1 a1-11 (-> s2-1 params) (the-as (array process-focusable) #f))
+                      )
+                    (let ((v1-48 0))
+                      (while (and (< v1-48 (-> s1-1 length)) (< s3-0 s5-1))
+                        (set! (-> self targ-list s3-0) (process->handle (-> s1-1 v1-48)))
+                        (+! s3-0 1)
+                        (+! v1-48 1)
+                        )
+                      )
+                    )
+                  )
+                (-> s4-0 wpn-current-target)
+                (while (< s3-0 s5-1)
+                  (set! (-> self targ-list s3-0) (process->handle gp-0))
+                  (+! s3-0 1)
+                  )
+                )
+              (set! (-> self run-targeting-this-frame) (- 1 s3-0))
+              )
+            )
+          (else
+            (let ((v1-56 (-> self run-targeting-this-frame)))
+              (dotimes (a0-48 v1-56)
+                (set! (-> self targ-list a0-48) (the-as handle #f))
+                )
+              )
+            (set! (-> self run-targeting-this-frame) -1)
+            )
+          )
+        )
+      )
+    )
+  )
+
+;; definition of type v-wpn-yellow-seismic-blaster
+(deftype v-wpn-yellow-seismic-blaster (vehicle-weapon-slot)
+  ((fire-at       uint32)
+   (on-hud-indic  int8)
+   )
+  (:state-methods
+    (firing symbol)
+    backfiring
+    )
+  )
+
+;; definition for method 3 of type v-wpn-yellow-seismic-blaster
+(defmethod inspect ((this v-wpn-yellow-seismic-blaster))
+  (when (not this)
+    (set! this this)
+    (goto cfg-4)
+    )
+  (let ((t9-0 (method-of-type vehicle-weapon-slot inspect)))
+    (t9-0 this)
+    )
+  (format #t "~2Tfire-at: ~D~%" (-> this fire-at))
+  (format #t "~2Ton-hud-indic: ~D~%" (-> this on-hud-indic))
+  (label cfg-4)
+  this
+  )
+
+;; definition for method 54 of type v-wpn-yellow-seismic-blaster
+(defmethod get-max-ammo ((this v-wpn-yellow-seismic-blaster))
+  1
+  )
+
+;; definition for method 55 of type v-wpn-yellow-seismic-blaster
+(defmethod reset-weapon ((this v-wpn-yellow-seismic-blaster))
+  (set! (-> this ammunition) (get-max-ammo this))
+  (set! (-> this fire-at) (the-as uint 0))
+  (set! (-> this part) (create-launch-control (-> *part-group-id-table* 277) this))
+  (let* ((gp-0 (-> this part))
+         (s5-0 (method-of-object gp-0 set-local-space-info))
+         (s3-0
+           (the-as
+             particle-local-space-info
+             (add-connection
+               *part-local-space-engine*
+               (the-as wvehicle (handle->process (-> this owning-vehicle)))
+               local-space-proc-joint
+               0
+               0
+               0
+               )
+             )
+           )
+         (v1-10 (the-as handle (-> this owning-vehicle)))
+         )
+    (s5-0
+      gp-0
+      (cond
+        (s3-0
+          (if (= (the-as (handle wvehicle) v1-10) #f)
+              (set! v1-10 (process->handle (the-as wvehicle (handle->process (-> this owning-vehicle)))))
+              )
+          (set! (-> s3-0 hand) (the-as handle v1-10))
+          (matrix-identity! (-> s3-0 mat-new))
+          (matrix-identity! (-> s3-0 mat-prev))
+          (set! (-> s3-0 flags) (part-local-space-flags))
+          s3-0
+          )
+        (else
+          (format 0 "out of local-space connections. ~A~%" (the-as wvehicle (handle->process (-> this owning-vehicle))))
+          (format
+            *stdebug*
+            "out of local-space connections. ~A~%"
+            (the-as wvehicle (handle->process (-> this owning-vehicle)))
+            )
+          (the-as particle-local-space-info #f)
+          )
+        )
+      )
+    )
+  (none)
+  )
+
+;; failed to figure out what this is:
+(defstate idle (v-wpn-yellow-seismic-blaster)
+  :virtual #t
+  :event (behavior ((proc process) (argc int) (message symbol) (block event-message-block))
+    (case message
+      (('fire)
+       (if (owner-is-local? (the-as wvehicle (handle->process (-> self owning-vehicle))))
+           (go-virtual firing #t)
+           )
+       )
+      (('remote-fire)
+       (format
+         #t
+         "received defer-fire ~d(~d)~%"
+         (-> block param 0)
+         (- (- (if *net-mgr*
+                   (-> *net-mgr* game-state time)
+                   0
+                   )
+               (if *net-world*
+                   (-> *net-world* net-state game-start-time)
+                   0
+                   )
+               )
+            (if *net-world*
+                (-> *net-world* net-state total-pause-time)
+                0
+                )
+            )
+         )
+       (set! (-> self fire-at) (-> block param 0))
+       (go-virtual firing #f)
+       )
+      (else
+        (v-wpn-event-base proc argc message block)
+        )
+      )
+    )
+  :enter (behavior ()
+    (set! (-> self state-time) (the-as time-frame (- (- (if *net-mgr*
+                                                            (-> *net-mgr* game-state time)
+                                                            0
+                                                            )
+                                                        (if *net-world*
+                                                            (-> *net-world* net-state game-start-time)
+                                                            0
+                                                            )
+                                                        )
+                                                     (if *net-world*
+                                                         (-> *net-world* net-state total-pause-time)
+                                                         0
+                                                         )
+                                                     )
+                                       )
+          )
+    (the-as wvehicle (handle->process (-> self owning-vehicle)))
+    )
+  :exit (behavior ()
+    (let ((v1-1 (the-as wvehicle (handle->process (-> self owning-vehicle)))))
+      (if v1-1
+          (send-event (handle->process (-> v1-1 hud-hand)) 'timer-overdraw 'right -1)
+          )
+      )
+    )
+  :trans (behavior ()
+    (let ((v1-1 (the-as wvehicle (handle->process (-> self owning-vehicle)))))
+      (when v1-1
+        (if (> (-> v1-1 wpn-spin-done-right) 0)
+            (set! (-> self state-time) (the-as time-frame (+ (- (- 225 (if *net-world*
+                                                                           (-> *net-world* net-state total-pause-time)
+                                                                           0
+                                                                           )
+                                                                   )
+                                                                (if *net-world*
+                                                                    (-> *net-world* net-state game-start-time)
+                                                                    0
+                                                                    )
+                                                                )
+                                                             (if *net-mgr*
+                                                                 (-> *net-mgr* game-state time)
+                                                                 0
+                                                                 )
+                                                             )
+                                               )
+                  )
+            )
+        )
+      )
+    (v-wpn-base-common-trans)
+    )
+  :code sleep-code
+  :post (behavior ()
+    (let ((gp-0 (the-as wvehicle (handle->process (-> self owning-vehicle))))
+          (v1-4 (+ (-> self state-time) (seconds 10)))
+          )
+      (cond
+        ((< (- (- (if *net-mgr*
+                      (-> *net-mgr* game-state time)
+                      0
+                      )
+                  (if *net-world*
+                      (-> *net-world* net-state game-start-time)
+                      0
+                      )
+                  )
+               (if *net-world*
+                   (-> *net-world* net-state total-pause-time)
+                   0
+                   )
+               )
+            (-> self state-time)
+            )
+         )
+        ((and (if (= (/ (-> gp-0 player-id) 2) (if *net-mgr*
+                                                   (-> *net-mgr* game-state local-machine-idx)
+                                                   0
+                                                   )
+                     )
+                  #t
+                  #f
+                  )
+              (< v1-4 (- (- (if *net-mgr*
+                                (-> *net-mgr* game-state time)
+                                0
+                                )
+                            (if *net-world*
+                                (-> *net-world* net-state game-start-time)
+                                0
+                                )
+                            )
+                         (if *net-world*
+                             (-> *net-world* net-state total-pause-time)
+                             0
+                             )
+                         )
+                 )
+              )
+         (go-virtual backfiring)
+         )
+        (else
+          (when (<= (-> gp-0 wpn-spin-done-right) 0)
+            (let ((v1-8
+                    (the int
+                         (ceil
+                           (* 0.0033333334 (the float (- v1-4 (the-as time-frame (- (- (if *net-mgr*
+                                                                                           (-> *net-mgr* game-state time)
+                                                                                           0
+                                                                                           )
+                                                                                       (if *net-world*
+                                                                                           (-> *net-world* net-state game-start-time)
+                                                                                           0
+                                                                                           )
+                                                                                       )
+                                                                                    (if *net-world*
+                                                                                        (-> *net-world* net-state total-pause-time)
+                                                                                        0
+                                                                                        )
+                                                                                    )
+                                                                      )
+                                                         )
+                                                )
+                              )
+                           )
+                         )
+                    )
+                  )
+              (when (!= v1-8 (-> self on-hud-indic))
+                (set! (-> self on-hud-indic) v1-8)
+                (send-event (handle->process (-> gp-0 hud-hand)) 'timer-overdraw 'right v1-8)
+                (let ((v1-14 (make-sound-instance snd-snova-count (new 'static 'sound-id) (the-as handle #f))))
+                  (cond
+                    (v1-14
+                      (logior! (-> v1-14 flags) (sound-spec-flag needs-update non-positional))
+                      (-> v1-14 id)
+                      )
+                    (else
+                      0
+                      )
+                    )
+                  )
+                )
+              )
+            )
+          )
+        )
+      )
+    )
+  )
+
+;; definition for function seismic-blaster-affects-player?
+(defun seismic-blaster-affects-player? ((arg0 v-wpn-yellow-seismic-blaster) (arg1 net-player-race))
+  (when (not arg1)
+    (break!)
+    0
+    )
+  (let* ((v1-3 (the-as wvehicle (handle->process (-> arg0 owning-vehicle))))
+         (a0-8 (-> *net-players* (-> v1-3 player-id)))
+         (v1-7 (-> v1-3 race racer-state rank))
+         (a2-3 (-> arg1 rstate rank))
+         )
+    (and (!= a0-8 arg1) (>= v1-7 a2-3))
+    )
+  )
+
+;; failed to figure out what this is:
+(defstate firing (v-wpn-yellow-seismic-blaster)
+  :virtual #t
+  :event v-wpn-event-base
+  :enter (behavior ((arg0 symbol))
+    (local-vars (v1-17 wvehicle))
+    (cond
+      (arg0
+        (set! (-> self fire-at) (the-as uint (+ (- (- 120 (if *net-world*
+                                                              (-> *net-world* net-state total-pause-time)
+                                                              0
+                                                              )
+                                                      )
+                                                   (if *net-world*
+                                                       (-> *net-world* net-state game-start-time)
+                                                       0
+                                                       )
+                                                   )
+                                                (if *net-mgr*
+                                                    (-> *net-mgr* game-state time)
+                                                    0
+                                                    )
+                                                )
+                                        )
+              )
+        (let* ((gp-0 (the-as wvehicle (handle->process (-> self owning-vehicle))))
+               (s5-0 (alloc-msg gp-0 'seismic-discharge))
+               )
+          (write-int32 s5-0 (the-as int (-> self fire-at)))
+          (send-msg gp-0 s5-0 -2 64)
+          (free-msg gp-0 s5-0)
+          )
+        (format #t "SNOVA BLAST!!!!!!!!!~%")
+        (let ((v1-15 (make-sound-instance snd-snova-blast (new 'static 'sound-id) (the-as handle #f))))
+          (cond
+            (v1-15
+              (logior! (-> v1-15 flags) (sound-spec-flag needs-update non-positional))
+              (-> v1-15 id)
+              )
+            (else
+              0
+              )
+            )
+          )
+        )
+      ((begin
+         (set! v1-17 (the-as wvehicle (handle->process (-> self owning-vehicle))))
+         (not (if (= (/ (-> v1-17 player-id) 2) (if *net-mgr*
+                                                    (-> *net-mgr* game-state local-machine-idx)
+                                                    0
+                                                    )
+                     )
+                  #t
+                  #f
+                  )
+              )
+         )
+       (let ((f30-0
+               (* 0.0033333334
+                  (the float (- (-> self fire-at) (the-as uint (- (- (if *net-mgr*
+                                                                         (-> *net-mgr* game-state time)
+                                                                         0
+                                                                         )
+                                                                     (if *net-world*
+                                                                         (-> *net-world* net-state game-start-time)
+                                                                         0
+                                                                         )
+                                                                     )
+                                                                  (if *net-world*
+                                                                      (-> *net-world* net-state total-pause-time)
+                                                                      0
+                                                                      )
+                                                                  )
+                                                          )
+                                )
+                       )
+                  )
+               )
+             )
+         (case *view-count*
+           ((1)
+            (let ((a1-17 (as-type
+                           (-> *net-players* (* (if *net-mgr*
+                                                    (-> *net-mgr* game-state local-machine-idx)
+                                                    0
+                                                    )
+                                                2
+                                                )
+                               )
+                           net-player-race
+                           )
+                         )
+                  )
+              (when (and a1-17 (seismic-blaster-affects-player? self (the-as net-player-race a1-17)))
+                (let ((v1-31 (make-sound-instance snd-snova-flash (new 'static 'sound-id) (the-as handle #f))))
+                  (cond
+                    (v1-31
+                      (logior! (-> v1-31 flags) (sound-spec-flag needs-update non-positional))
+                      (-> v1-31 id)
+                      )
+                    (else
+                      0
+                      )
+                    )
+                  )
+                (setup
+                  (-> *screen-filter-array* 0)
+                  (new 'static 'vector :x 255.0 :y 255.0 :z 255.0)
+                  (new 'static 'vector :x 255.0 :y 255.0 :z 255.0 :w 128.0)
+                  (* (/ 1.0 (fmin 75.0 f30-0)) (seconds-per-frame))
+                  (bucket-id tex-hud-hud-alpha)
+                  #x3fffff
+                  #x33001
+                  (the-as symbol 0)
+                  )
+                )
+              )
+            )
+           ((2)
+            (let ((gp-2 #f))
+              (let ((a1-21 (as-type
+                             (-> *net-players* (* (if *net-mgr*
+                                                      (-> *net-mgr* game-state local-machine-idx)
+                                                      0
+                                                      )
+                                                  2
+                                                  )
+                                 )
+                             net-player-race
+                             )
+                           )
+                    )
+                (when (and a1-21 (seismic-blaster-affects-player? self (the-as net-player-race a1-21)))
+                  (set! gp-2 #t)
+                  (let ((v1-48 (make-sound-instance snd-snova-flash (new 'static 'sound-id) (the-as handle #f))))
+                    (cond
+                      (v1-48
+                        (logior! (-> v1-48 flags) (sound-spec-flag needs-update non-positional))
+                        (-> v1-48 id)
+                        )
+                      (else
+                        0
+                        )
+                      )
+                    )
+                  (setup
+                    (-> *screen-filter-array* 0)
+                    (new 'static 'vector :x 255.0 :y 255.0 :z 255.0)
+                    (new 'static 'vector :x 255.0 :y 255.0 :z 255.0 :w 128.0)
+                    (* (/ 1.0 (fmin 75.0 f30-0)) (seconds-per-frame))
+                    (bucket-id tex-hud-hud-alpha)
+                    #x3fffff
+                    #x33001
+                    (the-as symbol 0)
+                    )
+                  )
+                )
+              (let ((a1-25 (as-type
+                             (-> *net-players* (+ (* (if *net-mgr*
+                                                         (-> *net-mgr* game-state local-machine-idx)
+                                                         0
+                                                         )
+                                                     2
+                                                     )
+                                                  1
+                                                  )
+                                 )
+                             net-player-race
+                             )
+                           )
+                    )
+                (when (and a1-25 (seismic-blaster-affects-player? self (the-as net-player-race a1-25)))
+                  (when (not gp-2)
+                    (let ((v1-67 (make-sound-instance snd-snova-flash (new 'static 'sound-id) (the-as handle #f))))
+                      (cond
+                        (v1-67
+                          (logior! (-> v1-67 flags) (sound-spec-flag needs-update non-positional))
+                          (-> v1-67 id)
+                          )
+                        (else
+                          0
+                          )
+                        )
+                      )
+                    )
+                  (setup
+                    (-> *screen-filter-array* 1)
+                    (new 'static 'vector :x 255.0 :y 255.0 :z 255.0)
+                    (new 'static 'vector :x 255.0 :y 255.0 :z 255.0 :w 128.0)
+                    (* (/ 1.0 (fmin 75.0 f30-0)) (seconds-per-frame))
+                    (bucket-id tex-hud-hud-alpha)
+                    #x3fffff
+                    #x33001
+                    (the-as symbol 0)
+                    )
+                  )
+                )
+              )
+            )
+           (else
+             (format 0 "View-count is not 1 or 2!~%")
+             (break!)
+             0
+             )
+           )
+         )
+       )
+      (else
+        (when (< 1 *view-count*)
+          (let* ((gp-3 (logclear 1 (logand (-> v1-17 player-id) 1)))
+                 (f30-1
+                   (* 0.0033333334
+                      (the float (- (-> self fire-at) (the-as uint (- (- (if *net-mgr*
+                                                                             (-> *net-mgr* game-state time)
+                                                                             0
+                                                                             )
+                                                                         (if *net-world*
+                                                                             (-> *net-world* net-state game-start-time)
+                                                                             0
+                                                                             )
+                                                                         )
+                                                                      (if *net-world*
+                                                                          (-> *net-world* net-state total-pause-time)
+                                                                          0
+                                                                          )
+                                                                      )
+                                                              )
+                                    )
+                           )
+                      )
+                   )
+                 (a1-37 (as-type
+                          (-> *net-players* (+ gp-3 (* (if *net-mgr*
+                                                           (-> *net-mgr* game-state local-machine-idx)
+                                                           0
+                                                           )
+                                                       2
+                                                       )
+                                               )
+                              )
+                          net-player-race
+                          )
+                        )
+                 )
+            (when (and a1-37 (seismic-blaster-affects-player? self (the-as net-player-race a1-37)))
+              (let ((v1-90 (make-sound-instance snd-snova-flash (new 'static 'sound-id) (the-as handle #f))))
+                (cond
+                  (v1-90
+                    (logior! (-> v1-90 flags) (sound-spec-flag needs-update non-positional))
+                    (-> v1-90 id)
+                    )
+                  (else
+                    0
+                    )
+                  )
+                )
+              (setup
+                (-> *screen-filter-array* gp-3)
+                (new 'static 'vector :x 255.0 :y 255.0 :z 255.0)
+                (new 'static 'vector :x 255.0 :y 255.0 :z 255.0 :w 128.0)
+                (* (/ 1.0 (fmin 75.0 f30-1)) (seconds-per-frame))
+                (bucket-id tex-hud-hud-alpha)
+                #x3fffff
+                #x33001
+                (the-as symbol 0)
+                )
+              )
+            )
+          )
+        )
+      )
+    )
+  :exit (behavior ()
+    (let ((v1-1 (the-as wvehicle (handle->process (-> self owning-vehicle)))))
+      (when v1-1
+        (cond
+          ((not (if (= (/ (-> v1-1 player-id) 2) (if *net-mgr*
+                                                     (-> *net-mgr* game-state local-machine-idx)
+                                                     0
+                                                     )
+                       )
+                    #t
+                    #f
+                    )
+                )
+           (if (and (-> *screen-filter-array* 0 draw?) (< 0.0 (-> *screen-filter-array* 0 color-dest w)))
+               (setup
+                 (-> *screen-filter-array* 0)
+                 (new 'static 'vector :x 255.0 :y 255.0 :z 255.0 :w 128.0)
+                 (new 'static 'vector :x 255.0 :y 255.0 :z 255.0)
+                 (* 0.2 (seconds-per-frame))
+                 (bucket-id tex-hud-hud-alpha)
+                 #x3fffff
+                 #x33001
+                 (the-as symbol 0)
+                 )
+               )
+           (if (and (-> *screen-filter-array* 1 draw?) (< 0.0 (-> *screen-filter-array* 1 color-dest w)))
+               (setup
+                 (-> *screen-filter-array* 1)
+                 (new 'static 'vector :x 255.0 :y 255.0 :z 255.0 :w 128.0)
+                 (new 'static 'vector :x 255.0 :y 255.0 :z 255.0)
+                 (* 0.2 (seconds-per-frame))
+                 (bucket-id tex-hud-hud-alpha)
+                 #x3fffff
+                 #x33001
+                 (the-as symbol 0)
+                 )
+               )
+           )
+          (else
+            (when (< 1 *view-count*)
+              (let ((v1-28 (logclear 1 (logand (-> v1-1 player-id) 1))))
+                (if (and (-> *screen-filter-array* v1-28 draw?) (< 0.0 (-> *screen-filter-array* v1-28 color-dest w)))
+                    (setup
+                      (-> *screen-filter-array* v1-28)
+                      (new 'static 'vector :x 255.0 :y 255.0 :z 255.0 :w 128.0)
+                      (new 'static 'vector :x 255.0 :y 255.0 :z 255.0)
+                      (* 0.2 (seconds-per-frame))
+                      (bucket-id tex-hud-hud-alpha)
+                      #x3fffff
+                      #x33001
+                      (the-as symbol 0)
+                      )
+                    )
+                )
+              )
+            )
+          )
+        )
+      )
+    )
+  :trans v-wpn-base-common-trans
+  :code (the-as (function symbol object) sleep-code)
+  :post (behavior ()
+    (send-event
+      (the-as wvehicle (handle->process (-> self owning-vehicle)))
+      'weapon
+      'fire-continuous
+      (-> self in-slot)
+      )
+    (cond
+      ((< (- (- (if *net-mgr*
+                    (-> *net-mgr* game-state time)
+                    0
+                    )
+                (if *net-world*
+                    (-> *net-world* net-state game-start-time)
+                    0
+                    )
+                )
+             (if *net-world*
+                 (-> *net-world* net-state total-pause-time)
+                 0
+                 )
+             )
+          (the-as int (-> self fire-at))
+          )
+       (let ((gp-0 (the-as wvehicle (handle->process (-> self owning-vehicle)))))
+         (spawn-from-cspace (-> self part) (-> gp-0 node-list data 0))
+         (let ((s5-0 (* (if *net-mgr*
+                            (-> *net-mgr* game-state local-machine-idx)
+                            0
+                            )
+                        2
+                        )
+                     )
+               (s4-0
+                 (the int
+                      (lerp
+                        128.0
+                        0.0
+                        (* 0.008333334
+                           (the float (- (-> self fire-at) (the-as uint (- (- (if *net-mgr*
+                                                                                  (-> *net-mgr* game-state time)
+                                                                                  0
+                                                                                  )
+                                                                              (if *net-world*
+                                                                                  (-> *net-world* net-state game-start-time)
+                                                                                  0
+                                                                                  )
+                                                                              )
+                                                                           (if *net-world*
+                                                                               (-> *net-world* net-state total-pause-time)
+                                                                               0
+                                                                               )
+                                                                           )
+                                                                   )
+                                         )
+                                )
+                           )
+                        )
+                      )
+                 )
+               )
+           (when (player-idx-vehicle-selected? *net-world* s5-0)
+             (let ((a0-20 (get-vehicle (-> *net-players* s5-0))))
+               (when a0-20
+                 (if (!= a0-20 gp-0)
+                     (cpad-set-buzz!
+                       (-> *cpad-list* cpads 0)
+                       0
+                       s4-0
+                       (the-as time-frame (* (- (current-time) (-> self clock old-frame-counter)) 2))
+                       )
+                     )
+                 )
+               )
+             )
+           )
+         (let ((s5-1 (+ (* (if *net-mgr*
+                               (-> *net-mgr* game-state local-machine-idx)
+                               0
+                               )
+                           2
+                           )
+                        1
+                        )
+                     )
+               (s4-1
+                 (the int
+                      (lerp
+                        128.0
+                        0.0
+                        (* 0.008333334
+                           (the float (- (-> self fire-at) (the-as uint (- (- (if *net-mgr*
+                                                                                  (-> *net-mgr* game-state time)
+                                                                                  0
+                                                                                  )
+                                                                              (if *net-world*
+                                                                                  (-> *net-world* net-state game-start-time)
+                                                                                  0
+                                                                                  )
+                                                                              )
+                                                                           (if *net-world*
+                                                                               (-> *net-world* net-state total-pause-time)
+                                                                               0
+                                                                               )
+                                                                           )
+                                                                   )
+                                         )
+                                )
+                           )
+                        )
+                      )
+                 )
+               )
+           (when (player-idx-vehicle-selected? *net-world* s5-1)
+             (let ((v1-51 (get-vehicle (-> *net-players* s5-1))))
+               (when v1-51
+                 (if (!= v1-51 gp-0)
+                     (cpad-set-buzz!
+                       (-> *cpad-list* cpads 1)
+                       0
+                       s4-1
+                       (the-as time-frame (* (- (current-time) (-> self clock old-frame-counter)) 2))
+                       )
+                     )
+                 )
+               )
+             )
+           )
+         )
+       )
+      (else
+        (the-as wvehicle (handle->process (-> self owning-vehicle)))
+        (let ((gp-1 (-> *vehicle-manager* child)))
+          (while gp-1
+            (let* ((s5-2 (as-type (ppointer->process gp-1) wvehicle))
+                   (a1-12 (as-type (-> *net-players* (-> (the-as wvehicle s5-2) player-id)) net-player-race))
+                   )
+              (when (and s5-2
+                         (and a1-12
+                              (seismic-blaster-affects-player? self (the-as net-player-race a1-12))
+                              (let ((v1-67 s5-2))
+                                (not (or (logtest? (vehicle-flag ignore-damage) (-> (the-as wvehicle v1-67) v-flags))
+                                         (handle->process (-> (the-as wvehicle v1-67) wpn-shield))
+                                         )
+                                     )
+                                )
+                              (not (is-friendly-fire-helper (the-as wvehicle (handle->process (-> self owning-vehicle))) (the-as wvehicle s5-2))
+                                   )
+                              )
+                         )
+                (set! (-> *launch-matrix* trans quad) (-> (the-as process-drawable s5-2) root trans quad))
+                (set! (-> *part-tracker-params-default* group) (if (= (-> self powerup-level) 2)
+                                                                   (-> *part-group-id-table* 276)
+                                                                   (-> *part-group-id-table* 275)
+                                                                   )
+                      )
+                (vector-reset! (-> *part-tracker-params-default* local-offset))
+                (set! (-> *part-tracker-params-default* duration) (the-as uint 0))
+                (set! (-> *part-tracker-params-default* callback) #f)
+                (set! (-> *part-tracker-params-default* userdata) (the-as uint #f))
+                (set! (-> *part-tracker-params-default* target) #f)
+                (set! (-> *part-tracker-params-default* mat-joint) *launch-matrix*)
+                (set! (-> *part-tracker-params-default* local-space-param) 0)
+                (set! (-> *part-tracker-params-default* local-space-callback) #f)
+                (set! (-> *part-tracker-params-default* subsampler-num) 1.0)
+                *part-tracker-params-default*
+                (if (logtest? (-> (if (= (-> self powerup-level) 2)
+                                      (-> *part-group-id-table* 276)
+                                      (-> *part-group-id-table* 275)
+                                      )
+                                  flags
+                                  )
+                              (sp-group-flag sp13)
+                              )
+                    (process-spawn
+                      part-tracker-subsampler
+                      :init part-tracker-subsampler-init
+                      *part-tracker-params-default*
+                      :name "part-tracker-subsampler"
+                      :to *entity-pool*
+                      :unk 0
+                      )
+                    (process-spawn
+                      part-tracker
+                      :init part-tracker-init
+                      *part-tracker-params-default*
+                      :name "part-tracker"
+                      :to *entity-pool*
+                      :unk 0
+                      )
+                    )
+                (send-event s5-2 'set 'respawn-delay 1500)
+                (send-event s5-2 'set 'shield #f)
+                (let ((s4-6
+                        (new 'static 'attack-info
+                          :mask (attack-mask attacker mode id attacker-velocity damage vehicle-damage-factor vehicle-impulse-factor wpn-type)
+                          )
+                        )
+                      )
+                  (let* ((v1-118 *game-info*)
+                         (a0-63 (+ (-> v1-118 attack-id) 1))
+                         )
+                    (set! (-> v1-118 attack-id) a0-63)
+                    (set! (-> s4-6 id) a0-63)
+                    )
+                  (set! (-> s4-6 damage) 1000.0)
+                  (set! (-> s4-6 vehicle-damage-factor) 1.0)
+                  (set! (-> s4-6 vehicle-impulse-factor) 0.01)
+                  (set! (-> s4-6 mode) 'attack)
+                  (set! (-> s4-6 attacker-velocity quad) (-> *up-vector* quad))
+                  (set! (-> s4-6 attacker) (-> self owning-vehicle))
+                  (set! (-> s4-6 wpn-type) (the-as uint (logior (if (= (-> self powerup-level) 2)
+                                                                    128
+                                                                    0
+                                                                    )
+                                                                15
+                                                                )
+                                                   )
+                        )
+                  (send-event s5-2 'attack #f s4-6)
+                  (if (nonzero? (-> s4-6 attacker))
+                      (send-event (handle->process (-> s4-6 attacker)) 'you-attacked 'attack s5-2 s4-6)
+                      )
+                  )
+                (if (if (= (/ (-> (the-as wvehicle s5-2) player-id) 2) (if *net-mgr*
+                                                                           (-> *net-mgr* game-state local-machine-idx)
+                                                                           0
+                                                                           )
+                           )
+                        #t
+                        #f
+                        )
+                    (display-sblastered-text-to-view (logand (-> (the-as wvehicle s5-2) player-id) 1))
+                    )
+                )
+              )
+            (set! gp-1 (-> gp-1 0 brother))
+            )
+          )
+        (go empty-state)
+        )
+      )
+    )
+  )
+
+;; failed to figure out what this is:
+(defstate backfiring (v-wpn-yellow-seismic-blaster)
+  :virtual #t
+  :event (behavior ((proc process) (argc int) (message symbol) (block event-message-block))
+    (case message
+      (('fire)
+       (cond
+         ((not (time-elapsed? (-> self state-time) (seconds 0.25)))
+          (disable (-> *screen-filter-array*
+                       (logand (-> (the-as wvehicle (handle->process (-> self owning-vehicle))) player-id) 1)
+                       )
+                   )
+          (go-virtual firing #t)
+          )
+         (else
+           #f
+           )
+         )
+       )
+      (else
+        (v-wpn-event-base proc argc message block)
+        )
+      )
+    )
+  :enter (behavior ()
+    (set-time! (-> self state-time))
+    (let ((gp-0 (the-as wvehicle (handle->process (-> self owning-vehicle)))))
+      (when (not (owner-is-local? gp-0))
+        (format 0 "ERROR: seismic blaster entered backfiring state on non local player ~D~%" (-> gp-0 player-id))
+        (go-virtual idle)
+        )
+      )
+    )
+  :trans v-wpn-base-common-trans
+  :code (behavior ()
+    (let ((gp-0 (logand (-> (the-as wvehicle (handle->process (-> self owning-vehicle))) player-id) 1)))
+      (let ((v1-5 (make-sound-instance snd-snova-flash (new 'static 'sound-id) (the-as handle #f))))
+        (cond
+          (v1-5
+            (logior! (-> v1-5 flags) (sound-spec-flag needs-update non-positional))
+            (-> v1-5 id)
+            )
+          (else
+            0
+            )
+          )
+        )
+      (setup
+        (-> *screen-filter-array* gp-0)
+        (new 'static 'vector :x 255.0 :y 255.0 :z 255.0)
+        (new 'static 'vector :x 255.0 :y 255.0 :z 255.0 :w 128.0)
+        (* 4.0 (seconds-per-frame))
+        (bucket-id tex-hud-hud-alpha)
+        #x3fffff
+        #x33001
+        (the-as symbol 0)
+        )
+      (suspend-for (seconds 0.25)
+        )
+      (let ((s5-1 (the-as wvehicle (handle->process (-> self owning-vehicle)))))
+        (setup
+          (-> *screen-filter-array* gp-0)
+          (new 'static 'vector :x 255.0 :y 255.0 :z 255.0 :w 128.0)
+          (new 'static 'vector :x 255.0 :y 255.0 :z 255.0)
+          (* 0.5 (seconds-per-frame))
+          (bucket-id tex-hud-hud-alpha)
+          #x3fffff
+          #x33001
+          (the-as symbol 0)
+          )
+        (send-event s5-1 'set 'respawn-delay 1500)
+        (send-event s5-1 'set 'respawn-invul #f)
+        (send-event s5-1 'set 'shield #f)
+        (let ((v1-47 (-> *net-players* (-> s5-1 player-id))))
+          (when v1-47
+            (when (= (-> v1-47 wpn-right-type) (-> self my-type))
+              (set! (-> v1-47 wpn-right-type) (v-wpn-type none))
+              (set! (-> v1-47 wpn-right-ammo) (the-as uint 0))
+              0
+              )
+            )
+          )
+        (let ((s4-0 (new 'static 'attack-info
+                      :mask (attack-mask mode id attacker-velocity damage vehicle-damage-factor vehicle-impulse-factor wpn-type)
+                      )
+                    )
+              )
+          (let* ((v1-48 *game-info*)
+                 (a0-23 (+ (-> v1-48 attack-id) 1))
+                 )
+            (set! (-> v1-48 attack-id) a0-23)
+            (set! (-> s4-0 id) a0-23)
+            )
+          (set! (-> s4-0 damage) 1000.0)
+          (set! (-> s4-0 vehicle-damage-factor) 1.0)
+          (set! (-> s4-0 vehicle-impulse-factor) 0.01)
+          (set! (-> s4-0 mode) 'attack)
+          (set! (-> s4-0 attacker-velocity quad) (-> *up-vector* quad))
+          (set! (-> s4-0 wpn-type) (the-as uint (logior (if (= (-> self powerup-level) 2)
+                                                            128
+                                                            0
+                                                            )
+                                                        15
+                                                        )
+                                           )
+                )
+          (send-event s5-1 'attack #f s4-0)
+          (if (nonzero? (-> s4-0 attacker))
+              (send-event (handle->process (-> s4-0 attacker)) 'you-attacked 'attack s5-1 s4-0)
+              )
+          )
+        )
+      (display-supernova-backfire-text-to-view gp-0)
+      )
+    )
+  )
+
+
+
+
