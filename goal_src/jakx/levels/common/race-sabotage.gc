@@ -7,3 +7,237 @@
 
 ;; DECOMP BEGINS
 
+(deftype sabotage-sequence (process)
+  ((net-player     handle)
+   (vehicle        handle)
+   (fire-tracker   handle)
+   (shoot          symbol)
+   (explode        symbol)
+   (event-time     time-frame)
+   (text-time      time-frame)
+   (suppress-text  symbol)
+   )
+  (:state-methods
+    idle
+    )
+  (:methods
+    (draw-text (_type_ text-id font-color float) none)
+    )
+  )
+
+
+(defmethod draw-text ((this sabotage-sequence) (arg0 text-id) (arg1 font-color) (arg2 float))
+  (let ((s5-0 (new 'stack 'font-context *font-default-matrix* 70 20 8396850.0 arg1 (font-flags shadow kerning))))
+    (set-scale! s5-0 arg2)
+    (set-width! s5-0 350)
+    (set-height! s5-0 110)
+    (set! (-> s5-0 origin x) (the float (- 256 (the int (/ (-> s5-0 width) 2)))))
+    (set! (-> s5-0 origin y) 240.0)
+    (set! (-> s5-0 origin z) 16711680.0)
+    (set! (-> s5-0 flags) (font-flags shadow kerning middle middle-vert large))
+    (logior! (-> s5-0 flags) (font-flags ff8))
+    (let ((s4-1 print-game-text))
+      (format (clear *temp-string*) (lookup-text! *common-text* arg0 #f) 1)
+      (s4-1 *temp-string* s5-0 #f 44 (bucket-id hud-draw-hud-alpha) (the-as string #f) (the-as dma-buffer #f))
+      )
+    )
+  0
+  (none)
+  )
+
+;; WARN: Return type mismatch none vs object.
+(defbehavior sabotage-sequence-trans sabotage-sequence ()
+  (let ((gp-0 (the-as net-player (handle->process (-> self net-player)))))
+    (if (not gp-0)
+        (deactivate self)
+        )
+    (when (not (the-as wvehicle (handle->process (-> self vehicle))))
+      (let ((gp-1 (get-vehicle gp-0)))
+        (when gp-1
+          (send-event gp-1 'set 'disable-weapons #t)
+          (set! (-> self vehicle) (process->handle gp-1))
+          )
+        )
+      )
+    )
+  (set! (-> self shoot) #f)
+  (let ((v1-22 (the-as wvehicle (handle->process (-> self vehicle)))))
+    (when v1-22
+      (cond
+        ((logtest? (-> v1-22 v-flags) (vehicle-flag dead))
+         (send-event (the-as part-tracker (handle->process (-> self fire-tracker))) 'die)
+         )
+        (else
+          (when (or (and (the-as vehicle-weapon-slot (handle->process (-> v1-22 wpn-right)))
+                         (not (logtest? (-> v1-22 controls prev-flags) (vehicle-controls-flag fire-right)))
+                         (logtest? (-> v1-22 controls flags) (vehicle-controls-flag fire-right))
+                         )
+                    (and (the-as vehicle-weapon-slot (handle->process (-> v1-22 wpn-left)))
+                         (not (logtest? (-> v1-22 controls prev-flags) (vehicle-controls-flag fire-left)))
+                         (logtest? (-> v1-22 controls flags) (vehicle-controls-flag fire-left))
+                         )
+                    )
+            (set! (-> self shoot) #t)
+            (when (not (-> self suppress-text))
+              (set! (-> self suppress-text) #t)
+              (set-time! (-> self text-time))
+              )
+            )
+          (when (or (and (not (logtest? (-> v1-22 controls prev-flags) (vehicle-controls-flag fire-right)))
+                         (logtest? (-> v1-22 controls flags) (vehicle-controls-flag fire-right))
+                         )
+                    (and (not (logtest? (-> v1-22 controls prev-flags) (vehicle-controls-flag fire-left)))
+                         (logtest? (-> v1-22 controls flags) (vehicle-controls-flag fire-left))
+                         )
+                    )
+            (let ((v1-34 (make-sound-instance snd-weapon-out (new 'static 'sound-id) (-> self vehicle))))
+              (if v1-34
+                  (-> v1-34 id)
+                  0
+                  )
+              )
+            )
+          )
+        )
+      (if (not (time-elapsed? (-> self text-time) (seconds 2)))
+          (draw-text self (text-id text-id-4896) (font-color orange) 0.7)
+          )
+      )
+    )
+  )
+
+(defstate idle (sabotage-sequence)
+  :virtual #t
+  :trans (behavior ()
+    (sabotage-sequence-trans)
+    )
+  :code (behavior ()
+    (local-vars (v1-3 object) (v1-61 symbol) (v1-74 symbol) (a0-17 object))
+    (until v1-3
+      (suspend)
+      (let ((v1-1 (the-as net-player (handle->process (-> self net-player)))))
+        (set! v1-3 (and v1-1 (not (and (-> v1-1 next-state) (= (-> v1-1 next-state name) 'waiting)))))
+        )
+      )
+    (format #t "sabotage race start~%")
+    (while (not (the-as wvehicle (handle->process (-> self vehicle))))
+      (suspend)
+      )
+    (set-time! (-> self event-time))
+    (until a0-17
+      (suspend)
+      (let ((v1-15 (the-as wvehicle (handle->process (-> self vehicle)))))
+        (set! a0-17 (if (and v1-15 (not (logtest? (-> v1-15 v-flags) (vehicle-flag dead))))
+                        (or (the-as vehicle-weapon-slot (handle->process (-> v1-15 wpn-right)))
+                            (or (the-as vehicle-weapon-slot (handle->process (-> v1-15 wpn-left)))
+                                (time-elapsed? (-> self event-time) (seconds 30))
+                                )
+                            )
+                        )
+              )
+        )
+      )
+    (format #t "sabotage explode~%")
+    (set! (-> self explode) #t)
+    (let ((v1-26 (make-sound-instance snd-car-explode (new 'static 'sound-id) (-> self vehicle))))
+      (if v1-26
+          (-> v1-26 id)
+          0
+          )
+      )
+    (let ((v1-30 (the-as wvehicle (handle->process (-> self vehicle)))))
+      (set! (-> *launch-matrix* trans quad) (-> *null-vector* quad))
+      (set! (-> *part-tracker-params-default* group) (-> *part-group-id-table* 45))
+      (set! (-> *part-tracker-params-default* local-offset quad) (-> v1-30 info hardpoint local-pos-array 2 quad))
+      (set! (-> *part-tracker-params-default* duration) (the-as uint 600))
+      (set! (-> *part-tracker-params-default* callback) #f)
+      (set! (-> *part-tracker-params-default* userdata) (the-as uint #f))
+      (set! (-> *part-tracker-params-default* target) v1-30)
+      )
+    (set! (-> *part-tracker-params-default* mat-joint) 3)
+    (set! (-> *part-tracker-params-default* local-space-param) 0)
+    (set! (-> *part-tracker-params-default* local-space-callback) #f)
+    (set! (-> *part-tracker-params-default* subsampler-num) 1.0)
+    *part-tracker-params-default*
+    (let ((v1-43 (if (logtest? (-> *part-group-id-table* 45 flags) (sp-group-flag sp13))
+                     (process-spawn
+                       part-tracker-subsampler
+                       :init part-tracker-subsampler-init
+                       *part-tracker-params-default*
+                       :name "part-tracker-subsampler"
+                       :to *entity-pool*
+                       :unk 0
+                       )
+                     (process-spawn
+                       part-tracker
+                       :init part-tracker-init
+                       *part-tracker-params-default*
+                       :name "part-tracker"
+                       :to *entity-pool*
+                       :unk 0
+                       )
+                     )
+                 )
+          )
+      (when v1-43
+        (set! (-> self fire-tracker) (process->handle (-> v1-43 0)))
+        0
+        )
+      )
+    (suspend-for (seconds 0.5)
+      )
+    (talker-spawn-func (-> *talker-speech* 110) *entity-pool* (target-pos 0) (the-as region #f))
+    (set-time! (-> self event-time))
+    (until v1-61
+      (suspend)
+      (set! v1-61 (or (time-elapsed? (-> self event-time) (seconds 30)) (-> self shoot)))
+      )
+    (talker-spawn-func (-> *talker-speech* 108) *entity-pool* (target-pos 0) (the-as region #f))
+    (suspend-for (seconds 3)
+      )
+    (set-time! (-> self event-time))
+    (until v1-74
+      (suspend)
+      (set! v1-74 (or (time-elapsed? (-> self event-time) (seconds 10)) (-> self shoot)))
+      )
+    (talker-spawn-func (-> *talker-speech* 109) *entity-pool* (target-pos 0) (the-as region #f))
+    (suspend-for (seconds 3)
+      )
+    (talker-spawn-func (-> *talker-speech* 111) *entity-pool* (target-pos 0) (the-as region #f))
+    (suspend-for (seconds 3)
+      )
+    (talker-spawn-func (-> *talker-speech* 112) *entity-pool* (target-pos 0) (the-as region #f))
+    (suspend-for (seconds 3)
+      )
+    (talker-spawn-func (-> *talker-speech* 113) *entity-pool* (target-pos 0) (the-as region #f))
+    (suspend-for (seconds 10)
+      )
+    (until #f
+      (suspend)
+      )
+    #f
+    )
+  )
+
+(defbehavior sabotage-sequence-init-by-other sabotage-sequence ((arg0 process))
+  (stack-size-set! (-> self main-thread) 128)
+  (set! (-> self net-player) (process->handle arg0))
+  (set! (-> self vehicle) (the-as handle #f))
+  (set! (-> self fire-tracker) (the-as handle #f))
+  (set! (-> self shoot) #f)
+  (set! (-> self explode) #f)
+  (set! (-> self suppress-text) #f)
+  (go-virtual idle)
+  )
+
+;; WARN: Return type mismatch process vs sabotage-sequence.
+(defun sabotage-sequence-start ((arg0 process-tree))
+  (let ((gp-0 (the-as process #f)))
+    (let ((v1-1 (process-spawn sabotage-sequence arg0 :name "sabotage-sequence" :to arg0)))
+      (if v1-1
+          (set! gp-0 (-> v1-1 0))
+          )
+      )
+    (the-as sabotage-sequence gp-0)
+    )
+  )

@@ -235,17 +235,17 @@
   )
 
 (deftype net-player-deathrace (net-player-race)
-  ((impact-death        basic)
+  ((impact-death        symbol)
    (focus-player-index  int8)
    (combo-score         int32)
    (combo-count         int32)
    (last-score-time     int32)
-   (combo-hud           uint64)
+   (combo-hud           handle)
    )
   (:methods
-    (net-player-deathrace-method-108 () none)
-    (net-player-deathrace-method-109 () none)
-    (net-player-deathrace-method-110 () none)
+    (find-best-drone-respawn-position (_type_ float net-player-respawn-info) symbol)
+    (pos-ahead-of-focus-player? (_type_ vector) symbol)
+    (kill-drone-if-behind (_type_) none)
     )
   )
 
@@ -286,7 +286,7 @@
   )
 
 (deftype net-game-mgr-deathrace (net-game-mgr-race)
-  ((next-drone-spawn-time  uint64)
+  ((next-drone-spawn-time  time-frame)
    )
   )
 
@@ -341,9 +341,9 @@
               )
 
 (deftype net-game-mgr-football (net-game-mgr-race)
-  ((borrow-level       basic)
-   (intro-hud-manager  handle  2)
-   (intro-sfx          uint32  2)
+  ((borrow-level       level)
+   (intro-hud-manager  handle    2)
+   (intro-sfx          sound-id  2)
    )
   )
 
@@ -390,15 +390,16 @@
   )
 
 (deftype net-player-football (net-player-race)
-  ((my-potato              uint64)
-   (slow-warning           uint64)
-   (pt-multiplier-timeout  uint64)
-   (aux-hud                uint64)
-   (turbo-part-tracker     uint64)
+  ((mgr                    net-game-mgr-football :override)
+   (my-potato              handle)
+   (slow-warning           time-frame)
+   (pt-multiplier-timeout  time-frame)
+   (aux-hud                handle)
+   (turbo-part-tracker     handle)
    (turbo-meter            float)
-   (cheat-award-time       uint64)
+   (cheat-award-time       time-frame)
    (cheat-turbo-fill       float)
-   (bing                   uint32  2)
+   (bing                   sound-id               2)
    )
   )
 
@@ -480,10 +481,10 @@
   )
 
 (deftype powercell-dispenser-draw (powerup-draw)
-  ((subdraw  uint64)
+  ((subdraw  handle)
    )
-  (:methods
-    (powercell-dispenser-draw-method-57 () none)
+  (:state-methods
+    empty
     )
   )
 
@@ -536,11 +537,13 @@
    (spring-pos  vector  :inline)
    (spring-vel  vector  :inline)
    (bolt        basic)
-   (loose-part  basic)
+   (loose-part  sparticle-launch-control)
    )
+  (:state-methods
+    die
+    )
   (:methods
-    (powercell-footie-method-89 () none)
-    (powercell-footie-method-90 () none)
+    (init-footie! (_type_ wvehicle int vector) none)
     )
   )
 

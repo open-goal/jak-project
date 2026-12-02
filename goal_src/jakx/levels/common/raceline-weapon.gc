@@ -7,3 +7,752 @@
 
 ;; DECOMP BEGINS
 
+(deftype raceline-weapon (process-drawable)
+  ((owner-id        int8)
+   (delta-height    float)
+   (birth-time      int32)
+   (minimap         connection-minimap)
+   (visible         symbol)
+   (last-sent-time  int32)
+   (mesh            race-mesh  :offset 276)
+   (slice-id        int16)
+   (race-line       race-line)
+   (lap-dist        float)
+   (lap             int32)
+   (direction       vector     :inline)
+   (nearest-pos     vector     :inline)
+   (target-pos      vector     :inline)
+   (speed           float)
+   )
+  (:state-methods
+    tracking
+    die
+    )
+  (:methods
+    (init-tracking! (_type_) none)
+    (init-race-position! (_type_) float)
+    (update-race-line! (_type_) none)
+    (update-height! (_type_) object)
+    (update-target! (_type_) none)
+    (update! (_type_) none)
+    (update-visibility! (_type_) none)
+    (get-wpn-type (_type_) int)
+    (get-powerup-level (_type_) int)
+    (probe-ground-height (_type_) float)
+    (follow-line-step! (_type_ vector) float)
+    (calc-move! (_type_ vector) none)
+    (get-speed (_type_ int) float)
+    (get-target (_type_) wvehicle)
+    (get-owner-vehicle (_type_) wvehicle)
+    (get-damage (_type_) float)
+    (get-hit-height (_type_) float)
+    (attack-target (_type_ wvehicle) none)
+    (get-hit-radius (_type_) float)
+    (check-hits (_type_) symbol)
+    (clear-target! (_type_) none)
+    (set-target! (_type_ wvehicle) none)
+    (show (_type_) none)
+    (hide (_type_) none)
+    (write-update (_type_ mem-buffer) none)
+    (read-update (_type_ mem-buffer) none)
+    (init-speed! (_type_) none)
+    )
+  )
+
+
+;; WARN: Return type mismatch int vs object.
+(defbehavior raceline-weapon-init-remote raceline-weapon ((arg0 mem-buffer))
+  (register self -1 #xffff)
+  (init-remote self arg0)
+  (post-init-remote self)
+  0
+  )
+
+(defmethod spawn-remote ((this raceline-weapon) (arg0 mem-buffer))
+  (ppointer->process
+    (process-spawn raceline-weapon :init raceline-weapon-init-remote arg0 :name "raceline-weapon")
+    )
+  )
+
+(defmethod write-msg-map ((this raceline-weapon) (arg0 net-process-class-info))
+  (set! (-> arg0 msg-map (-> arg0 msg-count)) 'update)
+  (+! (-> arg0 msg-count) 1)
+  0
+  (none)
+  )
+
+(define *msg-map-raceline-weapon* (new 'static 'boxed-array :type symbol :length 0 :allocated-length 64))
+
+(define *net-process-class-info-raceline-weapon* (new 'static 'net-process-class-info))
+
+(set! (-> *net-process-class-info-raceline-weapon* msg-map) *msg-map-raceline-weapon*)
+
+(write-msg-map-rec raceline-weapon *net-process-class-info-raceline-weapon*)
+
+(set! (-> *net-process-class-info-raceline-weapon* owner-type) raceline-weapon)
+
+(net-process-class-register *net-process-class-info-raceline-weapon*)
+
+(defmethod get-class-info ((this raceline-weapon))
+  *net-process-class-info-raceline-weapon*
+  )
+
+(defbehavior raceline-weapon-init-by-other raceline-weapon ((arg0 vector) (arg1 quaternion) (arg2 int))
+  (stack-size-set! (-> self main-thread) 512)
+  (set! (-> self root) (new 'process 'trsqv))
+  (set! (-> self root trans quad) (-> arg0 quad))
+  (quaternion-copy! (-> self root rotation) arg1)
+  (vector-identity! (-> self root scale))
+  (set! (-> self owner-id) arg2)
+  (set! (-> self birth-time) (- (- (if *net-mgr*
+                                       (-> *net-mgr* game-state time)
+                                       0
+                                       )
+                                   (if *net-world*
+                                       (-> *net-world* net-state game-start-time)
+                                       0
+                                       )
+                                   )
+                                (if *net-world*
+                                    (-> *net-world* net-state total-pause-time)
+                                    0
+                                    )
+                                )
+        )
+  (init-tracking! self)
+  (go-virtual tracking)
+  )
+
+(defmethod init-speed! ((this raceline-weapon))
+  0
+  (none)
+  )
+
+(defmethod init-tracking! ((this raceline-weapon))
+  (init-race-position! this)
+  (set-vector! (-> this target-pos) -40960000000.0 -40960000000.0 -40960000000.0 1.0)
+  (update-race-line! this)
+  (init-speed! this)
+  (if (not (registered? this))
+      (register
+        this
+        (if *net-mgr*
+            (-> *net-mgr* game-state local-machine-idx)
+            0
+            )
+        #xffff
+        )
+      )
+  (set! (-> this prox) (new 'process 'proximity-ownership-params))
+  (init! (-> this prox))
+  (set! (-> this prox ownable-radius) 4096000000.0)
+  0
+  (none)
+  )
+
+;; WARN: Return type mismatch object vs none.
+(defmethod on-destroy ((this raceline-weapon) (arg0 mem-buffer))
+  (when (registered? this)
+    (unregister this #f (the-as mem-buffer #f))
+    (cond
+      (arg0
+        (if (read-bool arg0)
+            (go (method-of-object this die))
+            ((method-of-type process-drawable on-destroy) this arg0)
+            )
+        )
+      (else
+        ((method-of-type process-drawable on-destroy) this arg0)
+        )
+      )
+    )
+  (none)
+  )
+
+(defmethod write-update ((this raceline-weapon) (arg0 mem-buffer))
+  (write-int32 arg0 (- (- (if *net-mgr*
+                              (-> *net-mgr* game-state time)
+                              0
+                              )
+                          (if *net-world*
+                              (-> *net-world* net-state game-start-time)
+                              0
+                              )
+                          )
+                       (if *net-world*
+                           (-> *net-world* net-state total-pause-time)
+                           0
+                           )
+                       )
+               )
+  (write-vector arg0 (-> this root trans))
+  (write-quaternion arg0 (-> this root rotation))
+  (none)
+  )
+
+;; WARN: Return type mismatch vector vs none.
+(defmethod read-update ((this raceline-weapon) (arg0 mem-buffer))
+  (let* ((s5-0 (read-int32 arg0))
+         (s3-0 (- (- (if *net-mgr*
+                         (-> *net-mgr* game-state time)
+                         0
+                         )
+                     (if *net-world*
+                         (-> *net-world* net-state game-start-time)
+                         0
+                         )
+                     )
+                  (if *net-world*
+                      (-> *net-world* net-state total-pause-time)
+                      0
+                      )
+                  )
+               )
+         (v1-5 (- s3-0 s5-0))
+         (f30-0 (* 0.0033333334 (the float v1-5)))
+         )
+    (read-vector arg0 (-> this root trans))
+    (read-quaternion arg0 (-> this root rotation))
+    (let* ((f28-0 (get-speed this s5-0))
+           (f0-1 (get-speed this s3-0))
+           (f28-1 (* 0.5 (+ f28-0 f0-1)))
+           )
+      (set! (-> this speed) f0-1)
+      (let ((s5-1 (new 'stack-no-clear 'inline-array 'matrix 1)))
+        (quaternion->matrix (-> s5-1 0) (-> this root rotation))
+        (vector+float*! (-> this root trans) (-> this root trans) (-> s5-1 0 fvec) (* f30-0 f28-1))
+        )
+      )
+    )
+  (none)
+  )
+
+(defmethod write-create-data ((this raceline-weapon) (arg0 mem-buffer))
+  (write-int8 arg0 (-> this owner-id))
+  (write-int32 arg0 (-> this birth-time))
+  (write-update this arg0)
+  (none)
+  )
+
+;; WARN: Return type mismatch object vs none.
+(defmethod init-remote ((this raceline-weapon) (arg0 mem-buffer))
+  (set! (-> this root) (new 'process 'trsqv))
+  (vector-identity! (-> this root scale))
+  (set! (-> this owner-id) (the-as int (read-uint8 arg0)))
+  (set! (-> this birth-time) (read-int32 arg0))
+  (read-update this arg0)
+  (init-tracking! this)
+  (go (method-of-object this tracking))
+  (none)
+  )
+
+(defmethod handle-net-msg ((this raceline-weapon) (arg0 symbol) (arg1 mem-buffer) (arg2 int))
+  (case arg0
+    (('update)
+     (read-update this arg1)
+     )
+    )
+  (none)
+  )
+
+;; WARN: Return type mismatch object vs none.
+(defmethod attack-target ((this raceline-weapon) (arg0 wvehicle))
+  (let ((v1-0 (the-as wvehicle #f)))
+    (let ((a0-4 (-> *net-players* (-> this owner-id))))
+      (if a0-4
+          (set! v1-0 (get-vehicle a0-4))
+          )
+      )
+    (let ((s3-0 (the-as handle #f)))
+      (if v1-0
+          (set! s3-0 (process->handle v1-0))
+          )
+      (let ((s4-0 (new 'static 'attack-info
+                    :mask (attack-mask attacker id damage vehicle-damage-factor vehicle-impulse-factor wpn-type)
+                    )
+                  )
+            )
+        (let* ((v1-6 *game-info*)
+               (a0-9 (+ (-> v1-6 attack-id) 1))
+               )
+          (set! (-> v1-6 attack-id) a0-9)
+          (set! (-> s4-0 id) a0-9)
+          )
+        (set! (-> s4-0 damage) (get-damage this))
+        (set! (-> s4-0 vehicle-damage-factor) 1.0)
+        (set! (-> s4-0 vehicle-impulse-factor) 0.0)
+        (set! (-> s4-0 attacker) (the-as handle s3-0))
+        (set! (-> s4-0 wpn-type) (the-as uint (logior (if (= (get-powerup-level this) 2)
+                                                          128
+                                                          0
+                                                          )
+                                                      (get-wpn-type this)
+                                                      )
+                                         )
+              )
+        (send-event arg0 'attack #f s4-0)
+        (if (nonzero? (-> s4-0 attacker))
+            (send-event (handle->process (-> s4-0 attacker)) 'you-attacked 'attack arg0 s4-0)
+            )
+        )
+      )
+    )
+  (none)
+  )
+
+(defmethod get-powerup-level ((this raceline-weapon))
+  1
+  )
+
+(defmethod get-hit-radius ((this raceline-weapon))
+  4096.0
+  )
+
+(defmethod get-damage ((this raceline-weapon))
+  100.0
+  )
+
+(defmethod get-hit-height ((this raceline-weapon))
+  20480.0
+  )
+
+(defmethod check-hits ((this raceline-weapon))
+  (let ((f30-0 (get-hit-radius this)))
+    (dotimes (s5-0 *active-net-non-spectator-count*)
+      (let ((a0-3 (-> *active-net-non-spectators* s5-0)))
+        (when a0-3
+          (let ((s4-0 (get-vehicle a0-3))
+                (s3-0 (get-owner-vehicle this))
+                )
+            (when (and s4-0 (owner-is-local? s4-0) (or (= s3-0 s4-0) (not (is-friendly-fire-helper s3-0 s4-0))))
+              (let ((s3-1 (new 'stack-no-clear 'vector)))
+                (vector-! s3-1 (-> this root trans) (-> s4-0 root trans))
+                (if (< (-> s3-1 y) (* 2.0 (get-hit-height this)))
+                    (set! (-> s3-1 y) 0.0)
+                    )
+                (if (and (not (logtest? (-> s4-0 v-flags) (vehicle-flag dead))) (< (vector-length s3-1) f30-0))
+                    (attack-target this s4-0)
+                    )
+                )
+              )
+            )
+          )
+        )
+      )
+    )
+  #f
+  )
+
+;; WARN: Return type mismatch float vs object.
+(defmethod update-height! ((this raceline-weapon))
+  (with-pp
+    (when (not (-> this visible))
+      (set! (-> this root trans y) (-> this nearest-pos y))
+      (return (the-as object #f))
+      )
+    0.0
+    (let ((f30-0 (-> this root trans y))
+          (f0-2 (probe-ground-height this))
+          )
+      (let ((f2-5 (fmax
+                    (fmin (* (- f0-2 f30-0) (-> pp clock frames-per-second)) (* 0.4 (-> this speed)))
+                    (* 0.4 (- (-> this speed)))
+                    )
+                  )
+            )
+        (+! (-> this delta-height) (* 0.2 (- f2-5 (-> this delta-height))))
+        )
+      (let ((f1-7 (+ f30-0 (* (-> this delta-height) (seconds-per-frame)))))
+        (when (< f1-7 f0-2)
+          (set! (-> this delta-height) 0.0)
+          (set! f1-7 f0-2)
+          )
+        (set! (-> this root trans y) f1-7)
+        f1-7
+        )
+      )
+    )
+  )
+
+(defmethod probe-ground-height ((this raceline-weapon))
+  (let ((gp-0 (new 'stack-no-clear 'collide-query)))
+    (let ((v1-0 gp-0))
+      (set! (-> v1-0 radius) 409.6)
+      (set! (-> v1-0 collide-with) (collide-spec backgnd))
+      (set! (-> v1-0 ignore-process0) #f)
+      (set! (-> v1-0 ignore-process1) #f)
+      (set! (-> v1-0 ignore-pat)
+            (new 'static 'pat-surface :noentity #x1 :nojak #x1 :probe #x1 :noendlessfall #x1 :board #x1)
+            )
+      (set! (-> v1-0 action-mask) (collide-action solid))
+      (set! (-> v1-0 best-other-prim) #f)
+      )
+    (set! (-> gp-0 start-pos quad) (-> this root trans quad))
+    (+! (-> gp-0 start-pos y) 20480.0)
+    (set-vector! (-> gp-0 move-dist) 0.0 -225280.0 0.0 1.0)
+    (let ((f30-0 (fill-and-probe-using-line-sphere *collide-cache* gp-0)))
+      (format *stdebug* "tt= ~f~%" f30-0)
+      (cond
+        ((= f30-0 -100000000.0)
+         (set! (-> gp-0 start-pos quad) (-> this root trans quad))
+         (+! (-> gp-0 start-pos y) 122880.0)
+         (set-vector! (-> gp-0 move-dist) 0.0 -122880.0 0.0 1.0)
+         (let ((f0-14 (fill-and-probe-using-line-sphere *collide-cache* gp-0)))
+           (if (= f0-14 -100000000.0)
+               (fmax (-> this nearest-pos y) (+ -163840.0 (-> gp-0 start-pos y)))
+               (+ (-> gp-0 start-pos y) (* (-> gp-0 move-dist y) f0-14))
+               )
+           )
+         )
+        (else
+          (+ (-> gp-0 start-pos y) (* (-> gp-0 move-dist y) f30-0))
+          )
+        )
+      )
+    )
+  )
+
+;; WARN: Return type mismatch object vs none.
+(defmethod calc-move! ((this raceline-weapon) (arg0 vector))
+  (let ((v1-0 (-> this target-pos)))
+    (vector-! arg0 v1-0 (-> this root trans))
+    )
+  (let* ((v1-1 arg0)
+         (f0-4 (sqrtf (+ (* (-> v1-1 x) (-> v1-1 x)) (* (-> v1-1 z) (-> v1-1 z)))))
+         )
+    (if (and (< f0-4 614400.0) (< (fabs (-> arg0 y)) 61440.0))
+        (vector-normalize! arg0 (fmin f0-4 (* (-> this speed) (seconds-per-frame))))
+        (follow-line-step! this arg0)
+        )
+    )
+  (none)
+  )
+
+(defmethod follow-line-step! ((this raceline-weapon) (arg0 vector))
+  (let ((s5-0 (-> this direction))
+        (v1-0 (-> this nearest-pos))
+        (a1-2 (-> this root trans))
+        )
+    (vector-! arg0 (-> this target-pos) a1-2)
+    (vector-length arg0)
+    (let ((f30-0 (-> this speed)))
+      (vector-float*! arg0 s5-0 (* f30-0 (seconds-per-frame)))
+      (let ((s4-0 (new 'stack-no-clear 'vector)))
+        (vector-! s4-0 v1-0 a1-2)
+        (let ((f0-3 (vector-normalize-ret-len! s4-0 1.0)))
+          (vector+float*! s4-0 s4-0 s5-0 (- (vector-dot s4-0 s5-0)))
+          (vector+float*! arg0 arg0 s4-0 (fmin f0-3 (* f30-0 (seconds-per-frame))))
+          )
+        )
+      )
+    )
+  (set! (-> arg0 y) 0.0)
+  )
+
+(defmethod get-owner-vehicle ((this raceline-weapon))
+  (let ((a0-2 (-> *net-players* (-> this owner-id))))
+    (when a0-2
+      (let ((a0-3 (get-vehicle a0-2)))
+        (if a0-3
+            (return a0-3)
+            )
+        )
+      )
+    )
+  (the-as wvehicle #f)
+  )
+
+(defmethod init-race-position! ((this raceline-weapon))
+  (set! (-> this mesh) (-> *race-state* mesh))
+  (when (zero? (-> *race-state* mesh))
+    (break!)
+    0
+    )
+  (set! (-> this slice-id) -1)
+  (set! (-> this race-line) #f)
+  (let ((s5-0 (-> *net-players* (-> this owner-id))))
+    (when s5-0
+      (let ((v1-11 (as-type (get-vehicle s5-0) wvehicle)))
+        (when v1-11
+          (set! (-> this slice-id) (-> v1-11 race racer-state last-slice))
+          (set! (-> this race-line) (-> v1-11 race line))
+          (set! (-> this lap) (-> (the-as net-player-race s5-0) rstate lap-count))
+          (set! (-> this lap-dist) (-> (the-as net-player-race s5-0) rstate lap-distance))
+          )
+        )
+      )
+    )
+  )
+
+;; WARN: Return type mismatch vector vs none.
+(defmethod update-race-line! ((this raceline-weapon))
+  (let ((s5-0 (new 'stack-no-clear 'race-mesh-slice-query)))
+    (set! (-> s5-0 search-sphere quad) (-> this root trans quad))
+    (set! (-> s5-0 search-sphere r) 327680.0)
+    (set! (-> s5-0 slice-range 0) (+ (-> this slice-id) -6))
+    (set! (-> s5-0 slice-range 1) (+ (-> this slice-id) 6))
+    (set! (-> s5-0 race-line) (-> this race-line))
+    (find-slice (-> this mesh) (the-as race-mesh-slice-query (-> s5-0 search-sphere)))
+    (set! (-> this slice-id) (-> s5-0 slice-id))
+    (set! (-> this lap-dist) (-> s5-0 lap-dist))
+    )
+  (let ((v1-12 (get-target this))
+        (s4-0 -1)
+        )
+    (if v1-12
+        (set! s4-0 (-> v1-12 player-id))
+        )
+    (when (>= (-> this slice-id) 0)
+      (let ((v1-15 (as-type *net-game-mgr* net-game-mgr-race))
+            (s5-2 (the-as race-line #f))
+            )
+        (when v1-15
+          (when (!= s4-0 -1)
+            (let ((a0-10 (as-type (-> *net-players* s4-0) net-player)))
+              (when a0-10
+                (let ((a0-11 (get-vehicle a0-10)))
+                  (if a0-11
+                      (set! s5-2 (-> a0-11 race line))
+                      )
+                  )
+                )
+              )
+            )
+          (cond
+            ((and s5-2 (!= (-> this race-line) s5-2) (line-has-slice? (-> this mesh) s5-2 (-> this slice-id)))
+             (set! (-> this race-line) s5-2)
+             )
+            ((not (line-has-slice? (-> this mesh) (-> this race-line) (-> this slice-id)))
+             (let ((v1-33 (find-closest-race-line (-> this mesh) (-> this root trans) (-> this slice-id) #f)))
+               (if v1-33
+                   (set! (-> this race-line) v1-33)
+                   )
+               )
+             )
+            )
+          (when (-> this race-line)
+            (let ((s5-3 (new 'stack-no-clear 'race-line-query-info)))
+              (set! (-> s5-3 query-position quad) (-> this root trans quad))
+              (set! (-> s5-3 angle-sum-distance) 0.0)
+              (set! (-> s5-3 look-ahead-distance) 81920.0)
+              (set! (-> s5-3 current-slice) (-> this slice-id))
+              (set! (-> s5-3 current-line) #f)
+              (set! (-> s5-3 skip-gaps?) #t)
+              (-> s5-3 query-position)
+              (when (query-line-info (-> this race-line) (the-as race-line-query-info (-> s5-3 query-position)))
+                (set! (-> this nearest-pos quad) (-> s5-3 ahead-position quad))
+                (set! (-> this direction quad) (-> s5-3 direction quad))
+                )
+              )
+            )
+          )
+        )
+      )
+    )
+  (none)
+  )
+
+(defmethod get-race-progress ((this raceline-weapon))
+  (+ (the float (-> this lap)) (-> this lap-dist))
+  )
+
+(defmethod update-target! ((this raceline-weapon))
+  (let ((a1-0 (get-target this)))
+    (if a1-0
+        (set-target! this a1-0)
+        (clear-target! this)
+        )
+    )
+  (none)
+  )
+
+(defmethod set-target! ((this raceline-weapon) (arg0 wvehicle))
+  (when arg0
+    (set! (-> this target-pos quad) (-> arg0 root trans quad))
+    (let ((v1-4 (-> *net-players* (-> arg0 player-id))))
+      (if v1-4
+          (set! (-> this lap) (-> (the-as net-player-race v1-4) rstate lap-count))
+          )
+      )
+    )
+  (none)
+  )
+
+;; WARN: Return type mismatch symbol vs wvehicle.
+(defmethod get-target ((this raceline-weapon))
+  (the-as wvehicle #f)
+  )
+
+(defmethod clear-target! ((this raceline-weapon))
+  (set-vector! (-> this target-pos) -40960000000.0 -40960000000.0 -40960000000.0 1.0)
+  0
+  (none)
+  )
+
+;; WARN: Return type mismatch symbol vs none.
+(defmethod show ((this raceline-weapon))
+  (set! (-> this visible) #t)
+  (none)
+  )
+
+;; WARN: Return type mismatch symbol vs none.
+(defmethod hide ((this raceline-weapon))
+  (set! (-> this visible) #f)
+  (none)
+  )
+
+(defmethod update-visibility! ((this raceline-weapon))
+  (let ((f30-0 (square 4096000.0)))
+    (let ((s5-0 *viewport-array*))
+      (dotimes (s4-0 (the-as int (-> s5-0 num-viewports)))
+        (view-push-context s4-0)
+        (let ((v1-2 s5-0)
+              (a0-2 s4-0)
+              )
+          (-> v1-2 data (the-as uint a0-2))
+          (set! (-> v1-2 current-viewport-index) (the-as uint a0-2))
+          )
+        (let ((f0-2 (vector-vector-distance-squared (-> this root trans) (-> (view-get-active-math-camera) trans))))
+          (if (< f0-2 f30-0)
+              (set! f30-0 f0-2)
+              )
+          )
+        (view-pop-context)
+        )
+      )
+    (if (< f30-0 (square 1638400.0))
+        (show this)
+        (hide this)
+        )
+    )
+  (none)
+  )
+
+(defmethod update! ((this raceline-weapon))
+  (update-proximity-ownership this (the-as vector #f))
+  (set! (-> this speed) (get-speed this (- (- (if *net-mgr*
+                                                  (-> *net-mgr* game-state time)
+                                                  0
+                                                  )
+                                              (if *net-world*
+                                                  (-> *net-world* net-state game-start-time)
+                                                  0
+                                                  )
+                                              )
+                                           (if *net-world*
+                                               (-> *net-world* net-state total-pause-time)
+                                               0
+                                               )
+                                           )
+                                   )
+        )
+  (update-race-line! this)
+  (update-target! this)
+  (let ((s5-0 (new 'stack-no-clear 'inline-array 'vector 1)))
+    (calc-move! this (-> s5-0 0))
+    (vector+! (-> this root trans) (-> this root trans) (-> s5-0 0))
+    )
+  (update-visibility! this)
+  (update-height! this)
+  (check-hits this)
+  (when (owner-is-local? this)
+    (when (< (+ (-> this last-sent-time) 75) (- (- (if *net-mgr*
+                                                       (-> *net-mgr* game-state time)
+                                                       0
+                                                       )
+                                                   (if *net-world*
+                                                       (-> *net-world* net-state game-start-time)
+                                                       0
+                                                       )
+                                                   )
+                                                (if *net-world*
+                                                    (-> *net-world* net-state total-pause-time)
+                                                    0
+                                                    )
+                                                )
+             )
+      (set! (-> this last-sent-time) (- (- (if *net-mgr*
+                                               (-> *net-mgr* game-state time)
+                                               0
+                                               )
+                                           (if *net-world*
+                                               (-> *net-world* net-state game-start-time)
+                                               0
+                                               )
+                                           )
+                                        (if *net-world*
+                                            (-> *net-world* net-state total-pause-time)
+                                            0
+                                            )
+                                        )
+            )
+      (let ((s5-1 (alloc-msg this 'update)))
+        (write-update this s5-1)
+        (send-msg this s5-1 -2 16)
+        (free-msg this s5-1)
+        )
+      )
+    )
+  (none)
+  )
+
+(defstate tracking (raceline-weapon)
+  :virtual #t
+  :code sleep-code
+  :post (behavior ()
+    (update! self)
+    (ja-post)
+    )
+  )
+
+(defstate die (raceline-weapon)
+  :virtual #t
+  :enter (behavior ()
+    (local-vars (s5-0 object))
+    (if (-> self minimap)
+        (logior! (-> self minimap flags) (minimap-flag fade-out))
+        )
+    (set! s5-0 (when (registered? self)
+                 (let ((gp-0 (alloc-msg-buffer)))
+                   (write-bool gp-0 #t)
+                   (set! s5-0 (unregister self #t gp-0))
+                   (free-msg-buffer gp-0)
+                   )
+                 s5-0
+                 )
+          )
+    )
+  :code (behavior ()
+    (let ((gp-0 (new 'stack-no-clear 'explosion-init-params)))
+      (set! (-> gp-0 spawn-point quad) (-> self root trans quad))
+      (quaternion-identity! (-> gp-0 spawn-quat))
+      (set! (-> gp-0 radius) 61440.0)
+      (set! (-> gp-0 scale) 2.0)
+      (let ((v1-4 (-> *part-group-id-table* 263)))
+        (set! (-> gp-0 group) v1-4)
+        (set! (-> gp-0 group-on-kill) v1-4)
+        )
+      (set! (-> gp-0 collide-with)
+            (collide-spec backgnd jak crate civilian enemy obstacle vehicle-sphere hit-by-others-list player-list pusher)
+            )
+      (set! (-> gp-0 damage) 0.0)
+      (set! (-> gp-0 damage-scale) 1.0)
+      (set! (-> gp-0 vehicle-damage-factor) 1.0)
+      (set! (-> gp-0 vehicle-impulse-factor) 1.0)
+      (set! (-> gp-0 ignore-proc) (process->handle (get-owner-vehicle self)))
+      (set! (-> gp-0 attacker) (process->handle (get-owner-vehicle self)))
+      (set! (-> gp-0 collide-lof-check?) #f)
+      (set! (-> gp-0 velocity quad) (the-as uint128 0))
+      (set! (-> gp-0 wpn-type) (get-wpn-type self))
+      (explosion-spawn gp-0 self)
+      )
+    (while (-> self child)
+      (suspend)
+      )
+    )
+  )
+
+(defskelgroup skel-saucer saucer saucer-lod0-jg saucer-idle-ja
+              ((saucer-lod0-mg (meters 999999)))
+              :bounds (static-spherem 0 0 0 10)
+              )

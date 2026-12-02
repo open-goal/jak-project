@@ -21,7 +21,7 @@
    (user-uint8   uint8   8 :overlay-at (-> user-object 0))
    )
   (:methods
-    (entity-more-perm-method-9 (_type_) none)
+    (get-index (_type_) none)
     )
   )
 
@@ -32,19 +32,19 @@
    (entity-indices       int16             1024)
    )
   (:methods
-    (entity-more-perm-hash-method-9 (_type_) none)
-    (entity-more-perm-hash-method-10 (_type_ uint) uint)
-    (entity-more-perm-hash-method-11 (_type_ actor-id) entity-more-perm)
-    (entity-more-perm-hash-method-12 (_type_ actor-id (pointer symbol)) entity-more-perm)
-    (entity-more-perm-hash-method-13 (_type_ level) none)
-    (entity-more-perm-hash-method-14 (_type_ level) none)
+    (reset! (_type_) none)
+    (find-slot (_type_ uint) uint)
+    (lookup (_type_ actor-id) entity-more-perm)
+    (lookup-or-alloc (_type_ actor-id (pointer symbol)) entity-more-perm)
+    (link-level (_type_ level) none)
+    (unlink-level (_type_ level) none)
     )
   )
 
 
 (define *entity-more-perm* (new 'static 'entity-more-perm-hash))
 
-(defmethod entity-more-perm-hash-method-9 ((this entity-more-perm-hash))
+(defmethod reset! ((this entity-more-perm-hash))
   (dotimes (v1-0 1024)
     (set! (-> this entity-indices v1-0) -1)
     )
@@ -54,7 +54,7 @@
   )
 
 ;; WARN: new jak 2 until loop case, check carefully
-(defmethod entity-more-perm-hash-method-10 ((this entity-more-perm-hash) (arg0 uint))
+(defmethod find-slot ((this entity-more-perm-hash) (arg0 uint))
   (let ((v0-0 (logand arg0 1023)))
     (let ((v1-1 (logior (shr arg0 10) 1)))
       (until #f
@@ -74,8 +74,8 @@
     )
   )
 
-(defmethod entity-more-perm-hash-method-11 ((this entity-more-perm-hash) (arg0 actor-id))
-  (let ((v1-1 (entity-more-perm-hash-method-10 this (the-as uint arg0))))
+(defmethod lookup ((this entity-more-perm-hash) (arg0 actor-id))
+  (let ((v1-1 (find-slot this (the-as uint arg0))))
     (if (= (-> this entity-indices v1-1) -1)
         (the-as entity-more-perm #f)
         (-> this data (-> this entity-indices v1-1))
@@ -83,12 +83,12 @@
     )
   )
 
-(defmethod entity-more-perm-hash-method-12 ((this entity-more-perm-hash) (arg0 actor-id) (arg1 (pointer symbol)))
+(defmethod lookup-or-alloc ((this entity-more-perm-hash) (arg0 actor-id) (arg1 (pointer symbol)))
   (local-vars (s3-0 entity-more-perm))
   (if arg1
       (set! (-> arg1 0) #f)
       )
-  (let ((v1-3 (entity-more-perm-hash-method-10 this (the-as uint arg0))))
+  (let ((v1-3 (find-slot this (the-as uint arg0))))
     (when (!= (-> this entity-indices v1-3) -1)
       (set! s3-0 (-> this data (-> this entity-indices v1-3)))
       (goto cfg-9)
@@ -111,13 +111,13 @@
   s3-0
   )
 
-(defmethod entity-more-perm-method-9 ((this entity-more-perm))
+(defmethod get-index ((this entity-more-perm))
   (/ (&- (the-as pointer this) (the-as uint (the-as pointer (-> *entity-more-perm* data)))) 16)
   (none)
   )
 
 ;; WARN: Function (method 13 entity-more-perm-hash) has a return type of none, but the expression builder found a return statement.
-(defmethod entity-more-perm-hash-method-13 ((this entity-more-perm-hash) (arg0 level))
+(defmethod link-level ((this entity-more-perm-hash) (arg0 level))
   (if (not (-> arg0 name))
       (return #f)
       )
@@ -142,7 +142,7 @@
   )
 
 ;; WARN: Function (method 14 entity-more-perm-hash) has a return type of none, but the expression builder found a return statement.
-(defmethod entity-more-perm-hash-method-14 ((this entity-more-perm-hash) (arg0 level))
+(defmethod unlink-level ((this entity-more-perm-hash) (arg0 level))
   (if (not (-> arg0 name))
       (return #f)
       )
@@ -167,4 +167,4 @@
   (none)
   )
 
-(entity-more-perm-hash-method-9 *entity-more-perm*)
+(reset! *entity-more-perm*)

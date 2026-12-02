@@ -116,36 +116,35 @@
               ((< (the-as uint (+ (* (the-as uint 144) (-> this num-verts)) (* a0-4 128)))
                   (the-as uint (&- (-> v1-5 end) (the-as uint (-> v1-5 base))))
                   )
-               (set! sv-16
-                     (cond
-                       ((and (-> this tex)
-                             (= (-> this tex type) texture)
-                             (= (-> this tex-name) (-> this tex name))
-                             (= (-> this tex-id) (-> this last-tex-id))
-                             )
-                        (set! sv-16 (-> this tex))
-                        sv-16
-                        )
-                       ((-> this tex-name)
-                        (set! (-> this tex) (lookup-level-texture-by-name
-                                              (the-as string (-> this tex-name))
-                                              (-> this level)
-                                              (the-as (pointer texture-page) #f)
-                                              )
+               (set! sv-16 (cond
+                             ((and (-> this tex)
+                                   (= (-> this tex type) texture)
+                                   (= (-> this tex-name) (-> this tex name))
+                                   (= (-> this tex-id) (-> this last-tex-id))
+                                   )
+                              (set! sv-16 (-> this tex))
+                              sv-16
                               )
-                        (when (not (-> this tex))
-                          (set! (-> this tex) (lookup-texture-by-id-fast (new 'static 'texture-id :index #x3 :page #x1)))
-                          (set! (-> this tex-name) (-> this tex name))
-                          (set! (-> this last-tex-id) (the-as uint (-> this tex-id)))
-                          )
-                        (set! sv-16 (-> this tex))
-                        sv-16
-                        )
-                       (else
-                         (set! (-> this last-tex-id) (the-as uint (-> this tex-id)))
-                         (set! (-> this tex) (lookup-texture-by-id-fast (-> this tex-id)))
-                         )
-                       )
+                             ((-> this tex-name)
+                              (set! (-> this tex) (lookup-level-texture-by-name
+                                                    (the-as string (-> this tex-name))
+                                                    (-> this level)
+                                                    (the-as (pointer texture-page) #f)
+                                                    )
+                                    )
+                              (when (not (-> this tex))
+                                (set! (-> this tex) (get-texture common-white common))
+                                (set! (-> this tex-name) (-> this tex name))
+                                (set! (-> this last-tex-id) (-> this tex-id))
+                                )
+                              (set! sv-16 (-> this tex))
+                              sv-16
+                              )
+                             (else
+                               (set! (-> this last-tex-id) (-> this tex-id))
+                               (set! (-> this tex) (lookup-texture-by-id-fast (-> this tex-id)))
+                               )
+                             )
                      )
                (let* ((s3-0 *prim-work*)
                       (s2-0
@@ -382,7 +381,7 @@
   )
 
 (defun prim-engine-execute ((arg0 object) (arg1 object) (arg2 int))
-  (when (logtest? (-> *display* vu1-enable-user) 4096)
+  (when (logtest? (-> *display* vu1-enable-user) (vu1-renderer-mask etie-scissor))
     (let ((gp-0 *viewport-array*))
       (dotimes (s5-0 (the-as int (-> gp-0 num-viewports)))
         (view-push-context s5-0)

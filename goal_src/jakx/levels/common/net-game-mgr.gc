@@ -32,7 +32,7 @@
               (new 'static 'hud-effect-font-effect :message 'exit :font-effect #xc)
               )
             )
-          :color #x36
+          :color (font-color font-color-54)
           :font-flags (hud-string-flag middle)
           :has-outline #t
           )
@@ -51,7 +51,7 @@
               (new 'static 'hud-effect-font-effect :message 'exit :font-effect #xc)
               )
             )
-          :color #x36
+          :color (font-color font-color-54)
           :font-flags (hud-string-flag middle)
           :has-outline #t
           )
@@ -71,7 +71,7 @@
               )
             )
           :font-effect #x8
-          :color #x38
+          :color (font-color font-color-56)
           :font-flags (hud-string-flag middle)
           :has-outline #t
           )
@@ -91,7 +91,7 @@
               )
             )
           :font-effect #x8
-          :color #x38
+          :color (font-color font-color-56)
           :has-outline #t
           )
         (new 'static 'hud-item-string
@@ -110,7 +110,7 @@
               )
             )
           :font-effect #x8
-          :color #x38
+          :color (font-color font-color-56)
           :font-flags (hud-string-flag middle)
           :has-outline #t
           )
@@ -130,7 +130,7 @@
               )
             )
           :font-effect #x8
-          :color #x38
+          :color (font-color font-color-56)
           :font-flags (hud-string-flag right)
           :has-outline #t
           )
@@ -237,7 +237,7 @@
               (new 'static 'hud-effect-font-effect :message 'exit :font-effect #xc)
               )
             )
-          :color #x36
+          :color (font-color font-color-54)
           :font-flags (hud-string-flag middle)
           :has-outline #t
           )
@@ -256,7 +256,7 @@
               (new 'static 'hud-effect-font-effect :message 'exit :font-effect #xc)
               )
             )
-          :color #x36
+          :color (font-color font-color-54)
           :font-flags (hud-string-flag middle)
           :has-outline #t
           )
@@ -276,7 +276,7 @@
               )
             )
           :font-effect #x8
-          :color #x38
+          :color (font-color font-color-56)
           :font-flags (hud-string-flag middle)
           :has-outline #t
           )
@@ -296,7 +296,7 @@
               )
             )
           :font-effect #x8
-          :color #x38
+          :color (font-color font-color-56)
           :has-outline #t
           )
         (new 'static 'hud-item-string
@@ -315,7 +315,7 @@
               )
             )
           :font-effect #x8
-          :color #x38
+          :color (font-color font-color-56)
           :font-flags (hud-string-flag middle)
           :has-outline #t
           )
@@ -335,7 +335,7 @@
               )
             )
           :font-effect #x8
-          :color #x38
+          :color (font-color font-color-56)
           :font-flags (hud-string-flag right)
           :has-outline #t
           )
@@ -422,14 +422,14 @@
   )
 
 (defun spawn-special-intro-hud ()
-  (if (zero? (-> *viewport-array* mode))
+  (if (= (-> *viewport-array* mode) (viewport-mode single))
       (spawn-special-intro-hud-view)
       (the-as special-intro-hud-view #f)
       )
   )
 
 (defun spawn-intro-hud ()
-  (if (zero? (-> *viewport-array* mode))
+  (if (= (-> *viewport-array* mode) (viewport-mode single))
       (spawn-intro-hud-view)
       (the-as intro-hud-view #f)
       )
@@ -559,7 +559,7 @@
           (send-event (handle->process (-> self intro-handle)) 'kill-hud 0)
           )
       (cond
-        ((zero? (-> *viewport-array* mode))
+        ((= (-> *viewport-array* mode) (viewport-mode single))
          (set-setting! 'letterbox 'abs (* 0.5 (- 1.0 f30-0)) 0)
          )
         ((< f30-0 1.0)
@@ -656,7 +656,7 @@
             )
           (dotimes (s2-0 *active-net-player-count*)
             (let ((a0-10 (-> *active-net-players* s2-0)))
-              (if (and a0-10 (= (net-player-method-71 a0-10) s3-0))
+              (if (and a0-10 (= (get-driver-type a0-10) s3-0))
                   (set! s4-0 s2-0)
                   )
               )
@@ -677,7 +677,7 @@
                     (when s1-0
                       (when (not s0-0)
                         (send-event s1-0 'set 'sound-priority #t)
-                        (send-event (handle->process (-> s1-0 vehicle-unk-handle1 0)) 'go-intro)
+                        (send-event (handle->process (-> s1-0 rider-array 0)) 'go-intro)
                         (when (zero? s3-1)
                           (set-blackout-frames 0)
                           (set-blackout-frames (seconds 0.015))
@@ -760,7 +760,7 @@
             (when s1-1
               (when (not s3-2)
                 (send-event s1-1 'set 'sound-priority #t)
-                (send-event (handle->process (-> s1-1 vehicle-unk-handle1 0)) 'go-intro)
+                (send-event (handle->process (-> s1-1 rider-array 0)) 'go-intro)
                 (when (< gp-0 2)
                   (set-blackout-frames 0)
                   (set-blackout-frames (seconds 0.015))
@@ -864,10 +864,10 @@
       (set! (-> v1-5 origin z) (the float 0.000000000000000000000000000000000000023509886))
       )
     (case (-> *viewport-array* mode)
-      ((2)
+      (((viewport-mode split-vertical))
        (set! (-> s5-0 scale) 0.5)
        )
-      ((1)
+      (((viewport-mode split-horizontal))
        (set! (-> s5-0 scale) 0.7)
        )
       (else
@@ -983,7 +983,7 @@
           (when (-> *net-players* s5-1)
             (let ((v1-62 (get-vehicle (-> *net-players* s5-1))))
               (if v1-62
-                  (send-event (handle->process (-> v1-62 vehicle-unk-handle1 0)) 'go-intro)
+                  (send-event (handle->process (-> v1-62 rider-array 0)) 'go-intro)
                   )
               )
             )
@@ -1178,7 +1178,7 @@
   (none)
   )
 
-(defmethod net-game-mgr-method-50 ((this net-game-mgr))
+(defmethod all-human-players-finished? ((this net-game-mgr))
   (dotimes (gp-0 *active-net-player-count*)
     (let ((v1-2 (-> *active-net-players* gp-0)))
       (if (and (and (>= (-> v1-2 player-id) 0) (< (-> v1-2 player-id) 16))
@@ -1191,7 +1191,7 @@
   #t
   )
 
-(defmethod net-game-mgr-method-51 ((this net-game-mgr))
+(defmethod all-players-finished? ((this net-game-mgr))
   (dotimes (gp-0 *active-net-player-count*)
     (if (not (finish-scheduled? (-> *active-net-players* gp-0)))
         (return #f)
@@ -1640,7 +1640,7 @@
 (defmethod spawn-huds ((this net-game-mgr))
   (set! (-> this stats-hud 0) (the-as handle #f))
   (set! (-> this stats-hud 1) (the-as handle #f))
-  (if (zero? (-> *viewport-array* mode))
+  (if (= (-> *viewport-array* mode) (viewport-mode single))
       (spawn-hud-map this)
       )
   (spawn-hud-headset-talker)
@@ -1651,13 +1651,13 @@
 (defmethod update-vehicles ((this net-game-mgr) (arg0 net-game-mgr-vehicle-info))
   (when (not (paused?))
     (dotimes (s5-0 (-> arg0 all-vehicle-count))
-      (vehicle-method-172 (-> arg0 all-vehicles s5-0))
+      (update-nav-mesh! (-> arg0 all-vehicles s5-0))
       )
     (dotimes (v1-8 (-> arg0 ai-vehicle-count))
       (let* ((a0-4 (-> arg0 ai-vehicles v1-8))
              (a1-1 (-> a0-4 ai flags))
              )
-        (when (logtest? a1-1 (wvehicle-ai-state-flag bit0))
+        (when (logtest? a1-1 (wvehicle-ai-state-flag seek-pickups))
           (if (not (-> a0-4 wpn-left))
               (set! a1-1 (logior a1-1 (wvehicle-ai-state-flag no-left-weapon)))
               )
@@ -2056,7 +2056,7 @@
   (none)
   )
 
-(defmethod net-game-mgr-method-65 ((this net-game-mgr) (arg0 int))
+(defmethod get-rules-string ((this net-game-mgr) (arg0 int))
   (format (clear *temp-string*) "")
   *temp-string*
   )
@@ -2064,13 +2064,13 @@
 ;; WARN: Return type mismatch (pointer process) vs none.
 (defmethod spawn-hud-map ((this net-game-mgr))
   (cond
-    ((zero? (-> *viewport-array* mode))
+    ((= (-> *viewport-array* mode) (viewport-mode single))
      (process-spawn hud-map #x41200000 #x41200000 :name "hud-map" :to this)
      )
-    ((= (-> *viewport-array* mode) 1)
+    ((= (-> *viewport-array* mode) (viewport-mode split-horizontal))
      (process-spawn hud-map #x41200000 #x41200000 :name "hud-map" :to this)
      )
-    ((= (-> *viewport-array* mode) 2)
+    ((= (-> *viewport-array* mode) (viewport-mode split-vertical))
      (process-spawn hud-map #x41200000 #x41200000 :name "hud-map" :to this)
      )
     )
@@ -2249,7 +2249,7 @@
     (dotimes (s3-0 *active-net-player-count*)
       (let ((s2-0 (-> *active-net-players* s3-0)))
         (when (include-in-ranking? this s2-0)
-          (set! (-> this sorted-ids s4-0) (the-as uint (-> s2-0 player-id)))
+          (set! (-> this sorted-ids-s8 s4-0) (-> s2-0 player-id))
           (+! s4-0 1)
           )
         )
@@ -2266,8 +2266,8 @@
                   (and arg0 (not (total-grand-prix-score-higher? s1-0 s0-0)))
                   )
           (let ((v1-26 (-> this sorted-ids-s8 s2-1)))
-            (set! (-> this sorted-ids s2-1) (the-as uint (-> this sorted-ids-s8 s3-1)))
-            (set! (-> this sorted-ids s3-1) (the-as uint v1-26))
+            (set! (-> this sorted-ids-s8 s2-1) (-> this sorted-ids-s8 s3-1))
+            (set! (-> this sorted-ids-s8 s3-1) v1-26)
             )
           )
         )
@@ -2297,8 +2297,8 @@
   )
 
 (defmethod total-grand-prix-score-higher? ((this net-player) (arg0 net-player))
-  (< (-> *game-info* cumulative-grand-prix-score-s32 (net-player-method-71 arg0))
-     (-> *game-info* cumulative-grand-prix-score-s32 (net-player-method-71 this))
+  (< (-> *game-info* cumulative-grand-prix-score-s32 (get-driver-type arg0))
+     (-> *game-info* cumulative-grand-prix-score-s32 (get-driver-type this))
      )
   )
 

@@ -47,8 +47,8 @@
       (let ((s5-1 (-> self paths (-> self net-anim active path-info path-idx)))
             (f30-0 (-> self net-anim result path-pos))
             )
-        (path-control-method-14 s5-1 (-> gp-1 1) f30-0 'interp)
-        (path-control-method-16 s5-1 (-> gp-1 0) f30-0)
+        (get-point-at-percent-along-path! s5-1 (-> gp-1 1) f30-0 'interp)
+        (displacement-between-points-at-percent-normalized! s5-1 (-> gp-1 0) f30-0)
         )
       (set! (-> self forward-path-vector quad) (-> gp-1 0 quad))
       (if (= (-> self net-anim active path-info reversed) 1)
@@ -270,9 +270,9 @@
   )
 
 (defmethod init-nav! ((this net-enemy))
-  (let ((a0-2 (find-first-containing-nav-mesh (-> this root trans) 99999.9 (the-as symbol (&-> this nav-poly)))))
+  (let ((a0-2 (find-first-containing-nav-mesh (-> this root trans) 99999.9 (&-> this nav-poly))))
     (when a0-2
-      (nav-mesh-method-27 a0-2 this #t)
+      (add-process-drawable-to-nav-mesh a0-2 this #t)
       (let ((v1-5 (-> this nav state)))
         (set! (-> v1-5 speed) 0.0)
         )
@@ -945,13 +945,13 @@
   arg0
   )
 
-(defmethod process-focusable-method-57 ((this net-enemy))
+(defmethod get-inv-mass ((this net-enemy))
   (-> this info inverse-mass)
   )
 
 (defmethod send-impact-attack ((this net-enemy) (arg0 process-focusable) (arg1 rigid-body-impact))
   (let ((s3-0 (as-type arg0 process-focusable))
-        (f30-1 (* (-> arg1 impulse) (process-focusable-method-57 this)))
+        (f30-1 (* (-> arg1 impulse) (get-inv-mass this)))
         )
     (when (and s3-0 (< 20480.0 f30-1))
       (let ((s5-1 (new 'stack-no-clear 'attack-info)))
@@ -1146,9 +1146,7 @@
 (defmethod handle-net-msg ((this net-enemy) (arg0 symbol) (arg1 mem-buffer) (arg2 int))
   (case arg0
     (('transition)
-     (set! (-> *tmp-construct-transition* timestamp)
-           (net-process-mgr-method-52 *net-process-mgr* (read-int16 arg1))
-           )
+     (set! (-> *tmp-construct-transition* timestamp) (expand-game-time *net-process-mgr* (read-int16 arg1)))
      (set! (-> *tmp-construct-transition* preempt) (read-bool arg1))
      (set! (-> *tmp-construct-transition* name) (read-symbol arg1))
      (set! (-> *tmp-construct-transition* data-len) (read-int16 arg1))

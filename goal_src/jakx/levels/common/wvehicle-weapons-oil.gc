@@ -5,5 +5,2494 @@
 ;; name in dgo: wvehicle-weapons-oil
 ;; dgos: COMMON, GAME
 
+;; +++wvehicle-weapons-oil-work
+(deftype particle-quad-work (structure)
+  ((mat     matrix :inline)
+   (right   vector :inline)
+   (up      vector :inline)
+   (corners vector 4 :inline)
+   )
+  )
+
+(deftype smoke-spawn-work (structure)
+  ((pad      vector :inline)
+   (cur-pos  vector :inline)
+   (last-pos vector :inline)
+   (t        float)
+   )
+  )
+
+(deftype cquery-with-2vec (structure)
+  ((cquery collide-query :inline)
+   (probe vector :inline)
+   (bone vector :inline)
+   )
+  )
+;; ---wvehicle-weapons-oil-work
+
 ;; DECOMP BEGINS
 
+(deftype smoke-particle (structure)
+  ((pos         vector  :inline)
+   (vel         vector  :inline)
+   (size-delta  float   :overlay-at (-> vel data 3))
+   (size        float   :overlay-at (-> pos data 3))
+   (decay       float)
+   (rot         float)
+   (rot-delta   float)
+   (color       rgba)
+   )
+  )
+
+
+(deftype particle-buffer (prim-client)
+  ((tex-id            texture-id)
+   (smoke-part-count  int32)
+   (smoke-parts       smoke-particle  50 :inline)
+   (strip             prim-strip)
+   (single-strip      prim-strip      3)
+   )
+  (:methods
+    (init-strips! (_type_ texture-id) none)
+    (add-to-prim-engine (_type_) none)
+    (add-vert! (_type_ prim-strip vector rgba float float) none)
+    (add-particle! (_type_ prim-strip smoke-particle float symbol) none)
+    )
+  )
+
+
+(deftype smoke-system (process-nettable)
+  ((owning-vehicle             handle)
+   (part-count                 float)
+   (emit-rate                  float)
+   (start-time                 int32)
+   (last-pos                   vector  :inline)
+   (buffer                     particle-buffer)
+   (smoke-screen-sound         sound-id)
+   (lightning-sound-id         sound-id)
+   (last-size                  float)
+   (damage                     float)
+   (last-lightning-sphere-pos  vector  :inline)
+   (part-subsampler            sparticle-subsampler)
+   (smoke-electric             sparticle-launch-control)
+   (smoke-matrix               matrix  :inline)
+   )
+  (:state-methods
+    idle
+    )
+  (:methods
+    (init-smoke! (_type_) none)
+    )
+  )
+
+
+;; WARN: Return type mismatch int vs object.
+(defun smoke-system-local-space ((arg0 particle-local-space-info))
+  (let ((a1-0 (handle->process (-> arg0 hand))))
+    (when a1-0
+      (let ((s4-0 (-> (the-as smoke-system a1-0) smoke-matrix))
+            (gp-0 (-> arg0 mat-new))
+            )
+        (when (not (paused?))
+          (logior! (-> arg0 flags) (part-local-space-flags pls2))
+          (cond
+            ((logtest? (-> arg0 flags) (part-local-space-flags pls0))
+             (matrix-identity! gp-0)
+             (set! (-> gp-0 trans quad) (-> s4-0 trans quad))
+             )
+            ((logtest? (-> arg0 flags) (part-local-space-flags pls1))
+             (matrix-copy! gp-0 s4-0)
+             (set! (-> gp-0 rvec y) 0.0)
+             (set! (-> gp-0 fvec y) 0.0)
+             (vector-normalize! (-> gp-0 rvec) 1.0)
+             (vector-normalize! (-> gp-0 fvec) 1.0)
+             (vector-cross! (-> gp-0 uvec) (-> gp-0 fvec) (-> gp-0 rvec))
+             )
+            (else
+              (matrix-copy! gp-0 s4-0)
+              )
+            )
+          )
+        )
+      )
+    )
+  0
+  )
+
+(defmethod init-smoke! ((this smoke-system))
+  (with-pp
+    (set! (-> this part-count) 0.0)
+    (set! (-> this emit-rate) 0.003)
+    (set! (-> this start-time) (the-as int (current-time)))
+    (let ((a1-0 (the-as wvehicle (handle->process (-> this owning-vehicle)))))
+      (set! (-> this last-pos quad) (-> a1-0 root trans quad))
+      )
+    pp
+    (set! (-> this part-subsampler)
+          (new 'process 'sparticle-subsampler *sp-particle-system-2d* (the-as uint 636) 3.0 #t 0.0)
+          )
+    (set! (-> this smoke-electric) (create-launch-control (-> *part-group-id-table* 239) this))
+    (let* ((s5-0 (-> this smoke-electric))
+           (s4-0 (method-of-object s5-0 set-local-space-info))
+           (s3-0 (add-connection *part-local-space-engine* this smoke-system-local-space 0 0 0))
+           (v1-13 (the-as handle #f))
+           )
+      (s4-0 s5-0 (the-as
+                   particle-local-space-info
+                   (cond
+                     (s3-0
+                       (if (= (the-as symbol v1-13) #f)
+                           (set! v1-13 (process->handle this))
+                           )
+                       (set! (-> (the-as particle-local-space-info s3-0) hand) (the-as handle v1-13))
+                       (matrix-identity! (-> (the-as particle-local-space-info s3-0) mat-new))
+                       (matrix-identity! (the-as matrix (&+ s3-0 32)))
+                       (set! (-> (the-as particle-local-space-info s3-0) flags) (part-local-space-flags))
+                       s3-0
+                       )
+                     (else
+                       (format 0 "out of local-space connections. ~A~%" this)
+                       (format *stdebug* "out of local-space connections. ~A~%" this)
+                       (the-as connection #f)
+                       )
+                     )
+                   )
+            )
+      )
+    (set! (-> this buffer) (new 'process 'particle-buffer))
+    (init-strips! (-> this buffer) (lookup-texture-id-by-name "dirtpuff01" (the-as string #f)))
+    (none)
+    )
+  )
+
+;; WARN: Return type mismatch texture-id vs none.
+(defmethod init-strips! ((this particle-buffer) (arg0 texture-id))
+  (dotimes (s4-0 3)
+    (set! (-> this single-strip s4-0)
+          (new 'process 'prim-strip 4 (the-as texture-id texture-id) (the-as string #f))
+          )
+    (set! (-> this single-strip s4-0 texture-index) 8)
+    (set! (-> this single-strip s4-0 tex-id) arg0)
+    )
+  (set! (-> this strip) (new 'process 'prim-strip 282 (the-as texture-id texture-id) (the-as string #f)))
+  (set! (-> this strip texture-index) 8)
+  (set! (-> this strip tex-id) arg0)
+  (set! (-> this tex-id) arg0)
+  (none)
+  )
+
+(defmethod add-vert! ((this particle-buffer) (arg0 prim-strip) (arg1 vector) (arg2 rgba) (arg3 float) (arg4 float))
+  (let ((v1-3 (-> arg0 data (-> arg0 num-verts))))
+    (set! (-> v1-3 pos quad) (-> arg1 quad))
+    (set! (-> v1-3 col) arg2)
+    (set! (-> v1-3 stq x) arg3)
+    (set! (-> v1-3 stq y) arg4)
+    )
+  (+! (-> arg0 num-verts) 1)
+  0
+  (none)
+  )
+
+;; WARN: Function (method 13 particle-buffer) has a return type of none, but the expression builder found a return statement.
+(defmethod add-particle! ((this particle-buffer) (arg0 prim-strip) (arg1 smoke-particle) (arg2 float) (arg3 symbol))
+  (if (< (+ (-> arg0 allocated-num-verts) -6) (-> arg0 num-verts))
+      (return #f)
+      )
+  (let ((s3-0 (new 'stack-no-clear 'particle-quad-work)))
+    (matrix-copy! (-> s3-0 mat) (-> (view-get-active-math-camera) inv-camera-rot))
+    (set! (-> s3-0 right quad) (-> s3-0 mat rvec quad))
+    (set! (-> s3-0 up quad) (-> s3-0 mat uvec quad))
+    (let ((s0-1 (-> arg1 pos))
+          (f30-0 (-> arg1 pos w))
+          )
+      (matrix-axis-angle! (-> s3-0 mat) (-> s3-0 mat fvec) (-> arg1 rot))
+      (set! (-> s3-0 mat trans quad) (-> s0-1 quad))
+      (vector-float*! (-> s3-0 corners 0) (-> s3-0 right) (- (/ f30-0 2)))
+      (vector+float*! (-> s3-0 corners 0) (-> s3-0 corners 0) (-> s3-0 up) (/ f30-0 2))
+      (vector+float*! (-> s3-0 corners 1) (-> s3-0 corners 0) (-> s3-0 up) (- f30-0))
+      (vector+float*! (-> s3-0 corners 2) (-> s3-0 corners 0) (-> s3-0 right) f30-0)
+      (vector+float*! (-> s3-0 corners 3) (-> s3-0 corners 1) (-> s3-0 right) f30-0)
+      )
+    (vector-matrix*! (-> s3-0 corners 0) (-> s3-0 corners 0) (-> s3-0 mat))
+    (vector-matrix*! (-> s3-0 corners 1) (-> s3-0 corners 1) (-> s3-0 mat))
+    (vector-matrix*! (-> s3-0 corners 2) (-> s3-0 corners 2) (-> s3-0 mat))
+    (vector-matrix*! (-> s3-0 corners 3) (-> s3-0 corners 3) (-> s3-0 mat))
+    (let* ((f1-0 (-> arg1 decay))
+           (v1-22 (the int (* 90.0 (fmin 1.0 (+ 0.3 (* f1-0 arg2))))))
+           (s2-1 (copy-and-set-field (-> arg1 color) a v1-22))
+           )
+      (if (= arg3 #t)
+          (add-vert! this arg0 (-> s3-0 corners 0) s2-1 0.0 0.0)
+          )
+      (add-vert! this arg0 (-> s3-0 corners 0) s2-1 0.0 0.0)
+      (add-vert! this arg0 (-> s3-0 corners 1) s2-1 0.0 1.0)
+      (add-vert! this arg0 (-> s3-0 corners 2) s2-1 1.0 0.0)
+      (add-vert! this arg0 (-> s3-0 corners 3) s2-1 1.0 1.0)
+      (if (= arg3 #t)
+          (add-vert! this arg0 (-> s3-0 corners 3) s2-1 1.0 1.0)
+          )
+      )
+    )
+  (none)
+  )
+
+(deftype z-index (structure)
+  ((z      float)
+   (index  int32)
+   )
+  :pack-me
+  )
+
+
+(defun sift-down ((arg0 (inline-array z-index)) (arg1 int) (arg2 int))
+  (local-vars (s3-0 int))
+  0
+  (while (>= arg2 (* arg1 2))
+    (cond
+      ((= (* arg1 2) arg2)
+       (set! s3-0 (* arg1 2))
+       )
+      ((< (-> arg0 (+ (* arg1 2) 1) z) (-> arg0 (* arg1 2) z))
+       (set! s3-0 (* arg1 2))
+       )
+      (else
+        (set! s3-0 (+ (* arg1 2) 1))
+        )
+      )
+    (cond
+      ((< (-> arg0 arg1 z) (-> arg0 s3-0 z))
+       (let ((s2-0 (new 'stack-no-clear 'inline-array 'z-index 1)))
+         (mem-copy! (the-as pointer (-> s2-0 0)) (the-as pointer (-> arg0 arg1)) 8)
+         (mem-copy! (the-as pointer (-> arg0 arg1)) (the-as pointer (-> arg0 s3-0)) 8)
+         (mem-copy! (the-as pointer (-> arg0 s3-0)) (the-as pointer (-> s2-0 0)) 8)
+         )
+       (set! arg1 s3-0)
+       )
+      (else
+        (return #t)
+        )
+      )
+    )
+  #f
+  )
+
+(defun heap-sort ((arg0 (inline-array z-index)) (arg1 int))
+  (if (< arg1 2)
+      (return #t)
+      )
+  (countdown (s4-0 (+ (/ arg1 2) -1))
+    (sift-down arg0 s4-0 (+ arg1 -1))
+    )
+  (countdown (s4-1 (+ arg1 -1))
+    (let ((s3-0 (new 'stack-no-clear 'inline-array 'z-index 1)))
+      (mem-copy! (the-as pointer (-> s3-0 0)) (the-as pointer (-> arg0 0)) 8)
+      (mem-copy! (the-as pointer (-> arg0 0)) (the-as pointer (-> arg0 (+ s4-1 1))) 8)
+      (mem-copy! (the-as pointer (-> arg0 (+ s4-1 1))) (the-as pointer (-> s3-0 0)) 8)
+      )
+    (sift-down arg0 0 s4-1)
+    )
+  #f
+  )
+
+(defun clear-strip ((arg0 prim-strip))
+  (set! (-> arg0 num-verts) (the-as uint 0))
+  (set! (-> arg0 flags) (prim-flags alpha-blend-enable texture-enable))
+  (set! (-> arg0 adnops 0 cmds) (gs-reg64 test-1))
+  (set! (-> arg0 data0) (new 'static 'gs-test :ate #x1 :afail #x1 :zte #x1 :ztst (gs-ztest greater-equal)))
+  (none)
+  )
+
+;; WARN: Return type mismatch symbol vs none.
+(defmethod build-prim-strip! ((this particle-buffer))
+  (clear-strip (-> this strip))
+  (dotimes (s5-0 3)
+    (clear-strip (-> this single-strip s5-0))
+    )
+  (set! (-> this strip alpha) (new 'static 'gs-alpha :b #x1 :d #x1))
+  (let ((s5-1 (the-as (inline-array z-index) #x70000000))
+        (s4-0 0)
+        )
+    (let ((s2-0 (new 'stack-no-clear 'vector)))
+      (transform-point-vector! s2-0 (camera-pos))
+      )
+    (dotimes (s3-1 (-> this smoke-part-count))
+      (let ((s2-1 (new 'stack-no-clear 'vector)))
+        (transform-point-vector! s2-1 (-> this smoke-parts s3-1 pos))
+        (when (< 0.0 (-> s2-1 z))
+          (set! (-> s5-1 s4-0 z) (-> s2-1 z))
+          (set! (-> s5-1 s4-0 index) s3-1)
+          (+! s4-0 1)
+          )
+        )
+      )
+    (heap-sort s5-1 s4-0)
+    (dotimes (s3-2 s4-0)
+      (let ((s2-2 (-> this smoke-parts (-> s5-1 s3-2 index))))
+        (cond
+          ((>= s3-2 (+ s4-0 -3))
+           (let* ((f0-2 (vector-vector-distance (camera-pos) (-> s2-2 pos)))
+                  (f0-4 (fmin 1.0 (* 0.024414062 f0-2)))
+                  )
+             (add-particle! this (-> this single-strip (+ (- -1 s3-2) s4-0)) s2-2 f0-4 #f)
+             )
+           )
+          (else
+            (add-particle! this (-> this strip) s2-2 1.0 #t)
+            )
+          )
+        )
+      )
+    )
+  (none)
+  )
+
+;; WARN: Return type mismatch connection vs none.
+(defmethod add-to-prim-engine ((this particle-buffer))
+  (with-pp
+    (add-connection *prim-client-engine* pp #f pp this #f)
+    (none)
+    )
+  )
+
+;; WARN: Return type mismatch prim-client vs particle-buffer.
+(defmethod relocate ((this particle-buffer) (offset int))
+  (if (nonzero? (-> this strip))
+      (&+! (-> this strip) offset)
+      )
+  (dotimes (v1-4 3)
+    (if (nonzero? (-> this single-strip v1-4))
+        (&+! (-> this single-strip v1-4) offset)
+        )
+    )
+  (the-as particle-buffer ((method-of-type prim-client relocate) this offset))
+  )
+
+(deftype lightning-sphere (process-drawable)
+  ((root             collide-shape :override)
+   (last-touched-by  handle)
+   (start-time       int32)
+   (damage           float)
+   (l-control        lightning-control)
+   (lightning-time   int32)
+   (start            vector         :inline)
+   (end              vector         :inline)
+   (zap-target       handle)
+   (lightning-on     symbol)
+   (sound-id         sound-id)
+   (owner-handle     handle)
+   )
+  (:state-methods
+    idle
+    )
+  )
+
+
+(set! (-> *lightning-spec-id-table* 4) (new 'static 'lightning-spec
+                                         :name "lightning-fractal-smoke"
+                                         :flags (lightning-spec-flags lsf1)
+                                         :start-color (new 'static 'rgba :r #x80 :g #x20 :b #x40 :a #x40)
+                                         :fade-to-color (new 'static 'rgba :r #xbf :b #x8f :a #x5)
+                                         :fade-start-factor 0.2
+                                         :fade-time 120.0
+                                         :texture (new 'static 'texture-id :index #x4f :page #x4)
+                                         :reduction 1.2
+                                         :num-points 40
+                                         :box-size 16384.0
+                                         :merge-factor 0.5
+                                         :merge-count 2
+                                         :radius 8192.0
+                                         :duration -1.0
+                                         :sound #f
+                                         )
+      )
+
+(defbehavior lightning-sphere-init-by-other lightning-sphere ((arg0 process-tree) (arg1 vector) (arg2 float) (arg3 float) (arg4 handle))
+  (stack-size-set! (-> self main-thread) 32)
+  (let ((s3-0 (new 'process 'collide-shape self (collide-list-enum usually-hit-by-player))))
+    (let ((v1-4 (new 'process 'collide-shape-prim-sphere s3-0 (the-as uint 0))))
+      (set! (-> v1-4 prim-core collide-as) (collide-spec obstacle))
+      (set! (-> v1-4 prim-core action) (collide-action dont-push-away))
+      (set-vector! (-> v1-4 local-sphere) 0.0 8192.0 0.0 arg2)
+      (set! (-> s3-0 total-prims) (the-as uint 1))
+      (set! (-> s3-0 root-prim) v1-4)
+      )
+    (set! (-> s3-0 nav-radius) (* 0.75 (-> s3-0 root-prim local-sphere w)))
+    (let ((v1-7 (-> s3-0 root-prim)))
+      (set! (-> s3-0 backup-collide-as) (-> v1-7 prim-core collide-as))
+      (set! (-> s3-0 backup-collide-with) (-> v1-7 prim-core collide-with))
+      )
+    (set! (-> s3-0 event-self) 'touched)
+    (set! (-> self root) s3-0)
+    )
+  (set! (-> self damage) arg3)
+  (set! (-> self owner-handle) arg4)
+  (logior! (-> self root penetrated-by) (penetrate vehicle))
+  (set! (-> self root trans quad) (-> arg1 quad))
+  (+! (-> self root trans y) -8192.0)
+  (quaternion-identity! (-> self root rotation))
+  (vector-identity! (-> self root scale))
+  (update-transforms (-> self root))
+  (set! (-> self l-control) (new 'process 'lightning-control (-> *lightning-spec-id-table* 4) self 0.0))
+  (set! (-> self l-control state points-to-draw) 9)
+  (set! (-> self lightning-on) #f)
+  (set! (-> self lightning-time) (+ (- (- 600 (if *net-world*
+                                                  (-> *net-world* net-state total-pause-time)
+                                                  0
+                                                  )
+                                          )
+                                       (if *net-world*
+                                           (-> *net-world* net-state game-start-time)
+                                           0
+                                           )
+                                       )
+                                    (if *net-mgr*
+                                        (-> *net-mgr* game-state time)
+                                        0
+                                        )
+                                    )
+        )
+  (set! (-> self last-touched-by) (the-as handle #f))
+  (set! (-> self zap-target) (the-as handle #f))
+  (go-virtual idle)
+  )
+
+;; WARN: Return type mismatch process-drawable vs lightning-sphere.
+(defmethod relocate ((this lightning-sphere) (offset int))
+  (if (nonzero? (-> this l-control))
+      (&+! (-> this l-control) offset)
+      )
+  (the-as lightning-sphere ((method-of-type process-drawable relocate) this offset))
+  )
+
+;; WARN: Return type mismatch process vs lightning-sphere.
+(defun lightning-sphere-spawn ((arg0 process-tree) (arg1 vector) (arg2 float) (arg3 float) (arg4 handle))
+  (let ((gp-0 (the-as process #f)))
+    (let ((v1-1 (process-spawn lightning-sphere arg0 arg1 arg2 arg3 arg4 :name "lightning-sphere" :to arg0)))
+      (if v1-1
+          (set! gp-0 (-> v1-1 0))
+          )
+      )
+    (the-as lightning-sphere gp-0)
+    )
+  )
+
+(defstate idle (lightning-sphere)
+  :virtual #t
+  :event (behavior ((proc process) (argc int) (message symbol) (block event-message-block))
+    (when (< (+ (-> self start-time) 150) (- (- (if *net-mgr*
+                                                    (-> *net-mgr* game-state time)
+                                                    0
+                                                    )
+                                                (if *net-world*
+                                                    (-> *net-world* net-state game-start-time)
+                                                    0
+                                                    )
+                                                )
+                                             (if *net-world*
+                                                 (-> *net-world* net-state total-pause-time)
+                                                 0
+                                                 )
+                                             )
+             )
+      (case message
+        (('touched)
+         (let ((v1-3 (the-as touching-shapes-entry (-> block param 0))))
+           (when v1-3
+             (when (handle->process (-> v1-3 handle1))
+               (let ((a0-11 (handle->process (-> v1-3 handle1))))
+                 (when (and a0-11 (logtest? (process-mask vehicle) (-> a0-11 mask)))
+                   (let ((v0-0 (-> v1-3 handle1)))
+                     (set! (-> self last-touched-by) v0-0)
+                     v0-0
+                     )
+                   )
+                 )
+               )
+             )
+           )
+         )
+        )
+      )
+    )
+  :enter (behavior ()
+    (set! (-> self start-time) (- (- (if *net-mgr*
+                                         (-> *net-mgr* game-state time)
+                                         0
+                                         )
+                                     (if *net-world*
+                                         (-> *net-world* net-state game-start-time)
+                                         0
+                                         )
+                                     )
+                                  (if *net-world*
+                                      (-> *net-world* net-state total-pause-time)
+                                      0
+                                      )
+                                  )
+          )
+    (set! (-> self sound-id) (new 'static 'sound-id))
+    0
+    )
+  :trans (behavior ()
+    (cond
+      ((-> self lightning-on)
+       (let ((v1-3 (make-sound-instance snd-smoke2-zaps (-> self sound-id) (the-as handle #f))))
+         (set! (-> self sound-id)
+               (the-as sound-id (cond
+                                  (v1-3
+                                    (set! (-> v1-3 trans quad) (-> self root trans quad))
+                                    (logior! (-> v1-3 flags) (sound-spec-flag no-track needs-update))
+                                    (the-as int (-> v1-3 id))
+                                    )
+                                  (else
+                                    0
+                                    )
+                                  )
+                       )
+               )
+         )
+       (cond
+         ((< (+ (-> self lightning-time) 75) (- (- (if *net-mgr*
+                                                       (-> *net-mgr* game-state time)
+                                                       0
+                                                       )
+                                                   (if *net-world*
+                                                       (-> *net-world* net-state game-start-time)
+                                                       0
+                                                       )
+                                                   )
+                                                (if *net-world*
+                                                    (-> *net-world* net-state total-pause-time)
+                                                    0
+                                                    )
+                                                )
+             )
+          (let ((v1-7 (-> self l-control))
+                (a0-9 0)
+                )
+            (let ((a1-11 (!= a0-9 (-> v1-7 state mode))))
+              (case a0-9
+                ((3)
+                 (if a1-11
+                     (set! (-> v1-7 state counter) 0.0)
+                     )
+                 )
+                ((1)
+                 (set! (-> v1-7 state start-color) (-> v1-7 spec start-color))
+                 (set! (-> v1-7 state end-color) (-> v1-7 spec end-color))
+                 )
+                )
+              )
+            (set! (-> v1-7 state mode) (the-as lightning-mode a0-9))
+            )
+          (set! (-> self lightning-on) #f)
+          (sound-stop (-> self sound-id) #t)
+          (let ((gp-0 (- (- (if *net-mgr*
+                                (-> *net-mgr* game-state time)
+                                0
+                                )
+                            (if *net-world*
+                                (-> *net-world* net-state game-start-time)
+                                0
+                                )
+                            )
+                         (if *net-world*
+                             (-> *net-world* net-state total-pause-time)
+                             0
+                             )
+                         )
+                      )
+                (f30-0 600.0)
+                )
+            (set! (-> self lightning-time) (+ gp-0 (the int (* f30-0 (rand-float-gen)))))
+            )
+          )
+         (else
+           (when (the-as process-focusable (handle->process (-> self zap-target)))
+             (let ((v1-23 (-> self l-control))
+                   (a0-28 (-> (the-as process-focusable (handle->process (-> self zap-target))) root trans))
+                   )
+               (set! (-> v1-23 state meet data (+ (-> v1-23 state points-to-draw) -1) quad) (-> a0-28 quad))
+               )
+             )
+           )
+         )
+       )
+      ((< (-> self lightning-time) (- (- (if *net-mgr*
+                                             (-> *net-mgr* game-state time)
+                                             0
+                                             )
+                                         (if *net-world*
+                                             (-> *net-world* net-state game-start-time)
+                                             0
+                                             )
+                                         )
+                                      (if *net-world*
+                                          (-> *net-world* net-state total-pause-time)
+                                          0
+                                          )
+                                      )
+          )
+       (let ((v1-28 (-> self l-control))
+             (a0-35 1)
+             )
+         (let ((a1-37 (!= a0-35 (-> v1-28 state mode))))
+           (case a0-35
+             ((3)
+              (if a1-37
+                  (set! (-> v1-28 state counter) 0.0)
+                  )
+              )
+             ((1)
+              (set! (-> v1-28 state start-color) (-> v1-28 spec start-color))
+              (set! (-> v1-28 state end-color) (-> v1-28 spec end-color))
+              )
+             )
+           )
+         (set! (-> v1-28 state mode) (the-as lightning-mode a0-35))
+         )
+       (set! (-> self lightning-on) #t)
+       (set! (-> self start quad) (-> self root trans quad))
+       (let ((f30-1 (-> self root root-prim local-sphere w)))
+         (let ((f28-0 (-> self start x))
+               (f26-0 (* 1.7 f30-1))
+               (f24-0 -0.5)
+               )
+           (set! (-> self start x) (+ f28-0 (* f26-0 (+ f24-0 (rand-float-gen)))))
+           )
+         (let ((f28-1 (-> self start y))
+               (f26-1 (* 1.5 f30-1))
+               (f24-1 -0.3)
+               )
+           (set! (-> self start y) (+ f28-1 (* f26-1 (+ f24-1 (rand-float-gen)))))
+           )
+         (let ((f28-2 (-> self start z))
+               (f30-2 (* 1.7 f30-1))
+               (f26-2 -0.5)
+               )
+           (set! (-> self start z) (+ f28-2 (* f30-2 (+ f26-2 (rand-float-gen)))))
+           )
+         )
+       (let ((a0-48 (-> self l-control))
+             (v1-52 (-> self start))
+             )
+         (set! (-> a0-48 state meet data 0 quad) (-> v1-52 quad))
+         )
+       (let ((a1-46 (handle->process (-> self last-touched-by))))
+         (cond
+           ((if a1-46
+                (not (is-friendly-fire-helper (the-as wvehicle (handle->process (-> self owner-handle))) (the-as wvehicle a1-46))
+                     )
+                )
+            (set! (-> self zap-target) (-> self last-touched-by))
+            (let ((gp-1
+                    (new 'static 'attack-info
+                      :mask (attack-mask attacker id damage vehicle-damage-factor vehicle-impulse-factor wpn-type)
+                      )
+                    )
+                  )
+              (let* ((v1-62 *game-info*)
+                     (a0-59 (+ (-> v1-62 attack-id) 1))
+                     )
+                (set! (-> v1-62 attack-id) a0-59)
+                (set! (-> gp-1 id) a0-59)
+                )
+              (set! (-> gp-1 damage) (-> self damage))
+              (set! (-> gp-1 vehicle-damage-factor) 1.0)
+              (set! (-> gp-1 vehicle-impulse-factor) 0.0)
+              (set! (-> gp-1 attacker) (-> self owner-handle))
+              (set! (-> gp-1 wpn-type) (the-as uint (logior (if #t
+                                                                128
+                                                                0
+                                                                )
+                                                            11
+                                                            )
+                                               )
+                    )
+              (send-event (the-as process-focusable (handle->process (-> self zap-target))) 'attack #f gp-1)
+              (if (nonzero? (-> gp-1 attacker))
+                  (send-event
+                    (handle->process (-> gp-1 attacker))
+                    'you-attacked
+                    'attack
+                    (the-as process-focusable (handle->process (-> self zap-target)))
+                    gp-1
+                    )
+                  )
+              )
+            (set! (-> *launch-matrix* trans quad) (-> *null-vector* quad))
+            (set! (-> *part-tracker-params-default* group) (-> *part-group-id-table* 187))
+            (vector-reset! (-> *part-tracker-params-default* local-offset))
+            (set! (-> *part-tracker-params-default* duration) (the-as uint 75))
+            (set! (-> *part-tracker-params-default* callback) #f)
+            (set! (-> *part-tracker-params-default* userdata) (the-as uint #f))
+            (set! (-> *part-tracker-params-default* target)
+                  (the-as process-focusable (handle->process (-> self zap-target)))
+                  )
+            (set! (-> *part-tracker-params-default* mat-joint) (the-as object 0))
+            (set! (-> *part-tracker-params-default* local-space-param) 0)
+            (set! (-> *part-tracker-params-default* local-space-callback) #f)
+            (set! (-> *part-tracker-params-default* subsampler-num) 1.0)
+            *part-tracker-params-default*
+            (if (logtest? (-> *part-group-id-table* 187 flags) (sp-group-flag sp13))
+                (process-spawn
+                  part-tracker-subsampler
+                  :init part-tracker-subsampler-init
+                  *part-tracker-params-default*
+                  :name "part-tracker-subsampler"
+                  :to *entity-pool*
+                  :unk 0
+                  )
+                (process-spawn
+                  part-tracker
+                  :init part-tracker-init
+                  *part-tracker-params-default*
+                  :name "part-tracker"
+                  :to *entity-pool*
+                  :unk 0
+                  )
+                )
+            )
+           (else
+             (set! (-> self zap-target) (the-as handle #f))
+             (set! (-> self end quad) (-> self root trans quad))
+             (let ((f30-3 (-> self root root-prim local-sphere w)))
+               (let ((f28-3 (-> self end x))
+                     (f26-3 (* 1.7 f30-3))
+                     (f24-2 -0.5)
+                     )
+                 (set! (-> self end x) (+ f28-3 (* f26-3 (+ f24-2 (rand-float-gen)))))
+                 )
+               (let ((f28-4 (-> self end y))
+                     (f26-4 (* 1.5 f30-3))
+                     (f24-3 -0.3)
+                     )
+                 (set! (-> self end y) (+ f28-4 (* f26-4 (+ f24-3 (rand-float-gen)))))
+                 )
+               (let ((f28-5 (-> self end z))
+                     (f30-4 (* 1.7 f30-3))
+                     (f26-5 -0.5)
+                     )
+                 (set! (-> self end z) (+ f28-5 (* f30-4 (+ f26-5 (rand-float-gen)))))
+                 )
+               )
+             )
+           )
+         )
+       (let ((a0-101 (-> self l-control))
+             (v1-140 (-> self end))
+             )
+         (set! (-> a0-101 state meet data (+ (-> a0-101 state points-to-draw) -1) quad) (-> v1-140 quad))
+         )
+       )
+      )
+    (let ((f0-55 (* 8192.0
+                    (seconds-per-frame)
+                    (- 1.0 (* 0.00012820512 (the float (- (- (- (if *net-mgr*
+                                                                    (-> *net-mgr* game-state time)
+                                                                    0
+                                                                    )
+                                                                (if *net-world*
+                                                                    (-> *net-world* net-state game-start-time)
+                                                                    0
+                                                                    )
+                                                                )
+                                                             (if *net-world*
+                                                                 (-> *net-world* net-state total-pause-time)
+                                                                 0
+                                                                 )
+                                                             )
+                                                          (-> self start-time)
+                                                          )
+                                                 )
+                              )
+                       )
+                    )
+                 )
+          )
+      (+! (-> self root root-prim local-sphere w) f0-55)
+      (+! (-> self root trans y) (* 0.8 f0-55))
+      )
+    (if (< (+ (-> self start-time) 8400) (- (- (if *net-mgr*
+                                                   (-> *net-mgr* game-state time)
+                                                   0
+                                                   )
+                                               (if *net-world*
+                                                   (-> *net-world* net-state game-start-time)
+                                                   0
+                                                   )
+                                               )
+                                            (if *net-world*
+                                                (-> *net-world* net-state total-pause-time)
+                                                0
+                                                )
+                                            )
+           )
+        (go empty-state)
+        )
+    (update-transforms (-> self root))
+    (set! (-> self last-touched-by) (the-as handle #f))
+    )
+  :code sleep-code
+  )
+
+;; WARN: Return type mismatch process-nettable vs smoke-system.
+(defmethod relocate ((this smoke-system) (offset int))
+  (if (nonzero? (-> this buffer))
+      (&+! (-> this buffer) offset)
+      )
+  (if (nonzero? (-> this part-subsampler))
+      (&+! (-> this part-subsampler) offset)
+      )
+  (if (nonzero? (-> this smoke-electric))
+      (&+! (-> this smoke-electric) offset)
+      )
+  (the-as smoke-system ((method-of-type process-nettable relocate) this offset))
+  )
+
+(defmethod deactivate ((this smoke-system))
+  "Make a process dead, clean it up, remove it from the active pool, and return to dead pool."
+  (kill-particles (-> this smoke-electric))
+  (call-parent-method this)
+  (none)
+  )
+
+(defun vector+float*-ignore-w! ((arg0 vector) (arg1 vector) (arg2 vector) (arg3 vector))
+  (rlet ((acc :class vf)
+         (vf0 :class vf)
+         (vf1 :class vf)
+         (vf2 :class vf)
+         (vf3 :class vf)
+         (vf4 :class vf)
+         )
+    (init-vf0-vector)
+    (.lvf vf2 (&-> arg2 quad))
+    (.lvf vf1 (&-> arg1 quad))
+    (.lvf vf4 (&-> arg0 quad))
+    (.mov vf3 arg3)
+    (.mul.x.vf acc vf2 vf3)
+    (.add.mul.w.vf.xyz vf4 vf1 vf0 acc)
+    (.svf (&-> arg0 quad) vf4)
+    arg0
+    )
+  )
+
+;; WARN: Return type mismatch symbol vs object.
+(defbehavior smoke-update smoke-system ()
+  (rlet ((acc :class vf)
+         (vf0 :class vf)
+         (vf1 :class vf)
+         (vf2 :class vf)
+         (vf3 :class vf)
+         (vf4 :class vf)
+         )
+    (init-vf0-vector)
+    (let ((f30-0 (seconds-per-frame)))
+      (dotimes (gp-0 (-> self buffer smoke-part-count))
+        (let ((v1-4 (-> self buffer smoke-parts gp-0)))
+          (+! (-> v1-4 decay) (/ f30-0 -30))
+          (+! (-> v1-4 pos w) (* f30-0 (-> v1-4 vel w) (-> v1-4 decay)))
+          (cond
+            ((< (-> v1-4 decay) 0.0)
+             (mem-copy!
+               (the-as pointer (-> self buffer smoke-parts gp-0))
+               (the-as pointer (-> self buffer smoke-parts (+ (-> self buffer smoke-part-count) -1)))
+               48
+               )
+             (+! (-> self buffer smoke-part-count) -1)
+             (+! gp-0 -1)
+             )
+            (else
+              (let ((a0-5 (-> v1-4 pos)))
+                (let ((a1-5 (-> v1-4 pos))
+                      (a2-1 (-> v1-4 vel))
+                      (f0-6 (* f30-0 (-> v1-4 decay)))
+                      )
+                  (.lvf vf2 (&-> a2-1 quad))
+                  (.lvf vf1 (&-> a1-5 quad))
+                  (.lvf vf4 (&-> a0-5 quad))
+                  (let ((a1-6 f0-6))
+                    (.mov vf3 a1-6)
+                    )
+                  )
+                (.mul.x.vf acc vf2 vf3)
+                (.add.mul.w.vf.xyz vf4 vf1 vf0 acc)
+                (.svf (&-> a0-5 quad) vf4)
+                )
+              (+! (-> v1-4 rot) (* (-> v1-4 rot-delta) f30-0))
+              )
+            )
+          )
+        )
+      )
+    #f
+    )
+  )
+
+;; WARN: Return type mismatch none vs object.
+(defbehavior smoke-render smoke-system ()
+  (add-to-prim-engine (-> self buffer))
+  )
+
+;; WARN: Return type mismatch vector vs none.
+;; WARN: Function smoke-spawn has a return type of none, but the expression builder found a return statement.
+(defbehavior smoke-spawn smoke-system ()
+  (let ((sv-16 (seconds-per-frame))
+        (sv-20 (-> self part-count))
+        (sv-24 (-> self emit-rate))
+        (gp-0 (new 'stack-no-clear 'smoke-spawn-work))
+        )
+    (let ((a0-4 (as-type (the-as wvehicle (handle->process (-> self owning-vehicle))) wvehicle)))
+      (if a0-4
+          (get-hardpoint-pos a0-4 (-> gp-0 cur-pos) 2)
+          )
+      )
+    (+! (-> gp-0 cur-pos y) 2048.0)
+    (set! (-> gp-0 last-pos quad) (-> self last-pos quad))
+    (let ((v1-9 (new 'stack-no-clear 'inline-array 'vector 1)))
+      (vector-! (-> v1-9 0) (-> gp-0 last-pos) (-> gp-0 cur-pos))
+      (set! sv-24 (* sv-16 (vector-length (-> v1-9 0)) sv-24))
+      )
+    (set! (-> gp-0 t) (/ (- 1.0 sv-20) sv-24))
+    (+! sv-20 sv-24)
+    (let ((s5-1 (new 'stack-no-clear 'vector)))
+      (vector-! s5-1 (-> gp-0 last-pos) (-> gp-0 cur-pos))
+      (vector-normalize! s5-1 1.0)
+      (while (< 1.0 sv-20)
+        (cond
+          ((>= (-> self buffer smoke-part-count) 50)
+           (set! sv-20 (- sv-20 (floor sv-20)))
+           (set! (-> self last-pos quad) (-> gp-0 cur-pos quad))
+           (return #f)
+           )
+          (else
+            (let ((s4-0 (-> self buffer smoke-parts (-> self buffer smoke-part-count))))
+              (let ((f0-16 (-> gp-0 last-pos x))
+                    (f2-0 (-> gp-0 cur-pos x))
+                    )
+                (set! (-> s4-0 pos x) (+ f0-16 (* (-> gp-0 t) (- f2-0 f0-16))))
+                )
+              (let ((f0-19 (-> gp-0 last-pos y))
+                    (f2-2 (-> gp-0 cur-pos y))
+                    )
+                (set! (-> s4-0 pos y) (+ f0-19 (* (-> gp-0 t) (- f2-2 f0-19))))
+                )
+              (let ((f0-22 (-> gp-0 last-pos z))
+                    (f2-4 (-> gp-0 cur-pos z))
+                    )
+                (set! (-> s4-0 pos z) (+ f0-22 (* (-> gp-0 t) (- f2-4 f0-22))))
+                )
+              (let ((f30-1 (* (- 1.0 (-> gp-0 t)) sv-16)))
+                (set! (-> s4-0 vel quad) (-> (new 'static 'vector :y 409.6 :w 1.0) quad))
+                (let ((f28-0 -0.5))
+                  (set! (-> s4-0 vel x) (+ f28-0 (rand-float-gen)))
+                  )
+                (let ((f28-1 -0.5))
+                  (set! (-> s4-0 vel z) (+ f28-1 (rand-float-gen)))
+                  )
+                (vector+float*! (-> s4-0 vel) (-> s4-0 vel) s5-1 (- (vector-dot (-> s4-0 vel) s5-1)))
+                (let ((s3-0 vector-normalize!)
+                      (s2-0 (-> s4-0 vel))
+                      (f28-2 4096.0)
+                      )
+                  (s3-0 s2-0 (* f28-2 (rand-float-gen)))
+                  )
+                (cond
+                  ((< 0.0 (-> self damage))
+                   (let* ((f28-3 40.0)
+                          (f26-0 0.0)
+                          (v1-50 (the int (+ f28-3 (* f26-0 (rand-float-gen)))))
+                          )
+                     (set! (-> s4-0 color r) v1-50)
+                     )
+                   (let* ((f28-4 40.0)
+                          (f26-1 0.0)
+                          (v1-59 (the int (+ f28-4 (* f26-1 (rand-float-gen)))))
+                          )
+                     (set! (-> s4-0 color g) v1-59)
+                     )
+                   (let* ((f28-5 40.0)
+                          (f26-2 20.0)
+                          (v1-69 (the int (+ f28-5 (* f26-2 (rand-float-gen)))))
+                          )
+                     (set! (-> s4-0 color b) v1-69)
+                     )
+                   )
+                  (else
+                    (let* ((f28-6 40.0)
+                           (f26-3 20.0)
+                           (v1-79 (the int (+ f28-6 (* f26-3 (rand-float-gen)))))
+                           )
+                      (set! (-> s4-0 color r) v1-79)
+                      )
+                    (set! (-> s4-0 color g) (-> s4-0 color r))
+                    (set! (-> s4-0 color b) (-> s4-0 color r))
+                    )
+                  )
+                (vector+float*! (-> s4-0 pos) (-> s4-0 pos) (-> s4-0 vel) f30-1)
+                (let ((f28-7 6553.6)
+                      (f26-4 18022.4)
+                      )
+                  (set! (-> s4-0 pos w) (+ f28-7 (* f26-4 (rand-float-gen))))
+                  )
+                (let ((f28-8 14336.0)
+                      (f26-5 28672.0)
+                      (f24-0 -1228.8)
+                      )
+                  (set! (-> s4-0 vel w)
+                        (fmax
+                          f28-8
+                          (fmin f26-5 (+ f24-0
+                                         (* (rand-float-gen) (+ (- 1228.8 (+ -1228.8 (-> self last-size))) (-> self last-size)))
+                                         (-> self last-size)
+                                         )
+                                )
+                          )
+                        )
+                  )
+                (set! (-> self last-size) (-> s4-0 vel w))
+                (set! (-> s4-0 decay) (+ 1.0 (* f30-1 (-> s4-0 decay))))
+                )
+              (let ((f30-2 182.04445)
+                    (f28-9 360.0)
+                    )
+                (set! (-> s4-0 rot) (* f30-2 (* f28-9 (rand-float-gen))))
+                )
+              (let ((f30-3 -1820.4445)
+                    (f28-10 3640.889)
+                    )
+                (set! (-> s4-0 rot-delta) (+ f30-3 (* f28-10 (rand-float-gen))))
+                )
+              )
+            (+! (-> self buffer smoke-part-count) 1)
+            (+! (-> gp-0 t) (/ 1.0 sv-24))
+            )
+          )
+        (+! sv-20 -1.0)
+        )
+      )
+    (set! (-> self part-count) sv-20)
+    (set! (-> self last-pos quad) (-> gp-0 cur-pos quad))
+    )
+  (none)
+  )
+
+(defstate idle (smoke-system)
+  :virtual #t
+  :enter (behavior ()
+    (let ((gp-0 (the-as wvehicle (handle->process (-> self owning-vehicle))))
+          (v1-4 (make-sound-instance snd-smoke-screen (new 'static 'sound-id) (the-as handle #f)))
+          )
+      (set! (-> self smoke-screen-sound)
+            (the-as sound-id (cond
+                               (v1-4
+                                 (set! (-> v1-4 trans quad) (-> gp-0 root trans quad))
+                                 (logior! (-> v1-4 flags) (sound-spec-flag no-track needs-update))
+                                 (the-as int (-> v1-4 id))
+                                 )
+                               (else
+                                 0
+                                 )
+                               )
+                    )
+            )
+      )
+    )
+  :trans (behavior ()
+    (if (and (< (+ (-> self start-time) 600) (current-time)) (<= (-> self buffer smoke-part-count) 0))
+        (go empty-state)
+        )
+    )
+  :code sleep-code
+  :post (behavior ()
+    (cond
+      ((< (current-time) (+ (-> self start-time) 600))
+       (when (< 0.0 (-> self damage))
+         (let ((v1-5 (make-sound-instance snd-smoke2-zaps (-> self lightning-sound-id) (-> self owning-vehicle))))
+           (set! (-> self lightning-sound-id) (the-as sound-id (if v1-5
+                                                                   (the-as int (-> v1-5 id))
+                                                                   0
+                                                                   )
+                                                      )
+                 )
+           )
+         )
+       (let ((a0-4 (the-as wvehicle (handle->process (-> self owning-vehicle)))))
+         (when a0-4
+           (let ((v1-13 (-> a0-4 node-list data 3 bone transform))
+                 (a1-2 (-> a0-4 info hardpoint local-pos-array 2))
+                 (gp-0 (new 'stack-no-clear 'inline-array 'matrix 1))
+                 )
+             (matrix-copy! (-> gp-0 0) v1-13)
+             (let ((s5-0 (new 'stack-no-clear 'vector)))
+               (vector-rotate*! s5-0 a1-2 (-> gp-0 0))
+               (vector+! (-> gp-0 0 trans) (-> gp-0 0 trans) s5-0)
+               )
+             (init-with-mat! (-> self part-subsampler) (-> gp-0 0))
+             (matrix-copy! (-> self smoke-matrix) (-> gp-0 0))
+             (if (< 0.0 (-> self damage))
+                 (spawn-from-mat (-> self smoke-electric) (-> gp-0 0))
+                 )
+             )
+           )
+         )
+       (when (the-as wvehicle (handle->process (-> self owning-vehicle)))
+         (let ((v1-26 (find-sound-instance (-> self smoke-screen-sound) #t)))
+           (cond
+             (v1-26
+               (set! (-> v1-26 trans quad) (-> (the-as wvehicle (handle->process (-> self owning-vehicle))) root trans quad))
+               (logior! (-> v1-26 flags) (sound-spec-flag no-track needs-update))
+               (-> v1-26 id)
+               )
+             (else
+               0
+               )
+             )
+           )
+         )
+       (smoke-spawn)
+       (when (and (< 0.0 (-> self damage)) (< (-> self buffer smoke-part-count) 50))
+         (let ((s5-1 (the-as wvehicle (handle->process (-> self owning-vehicle)))))
+           (when s5-1
+             (let ((gp-1 (-> s5-1 root trans)))
+               (when (< 81920.0 (vector-vector-distance (-> self last-lightning-sphere-pos) gp-1))
+                 (lightning-sphere-spawn self gp-1 15564.8 (-> self damage) (process->handle s5-1))
+                 (set! (-> self last-lightning-sphere-pos quad) (-> gp-1 quad))
+                 )
+               )
+             )
+           )
+         )
+       )
+      ((nonzero? (-> self smoke-screen-sound))
+       (sound-stop (-> self smoke-screen-sound) #t)
+       (sound-stop (-> self lightning-sound-id) #t)
+       (set! (-> self smoke-screen-sound) (new 'static 'sound-id))
+       0
+       )
+      )
+    (smoke-update)
+    (smoke-render)
+    )
+  )
+
+(defbehavior smoke-system-init-by-other smoke-system ((arg0 process-drawable) (arg1 float))
+  (stack-size-set! (-> self main-thread) 512)
+  (set! (-> self damage) arg1)
+  (set! (-> self last-size) 21504.0)
+  (set! (-> self owning-vehicle) (process->handle arg0))
+  (set! (-> self last-lightning-sphere-pos quad) (-> arg0 root trans quad))
+  (init-smoke! self)
+  (go-virtual idle)
+  )
+
+;; WARN: Return type mismatch process vs smoke-system.
+(defun smoke-system-spawn ((arg0 process-drawable) (arg1 float))
+  (let ((gp-0 (the-as process #f)))
+    (let ((v1-1 (process-spawn smoke-system arg0 arg1 :name "smoke-system" :stack-size #x4e20)))
+      (if v1-1
+          (set! gp-0 (-> v1-1 0))
+          )
+      )
+    (the-as smoke-system gp-0)
+    )
+  )
+
+(deftype v-wpn-red-smoke (vehicle-weapon-slot)
+  ((smoke-system  handle)
+   (wait-time     int32)
+   )
+  (:state-methods
+    wait-delay
+    )
+  (:methods
+    (fire (_type_) none)
+    )
+  )
+
+
+;; WARN: Return type mismatch symbol vs none.
+(defmethod reset-weapon ((this v-wpn-red-smoke))
+  (set! (-> this ammunition) (get-max-ammo this))
+  (set! (-> this smoke-system) (the-as handle #f))
+  (none)
+  )
+
+(defmethod deactivate ((this v-wpn-red-smoke))
+  "Make a process dead, clean it up, remove it from the active pool, and return to dead pool."
+  (call-parent-method this)
+  (none)
+  )
+
+(defmethod get-max-ammo ((this v-wpn-red-smoke))
+  1
+  )
+
+(defmethod get-ammo ((this v-wpn-red-smoke))
+  (-> this ammunition)
+  )
+
+;; WARN: Return type mismatch vector vs none.
+(defmethod get-launch-offset ((this v-wpn-red-smoke) (arg0 vector))
+  (set-vector! arg0 0.0 0.0 0.0 1.0)
+  (none)
+  )
+
+;; WARN: Return type mismatch object vs none.
+(defmethod fire ((this v-wpn-red-smoke))
+  (let ((s5-0
+          (lambda ((arg0 v-wpn-red-smoke)) (let ((gp-0 (the-as wvehicle (handle->process (-> arg0 owning-vehicle)))))
+                                             (when gp-0
+                                               (when (and (owner-is-local? gp-0) (registered? gp-0))
+                                                 (let ((s4-0 (alloc-msg gp-0 'weapon-trigger)))
+                                                   (write-uint8 s4-0 (the-as uint 11))
+                                                   (write-uint8 s4-0 (-> arg0 powerup-level))
+                                                   (write-bool s4-0 #t)
+                                                   (send-msg gp-0 s4-0 -2 192)
+                                                   (free-msg gp-0 s4-0)
+                                                   )
+                                                 )
+                                               )
+                                             )
+                  )
+          )
+        )
+    (case (-> this powerup-level)
+      ((1)
+       (when (not (the-as smoke-system (handle->process (-> this smoke-system))))
+         (send-countermeasure this (the-as process #f))
+         (set! (-> this smoke-system)
+               (process->handle (smoke-system-spawn (the-as wvehicle (handle->process (-> this owning-vehicle))) 0.0))
+               )
+         (+! (-> this ammunition) -1)
+         (when (<= (get-ammo this) 0)
+           (set! (-> this wait-time) 600)
+           (s5-0 this)
+           (go (method-of-object this wait-delay))
+           )
+         )
+       )
+      ((2)
+       (when (not (the-as smoke-system (handle->process (-> this smoke-system))))
+         (send-countermeasure this (the-as process #f))
+         (set! (-> this smoke-system)
+               (process->handle (smoke-system-spawn (the-as wvehicle (handle->process (-> this owning-vehicle))) 50.0))
+               )
+         (+! (-> this ammunition) -1)
+         (when (<= (get-ammo this) 0)
+           (set! (-> this wait-time) 600)
+           (s5-0 this)
+           (go (method-of-object this wait-delay))
+           )
+         )
+       )
+      )
+    )
+  (none)
+  )
+
+(defstate idle (v-wpn-red-smoke)
+  :virtual #t
+  :event (behavior ((proc process) (argc int) (message symbol) (block event-message-block))
+    (case message
+      (('fire)
+       (let ((a0-2 (the-as wvehicle (handle->process (-> self owning-vehicle)))))
+         (when a0-2
+           (if (owner-is-local? a0-2)
+               (fire self)
+               )
+           )
+         )
+       )
+      (('fire-no-local-test)
+       (fire self)
+       )
+      (else
+        (v-wpn-event-base proc argc message block)
+        )
+      )
+    )
+  :code sleep-code
+  )
+
+(defstate wait-delay (v-wpn-red-smoke)
+  :virtual #t
+  :enter (behavior ()
+    (send-event
+      (the-as wvehicle (handle->process (-> self owning-vehicle)))
+      'weapon
+      'fire-discrete
+      (-> self in-slot)
+      )
+    )
+  :exit (behavior ()
+    (let ((gp-0 (the-as wvehicle (handle->process (-> self owning-vehicle)))))
+      (when gp-0
+        (when (and (owner-is-local? gp-0) (registered? gp-0))
+          (let ((s5-0 (alloc-msg gp-0 'weapon-trigger)))
+            (write-uint8 s5-0 (the-as uint 11))
+            (write-uint8 s5-0 (-> self powerup-level))
+            (write-bool s5-0 #f)
+            (send-msg gp-0 s5-0 -2 192)
+            (free-msg gp-0 s5-0)
+            )
+          )
+        )
+      )
+    )
+  :trans (behavior ()
+    (send-event
+      (the-as wvehicle (handle->process (-> self owning-vehicle)))
+      'weapon
+      'fire-continuous
+      (-> self in-slot)
+      )
+    )
+  :code (behavior ()
+    (+! (-> self ammunition) 1)
+    (send-event (the-as wvehicle (handle->process (-> self owning-vehicle))) 'weapon 'moved 4)
+    (let ((gp-0 (current-time)))
+      (while (< (current-time) (+ gp-0 (-> self wait-time)))
+        (suspend)
+        )
+      )
+    )
+  )
+
+(deftype strip-segment (structure)
+  ((strip-length  int8)
+   (strip-index   int8)
+   (birth-time    int32)
+   (points        vector  3 :inline)
+   )
+  )
+
+
+(deftype oil-trail (prim-client)
+  ((tex-id                    texture-id)
+   (segment-count             int32)
+   (last-segment-last-point   vector         :inline)
+   (last-segment-first-point  vector         :inline)
+   (segments                  strip-segment  50 :inline)
+   (strip                     prim-strip)
+   )
+  (:methods
+    (init-strip! (_type_ texture-id) none)
+    (add-to-prim-engine (_type_) none)
+    (add-vert! (_type_ prim-strip vector rgba float float) none)
+    (add-segment-verts! (_type_ strip-segment strip-segment float) symbol)
+    (commit-segment! (_type_ strip-segment symbol) none)
+    (set-live-segment! (_type_ strip-segment symbol) none)
+    (remove-live-segment! (_type_) none)
+    )
+  )
+
+
+;; WARN: Return type mismatch texture-id vs none.
+(defmethod init-strip! ((this oil-trail) (arg0 texture-id))
+  (set! (-> this strip) (new 'process 'prim-strip 400 (the-as texture-id texture-id) (the-as string #f)))
+  (set! (-> this strip texture-index) 7)
+  (set! (-> this strip tex-id) arg0)
+  (set! (-> this tex-id) arg0)
+  (none)
+  )
+
+(defmethod add-vert! ((this oil-trail) (arg0 prim-strip) (arg1 vector) (arg2 rgba) (arg3 float) (arg4 float))
+  (let ((v1-3 (-> arg0 data (-> arg0 num-verts))))
+    (set! (-> v1-3 pos quad) (-> arg1 quad))
+    (set! (-> v1-3 col) arg2)
+    (set! (-> v1-3 stq x) arg3)
+    (set! (-> v1-3 stq y) arg4)
+    )
+  (+! (-> arg0 num-verts) 1)
+  0
+  (none)
+  )
+
+;; WARN: Return type mismatch prim-client vs oil-trail.
+(defmethod relocate ((this oil-trail) (offset int))
+  (if (nonzero? (-> this strip))
+      (&+! (-> this strip) offset)
+      )
+  (the-as oil-trail ((method-of-type prim-client relocate) this offset))
+  )
+
+;; WARN: Function (method 14 oil-trail) has a return type of none, but the expression builder found a return statement.
+(defmethod commit-segment! ((this oil-trail) (arg0 strip-segment) (arg1 symbol))
+  (let ((s5-0 (-> this segment-count)))
+    (when (>= s5-0 49)
+      (format *stdebug* "Out of segments in oil-trail (~d)~%" (-> this strip allocated-num-verts))
+      (return #f)
+      )
+    (set! (-> this segments (+ s5-0 -1) birth-time) (- (- (if *net-mgr*
+                                                              (-> *net-mgr* game-state time)
+                                                              0
+                                                              )
+                                                          (if *net-world*
+                                                              (-> *net-world* net-state game-start-time)
+                                                              0
+                                                              )
+                                                          )
+                                                       (if *net-world*
+                                                           (-> *net-world* net-state total-pause-time)
+                                                           0
+                                                           )
+                                                       )
+          )
+    (+! (-> this segment-count) 1)
+    (set-live-segment! this arg0 arg1)
+    (cond
+      (arg1
+        (set! (-> this segments (+ s5-0 -1) strip-index) -1)
+        (set! (-> this segments (+ s5-0 -1) strip-length) 1)
+        )
+      (else
+        (set! (-> this segments (+ s5-0 -1) strip-index) (+ (-> this segments (+ s5-0 -2) strip-index) 1))
+        (let ((v1-25 (+ (-> this segments (+ s5-0 -2) strip-length) 1)))
+          (dotimes (a0-18 (+ (-> this segments (+ s5-0 -1) strip-index) 2))
+            (set! (-> this segments (- s5-0 a0-18) strip-length) v1-25)
+            )
+          )
+        )
+      )
+    )
+  (none)
+  )
+
+;; WARN: Return type mismatch symbol vs none.
+(defmethod remove-live-segment! ((this oil-trail))
+  (+! (-> this segment-count) -1)
+  (when (> (-> this segment-count) 0)
+    (let* ((v1-3 (-> this segment-count))
+           (a1-4 (+ (-> this segments (+ v1-3 -1) strip-length) -1))
+           )
+      (dotimes (a2-0 (+ (-> this segments (+ v1-3 -1) strip-index) 2))
+        (set! (-> this segments (- v1-3 a2-0) strip-length) a1-4)
+        )
+      )
+    )
+  (none)
+  )
+
+;; WARN: Return type mismatch time-frame vs none.
+(defmethod set-live-segment! ((this oil-trail) (arg0 strip-segment) (arg1 symbol))
+  (let ((s5-0 (-> this segment-count)))
+    (mem-copy! (the-as pointer (-> this segments (+ s5-0 -1))) (the-as pointer arg0) 64)
+    (set! (-> this segments (+ s5-0 -1) strip-index) (+ (-> this segments (+ s5-0 -2) strip-index) 1))
+    (set! (-> this segments (+ s5-0 -1) strip-length) (-> this segments (+ s5-0 -2) strip-length))
+    (set! (-> this segments (+ s5-0 -1) birth-time) (the-as int (current-time)))
+    )
+  (none)
+  )
+
+(defmethod add-segment-verts! ((this oil-trail) (arg0 strip-segment) (arg1 strip-segment) (arg2 float))
+  (let ((sv-16 arg0)
+        (sv-20 arg1)
+        )
+    (if (< (+ (-> this strip allocated-num-verts) -8) (-> this strip num-verts))
+        (return #f)
+        )
+    (let ((s4-0 (new 'stack-no-clear 'array 'rgba 3)))
+      0.0
+      0.0
+      0.0
+      0.0
+      (let* ((v1-10 (- (- (- (if *net-mgr*
+                                 (-> *net-mgr* game-state time)
+                                 0
+                                 )
+                             (if *net-world*
+                                 (-> *net-world* net-state game-start-time)
+                                 0
+                                 )
+                             )
+                          (if *net-world*
+                              (-> *net-world* net-state total-pause-time)
+                              0
+                              )
+                          )
+                       (-> sv-16 birth-time)
+                       )
+                    )
+             (a0-16 (- (- (- (if *net-mgr*
+                                 (-> *net-mgr* game-state time)
+                                 0
+                                 )
+                             (if *net-world*
+                                 (-> *net-world* net-state game-start-time)
+                                 0
+                                 )
+                             )
+                          (if *net-world*
+                              (-> *net-world* net-state total-pause-time)
+                              0
+                              )
+                          )
+                       (-> sv-20 birth-time)
+                       )
+                    )
+             (f0-5 (fmax 0.0 (fmin 1.0 (* 5.0 (- 1.0 (* 0.00011111111 (the float v1-10)))))))
+             (f2-4 (fmax 0.0 (fmin 1.0 (* 5.0 (- 1.0 (* 0.00011111111 (the float v1-10)))))))
+             (f3-6 (fmax 0.0 (- 1.0 (* 0.0033333334 (the float v1-10)))))
+             (f1-5 (fmax 0.0 (- 1.0 (* 0.0033333334 (the float a0-16)))))
+             )
+        (cond
+          ((< (-> sv-16 strip-index) 5)
+           (set! f2-4 (* 0.2 (the float (-> sv-16 strip-index)) f2-4))
+           )
+          ((< (+ (-> sv-16 strip-length) -5) (-> sv-16 strip-index))
+           (set! f2-4 (* 0.2 (the float (+ (- -1 (-> sv-16 strip-index)) (-> sv-16 strip-length))) f2-4))
+           )
+          )
+        (cond
+          ((< (-> sv-20 strip-index) 5)
+           (set! f0-5 (* 0.2 (the float (-> sv-20 strip-index)) f0-5))
+           )
+          ((< (+ (-> sv-20 strip-length) -5) (-> sv-20 strip-index))
+           (set! f0-5 (* 0.2 (the float (+ (- -1 (-> sv-20 strip-index)) (-> sv-20 strip-length))) f0-5))
+           )
+          )
+        (set! (-> s4-0 1 r) 128)
+        (set! (-> s4-0 1 g) 128)
+        (set! (-> s4-0 1 b) 128)
+        (set! (-> s4-0 1 a) (the int (* 128.0 (fmax f3-6 f2-4))))
+        (set! (-> s4-0 0 r) 128)
+        (set! (-> s4-0 0 g) 128)
+        (set! (-> s4-0 0 b) 128)
+        (set! (-> s4-0 0 a) (the int (* 128.0 (fmax f1-5 f0-5))))
+        )
+      (set! (-> s4-0 2 r) 20)
+      (set! (-> s4-0 2 g) 20)
+      (set! (-> s4-0 2 b) 20)
+      (set! (-> s4-0 2 a) 255)
+      (let ((f0-9 1.0)
+            (f1-6 1.0)
+            )
+        (let ((a1-19 (-> sv-20 strip-index))
+              (v1-86 (-> sv-16 strip-index))
+              (a2-1 (-> sv-20 strip-length))
+              (a0-56 (-> sv-16 strip-length))
+              )
+          (if (< a1-19 10)
+              (set! f0-9 (fmin f0-9 (* 0.1 (the float a1-19))))
+              )
+          (if (< (+ a2-1 -10) a1-19)
+              (set! f0-9 (fmin f0-9 (* 0.1 (the float (+ (- -1 a1-19) a2-1)))))
+              )
+          (if (< v1-86 10)
+              (set! f1-6 (fmin (* 0.1 (the float v1-86)) f1-6))
+              )
+          (if (< (+ a0-56 -10) v1-86)
+              (set! f1-6 (fmin (* 0.1 (the float (+ (- -1 v1-86) a0-56))) f1-6))
+              )
+          )
+        (let* ((v1-94 (- (- (- (if *net-mgr*
+                                   (-> *net-mgr* game-state time)
+                                   0
+                                   )
+                               (if *net-world*
+                                   (-> *net-world* net-state game-start-time)
+                                   0
+                                   )
+                               )
+                            (if *net-world*
+                                (-> *net-world* net-state total-pause-time)
+                                0
+                                )
+                            )
+                         (-> sv-16 birth-time)
+                         )
+                      )
+               (a0-70 (- (- (- (if *net-mgr*
+                                   (-> *net-mgr* game-state time)
+                                   0
+                                   )
+                               (if *net-world*
+                                   (-> *net-world* net-state game-start-time)
+                                   0
+                                   )
+                               )
+                            (if *net-world*
+                                (-> *net-world* net-state total-pause-time)
+                                0
+                                )
+                            )
+                         (-> sv-20 birth-time)
+                         )
+                      )
+               (f2-18 (fmax 0.2 (fmin 1.0 (* 0.0033333334 (the float v1-94)))))
+               (f3-18 (fmax 0.2 (fmin 1.0 (* 0.0033333334 (the float a0-70)))))
+               (f30-0 (* f1-6 f2-18))
+               (f28-0 (* f0-9 f3-18))
+               )
+          (when (< 1 (-> sv-16 strip-index))
+            (add-vert! this (-> this strip) (-> this last-segment-last-point) (-> s4-0 0) 0.0 0.0)
+            (add-vert! this (-> this strip) (-> this last-segment-first-point) (-> s4-0 0) 0.0 0.0)
+            )
+          (let ((s3-0 (new 'stack-no-clear 'inline-array 'vector 1)))
+            (set! (-> s3-0 0 quad) (-> (view-get-active-math-camera) inv-camera-rot trans quad))
+            (dotimes (s2-1 3)
+              (let ((f26-0 (* 0.5 (the float s2-1)))
+                    (f24-0 (+ -0.4 arg2))
+                    )
+                (let ((v1-109 (new 'stack-no-clear 'inline-array 'vector 2)))
+                  (vector-! (-> v1-109 0) (-> sv-20 points s2-1) (-> s3-0 0))
+                  (vector-! (-> v1-109 1) (-> sv-16 points s2-1) (-> s3-0 0))
+                  (let ((f0-13 (/ (-> v1-109 0 z) (meters -80)))
+                        (f1-12 (/ (-> v1-109 0 x) (meters 80)))
+                        (f2-21 (/ (-> v1-109 1 z) (meters -80)))
+                        (f3-21 (/ (-> v1-109 1 x) (meters 80)))
+                        )
+                    (+ f0-13 f26-0)
+                    (+ f1-12 f24-0)
+                    (+ f2-21 f26-0)
+                    (+ f3-21 arg2)
+                    )
+                  )
+                (cond
+                  ((and (or (zero? s2-1) (= s2-1 2)) (or (!= f30-0 1.0) (!= f28-0 1.0)))
+                   (let ((s1-0 (new 'stack-no-clear 'inline-array 'vector 2)))
+                     (cond
+                       ((zero? s2-1)
+                        (vector-lerp! (-> s1-0 0) (-> sv-20 points 1) (-> sv-20 points 0) f28-0)
+                        (vector-lerp! (-> s1-0 1) (-> sv-16 points 1) (-> sv-16 points 0) f30-0)
+                        (set! (-> this last-segment-first-point quad) (-> s1-0 1 quad))
+                        )
+                       ((= s2-1 2)
+                        (vector-lerp! (-> s1-0 0) (-> sv-20 points 1) (-> sv-20 points 2) f28-0)
+                        (vector-lerp! (-> s1-0 1) (-> sv-16 points 1) (-> sv-16 points 2) f30-0)
+                        (set! (-> this last-segment-last-point quad) (-> s1-0 1 quad))
+                        )
+                       )
+                     (add-vert! this (-> this strip) (-> s1-0 0) (-> s4-0 0) f26-0 f24-0)
+                     (add-vert! this (-> this strip) (-> s1-0 1) (-> s4-0 1) f26-0 arg2)
+                     )
+                   )
+                  (else
+                    (cond
+                      ((zero? s2-1)
+                       (set! (-> this last-segment-first-point quad) (-> sv-16 points 0 quad))
+                       )
+                      ((= s2-1 2)
+                       (set! (-> this last-segment-last-point quad) (-> sv-16 points 2 quad))
+                       )
+                      )
+                    (add-vert! this (-> this strip) (-> sv-20 points s2-1) (-> s4-0 0) f26-0 f24-0)
+                    (add-vert! this (-> this strip) (-> sv-16 points s2-1) (-> s4-0 1) f26-0 arg2)
+                    )
+                  )
+                )
+              )
+            )
+          )
+        )
+      )
+    )
+  #f
+  )
+
+;; WARN: Return type mismatch connection vs none.
+(defmethod add-to-prim-engine ((this oil-trail))
+  (with-pp
+    (add-connection *prim-client-engine* pp #f pp this #f)
+    (none)
+    )
+  )
+
+;; WARN: Return type mismatch symbol vs none.
+(defmethod build-prim-strip! ((this oil-trail))
+  (clear-strip (-> this strip))
+  (set! (-> this strip alpha) (new 'static 'gs-alpha :b #x1 :d #x1))
+  (set! (-> this strip clamp) (new 'static 'gs-clamp))
+  (let ((f30-0 0.0))
+    (dotimes (s5-0 (-> this segment-count))
+      (when (> s5-0 0)
+        (let ((a2-0 (-> this segments (+ s5-0 -1)))
+              (a1-0 (-> this segments s5-0))
+              )
+          (if (nonzero? (-> a1-0 strip-index))
+              (add-segment-verts! this a1-0 a2-0 f30-0)
+              )
+          )
+        )
+      (let ((f0-1 (+ 0.4 f30-0)))
+        (set! f30-0 (- f0-1 (the float (the int f0-1))))
+        )
+      )
+    )
+  (none)
+  )
+
+(deftype slip-object (process-drawable)
+  ((root          collide-shape :override)
+   (start-time    int32)
+   (damage        float)
+   (fire-sound    ambient-sound)
+   (owner-handle  handle)
+   )
+  (:state-methods
+    idle
+    )
+  )
+
+
+(defbehavior slip-object-init-by-other slip-object ((arg0 process-tree) (arg1 vector) (arg2 float) (arg3 float) (arg4 handle))
+  (stack-size-set! (-> self main-thread) 32)
+  (let ((s3-0 (new 'process 'collide-shape self (collide-list-enum usually-hit-by-player))))
+    (let ((v1-4 (new 'process 'collide-shape-prim-sphere s3-0 (the-as uint 0))))
+      (set! (-> v1-4 prim-core collide-as) (collide-spec obstacle))
+      (set! (-> v1-4 prim-core action) (collide-action dont-push-away))
+      (set-vector! (-> v1-4 local-sphere) 0.0 0.0 0.0 40960.0)
+      (set! (-> s3-0 total-prims) (the-as uint 1))
+      (set! (-> s3-0 root-prim) v1-4)
+      )
+    (set! (-> s3-0 nav-radius) (* 0.75 (-> s3-0 root-prim local-sphere w)))
+    (let ((v1-7 (-> s3-0 root-prim)))
+      (set! (-> s3-0 backup-collide-as) (-> v1-7 prim-core collide-as))
+      (set! (-> s3-0 backup-collide-with) (-> v1-7 prim-core collide-with))
+      )
+    (set! (-> s3-0 event-self) 'touched)
+    (set! (-> self root) s3-0)
+    )
+  (set! (-> self damage) arg3)
+  (set! (-> self owner-handle) arg4)
+  (logior! (-> self root penetrated-by) (penetrate vehicle))
+  (set! (-> self root trans quad) (-> arg1 quad))
+  (+! (-> self root trans y) -8192.0)
+  (quaternion-identity! (-> self root rotation))
+  (vector-identity! (-> self root scale))
+  (update-transforms (-> self root))
+  (if (< 0.0 arg3)
+      (set! (-> self fire-sound) (new 'process 'ambient-sound "oil-fire" (-> self root trans) 0.0))
+      )
+  (go-virtual idle)
+  )
+
+;; WARN: Return type mismatch process vs slip-object.
+(defun slip-object-spawn ((arg0 process-tree) (arg1 vector) (arg2 float) (arg3 float) (arg4 handle))
+  (let ((gp-0 (the-as process #f)))
+    (let ((v1-1 (process-spawn slip-object arg0 arg1 arg2 arg3 arg4 :name "slip-object" :to arg0)))
+      (if v1-1
+          (set! gp-0 (-> v1-1 0))
+          )
+      )
+    (the-as slip-object gp-0)
+    )
+  )
+
+(defstate idle (slip-object)
+  :virtual #t
+  :event (behavior ((proc process) (argc int) (message symbol) (block event-message-block))
+    (when (< (+ (-> self start-time) 150) (- (- (if *net-mgr*
+                                                    (-> *net-mgr* game-state time)
+                                                    0
+                                                    )
+                                                (if *net-world*
+                                                    (-> *net-world* net-state game-start-time)
+                                                    0
+                                                    )
+                                                )
+                                             (if *net-world*
+                                                 (-> *net-world* net-state total-pause-time)
+                                                 0
+                                                 )
+                                             )
+             )
+      (case message
+        (('touched)
+         (let ((gp-0 (the-as touching-shapes-entry (-> block param 0))))
+           (when gp-0
+             (when (handle->process (-> gp-0 handle1))
+               (let ((s5-0 (handle->process (-> gp-0 handle1))))
+                 (when (and s5-0 (logtest? (process-mask vehicle) (-> s5-0 mask)))
+                   (let ((s4-0 s5-0))
+                     (when (logtest? (-> (the-as wvehicle s4-0) v-flags) (vehicle-flag on-ground))
+                       (send-event s5-0 'set 'oil-slick)
+                       (let ((f30-0
+                               (if (is-friendly-fire-helper (the-as wvehicle (handle->process (-> self owner-handle))) (the-as wvehicle s4-0))
+                                   0.0
+                                   (-> self damage)
+                                   )
+                               )
+                             )
+                         (when (< 0.0 f30-0)
+                           (send-event s5-0 'set 'wheel-fire)
+                           (let ((s4-1 (new 'static 'attack-info
+                                         :mask (attack-mask attacker id damage vehicle-damage-factor vehicle-impulse-factor wpn-type)
+                                         )
+                                       )
+                                 )
+                             (let* ((v1-27 *game-info*)
+                                    (a0-25 (+ (-> v1-27 attack-id) 1))
+                                    )
+                               (set! (-> v1-27 attack-id) a0-25)
+                               (set! (-> s4-1 id) a0-25)
+                               )
+                             (set! (-> s4-1 damage) f30-0)
+                             (set! (-> s4-1 vehicle-damage-factor) 1.0)
+                             (set! (-> s4-1 vehicle-impulse-factor) 0.0)
+                             (set! (-> s4-1 attacker) (-> self owner-handle))
+                             (set! (-> s4-1 wpn-type) (the-as uint (logior (if #t
+                                                                               128
+                                                                               0
+                                                                               )
+                                                                           12
+                                                                           )
+                                                              )
+                                   )
+                             (send-event s5-0 'attack gp-0 s4-1)
+                             (if (nonzero? (-> s4-1 attacker))
+                                 (send-event (handle->process (-> s4-1 attacker)) 'you-attacked 'attack s5-0 s4-1)
+                                 )
+                             )
+                           )
+                         )
+                       )
+                     )
+                   )
+                 )
+               )
+             )
+           )
+         )
+        )
+      )
+    )
+  :enter (behavior ()
+    (set! (-> self start-time) (- (- (if *net-mgr*
+                                         (-> *net-mgr* game-state time)
+                                         0
+                                         )
+                                     (if *net-world*
+                                         (-> *net-world* net-state game-start-time)
+                                         0
+                                         )
+                                     )
+                                  (if *net-world*
+                                      (-> *net-world* net-state total-pause-time)
+                                      0
+                                      )
+                                  )
+          )
+    )
+  :trans (behavior ()
+    (if (< (+ (-> self start-time) 7800) (- (- (if *net-mgr*
+                                                   (-> *net-mgr* game-state time)
+                                                   0
+                                                   )
+                                               (if *net-world*
+                                                   (-> *net-world* net-state game-start-time)
+                                                   0
+                                                   )
+                                               )
+                                            (if *net-world*
+                                                (-> *net-world* net-state total-pause-time)
+                                                0
+                                                )
+                                            )
+           )
+        (go empty-state)
+        )
+    (if (nonzero? (-> self fire-sound))
+        (update! (-> self fire-sound))
+        )
+    )
+  :code sleep-code
+  )
+
+(defmethod deactivate ((this slip-object))
+  "Make a process dead, clean it up, remove it from the active pool, and return to dead pool."
+  (if (nonzero? (-> this fire-sound))
+      (stop! (-> this fire-sound))
+      )
+  ((method-of-type process-drawable deactivate) this)
+  (none)
+  )
+
+;; WARN: Return type mismatch process-drawable vs slip-object.
+(defmethod relocate ((this slip-object) (offset int))
+  (if (nonzero? (-> this fire-sound))
+      (&+! (-> this fire-sound) offset)
+      )
+  (the-as slip-object ((method-of-type process-drawable relocate) this offset))
+  )
+
+(deftype oil-slick (process-drawable)
+  ((vehicle  handle)
+   )
+  (:state-methods
+    idle
+    )
+  )
+
+
+(defskelgroup skel-oil-slick oil-slick oil-slick-lod0-jg oil-slick-idle-ja
+              ((oil-slick-lod0-mg (meters 999999)))
+              :bounds (static-spherem 0 0 0 1)
+              :texture-level 18
+              )
+
+(defbehavior oil-slick-init-by-other oil-slick ((arg0 process))
+  (stack-size-set! (-> self main-thread) 32)
+  (set! (-> self root) (new 'process 'trsqv))
+  (set-vector! (-> self root scale) 4.0 4.0 4.0 1.0)
+  (set! (-> self vehicle) (process->handle arg0))
+  (set! (-> self level) (-> *level* level-default))
+  (initialize-skeleton self (art-group-get-by-name *level* "skel-oil-slick" (the-as (pointer level) #f)) 0)
+  (if *rigid-body-queue-manager*
+      (change-parent self *rigid-body-queue-manager*)
+      )
+  (ja-post)
+  (go-virtual idle)
+  )
+
+(defstate idle (oil-slick)
+  :virtual #t
+  :event (behavior ((proc process) (argc int) (message symbol) (block event-message-block))
+    (case message
+      (('die)
+       (go empty-state)
+       )
+      )
+    )
+  :code sleep-code
+  :post (behavior ()
+    (let ((gp-0 (the-as wvehicle (handle->process (-> self vehicle)))))
+      (when gp-0
+        (quaternion-copy! (-> self root rotation) (-> gp-0 root rotation))
+        (quaternion-rotate-x! (-> self root rotation) (-> self root rotation) -6371.5557)
+        (vector-matrix*!
+          (-> self root trans)
+          (new 'static 'vector :y -2048.0 :z -16384.0 :w 1.0)
+          (-> gp-0 node-list data 0 bone transform)
+          )
+        )
+      )
+    (ja-post)
+    )
+  )
+
+;; WARN: Return type mismatch process vs oil-slick.
+(defun oil-slick-spawn ((arg0 process))
+  (let ((gp-0 (the-as process #f)))
+    (let ((v1-1 (process-spawn oil-slick arg0 :name "oil-slick" :to arg0)))
+      (if v1-1
+          (set! gp-0 (-> v1-1 0))
+          )
+      )
+    (the-as oil-slick gp-0)
+    )
+  )
+
+(deftype oil-emitter (process)
+  ((emitting             symbol)
+   (owning-vehicle       handle)
+   (oil-trail            oil-trail)
+   (last-surface-pos     vector         :inline)
+   (last-slip-spawn-pos  vector         :inline)
+   (current-segment      strip-segment  :inline)
+   (slip-distance-emit   float)
+   (state-time           int32)
+   (spill-sound-id       sound-id)
+   (damage               float)
+   (oil-slick            handle)
+   )
+  (:state-methods
+    emit-oil
+    )
+  (:methods
+    (probe-ground (_type_) symbol)
+    (start-emit (_type_ process-drawable) none)
+    (spawn-hazards (_type_ process-drawable) none)
+    )
+  )
+
+
+;; WARN: Return type mismatch float vs none.
+(defmethod start-emit ((this oil-emitter) (arg0 process-drawable))
+  (set! (-> this last-slip-spawn-pos quad) (-> arg0 root trans quad))
+  (set! (-> this slip-distance-emit) 40960.0)
+  (none)
+  )
+
+;; WARN: Return type mismatch float vs none.
+(defmethod spawn-hazards ((this oil-emitter) (arg0 process-drawable))
+  (when (< (-> this slip-distance-emit) (vector-vector-distance (-> this last-slip-spawn-pos) (-> arg0 root trans)))
+    (slip-object-spawn this (-> arg0 root trans) 81920.0 (-> this damage) (process->handle arg0))
+    (set! (-> this last-slip-spawn-pos quad) (-> arg0 root trans quad))
+    (set! (-> this slip-distance-emit) 81920.0)
+    )
+  (none)
+  )
+
+;; WARN: Return type mismatch object vs none.
+(defbehavior oil-trail-emit oil-emitter ()
+  (cond
+    ((-> self emitting)
+     (cond
+       ((probe-ground self)
+        (set-live-segment! (-> self oil-trail) (-> self current-segment) #f)
+        (let ((gp-0 (the-as wvehicle (handle->process (-> self owning-vehicle)))))
+          (when gp-0
+            (spawn-hazards self gp-0)
+            (when (< 16384.0 (vector-vector-distance (-> self last-surface-pos) (-> gp-0 root trans)))
+              (commit-segment! (-> self oil-trail) (-> self current-segment) #f)
+              (set! (-> self last-surface-pos quad) (-> gp-0 root trans quad))
+              )
+            )
+          )
+        (set! (-> self emitting) #t)
+        )
+       (else
+         (commit-segment! (-> self oil-trail) (-> self current-segment) #f)
+         (set! (-> self emitting) #f)
+         (send-event (handle->process (-> self oil-slick)) 'die)
+         )
+       )
+     )
+    (else
+      (when (probe-ground self)
+        (commit-segment! (-> self oil-trail) (-> self current-segment) #t)
+        (commit-segment! (-> self oil-trail) (-> self current-segment) #f)
+        (let ((gp-1 (the-as wvehicle (handle->process (-> self owning-vehicle)))))
+          (when gp-1
+            (set! (-> self last-surface-pos quad) (-> gp-1 root trans quad))
+            (start-emit self gp-1)
+            (set! (-> self oil-slick) (process->handle (oil-slick-spawn gp-1)))
+            )
+          )
+        (set! (-> self emitting) #t)
+        )
+      )
+    )
+  (none)
+  )
+
+(defmethod probe-ground ((this oil-emitter))
+  (let ((v1-1 (the-as wvehicle (handle->process (-> this owning-vehicle)))))
+    (when v1-1
+      (let ((s5-0 (new 'stack-no-clear 'cquery-with-2vec)))
+        (set! (-> s5-0 probe quad) (-> v1-1 root trans quad))
+        (set! (-> s5-0 bone quad) (-> v1-1 node-list data 0 bone transform rvec quad))
+        (vector+float*! (-> s5-0 probe) (-> s5-0 probe) (-> v1-1 node-list data 0 bone transform fvec) -20480.0)
+        (set! (-> s5-0 cquery start-pos quad) (-> s5-0 probe quad))
+        (set! (-> s5-0 cquery move-dist quad) (-> (new 'static 'vector :y -8192.0 :w 1.0) quad))
+        (let ((v1-8 (-> s5-0 cquery)))
+          (set! (-> v1-8 radius) 40960.0)
+          (set! (-> v1-8 collide-with) (collide-spec backgnd))
+          (set! (-> v1-8 ignore-process0) this)
+          (set! (-> v1-8 ignore-process1) #f)
+          (set! (-> v1-8 ignore-pat)
+                (new 'static 'pat-surface :noentity #x1 :nojak #x1 :probe #x1 :noendlessfall #x1 :board #x1)
+                )
+          (set! (-> v1-8 action-mask) (collide-action solid))
+          (set! (-> v1-8 best-other-prim) #f)
+          )
+        (fill-using-line-sphere *collide-cache* (-> s5-0 cquery))
+        (let ((v1-11 (-> s5-0 cquery)))
+          (set! (-> v1-11 radius) 4096.0)
+          (set! (-> v1-11 collide-with) (collide-spec backgnd))
+          (set! (-> v1-11 ignore-process0) this)
+          (set! (-> v1-11 ignore-process1) #f)
+          (set! (-> v1-11 ignore-pat)
+                (new 'static 'pat-surface :noentity #x1 :nojak #x1 :probe #x1 :noendlessfall #x1 :board #x1)
+                )
+          (set! (-> v1-11 action-mask) (collide-action solid))
+          (set! (-> v1-11 best-other-prim) #f)
+          )
+        (let ((s4-0 (new 'stack-no-clear 'inline-array 'strip-segment 1)))
+          (let ((f30-0 1.0))
+            (dotimes (s3-0 3)
+              (let ((f0-4 (* 40960.0 (- (the float s3-0) f30-0))))
+                (vector+float*! (-> s5-0 cquery start-pos) (-> s5-0 probe) (-> s5-0 bone) f0-4)
+                )
+              (if (< (probe-using-line-sphere *collide-cache* (-> s5-0 cquery)) 0.0)
+                  (return #f)
+                  )
+              (set! (-> s4-0 0 points s3-0 quad) (-> s5-0 cquery best-other-tri intersect quad))
+              (+! (-> s4-0 0 points s3-0 y) 204.8)
+              )
+            )
+          (mem-copy! (the-as pointer (-> this current-segment)) (the-as pointer (-> s4-0 0)) 64)
+          )
+        )
+      )
+    )
+  #t
+  )
+
+(defbehavior oil-emitter-init-by-other oil-emitter ((arg0 process))
+  (stack-size-set! (-> self main-thread) 512)
+  (set! (-> self owning-vehicle) (process->handle arg0))
+  (set! (-> self oil-slick) (the-as handle #f))
+  (set! (-> self damage) 0.0)
+  (set! (-> self oil-trail) (new 'process 'oil-trail))
+  (init-strip! (-> self oil-trail) (lookup-texture-id-by-name "oil-slick" (the-as string #f)))
+  (go-virtual emit-oil)
+  )
+
+;; WARN: Return type mismatch process vs oil-emitter.
+(defun oil-emitter-spawn ((arg0 process-tree) (arg1 process))
+  (let ((gp-0 (the-as process #f)))
+    (let ((v1-1 (process-spawn oil-emitter arg1 :name "oil-emitter" :to arg0 :stack-size #x11170)))
+      (if v1-1
+          (set! gp-0 (-> v1-1 0))
+          )
+      )
+    (the-as oil-emitter gp-0)
+    )
+  )
+
+;; WARN: Return type mismatch process vs oil-emitter.
+(defmethod relocate ((this oil-emitter) (offset int))
+  (if (nonzero? (-> this oil-trail))
+      (&+! (-> this oil-trail) offset)
+      )
+  (the-as oil-emitter ((method-of-type process relocate) this offset))
+  )
+
+(defstate emit-oil (oil-emitter)
+  :virtual #t
+  :enter (behavior ()
+    (set! (-> self emitting) #f)
+    (set! (-> self oil-slick) (the-as handle #f))
+    (let ((gp-0 (the-as wvehicle (handle->process (-> self owning-vehicle)))))
+      (cond
+        (gp-0
+          (cond
+            ((= (-> self damage) 0.0)
+             (let ((v1-4 (make-sound-instance snd-oil-spill-loop (new 'static 'sound-id) (the-as handle #f))))
+               (set! (-> self spill-sound-id)
+                     (the-as sound-id (cond
+                                        (v1-4
+                                          (set! (-> v1-4 trans quad) (-> gp-0 root trans quad))
+                                          (logior! (-> v1-4 flags) (sound-spec-flag no-track needs-update))
+                                          (the-as int (-> v1-4 id))
+                                          )
+                                        (else
+                                          0
+                                          )
+                                        )
+                             )
+                     )
+               )
+             )
+            (else
+              (let ((v1-6 (make-sound-instance snd-oil-spill2-loop (new 'static 'sound-id) (the-as handle #f))))
+                (set! (-> self spill-sound-id)
+                      (the-as sound-id (cond
+                                         (v1-6
+                                           (set! (-> v1-6 trans quad) (-> gp-0 root trans quad))
+                                           (logior! (-> v1-6 flags) (sound-spec-flag no-track needs-update))
+                                           (the-as int (-> v1-6 id))
+                                           )
+                                         (else
+                                           0
+                                           )
+                                         )
+                              )
+                      )
+                )
+              )
+            )
+          )
+        (else
+          (set! (-> self spill-sound-id) (new 'static 'sound-id))
+          0
+          )
+        )
+      )
+    )
+  :trans (behavior ()
+    (add-to-prim-engine (-> self oil-trail))
+    (let ((gp-0 (the-as wvehicle (handle->process (-> self owning-vehicle)))))
+      (when gp-0
+        (let ((v1-5 (find-sound-instance (-> self spill-sound-id) #t)))
+          (cond
+            (v1-5
+              (set! (-> v1-5 trans quad) (-> gp-0 root trans quad))
+              (logior! (-> v1-5 flags) (sound-spec-flag no-track needs-update))
+              (-> v1-5 id)
+              )
+            (else
+              0
+              )
+            )
+          )
+        )
+      )
+    )
+  :code (behavior ()
+    (let* ((v1-1 (make-sound-instance snd-oil-spurt (new 'static 'sound-id) (the-as handle #f)))
+           (gp-0 (if v1-1
+                     (the-as int (-> v1-1 id))
+                     0
+                     )
+                 )
+           )
+      (set! (-> self state-time) (the-as int (current-time)))
+      (while (let ((v1-22 (the-as wvehicle (handle->process (-> self owning-vehicle)))))
+               (and (and v1-22 (not (logtest? (-> v1-22 v-flags) (vehicle-flag dead))))
+                    (not (time-elapsed? (the-as time-frame (-> self state-time)) (seconds 2)))
+                    )
+               )
+        (oil-trail-emit)
+        (let ((s5-0 (the-as wvehicle (handle->process (-> self owning-vehicle)))))
+          (when s5-0
+            (let ((v1-8 (find-sound-instance (the-as sound-id gp-0) #t)))
+              (cond
+                (v1-8
+                  (set! (-> v1-8 trans quad) (-> s5-0 root trans quad))
+                  (logior! (-> v1-8 flags) (sound-spec-flag no-track needs-update))
+                  (-> v1-8 id)
+                  )
+                (else
+                  0
+                  )
+                )
+              )
+            )
+          )
+        (cond
+          ((= (-> self damage) 0.0)
+           (if (time-elapsed? (the-as time-frame (-> self state-time)) (seconds 2))
+               (sound-stop (-> self spill-sound-id) #t)
+               )
+           )
+          (else
+            (if (time-elapsed? (the-as time-frame (-> self state-time)) (seconds 2))
+                (sound-stop (-> self spill-sound-id) #t)
+                )
+            )
+          )
+        (suspend)
+        )
+      )
+    (sound-stop (-> self spill-sound-id) #t)
+    (sound-stop (-> self spill-sound-id) #t)
+    (send-event (handle->process (-> self oil-slick)) 'die)
+    (remove-live-segment! (-> self oil-trail))
+    (let ((gp-1 (- (- (if *net-mgr*
+                          (-> *net-mgr* game-state time)
+                          0
+                          )
+                      (if *net-world*
+                          (-> *net-world* net-state game-start-time)
+                          0
+                          )
+                      )
+                   (if *net-world*
+                       (-> *net-world* net-state total-pause-time)
+                       0
+                       )
+                   )
+                )
+          )
+      (while (< (- (- (if *net-mgr*
+                          (-> *net-mgr* game-state time)
+                          0
+                          )
+                      (if *net-world*
+                          (-> *net-world* net-state game-start-time)
+                          0
+                          )
+                      )
+                   (if *net-world*
+                       (-> *net-world* net-state total-pause-time)
+                       0
+                       )
+                   )
+                (+ gp-1 9000)
+                )
+        (suspend)
+        )
+      )
+    )
+  )
+
+(deftype oil-flame-emitter (oil-emitter)
+  ((last-flame-spawn-pos  vector  :inline)
+   (flame-distance-emit   float)
+   )
+  )
+
+
+(defbehavior oil-flame-emitter-init-by-other oil-flame-emitter ((arg0 process))
+  (stack-size-set! (-> self main-thread) 512)
+  (set! (-> self owning-vehicle) (process->handle arg0))
+  (set! (-> self damage) 2.0)
+  (set! (-> self oil-trail) (new 'process 'oil-trail))
+  (init-strip! (-> self oil-trail) (lookup-texture-id-by-name "oil-slick" (the-as string #f)))
+  (go-virtual emit-oil)
+  )
+
+;; WARN: Return type mismatch process vs oil-flame-emitter.
+(defun oil-flame-emitter-spawn ((arg0 process-tree) (arg1 process))
+  (let ((gp-0 (the-as process #f)))
+    (let ((v1-1 (process-spawn oil-flame-emitter arg1 :name "oil-flame-emitter" :to arg0 :stack-size #x11170)))
+      (if v1-1
+          (set! gp-0 (-> v1-1 0))
+          )
+      )
+    (the-as oil-flame-emitter gp-0)
+    )
+  )
+
+(defmethod start-emit ((this oil-flame-emitter) (arg0 process-drawable))
+  (set! (-> this last-flame-spawn-pos quad) (-> arg0 root trans quad))
+  (set! (-> this flame-distance-emit) 14336.0)
+  ((method-of-type oil-emitter start-emit) this arg0)
+  (none)
+  )
+
+(defmethod spawn-hazards ((this oil-flame-emitter) (arg0 process-drawable))
+  (when (< (-> this flame-distance-emit) (vector-vector-distance (-> this last-flame-spawn-pos) (-> arg0 root trans)))
+    (let ((v1-2 (new 'stack-no-clear 'inline-array 'matrix 1)))
+      (matrix-copy! (-> v1-2 0) (-> arg0 node-list data 0 bone transform))
+      (vector+float*! (-> v1-2 0 trans) (-> v1-2 0 trans) (-> v1-2 0 uvec) -4096.0)
+      (set! (-> *part-tracker-params-default* group) (-> *part-group-id-table* 241))
+      (vector-reset! (-> *part-tracker-params-default* local-offset))
+      (set! (-> *part-tracker-params-default* duration) (the-as uint 9000))
+      (set! (-> *part-tracker-params-default* callback) #f)
+      (set! (-> *part-tracker-params-default* userdata) (the-as uint #f))
+      (set! (-> *part-tracker-params-default* target) #f)
+      (set! (-> *part-tracker-params-default* mat-joint) (-> v1-2 0))
+      )
+    (set! (-> *part-tracker-params-default* local-space-param) 0)
+    (set! (-> *part-tracker-params-default* local-space-callback) #f)
+    (set! (-> *part-tracker-params-default* subsampler-num) 1.0)
+    *part-tracker-params-default*
+    (ppointer->handle (if (logtest? (-> *part-group-id-table* 241 flags) (sp-group-flag sp13))
+                          (process-spawn
+                            part-tracker-subsampler
+                            :init part-tracker-subsampler-init
+                            *part-tracker-params-default*
+                            :name "part-tracker-subsampler"
+                            :to *entity-pool*
+                            :unk 0
+                            )
+                          (process-spawn
+                            part-tracker
+                            :init part-tracker-init
+                            *part-tracker-params-default*
+                            :name "part-tracker"
+                            :to *entity-pool*
+                            :unk 0
+                            )
+                          )
+                      )
+    (set! (-> this last-flame-spawn-pos quad) (-> arg0 root trans quad))
+    (set! (-> this flame-distance-emit) 28672.0)
+    )
+  ((method-of-type oil-emitter spawn-hazards) this arg0)
+  (none)
+  )
+
+(deftype v-wpn-red-oil (vehicle-weapon-slot)
+  ((oil-emitter  handle)
+   (wait-time    int32)
+   )
+  (:state-methods
+    wait-delay
+    )
+  (:methods
+    (fire (_type_) none)
+    )
+  )
+
+
+;; WARN: Return type mismatch symbol vs none.
+(defmethod reset-weapon ((this v-wpn-red-oil))
+  (set! (-> this ammunition) (get-max-ammo this))
+  (set! (-> this oil-emitter) (the-as handle #f))
+  (none)
+  )
+
+(defmethod deactivate ((this v-wpn-red-oil))
+  "Make a process dead, clean it up, remove it from the active pool, and return to dead pool."
+  (call-parent-method this)
+  (none)
+  )
+
+(defmethod get-max-ammo ((this v-wpn-red-oil))
+  1
+  )
+
+(defmethod get-ammo ((this v-wpn-red-oil))
+  (-> this ammunition)
+  )
+
+;; WARN: Return type mismatch vector vs none.
+(defmethod get-launch-offset ((this v-wpn-red-oil) (arg0 vector))
+  (set-vector! arg0 0.0 0.0 0.0 1.0)
+  (none)
+  )
+
+;; WARN: Return type mismatch object vs none.
+(defmethod fire ((this v-wpn-red-oil))
+  (when (not (handle->process (-> this oil-emitter)))
+    (let ((s5-0 (the-as wvehicle (handle->process (-> this owning-vehicle))))
+          (s4-0 (ppointer->process (-> this parent)))
+          )
+      (send-countermeasure this (the-as process #f))
+      (case (-> this powerup-level)
+        ((1)
+         (set! (-> this oil-emitter) (process->handle (oil-emitter-spawn s4-0 s5-0)))
+         )
+        ((2)
+         (set! (-> this oil-emitter) (process->handle (oil-flame-emitter-spawn s4-0 s5-0)))
+         )
+        )
+      )
+    (+! (-> this ammunition) -1)
+    (when (<= (get-ammo this) 0)
+      (set! (-> this wait-time) 600)
+      (go (method-of-object this wait-delay))
+      )
+    )
+  (none)
+  )
+
+(defstate idle (v-wpn-red-oil)
+  :virtual #t
+  :event (behavior ((proc process) (argc int) (message symbol) (block event-message-block))
+    (case message
+      (('fire)
+       (fire self)
+       )
+      (else
+        (v-wpn-event-base proc argc message block)
+        )
+      )
+    )
+  :code sleep-code
+  )
+
+(defstate wait-delay (v-wpn-red-oil)
+  :virtual #t
+  :enter (behavior ()
+    (send-event
+      (the-as wvehicle (handle->process (-> self owning-vehicle)))
+      'weapon
+      'fire-discrete
+      (-> self in-slot)
+      )
+    )
+  :trans (behavior ()
+    (send-event
+      (the-as wvehicle (handle->process (-> self owning-vehicle)))
+      'weapon
+      'fire-continuous
+      (-> self in-slot)
+      )
+    )
+  :code (behavior ()
+    (+! (-> self ammunition) 1)
+    (send-event (the-as wvehicle (handle->process (-> self owning-vehicle))) 'weapon 'moved 4)
+    (let ((gp-0 (current-time)))
+      (while (< (current-time) (+ gp-0 (-> self wait-time)))
+        (suspend)
+        )
+      )
+    )
+  )

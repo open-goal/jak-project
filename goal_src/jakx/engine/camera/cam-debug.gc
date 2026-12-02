@@ -1003,9 +1003,9 @@
           (meters 0.25)
           )
         )
-    (let ((f30-1 (/ (-> (the-as camera-combiner (view-get-active-camera-combiner)) fov) 2)))
+    (let ((f30-1 (/ (-> (view-get-active-camera-combiner) fov) 2)))
       (camera-fov-frame
-        (-> (the-as camera-combiner (view-get-active-camera-combiner)) inv-camera-rot)
+        (-> (view-get-active-camera-combiner) inv-camera-rot)
         (camera-pos)
         f30-1
         0.75
@@ -1017,7 +1017,7 @@
       ((= (-> arg0 blend-to-type) (camera-blend-to-type unknown-2))
        (let ((f30-2 (/ (-> arg0 fov) 2)))
          (camera-fov-frame
-           (-> (the-as camera-combiner (view-get-active-camera-combiner)) tracking inv-mat)
+           (-> (view-get-active-camera-combiner) tracking inv-mat)
            (-> arg0 trans)
            f30-2
            0.75
@@ -1053,18 +1053,18 @@
            )
           ((= (-> arg0 blend-to-type) (camera-blend-to-type unknown-2))
            (camera-line
-             (-> (the-as camera-combiner (view-get-active-camera-combiner)) tracking follow-pt)
+             (-> (view-get-active-camera-combiner) tracking follow-pt)
              (-> arg0 trans)
              (new 'static 'vector4w :x #xff :y #xff :z #xff :w #x80)
              )
            (vector+float*!
              s5-3
-             (-> (the-as camera-combiner (view-get-active-camera-combiner)) tracking follow-pt)
+             (-> (view-get-active-camera-combiner) tracking follow-pt)
              (-> (the-as camera-master (view-get-active-camera)) local-down)
              4096.0
              )
            (camera-line
-             (-> (the-as camera-combiner (view-get-active-camera-combiner)) tracking follow-pt)
+             (-> (view-get-active-camera-combiner) tracking follow-pt)
              s5-3
              (new 'static 'vector4w :x #xff :y #xff :z #xff :w #x80)
              )
@@ -1087,26 +1087,11 @@
         (set! (-> s4-2 quad) (-> (the-as vector (-> arg0 trans)) quad))
         (cond
           ((= (-> arg0 blend-to-type) (camera-blend-to-type unknown-2))
-           (vector+float*!
-             s5-3
-             s4-2
-             (the-as vector (-> (the-as camera-combiner (view-get-active-camera-combiner)) tracking))
-             2048.0
-             )
+           (vector+float*! s5-3 s4-2 (the-as vector (-> (view-get-active-camera-combiner) tracking)) 2048.0)
            (camera-line s4-2 s5-3 (new 'static 'vector4w :x #xff :w #x80))
-           (vector+float*!
-             s5-3
-             s4-2
-             (-> (the-as camera-combiner (view-get-active-camera-combiner)) tracking inv-mat uvec)
-             2048.0
-             )
+           (vector+float*! s5-3 s4-2 (-> (view-get-active-camera-combiner) tracking inv-mat uvec) 2048.0)
            (camera-line s4-2 s5-3 (new 'static 'vector4w :y #xff :w #x80))
-           (vector+float*!
-             s5-3
-             s4-2
-             (-> (the-as camera-combiner (view-get-active-camera-combiner)) tracking inv-mat fvec)
-             2048.0
-             )
+           (vector+float*! s5-3 s4-2 (-> (view-get-active-camera-combiner) tracking inv-mat fvec) 2048.0)
            (camera-line s4-2 s5-3 (new 'static 'vector4w :z #xff :w #x80))
            )
           (else
@@ -1424,7 +1409,7 @@
               (new 'static 'pat-surface :nocamera #x1 :nogrind #x1 :nojak #x1 :probe #x1 :noendlessfall #x1 :board #x1)
               )
         (set! (-> v1-47 action-mask) (collide-action solid))
-        (set! (-> v1-47 nav-mesh) #f)
+        (set! (-> v1-47 best-other-prim) #f)
         )
       (let ((f30-0 (fill-and-probe-using-line-sphere *collide-cache* s3-0))
             (s2-0 (new 'stack-no-clear 'vector))
@@ -1551,10 +1536,8 @@
 
 (defun debug-set-camera-pos-rot! ((arg0 vector) (arg1 matrix))
   (when (and (view-get-active-camera) (view-get-active-camera-combiner))
-    (set! (-> (the-as vector (-> (the-as camera-combiner (view-get-active-camera-combiner)) trans)) quad)
-          (-> arg0 quad)
-          )
-    (matrix-copy! (-> (the-as camera-combiner (view-get-active-camera-combiner)) inv-camera-rot) arg1)
+    (set! (-> (the-as vector (-> (view-get-active-camera-combiner) trans)) quad) (-> arg0 quad))
+    (matrix-copy! (-> (view-get-active-camera-combiner) inv-camera-rot) arg1)
     (set-setting-by-param *setting-control* (the-as process 'mode-name) 'cam-fixed 0 0)
     (cam-master-activate-slave #t)
     )

@@ -7,3 +7,2248 @@
 
 ;; DECOMP BEGINS
 
+(deftype chicken-drone (raceline-weapon)
+  ((beam-fire-control  rapid-fire-control)
+   (machinegun-sound   sound-id)
+   (particle-matrix    matrix  :inline)
+   (sound-id           sound-id)
+   )
+  (:methods
+    (update-particle-matrix! (_type_) none)
+    (init-particles! (_type_) none)
+    )
+  )
+
+
+;; WARN: Return type mismatch int vs object.
+(defbehavior chicken-drone-init-remote chicken-drone ((arg0 mem-buffer))
+  (register self -1 #xffff)
+  (init-remote self arg0)
+  (post-init-remote self)
+  0
+  )
+
+(defmethod spawn-remote ((this chicken-drone) (arg0 mem-buffer))
+  (ppointer->process (process-spawn chicken-drone :init chicken-drone-init-remote arg0 :name "chicken-drone"))
+  )
+
+(defmethod write-msg-map ((this chicken-drone) (arg0 net-process-class-info))
+  0
+  (none)
+  )
+
+(define *msg-map-chicken-drone* (new 'static 'boxed-array :type symbol :length 0 :allocated-length 64))
+
+(define *net-process-class-info-chicken-drone* (new 'static 'net-process-class-info))
+
+(set! (-> *net-process-class-info-chicken-drone* msg-map) *msg-map-chicken-drone*)
+
+(write-msg-map-rec chicken-drone *net-process-class-info-chicken-drone*)
+
+(set! (-> *net-process-class-info-chicken-drone* owner-type) chicken-drone)
+
+(net-process-class-register *net-process-class-info-chicken-drone*)
+
+(defmethod get-class-info ((this chicken-drone))
+  *net-process-class-info-chicken-drone*
+  )
+
+(defstate tracking (chicken-drone)
+  :virtual #t
+  :exit (behavior ()
+    (sound-stop (-> self sound-id) #t)
+    )
+  :code sleep-code
+  :post (behavior ()
+    (let ((t9-0 (-> (method-of-type raceline-weapon tracking) post)))
+      (if t9-0
+          ((the-as (function none) t9-0))
+          )
+      )
+    (let ((f30-0 (doppler-pitch-shift (-> self root trans) (-> self root transv))))
+      (if (< (- (- (- (if *net-mgr*
+                          (-> *net-mgr* game-state time)
+                          0
+                          )
+                      (if *net-world*
+                          (-> *net-world* net-state game-start-time)
+                          0
+                          )
+                      )
+                   (if *net-world*
+                       (-> *net-world* net-state total-pause-time)
+                       0
+                       )
+                   )
+                (-> self birth-time)
+                )
+             300
+             )
+          (set! f30-0 0.0)
+          )
+      (let ((v1-15 (make-sound-instance snd-chicken-move (-> self sound-id) (the-as handle #f))))
+        (set! (-> self sound-id) (the-as sound-id (cond
+                                                    (v1-15
+                                                      (set! (-> v1-15 pitch-mod) (the int (* 1524.0 f30-0)))
+                                                      (logior! (-> v1-15 flags) (sound-spec-flag needs-update))
+                                                      (logior! (-> v1-15 mask) 1)
+                                                      (the-as int (-> v1-15 id))
+                                                      )
+                                                    (else
+                                                      0
+                                                      )
+                                                    )
+                                         )
+              )
+        )
+      )
+    )
+  )
+
+(let ((v1-10 (new 'static 'rapid-fire-params :rof #x12 :shot-radius 2048.0 :shot-range 40960.0 :beam-effect #x3d9))
+      )
+  (when (zero? rapid-fire-callback-gun-hitspang)
+    (break!)
+    0
+    )
+  (set! (-> v1-10 impact-callback)
+        (the-as
+          (function rapid-fire-control collide-query float rapid-fire-callback-gun-hitspang-params object)
+          rapid-fire-callback-gun-hitspang
+          )
+        )
+  (set! (-> v1-10 impact-callback-params) v-wpn-bulldog-hitspang-params)
+  (set! v-wpn-chicken-drone-rapid-fire-control-params v1-10)
+  )
+
+;; WARN: Return type mismatch process vs object.
+(defun chicken-drone-spawn ((arg0 vector) (arg1 quaternion) (arg2 int))
+  (let ((v1-1 (process-spawn
+                chicken-drone
+                :init raceline-weapon-init-by-other
+                arg0
+                arg1
+                arg2
+                :name "chicken-drone"
+                :to *locker-pool*
+                )
+              )
+        )
+    (if v1-1
+        (-> v1-1 0)
+        )
+    )
+  )
+
+(defmethod get-hit-height ((this chicken-drone))
+  (let* ((v1-5 (- (- (- (if *net-mgr*
+                            (-> *net-mgr* game-state time)
+                            0
+                            )
+                        (if *net-world*
+                            (-> *net-world* net-state game-start-time)
+                            0
+                            )
+                        )
+                     (if *net-world*
+                         (-> *net-world* net-state total-pause-time)
+                         0
+                         )
+                     )
+                  (-> this birth-time)
+                  )
+               )
+         (f0-1 (fmax 0.0 (fmin 1.0 (* 0.0033333334 (the float (+ v1-5 -300))))))
+         )
+    (lerp 12288.0 30720.0 f0-1)
+    )
+  )
+
+;; WARN: Return type mismatch float vs none.
+(defmethod update-particle-matrix! ((this chicken-drone))
+  (quaternion->matrix (-> this particle-matrix) (-> this root rotation))
+  (set! (-> this particle-matrix trans quad) (-> this root trans quad))
+  (+! (-> this particle-matrix trans y) (get-hit-height this))
+  (none)
+  )
+
+;; WARN: Return type mismatch object vs none.
+(defmethod calc-move! ((this chicken-drone) (arg0 vector))
+  (cond
+    ((< (- (- (- (if *net-mgr*
+                     (-> *net-mgr* game-state time)
+                     0
+                     )
+                 (if *net-world*
+                     (-> *net-world* net-state game-start-time)
+                     0
+                     )
+                 )
+              (if *net-world*
+                  (-> *net-world* net-state total-pause-time)
+                  0
+                  )
+              )
+           (-> this birth-time)
+           )
+        300
+        )
+     (let ((a1-1 (get-owner-vehicle this)))
+       (when a1-1
+         (let ((v1-7 (new 'stack-no-clear 'vector)))
+           (let ((a0-9 (new 'stack-no-clear 'vector)))
+             (vector+float*! a0-9 (-> a1-1 root trans) (-> a1-1 root transv) (seconds-per-frame))
+             (vector+float*! v1-7 a0-9 (-> a1-1 node-list data 0 bone transform fvec) -20480.0)
+             )
+           (vector-! arg0 v1-7 (-> this root trans))
+           )
+         )
+       )
+     )
+    (else
+      ((method-of-type raceline-weapon calc-move!) this arg0)
+      )
+    )
+  (none)
+  )
+
+(defmethod get-hit-radius ((this chicken-drone))
+  (if (< (- (- (- (if *net-mgr*
+                      (-> *net-mgr* game-state time)
+                      0
+                      )
+                  (if *net-world*
+                      (-> *net-world* net-state game-start-time)
+                      0
+                      )
+                  )
+               (if *net-world*
+                   (-> *net-world* net-state total-pause-time)
+                   0
+                   )
+               )
+            (-> this birth-time)
+            )
+         300
+         )
+      12288.0
+      40960.0
+      )
+  )
+
+;; WARN: Return type mismatch int vs object.
+(defun chicken-drone-local-space ((arg0 particle-local-space-info))
+  (let ((a1-0 (handle->process (-> arg0 hand))))
+    (when a1-0
+      (let ((s4-0 (-> (the-as chicken-drone a1-0) particle-matrix))
+            (gp-0 (-> arg0 mat-new))
+            )
+        (when (not (paused?))
+          (logior! (-> arg0 flags) (part-local-space-flags pls2))
+          (cond
+            ((logtest? (-> arg0 flags) (part-local-space-flags pls0))
+             (matrix-identity! gp-0)
+             (set! (-> gp-0 trans quad) (-> s4-0 trans quad))
+             )
+            ((logtest? (-> arg0 flags) (part-local-space-flags pls1))
+             (matrix-copy! gp-0 s4-0)
+             (set! (-> gp-0 rvec y) 0.0)
+             (set! (-> gp-0 fvec y) 0.0)
+             (vector-normalize! (-> gp-0 rvec) 1.0)
+             (vector-normalize! (-> gp-0 fvec) 1.0)
+             (vector-cross! (-> gp-0 uvec) (-> gp-0 fvec) (-> gp-0 rvec))
+             )
+            (else
+              (matrix-copy! gp-0 s4-0)
+              )
+            )
+          )
+        )
+      )
+    )
+  0
+  )
+
+(defmethod init-particles! ((this chicken-drone))
+  (set! (-> this part) (create-launch-control (-> *part-group-id-table* 237) this))
+  (let* ((gp-0 (-> this part))
+         (s5-0 (method-of-object gp-0 set-local-space-info))
+         (s3-0 (the-as
+                 particle-local-space-info
+                 (add-connection *part-local-space-engine* this chicken-drone-local-space 0 0 0)
+                 )
+               )
+         (v1-5 (the-as handle #f))
+         )
+    (s5-0 gp-0 (cond
+                 (s3-0
+                   (if (= (the-as symbol v1-5) #f)
+                       (set! v1-5 (process->handle this))
+                       )
+                   (set! (-> s3-0 hand) (the-as handle v1-5))
+                   (matrix-identity! (-> s3-0 mat-new))
+                   (matrix-identity! (-> s3-0 mat-prev))
+                   (set! (-> s3-0 flags) (part-local-space-flags))
+                   s3-0
+                   )
+                 (else
+                   (format 0 "out of local-space connections. ~A~%" this)
+                   (format *stdebug* "out of local-space connections. ~A~%" this)
+                   (the-as particle-local-space-info #f)
+                   )
+                 )
+          )
+    )
+  (none)
+  )
+
+;; WARN: Return type mismatch draw-control vs none.
+(defmethod init-tracking! ((this chicken-drone))
+  (let ((t9-0 (method-of-type raceline-weapon init-tracking!)))
+    (t9-0 this)
+    )
+  (set! (-> this beam-fire-control)
+        (new 'process 'rapid-fire-control v-wpn-chicken-drone-rapid-fire-control-params 1 this)
+        )
+  (set-emitter-local! (-> this beam-fire-control) 0 (new 'static 'vector :w 1.0))
+  (update-particle-matrix! this)
+  (set! (-> this machinegun-sound) (new 'static 'sound-id))
+  (init-particles! this)
+  (set! (-> this minimap) (add-icon! *minimap* this (minimap-class chicken-drone) #f (the-as vector #t) 0))
+  (art-group-get-by-name *level* "saucer" (&-> this level))
+  (initialize-skeleton this (art-group-get-by-name *level* "skel-saucer" (the-as (pointer level) #f)) 0)
+  (none)
+  )
+
+(defmethod hide ((this chicken-drone))
+  (when (type? (-> this root) collide-shape)
+    (let ((v1-2 (-> (the-as collide-shape (-> this root)) root-prim)))
+      (set! (-> v1-2 prim-core collide-as) (collide-spec))
+      (set! (-> v1-2 prim-core collide-with) (collide-spec))
+      )
+    0
+    )
+  (logior! (-> this draw status) (draw-control-status no-draw))
+  (if (type? (-> this root) collide-shape)
+      (transform-post)
+      )
+  ((method-of-type raceline-weapon hide) this)
+  (none)
+  )
+
+(defmethod show ((this chicken-drone))
+  (when (type? (-> this root) collide-shape)
+    (let ((v1-2 (-> (the-as collide-shape (-> this root)) root-prim)))
+      (set! (-> v1-2 prim-core collide-as) (-> (the-as collide-shape (-> this root)) backup-collide-as))
+      (set! (-> v1-2 prim-core collide-with) (-> (the-as collide-shape (-> this root)) backup-collide-with))
+      )
+    )
+  (logclear! (-> this draw status) (draw-control-status no-draw))
+  (if (type? (-> this root) collide-shape)
+      (transform-post)
+      )
+  (let ((t9-3 (method-of-type raceline-weapon show)))
+    (t9-3 this)
+    )
+  (reset-origin! (-> this beam-fire-control) (-> this root trans) (-> this root rotation))
+  (none)
+  )
+
+(defmethod get-speed ((this chicken-drone) (arg0 int))
+  (let* ((v1-1 (- arg0 (-> this birth-time)))
+         (f0-1 (fmax 0.0 (fmin 1.0 (* 0.0011111111 (the float v1-1)))))
+         )
+    (* 204800.0 f0-1)
+    )
+  )
+
+;; WARN: Return type mismatch object vs none.
+(defmethod attack-target ((this chicken-drone) (arg0 wvehicle))
+  (when (or (!= (-> arg0 player-id) (-> this owner-id))
+            (< 900 (- (- (- (if *net-mgr*
+                                (-> *net-mgr* game-state time)
+                                0
+                                )
+                            (if *net-world*
+                                (-> *net-world* net-state game-start-time)
+                                0
+                                )
+                            )
+                         (if *net-world*
+                             (-> *net-world* net-state total-pause-time)
+                             0
+                             )
+                         )
+                      (-> this birth-time)
+                      )
+               )
+            )
+    (let ((t9-0 (method-of-type raceline-weapon attack-target)))
+      (t9-0 this arg0)
+      )
+    (go (method-of-object this die))
+    )
+  (none)
+  )
+
+(defmethod get-wpn-type ((this chicken-drone))
+  6
+  )
+
+;; WARN: Return type mismatch vector vs none.
+(defmethod update-race-line! ((this chicken-drone))
+  (let ((t9-0 (method-of-type raceline-weapon update-race-line!)))
+    (t9-0 this)
+    )
+  (vector-float*! (-> this direction) (-> this direction) -1.0)
+  (none)
+  )
+
+;; WARN: Return type mismatch float vs none.
+(defmethod update! ((this chicken-drone))
+  (with-pp
+    (set! (-> this root trans y) (- (-> this root trans y) (get-hit-height this)))
+    (let ((t9-1 (method-of-type raceline-weapon update!)))
+      (t9-1 this)
+      )
+    (update-particle-matrix! this)
+    (let* ((v1-12 (- (- (- (if *net-mgr*
+                               (-> *net-mgr* game-state time)
+                               0
+                               )
+                           (if *net-world*
+                               (-> *net-world* net-state game-start-time)
+                               0
+                               )
+                           )
+                        (if *net-world*
+                            (-> *net-world* net-state total-pause-time)
+                            0
+                            )
+                        )
+                     (-> this birth-time)
+                     )
+                  )
+           (f0-3 (fmax 0.0 (fmin 1.0 (* 0.0033333334 (the float (+ v1-12 -300))))))
+           )
+      1.0
+      (let ((f0-4 (lerp 0.5 1.0 f0-3)))
+        (set-vector! (-> this root scale) f0-4 f0-4 f0-4 1.0)
+        )
+      )
+    (if (< 300 (- (- (- (if *net-mgr*
+                            (-> *net-mgr* game-state time)
+                            0
+                            )
+                        (if *net-world*
+                            (-> *net-world* net-state game-start-time)
+                            0
+                            )
+                        )
+                     (if *net-world*
+                         (-> *net-world* net-state total-pause-time)
+                         0
+                         )
+                     )
+                  (-> this birth-time)
+                  )
+           )
+        (spawn (-> this part) (-> this root trans))
+        )
+    (let ((a1-9 (new 'stack-no-clear 'vector)))
+      (set! (-> a1-9 quad) (-> this direction quad))
+      (set! (-> this direction y) 0.0)
+      (quaternion-look-at! (-> this root rotation) a1-9 *up-vector*)
+      )
+    (let ((s5-0 (- (- (- (if *net-mgr*
+                             (-> *net-mgr* game-state time)
+                             0
+                             )
+                         (if *net-world*
+                             (-> *net-world* net-state game-start-time)
+                             0
+                             )
+                         )
+                      (if *net-world*
+                          (-> *net-world* net-state total-pause-time)
+                          0
+                          )
+                      )
+                   (-> this birth-time)
+                   )
+                )
+          )
+      (when (< 300 s5-0)
+        (let ((v1-35 (make-sound-instance snd-chicken-gun (-> this machinegun-sound) (process->handle this))))
+          (set! (-> this machinegun-sound) (the-as sound-id (if v1-35
+                                                                (the-as int (-> v1-35 id))
+                                                                0
+                                                                )
+                                                   )
+                )
+          )
+        (if (< (- (the-as time-frame s5-0) (- (current-time) (-> pp clock old-frame-counter))) 300)
+            (reset-origin! (-> this beam-fire-control) (-> this root trans) (-> this root rotation))
+            )
+        (when (-> this visible)
+          (let ((s4-0 (new 'stack-no-clear 'vector))
+                (s5-1 (new 'stack-no-clear 'vector))
+                )
+            (set! (-> s5-1 quad) (-> this root trans quad))
+            (+! (-> s5-1 y) (get-hit-height this))
+            (set! (-> s4-0 quad) (-> (new 'static 'vector :y -1.0 :w 1.0) quad))
+            (let ((s3-0 vector-rotate-x!)
+                  (s2-0 s4-0)
+                  (s1-0 s4-0)
+                  (f30-2 7281.778)
+                  )
+              (s3-0 s2-0 s1-0 (* f30-2 (rand-float-gen)))
+              )
+            (let ((s3-1 vector-rotate-y!)
+                  (s2-1 s4-0)
+                  (s1-1 s4-0)
+                  (f30-3 65536.0)
+                  )
+              (s3-1 s2-1 s1-1 (* f30-3 (rand-float-gen)))
+              )
+            (fire-shots (-> this beam-fire-control) s5-1 (-> this root rotation) 10.0 (get-owner-vehicle this) s4-0)
+            )
+          )
+        )
+      )
+    (if (< #x8ca0 (- (- (- (if *net-mgr*
+                               (-> *net-mgr* game-state time)
+                               0
+                               )
+                           (if *net-world*
+                               (-> *net-world* net-state game-start-time)
+                               0
+                               )
+                           )
+                        (if *net-world*
+                            (-> *net-world* net-state total-pause-time)
+                            0
+                            )
+                        )
+                     (-> this birth-time)
+                     )
+           )
+        (go (method-of-object this die))
+        )
+    (+! (-> this root trans y) (get-hit-height this))
+    (none)
+    )
+  )
+
+;; WARN: Return type mismatch process-drawable vs chicken-drone.
+(defmethod relocate ((this chicken-drone) (offset int))
+  (when (nonzero? (-> this beam-fire-control))
+    (if (nonzero? (-> this beam-fire-control))
+        (&+! (-> this beam-fire-control) offset)
+        )
+    )
+  (the-as chicken-drone ((method-of-type process-drawable relocate) this offset))
+  )
+
+(defstate die (chicken-drone)
+  :virtual #t
+  :enter (behavior ()
+    (when (type? (-> self root) collide-shape)
+      (let ((v1-2 (-> (the-as collide-shape (-> self root)) root-prim)))
+        (set! (-> v1-2 prim-core collide-as) (collide-spec))
+        (set! (-> v1-2 prim-core collide-with) (collide-spec))
+        )
+      0
+      )
+    (logior! (-> self draw status) (draw-control-status no-draw))
+    (if (type? (-> self root) collide-shape)
+        (transform-post)
+        )
+    (sound-stop (-> self machinegun-sound) #t)
+    (let ((t9-4 (-> (method-of-type raceline-weapon die) enter)))
+      (if t9-4
+          (t9-4)
+          )
+      )
+    )
+  :code (behavior ()
+    (let ((v1-3 (make-sound-instance snd-chicken-boom (new 'static 'sound-id) (process->handle self))))
+      (if v1-3
+          (-> v1-3 id)
+          0
+          )
+      )
+    (let ((t9-1 (-> (method-of-type raceline-weapon die) code)))
+      (if t9-1
+          ((the-as (function none) t9-1))
+          )
+      )
+    )
+  )
+
+(deftype chicken-drone-2 (chicken-drone)
+  ()
+  )
+
+
+;; WARN: Return type mismatch int vs object.
+(defbehavior chicken-drone-2-init-remote chicken-drone-2 ((arg0 mem-buffer))
+  (register self -1 #xffff)
+  (init-remote self arg0)
+  (post-init-remote self)
+  0
+  )
+
+(defmethod spawn-remote ((this chicken-drone-2) (arg0 mem-buffer))
+  (ppointer->process
+    (process-spawn chicken-drone-2 :init chicken-drone-2-init-remote arg0 :name "chicken-drone-2")
+    )
+  )
+
+(defmethod write-msg-map ((this chicken-drone-2) (arg0 net-process-class-info))
+  0
+  (none)
+  )
+
+(define *msg-map-chicken-drone-2* (new 'static 'boxed-array :type symbol :length 0 :allocated-length 64))
+
+(define *net-process-class-info-chicken-drone-2* (new 'static 'net-process-class-info))
+
+(set! (-> *net-process-class-info-chicken-drone-2* msg-map) *msg-map-chicken-drone-2*)
+
+(write-msg-map-rec chicken-drone-2 *net-process-class-info-chicken-drone-2*)
+
+(set! (-> *net-process-class-info-chicken-drone-2* owner-type) chicken-drone-2)
+
+(net-process-class-register *net-process-class-info-chicken-drone-2*)
+
+(defmethod get-class-info ((this chicken-drone-2))
+  *net-process-class-info-chicken-drone-2*
+  )
+
+;; WARN: Return type mismatch process vs object.
+(defun chicken-drone-2-spawn ((arg0 vector) (arg1 quaternion) (arg2 int))
+  (let ((v1-1 (process-spawn
+                chicken-drone-2
+                :init raceline-weapon-init-by-other
+                arg0
+                arg1
+                arg2
+                :name "chicken-drone-2"
+                :to *locker-pool*
+                )
+              )
+        )
+    (if v1-1
+        (-> v1-1 0)
+        )
+    )
+  )
+
+(defmethod get-powerup-level ((this chicken-drone-2))
+  2
+  )
+
+(defmethod init-particles! ((this chicken-drone-2))
+  (set! (-> this part) (create-launch-control (-> *part-group-id-table* 238) this))
+  (let* ((gp-0 (-> this part))
+         (s5-0 (method-of-object gp-0 set-local-space-info))
+         (s3-0 (the-as
+                 particle-local-space-info
+                 (add-connection *part-local-space-engine* this chicken-drone-local-space 0 0 0)
+                 )
+               )
+         (v1-5 (the-as handle #f))
+         )
+    (s5-0 gp-0 (cond
+                 (s3-0
+                   (if (= (the-as symbol v1-5) #f)
+                       (set! v1-5 (process->handle this))
+                       )
+                   (set! (-> s3-0 hand) (the-as handle v1-5))
+                   (matrix-identity! (-> s3-0 mat-new))
+                   (matrix-identity! (-> s3-0 mat-prev))
+                   (set! (-> s3-0 flags) (part-local-space-flags))
+                   s3-0
+                   )
+                 (else
+                   (format 0 "out of local-space connections. ~A~%" this)
+                   (format *stdebug* "out of local-space connections. ~A~%" this)
+                   (the-as particle-local-space-info #f)
+                   )
+                 )
+          )
+    )
+  (none)
+  )
+
+(defmethod get-target ((this chicken-drone-2))
+  (let ((f30-0 40960000000.0)
+        (s5-0 (the-as wvehicle #f))
+        )
+    (dotimes (s4-0 *active-net-player-count*)
+      (let ((s2-0 (-> *active-net-players* s4-0)))
+        (when s2-0
+          (let ((s3-0 (get-vehicle s2-0)))
+            (when s3-0
+              (let ((f0-0 (vector-vector-distance-squared (-> this root trans) (-> s3-0 root trans))))
+                (when (< f0-0 f30-0)
+                  (when (or (< 900 (- (- (- (if *net-mgr*
+                                                (-> *net-mgr* game-state time)
+                                                0
+                                                )
+                                            (if *net-world*
+                                                (-> *net-world* net-state game-start-time)
+                                                0
+                                                )
+                                            )
+                                         (if *net-world*
+                                             (-> *net-world* net-state total-pause-time)
+                                             0
+                                             )
+                                         )
+                                      (-> this birth-time)
+                                      )
+                               )
+                            (!= (-> s2-0 player-id) (-> this owner-id))
+                            )
+                    (set! f30-0 f0-0)
+                    (set! s5-0 s3-0)
+                    )
+                  )
+                )
+              )
+            )
+          )
+        )
+      )
+    s5-0
+    )
+  )
+
+(deftype seeker (raceline-weapon)
+  ((sound-id     sound-id)
+   (start-speed  float)
+   )
+  )
+
+
+;; WARN: Return type mismatch int vs object.
+(defbehavior seeker-init-remote seeker ((arg0 mem-buffer))
+  (register self -1 #xffff)
+  (init-remote self arg0)
+  (post-init-remote self)
+  0
+  )
+
+(defmethod spawn-remote ((this seeker) (arg0 mem-buffer))
+  (ppointer->process (process-spawn seeker :init seeker-init-remote arg0 :name "seeker"))
+  )
+
+(defmethod write-msg-map ((this seeker) (arg0 net-process-class-info))
+  0
+  (none)
+  )
+
+(define *msg-map-seeker* (new 'static 'boxed-array :type symbol :length 0 :allocated-length 64))
+
+(define *net-process-class-info-seeker* (new 'static 'net-process-class-info))
+
+(set! (-> *net-process-class-info-seeker* msg-map) *msg-map-seeker*)
+
+(write-msg-map-rec seeker *net-process-class-info-seeker*)
+
+(set! (-> *net-process-class-info-seeker* owner-type) seeker)
+
+(net-process-class-register *net-process-class-info-seeker*)
+
+(defmethod get-class-info ((this seeker))
+  *net-process-class-info-seeker*
+  )
+
+;; WARN: Return type mismatch float vs none.
+(defmethod init-speed! ((this seeker))
+  (let ((t9-0 (method-of-type raceline-weapon init-speed!)))
+    (t9-0 this)
+    )
+  (set! (-> this start-speed) 163840.0)
+  (let ((v1-3 (get-owner-vehicle this)))
+    (if v1-3
+        (set! (-> this start-speed)
+              (fmax 0.0 (fmin 901120.0 (+ 163840.0 (vector-dot (-> v1-3 root transv) (-> this direction)))))
+              )
+        )
+    )
+  (none)
+  )
+
+;; WARN: Return type mismatch connection-minimap vs none.
+(defmethod init-tracking! ((this seeker))
+  (let ((t9-0 (method-of-type raceline-weapon init-tracking!)))
+    (t9-0 this)
+    )
+  (update-race-line! this)
+  (set! (-> this minimap) (add-icon! *minimap* this (minimap-class success-seeker) #f (the-as vector #t) 0))
+  (none)
+  )
+
+(defmethod get-wpn-type ((this seeker))
+  5
+  )
+
+(defmethod get-speed ((this seeker) (arg0 int))
+  (let* ((v1-1 (- arg0 (-> this birth-time)))
+         (f1-2 (fmax 0.0 (fmin 1.0 (* 0.0011111111 (the float v1-1)))))
+         )
+    (fmin 1024000.0 (+ (-> this start-speed) (* 1024000.0 f1-2)))
+    )
+  )
+
+(defmethod write-create-data ((this seeker) (arg0 mem-buffer))
+  (write-float arg0 (-> this start-speed))
+  ((method-of-type raceline-weapon write-create-data) this arg0)
+  (none)
+  )
+
+(defmethod init-remote ((this seeker) (arg0 mem-buffer))
+  (set! (-> this start-speed) (read-float arg0))
+  ((method-of-type raceline-weapon init-remote) this arg0)
+  (none)
+  )
+
+;; WARN: Return type mismatch object vs none.
+(defmethod update! ((this seeker))
+  (let ((t9-0 (method-of-type raceline-weapon update!)))
+    (t9-0 this)
+    )
+  (let ((s4-0 (-> this target-pos))
+        (gp-0 (get-target this))
+        )
+    (if (and gp-0 (< (vector-vector-distance (-> this root trans) s4-0) 2048000.0))
+        (send-event gp-0 'missile-locked-on 5)
+        )
+    )
+  (none)
+  )
+
+(defstate die (seeker)
+  :virtual #t
+  :code (behavior ()
+    (let ((v1-3 (make-sound-instance snd-seeker-explo (new 'static 'sound-id) (process->handle self))))
+      (if v1-3
+          (-> v1-3 id)
+          0
+          )
+      )
+    (let ((t9-1 (-> (method-of-type raceline-weapon die) code)))
+      (if t9-1
+          ((the-as (function none) t9-1))
+          )
+      )
+    )
+  )
+
+(defstate tracking (seeker)
+  :virtual #t
+  :exit (behavior ()
+    (sound-stop (-> self sound-id) #t)
+    )
+  :code sleep-code
+  :post (behavior ()
+    (let ((t9-0 (-> (method-of-type raceline-weapon tracking) post)))
+      (if t9-0
+          ((the-as (function none) t9-0))
+          )
+      )
+    (let ((f30-0 (doppler-pitch-shift (-> self root trans) (-> self root transv)))
+          (v1-7 (make-sound-instance snd-seeker-trail (-> self sound-id) (the-as handle #f)))
+          )
+      (set! (-> self sound-id) (the-as sound-id (cond
+                                                  (v1-7
+                                                    (set! (-> v1-7 pitch-mod) (the int (* 1524.0 f30-0)))
+                                                    (logior! (-> v1-7 flags) (sound-spec-flag needs-update))
+                                                    (logior! (-> v1-7 mask) 1)
+                                                    (the-as int (-> v1-7 id))
+                                                    )
+                                                  (else
+                                                    0
+                                                    )
+                                                  )
+                                       )
+            )
+      )
+    )
+  )
+
+(deftype lightning-point (structure)
+  ((active          symbol)
+   (vehicle-id      int8)
+   (sound-id        sound-id)
+   (point           vector  :inline)
+   (l-control       lightning-control)
+   (next-test-time  int32)
+   )
+  )
+
+
+(set! (-> *lightning-spec-id-table* 5) (new 'static 'lightning-spec
+                                         :name "lightning-fractal-success-seeker"
+                                         :flags (lightning-spec-flags lsf1)
+                                         :start-color (new 'static 'rgba :r #x80 :g #x80 :b #x80 :a #x80)
+                                         :fade-to-color (new 'static 'rgba :r #xbf :b #x8f :a #x5)
+                                         :fade-start-factor 0.2
+                                         :fade-time 120.0
+                                         :texture (new 'static 'texture-id :index #x4f :page #x4)
+                                         :reduction 2.0
+                                         :num-points 16
+                                         :box-size 2048.0
+                                         :merge-factor 1.0
+                                         :merge-count 2
+                                         :radius 1638.4
+                                         :duration -1.0
+                                         :sound #f
+                                         )
+      )
+
+(deftype success-seeker (seeker)
+  ((last-had-target-time  int32)
+   (lightning-point       lightning-point  3 :inline)
+   (particle-matrix       matrix           :inline)
+   (lost-target           symbol)
+   (center-quad           camera-facing-quad)
+   )
+  (:methods
+    (play-launch-sound (_type_) none)
+    (update-lightning! (_type_) object)
+    (stop-lightning! (_type_) none)
+    (update-particle-matrix! (_type_) none)
+    (init-center-quad! (_type_) none)
+    )
+  )
+
+
+;; WARN: Return type mismatch int vs object.
+(defbehavior success-seeker-init-remote success-seeker ((arg0 mem-buffer))
+  (register self -1 #xffff)
+  (init-remote self arg0)
+  (post-init-remote self)
+  0
+  )
+
+(defmethod spawn-remote ((this success-seeker) (arg0 mem-buffer))
+  (ppointer->process
+    (process-spawn success-seeker :init success-seeker-init-remote arg0 :name "success-seeker")
+    )
+  )
+
+(defmethod write-msg-map ((this success-seeker) (arg0 net-process-class-info))
+  0
+  (none)
+  )
+
+(define *msg-map-success-seeker* (new 'static 'boxed-array :type symbol :length 0 :allocated-length 64))
+
+(define *net-process-class-info-success-seeker* (new 'static 'net-process-class-info))
+
+(set! (-> *net-process-class-info-success-seeker* msg-map) *msg-map-success-seeker*)
+
+(write-msg-map-rec success-seeker *net-process-class-info-success-seeker*)
+
+(set! (-> *net-process-class-info-success-seeker* owner-type) success-seeker)
+
+(net-process-class-register *net-process-class-info-success-seeker*)
+
+(defmethod get-class-info ((this success-seeker))
+  *net-process-class-info-success-seeker*
+  )
+
+;; WARN: Return type mismatch process vs object.
+(defun success-seeker-1-spawn ((arg0 vector) (arg1 quaternion) (arg2 int))
+  (let ((v1-1 (process-spawn
+                success-seeker
+                :init raceline-weapon-init-by-other
+                arg0
+                arg1
+                arg2
+                :name "success-seeker"
+                :to *locker-pool*
+                )
+              )
+        )
+    (if v1-1
+        (-> v1-1 0)
+        )
+    )
+  )
+
+(defmethod get-hit-height ((this success-seeker))
+  (let ((v1-5 (- (- (- (if *net-mgr*
+                           (-> *net-mgr* game-state time)
+                           0
+                           )
+                       (if *net-world*
+                           (-> *net-world* net-state game-start-time)
+                           0
+                           )
+                       )
+                    (if *net-world*
+                        (-> *net-world* net-state total-pause-time)
+                        0
+                        )
+                    )
+                 (-> this birth-time)
+                 )
+              )
+        )
+    (lerp-scale 4096.0 28672.0 (the float v1-5) 0.0 150.0)
+    )
+  )
+
+(defstate tracking (success-seeker)
+  :virtual #t
+  :exit (behavior ()
+    (let ((t9-0 (-> (method-of-type seeker tracking) exit)))
+      (if t9-0
+          (t9-0)
+          )
+      )
+    (set-quad!
+      (-> self center-quad)
+      (-> self root trans)
+      0.0004096
+      0.0004096
+      (new 'static 'rgba :r #x80 :g #x80 :b #x80 :a #x80)
+      )
+    (add-to-prim-engine (-> self center-quad))
+    (stop-lightning! self)
+    )
+  :code sleep-code
+  :post (behavior ()
+    (let ((t9-0 (-> (method-of-type seeker tracking) post)))
+      (if t9-0
+          ((the-as (function none) t9-0))
+          )
+      )
+    (+! (-> self root trans y) (get-hit-height self))
+    (update-lightning! self)
+    (set-quad!
+      (-> self center-quad)
+      (-> self root trans)
+      98304.0
+      98304.0
+      (new 'static 'rgba :r #x80 :g #x80 :b #x80 :a #x80)
+      )
+    (set! (-> self root trans y) (- (-> self root trans y) (get-hit-height self)))
+    (add-to-prim-engine (-> self center-quad))
+    )
+  )
+
+(defmethod hide ((this success-seeker))
+  (let ((t9-0 (method-of-type raceline-weapon hide)))
+    (t9-0 this)
+    )
+  (stop-lightning! this)
+  (none)
+  )
+
+;; WARN: Return type mismatch float vs none.
+(defmethod update-particle-matrix! ((this success-seeker))
+  (quaternion->matrix (-> this particle-matrix) (-> this root rotation))
+  (set! (-> this particle-matrix trans quad) (-> this root trans quad))
+  (+! (-> this particle-matrix trans y) (get-hit-height this))
+  (none)
+  )
+
+(defmethod update! ((this success-seeker))
+  (let ((t9-0 (method-of-type seeker update!)))
+    (t9-0 this)
+    )
+  (update-particle-matrix! this)
+  (none)
+  )
+
+(defmethod play-launch-sound ((this success-seeker))
+  (let ((v1-2 (make-sound-instance snd-seeker-launch1 (new 'static 'sound-id) (process->handle this))))
+    (if v1-2
+        (-> v1-2 id)
+        0
+        )
+    )
+  (none)
+  )
+
+;; WARN: Return type mismatch int vs object.
+(defun success-seeker-local-space ((arg0 particle-local-space-info))
+  (let ((a1-0 (handle->process (-> arg0 hand))))
+    (when a1-0
+      (let ((s4-0 (-> (the-as success-seeker a1-0) particle-matrix))
+            (gp-0 (-> arg0 mat-new))
+            )
+        (when (not (paused?))
+          (logior! (-> arg0 flags) (part-local-space-flags pls2))
+          (cond
+            ((logtest? (-> arg0 flags) (part-local-space-flags pls0))
+             (matrix-identity! gp-0)
+             (set! (-> gp-0 trans quad) (-> s4-0 trans quad))
+             )
+            ((logtest? (-> arg0 flags) (part-local-space-flags pls1))
+             (matrix-copy! gp-0 s4-0)
+             (set! (-> gp-0 rvec y) 0.0)
+             (set! (-> gp-0 fvec y) 0.0)
+             (vector-normalize! (-> gp-0 rvec) 1.0)
+             (vector-normalize! (-> gp-0 fvec) 1.0)
+             (vector-cross! (-> gp-0 uvec) (-> gp-0 fvec) (-> gp-0 rvec))
+             )
+            (else
+              (matrix-copy! gp-0 s4-0)
+              )
+            )
+          )
+        )
+      )
+    )
+  0
+  )
+
+;; WARN: Return type mismatch texture-id vs none.
+(defmethod init-center-quad! ((this success-seeker))
+  (init-strip! (-> this center-quad) (new 'static 'texture-id :index #xae :page #x4))
+  (none)
+  )
+
+;; WARN: Return type mismatch symbol vs none.
+(defmethod init-tracking! ((this success-seeker))
+  (let ((t9-0 (method-of-type seeker init-tracking!)))
+    (t9-0 this)
+    )
+  (set! (-> this last-had-target-time) (- (- (if *net-mgr*
+                                                 (-> *net-mgr* game-state time)
+                                                 0
+                                                 )
+                                             (if *net-world*
+                                                 (-> *net-world* net-state game-start-time)
+                                                 0
+                                                 )
+                                             )
+                                          (if *net-world*
+                                              (-> *net-world* net-state total-pause-time)
+                                              0
+                                              )
+                                          )
+        )
+  (set! (-> this lost-target) #f)
+  (set! (-> this center-quad) (new 'process 'camera-facing-quad))
+  (init-center-quad! this)
+  (play-launch-sound this)
+  (update-particle-matrix! this)
+  (dotimes (s5-0 3)
+    (set! (-> this lightning-point s5-0 l-control)
+          (new 'process 'lightning-control (-> *lightning-spec-id-table* 5) this 0.0)
+          )
+    (set! (-> this lightning-point s5-0 sound-id) (new 'static 'sound-id))
+    (set! (-> this lightning-point s5-0 l-control state points-to-draw) 0)
+    (let ((s4-0 (current-time))
+          (f30-0 300.0)
+          )
+      (set! (-> this lightning-point s5-0 next-test-time)
+            (the-as int (+ s4-0 (the int (* f30-0 (rand-float-gen)))))
+            )
+      )
+    (set! (-> this lightning-point s5-0 vehicle-id) -1)
+    )
+  (none)
+  )
+
+(defmethod clear-target! ((this success-seeker))
+  (if (< (vector-vector-distance-squared (-> this target-pos) (-> this root trans)) (square 409600.0))
+      (set! (-> this lost-target) #t)
+      )
+  (let ((v1-8 (-> *net-players* (-> this owner-id))))
+    (if (or (-> this lost-target) (and v1-8 (zero? (-> v1-8 rank))))
+        ((method-of-type seeker clear-target!) this)
+        )
+    )
+  (none)
+  )
+
+(defmethod set-target! ((this success-seeker) (arg0 wvehicle))
+  (let ((t9-0 (method-of-type seeker set-target!)))
+    (t9-0 this arg0)
+    )
+  (set! (-> this last-had-target-time) (- (- (if *net-mgr*
+                                                 (-> *net-mgr* game-state time)
+                                                 0
+                                                 )
+                                             (if *net-world*
+                                                 (-> *net-world* net-state game-start-time)
+                                                 0
+                                                 )
+                                             )
+                                          (if *net-world*
+                                              (-> *net-world* net-state total-pause-time)
+                                              0
+                                              )
+                                          )
+        )
+  (none)
+  )
+
+;; WARN: Return type mismatch object vs none.
+(defmethod update-target! ((this success-seeker))
+  (let ((t9-0 (method-of-type seeker update-target!)))
+    (t9-0 this)
+    )
+  (if (< 3000 (- (- (- (if *net-mgr*
+                           (-> *net-mgr* game-state time)
+                           0
+                           )
+                       (if *net-world*
+                           (-> *net-world* net-state game-start-time)
+                           0
+                           )
+                       )
+                    (if *net-world*
+                        (-> *net-world* net-state total-pause-time)
+                        0
+                        )
+                    )
+                 (-> this last-had-target-time)
+                 )
+         )
+      (go (method-of-object this die))
+      )
+  (none)
+  )
+
+(defmethod get-target ((this success-seeker))
+  (local-vars (s5-0 wvehicle))
+  (when (-> this lost-target)
+    (set! s5-0 (the-as wvehicle #f))
+    (goto cfg-24)
+    )
+  (let ((s4-0 -1)
+        (gp-0 6)
+        )
+    (let ((a0-1 (get-owner-vehicle this)))
+      (when a0-1
+        (let ((a0-3 (-> *net-players* (-> a0-1 player-id))))
+          (when a0-3
+            (set! gp-0 (-> a0-3 rank))
+            (set! s4-0 (the-as int (-> a0-3 team)))
+            )
+          )
+        )
+      )
+    (set! s5-0 (the-as wvehicle #f))
+    (let ((s3-0 6))
+      (when *net-game-mgr*
+        (dotimes (s2-0 *active-net-player-count*)
+          (let ((s1-0 (-> *active-net-players* s2-0)))
+            (when s1-0
+              (when (and (< (-> s1-0 rank) s3-0) (!= (-> s1-0 team) s4-0))
+                (let ((v1-18 (get-vehicle s1-0)))
+                  (when v1-18
+                    (set! s5-0 v1-18)
+                    (set! s3-0 (-> s1-0 rank))
+                    )
+                  )
+                )
+              )
+            )
+          )
+        )
+      (when s5-0
+        (if (or (logtest? (-> s5-0 v-flags) (vehicle-flag dead)) (< gp-0 s3-0))
+            (set! s5-0 (the-as wvehicle #f))
+            )
+        )
+      )
+    )
+  (label cfg-24)
+  s5-0
+  )
+
+;; WARN: Return type mismatch object vs none.
+(defmethod attack-target ((this success-seeker) (arg0 wvehicle))
+  (when (!= (-> arg0 player-id) (-> this owner-id))
+    (let ((t9-0 (method-of-type raceline-weapon attack-target)))
+      (t9-0 this arg0)
+      )
+    (let ((a0-4 (-> *net-players* (-> arg0 player-id))))
+      (if (and a0-4 (zero? (-> a0-4 rank)))
+          (go (method-of-object this die))
+          )
+      )
+    )
+  (none)
+  )
+
+;; WARN: Return type mismatch process-drawable vs success-seeker.
+(defmethod relocate ((this success-seeker) (offset int))
+  (dotimes (v1-0 3)
+    (if (nonzero? (-> this lightning-point v1-0 l-control))
+        (&+! (-> this lightning-point v1-0 l-control) offset)
+        )
+    )
+  (if (nonzero? (-> this center-quad))
+      (&+! (-> this center-quad) offset)
+      )
+  (the-as success-seeker ((method-of-type process-drawable relocate) this offset))
+  )
+
+;; WARN: Return type mismatch int vs object.
+(defmethod update-lightning! ((this success-seeker))
+  (if (not (-> this visible))
+      (return (the-as object #f))
+      )
+  (dotimes (s5-0 3)
+    (let ((s4-0 0))
+      (while (and (< s4-0 3) (not (-> this lightning-point s5-0 active)))
+        (+! s4-0 1)
+        (let ((s3-0 (new 'stack-no-clear 'collide-query)))
+          (let ((v1-3 s3-0))
+            (set! (-> v1-3 radius) 4096.0)
+            (set! (-> v1-3 collide-with) (collide-spec backgnd))
+            (set! (-> v1-3 ignore-process0) #f)
+            (set! (-> v1-3 ignore-process1) #f)
+            (set! (-> v1-3 ignore-pat)
+                  (new 'static 'pat-surface :noentity #x1 :nojak #x1 :probe #x1 :noendlessfall #x1 :board #x1)
+                  )
+            (set! (-> v1-3 action-mask) (collide-action solid))
+            (set! (-> v1-3 best-other-prim) #f)
+            )
+          (set! (-> s3-0 start-pos quad) (-> this root trans quad))
+          (let ((f0-3 (rand-float-gen)))
+            (cond
+              ((< f0-3 0.3333)
+               (vector-cross! (-> s3-0 move-dist) (new 'static 'vector :y 1.0 :w 1.0) (-> this direction))
+               (let ((f30-0 -0.25)
+                     (f28-0 1.25)
+                     )
+                 (set! (-> s3-0 move-dist y) (+ f30-0 (* f28-0 (rand-float-gen))))
+                 )
+               (vector+float*! (-> s3-0 move-dist) (-> s3-0 move-dist) (-> this direction) 1.0)
+               (vector-normalize! (-> s3-0 move-dist) 204800.0)
+               )
+              ((< f0-3 0.6666)
+               (vector-cross! (-> s3-0 move-dist) (new 'static 'vector :y -1.0 :w 1.0) (-> this direction))
+               (let ((f30-1 -0.25)
+                     (f28-1 1.25)
+                     )
+                 (set! (-> s3-0 move-dist y) (+ f30-1 (* f28-1 (rand-float-gen))))
+                 )
+               (vector+float*! (-> s3-0 move-dist) (-> s3-0 move-dist) (-> this direction) 1.0)
+               (vector-normalize! (-> s3-0 move-dist) 204800.0)
+               )
+              (else
+                (set-vector! (-> s3-0 move-dist) 0.0 2.0 0.0 1.0)
+                (vector+float*! (-> s3-0 move-dist) (-> s3-0 move-dist) (-> this direction) 2.0)
+                (vector-normalize! (-> s3-0 move-dist) 81920.0)
+                )
+              )
+            )
+          (vector+! (new 'stack-no-clear 'vector) (-> s3-0 start-pos) (-> s3-0 move-dist))
+          (let ((f0-21 (fill-and-probe-using-line-sphere *collide-cache* s3-0)))
+            (when (!= f0-21 -100000000.0)
+              (set! (-> this lightning-point s5-0 active) #t)
+              (vector+float*! (-> this lightning-point s5-0 point) (-> s3-0 start-pos) (-> s3-0 move-dist) f0-21)
+              (let ((a0-35 (-> this lightning-point s5-0 l-control))
+                    (v1-47 1)
+                    )
+                (let ((a1-15 (!= v1-47 (-> a0-35 state mode))))
+                  (case v1-47
+                    ((3)
+                     (if a1-15
+                         (set! (-> a0-35 state counter) 0.0)
+                         )
+                     )
+                    ((1)
+                     (set! (-> a0-35 state start-color) (-> a0-35 spec start-color))
+                     (set! (-> a0-35 state end-color) (-> a0-35 spec end-color))
+                     )
+                    )
+                  )
+                (set! (-> a0-35 state mode) (the-as lightning-mode v1-47))
+                )
+              )
+            )
+          )
+        )
+      )
+    )
+  (dotimes (s5-1 3)
+    (let* ((s4-1 (-> this lightning-point s5-1))
+           (s3-1 (-> s4-1 l-control))
+           )
+      (when (and (-> s4-1 active) (< 327680.0 (vector-vector-distance (-> s4-1 point) (-> this root trans))))
+        (set! (-> s4-1 active) #f)
+        (set! (-> s4-1 vehicle-id) -1)
+        )
+      (cond
+        ((-> s4-1 active)
+         (set! (-> s3-1 state points-to-draw) 9)
+         (let ((a0-38 s3-1)
+               (v1-68 (-> this root trans))
+               )
+           (set! (-> a0-38 state meet data 0 quad) (-> v1-68 quad))
+           )
+         (let ((v1-71 (make-sound-instance snd-seeker-zaps (-> s4-1 sound-id) (the-as handle #f))))
+           (set! (-> s4-1 sound-id)
+                 (the-as sound-id (cond
+                                    (v1-71
+                                      (set! (-> v1-71 trans quad) (-> this root trans quad))
+                                      (logior! (-> v1-71 flags) (sound-spec-flag no-track needs-update))
+                                      (the-as int (-> v1-71 id))
+                                      )
+                                    (else
+                                      0
+                                      )
+                                    )
+                         )
+                 )
+           )
+         (when (!= (-> s4-1 vehicle-id) -1)
+           (let ((a0-48 (get-vehicle (-> *net-players* (-> s4-1 vehicle-id)))))
+             (cond
+               (a0-48
+                 (set! (-> s4-1 point quad) (-> a0-48 root trans quad))
+                 )
+               (else
+                 (set! (-> s4-1 active) #f)
+                 (set! (-> s4-1 vehicle-id) -1)
+                 (let ((v1-81 s3-1)
+                       (a0-52 0)
+                       )
+                   (let ((a1-30 (!= a0-52 (-> v1-81 state mode))))
+                     (case a0-52
+                       ((3)
+                        (if a1-30
+                            (set! (-> v1-81 state counter) 0.0)
+                            )
+                        )
+                       ((1)
+                        (set! (-> v1-81 state start-color) (-> v1-81 spec start-color))
+                        (set! (-> v1-81 state end-color) (-> v1-81 spec end-color))
+                        )
+                       )
+                     )
+                   (set! (-> v1-81 state mode) (the-as lightning-mode a0-52))
+                   )
+                 (sound-stop (-> s4-1 sound-id) #t)
+                 (set! (-> s4-1 sound-id) (new 'static 'sound-id))
+                 0
+                 )
+               )
+             )
+           )
+         (let ((v1-83 (-> s4-1 point)))
+           (set! (-> s3-1 state meet data (+ (-> s3-1 state points-to-draw) -1) quad) (-> v1-83 quad))
+           )
+         )
+        (else
+          (let ((v1-85 s3-1)
+                (a0-59 0)
+                )
+            (let ((a1-42 (!= a0-59 (-> v1-85 state mode))))
+              (case a0-59
+                ((3)
+                 (if a1-42
+                     (set! (-> v1-85 state counter) 0.0)
+                     )
+                 )
+                ((1)
+                 (set! (-> v1-85 state start-color) (-> v1-85 spec start-color))
+                 (set! (-> v1-85 state end-color) (-> v1-85 spec end-color))
+                 )
+                )
+              )
+            (set! (-> v1-85 state mode) (the-as lightning-mode a0-59))
+            )
+          (sound-stop (-> s4-1 sound-id) #t)
+          (set! (-> s4-1 sound-id) (new 'static 'sound-id))
+          0
+          )
+        )
+      )
+    )
+  0
+  )
+
+;; WARN: Return type mismatch symbol vs none.
+(defmethod stop-lightning! ((this success-seeker))
+  (dotimes (s5-0 3)
+    (let ((s4-0 (-> this lightning-point s5-0)))
+      (let ((v1-3 (-> s4-0 l-control))
+            (a0-1 0)
+            )
+        (let ((a1-1 (!= a0-1 (-> v1-3 state mode))))
+          (case a0-1
+            ((3)
+             (if a1-1
+                 (set! (-> v1-3 state counter) 0.0)
+                 )
+             )
+            ((1)
+             (set! (-> v1-3 state start-color) (-> v1-3 spec start-color))
+             (set! (-> v1-3 state end-color) (-> v1-3 spec end-color))
+             )
+            )
+          )
+        (set! (-> v1-3 state mode) (the-as lightning-mode a0-1))
+        )
+      (sound-stop (-> s4-0 sound-id) #t)
+      (set! (-> s4-0 sound-id) (new 'static 'sound-id))
+      )
+    0
+    )
+  (none)
+  )
+
+(deftype success-seeker-2 (success-seeker)
+  ()
+  )
+
+
+;; WARN: Return type mismatch int vs object.
+(defbehavior success-seeker-2-init-remote success-seeker-2 ((arg0 mem-buffer))
+  (register self -1 #xffff)
+  (init-remote self arg0)
+  (post-init-remote self)
+  0
+  )
+
+(defmethod spawn-remote ((this success-seeker-2) (arg0 mem-buffer))
+  (ppointer->process
+    (process-spawn success-seeker-2 :init success-seeker-2-init-remote arg0 :name "success-seeker-2")
+    )
+  )
+
+(defmethod write-msg-map ((this success-seeker-2) (arg0 net-process-class-info))
+  0
+  (none)
+  )
+
+(define *msg-map-success-seeker-2* (new 'static 'boxed-array :type symbol :length 0 :allocated-length 64))
+
+(define *net-process-class-info-success-seeker-2* (new 'static 'net-process-class-info))
+
+(set! (-> *net-process-class-info-success-seeker-2* msg-map) *msg-map-success-seeker-2*)
+
+(write-msg-map-rec success-seeker-2 *net-process-class-info-success-seeker-2*)
+
+(set! (-> *net-process-class-info-success-seeker-2* owner-type) success-seeker-2)
+
+(net-process-class-register *net-process-class-info-success-seeker-2*)
+
+(defmethod get-class-info ((this success-seeker-2))
+  *net-process-class-info-success-seeker-2*
+  )
+
+;; WARN: Return type mismatch process vs object.
+(defun success-seeker-2-spawn ((arg0 vector) (arg1 quaternion) (arg2 int))
+  (let ((v1-1 (process-spawn
+                success-seeker-2
+                :init raceline-weapon-init-by-other
+                arg0
+                arg1
+                arg2
+                :name "success-seeker-2"
+                :to *locker-pool*
+                )
+              )
+        )
+    (if v1-1
+        (-> v1-1 0)
+        )
+    )
+  )
+
+(defmethod get-powerup-level ((this success-seeker-2))
+  2
+  )
+
+;; WARN: Return type mismatch texture-id vs none.
+(defmethod init-center-quad! ((this success-seeker-2))
+  (init-strip! (-> this center-quad) (new 'static 'texture-id :index #x7b :page #x4))
+  (none)
+  )
+
+(defmethod play-launch-sound ((this success-seeker-2))
+  (let ((v1-2 (make-sound-instance snd-seeker-launch2 (new 'static 'sound-id) (process->handle this))))
+    (if v1-2
+        (-> v1-2 id)
+        0
+        )
+    )
+  (none)
+  )
+
+(defmethod get-hit-radius ((this success-seeker-2))
+  327680.0
+  )
+
+(deftype turbodash-seeker (seeker)
+  ((trail-tracker  handle)
+   (target-id      int8)
+   (center-quad    camera-facing-quad)
+   )
+  (:methods
+    (kill-trail! (_type_) none)
+    (spawn-trail! (_type_) none)
+    )
+  )
+
+
+;; WARN: Return type mismatch int vs object.
+(defbehavior turbodash-seeker-init-remote turbodash-seeker ((arg0 mem-buffer))
+  (register self -1 #xffff)
+  (init-remote self arg0)
+  (post-init-remote self)
+  0
+  )
+
+(defmethod spawn-remote ((this turbodash-seeker) (arg0 mem-buffer))
+  (ppointer->process
+    (process-spawn turbodash-seeker :init turbodash-seeker-init-remote arg0 :name "turbodash-seeker")
+    )
+  )
+
+(defmethod write-msg-map ((this turbodash-seeker) (arg0 net-process-class-info))
+  (set! (-> arg0 msg-map (-> arg0 msg-count)) 'force-retarget)
+  (+! (-> arg0 msg-count) 1)
+  0
+  (none)
+  )
+
+(define *msg-map-turbodash-seeker* (new 'static 'boxed-array :type symbol :length 0 :allocated-length 64))
+
+(define *net-process-class-info-turbodash-seeker* (new 'static 'net-process-class-info))
+
+(set! (-> *net-process-class-info-turbodash-seeker* msg-map) *msg-map-turbodash-seeker*)
+
+(write-msg-map-rec turbodash-seeker *net-process-class-info-turbodash-seeker*)
+
+(set! (-> *net-process-class-info-turbodash-seeker* owner-type) turbodash-seeker)
+
+(net-process-class-register *net-process-class-info-turbodash-seeker*)
+
+(defmethod get-class-info ((this turbodash-seeker))
+  *net-process-class-info-turbodash-seeker*
+  )
+
+;; WARN: Return type mismatch process vs object.
+(defun turbodash-seeker-spawn ((arg0 vector) (arg1 quaternion) (arg2 int))
+  (let ((v1-1 (process-spawn
+                turbodash-seeker
+                :init raceline-weapon-init-by-other
+                arg0
+                arg1
+                arg2
+                :name "turbodash-seeker"
+                :to *locker-pool*
+                )
+              )
+        )
+    (if v1-1
+        (-> v1-1 0)
+        )
+    )
+  )
+
+;; WARN: Return type mismatch object vs none.
+(defmethod handle-net-msg ((this turbodash-seeker) (arg0 symbol) (arg1 mem-buffer) (arg2 int))
+  (case arg0
+    (('force-retarget)
+     (let ((v1-1 (read-handle arg1))
+           (a1-1 (new 'stack-no-clear 'event-message-block))
+           )
+       (set! (-> a1-1 from) (-> v1-1 process))
+       (set! (-> a1-1 num-params) 0)
+       (set! (-> a1-1 message) 'countermeasure-drop-target)
+       (send-event-function this a1-1)
+       )
+     )
+    (else
+      (call-parent-method this arg0 arg1 arg2)
+      )
+    )
+  (none)
+  )
+
+(defstate tracking (turbodash-seeker)
+  :virtual #t
+  :event (behavior ((proc process) (argc int) (message symbol) (block event-message-block))
+    (let* ((v1-0 message)
+           (a0-1 'countermeasure-retarget)
+           (a1-1 (= v1-0 a0-1))
+           )
+      (cond
+        ((or a1-1 (begin (set! a0-1 'countermeasure-drop-target) (= v1-0 a0-1)))
+         (format 0 "turbo dash seeker targeting ~D countered by ~A~%" (-> self target-id) proc)
+         (when (owner-is-local? self)
+           (let ((s5-0 (alloc-msg self 'force-retarget)))
+             (write-handle s5-0 (process->handle proc))
+             (send-msg self s5-0 -2 208)
+             (free-msg self s5-0)
+             )
+           )
+         (cond
+           ((= (-> (the-as wvehicle proc) player-id) (-> self target-id))
+            (go-virtual die)
+            #t
+            )
+           (else
+             #f
+             )
+           )
+         )
+        (else
+          (let ((t9-7 (-> (method-of-type seeker tracking) event)))
+            (if t9-7
+                (t9-7 (the-as process a0-1) (the-as int a1-1) message block)
+                )
+            )
+          )
+        )
+      )
+    )
+  :enter (behavior ()
+    (change-parent self *locker-pool*)
+    (call-parent-state-handler enter)
+    )
+  :exit (behavior ()
+    (let ((t9-0 (-> (method-of-type seeker tracking) exit)))
+      (if t9-0
+          (t9-0)
+          )
+      )
+    (kill-trail! self)
+    (set-quad!
+      (-> self center-quad)
+      (new 'static 'vector :x -40960000.0 :y -40960000.0 :z -40960000.0 :w 1.0)
+      0.0004096
+      0.0004096
+      (new 'static 'rgba :r #x80 :g #x80 :b #x80 :a #x80)
+      )
+    (add-to-prim-engine (-> self center-quad))
+    )
+  :code sleep-code
+  :post (behavior ()
+    (let ((t9-0 (-> (method-of-type seeker tracking) post)))
+      (if t9-0
+          ((the-as (function none) t9-0))
+          )
+      )
+    (add-to-prim-engine (-> self center-quad))
+    )
+  )
+
+(defmethod get-target ((this turbodash-seeker))
+  (when (!= (-> this target-id) -1)
+    (let ((a0-2 (-> *net-players* (-> this target-id))))
+      (when a0-2
+        (let ((a0-3 (get-vehicle a0-2)))
+          (if a0-3
+              (return a0-3)
+              )
+          )
+        )
+      )
+    )
+  (the-as wvehicle #f)
+  )
+
+;; WARN: Return type mismatch object vs symbol.
+(defmethod check-hits ((this turbodash-seeker))
+  (let ((v1-0 (-> this target-id)))
+    (the-as
+      symbol
+      (cond
+        ((and (>= v1-0 0) (< v1-0 24) (-> *net-players* v1-0))
+         (let* ((f30-0 (get-hit-radius this))
+                (a0-4 (-> *net-players* (-> this target-id)))
+                (s5-0 (if a0-4
+                          (get-vehicle a0-4)
+                          )
+                      )
+                (a0-6 (-> *net-players* (-> this owner-id)))
+                (s4-0 (if a0-6
+                          (get-vehicle a0-6)
+                          )
+                      )
+                )
+           (when (and s5-0 (owner-is-local? this) (owner-is-local? s5-0) (not (is-friendly-fire-helper s4-0 s5-0)))
+             (let ((s4-1 (new 'stack-no-clear 'vector)))
+               (vector-! s4-1 (-> this root trans) (-> s5-0 root trans))
+               (if (< (-> s4-1 y) (* 2.0 (get-hit-height this)))
+                   (set! (-> s4-1 y) 0.0)
+                   )
+               (if (and (not (logtest? (-> s5-0 v-flags) (vehicle-flag dead))) (< (vector-length s4-1) f30-0))
+                   (attack-target this s5-0)
+                   )
+               )
+             )
+           )
+         )
+        (else
+          ((method-of-type raceline-weapon check-hits) this)
+          )
+        )
+      )
+    )
+  )
+
+(defmethod clear-target! ((this turbodash-seeker))
+  (if (= (-> this target-id) -1)
+      ((method-of-type seeker clear-target!) this)
+      )
+  (none)
+  )
+
+;; WARN: Return type mismatch process-drawable vs turbodash-seeker.
+(defmethod relocate ((this turbodash-seeker) (offset int))
+  (if (nonzero? (-> this center-quad))
+      (&+! (-> this center-quad) offset)
+      )
+  (the-as turbodash-seeker ((method-of-type process-drawable relocate) this offset))
+  )
+
+;; WARN: Return type mismatch object vs none.
+(defmethod attack-target ((this turbodash-seeker) (arg0 wvehicle))
+  (when (!= (-> arg0 player-id) (-> this owner-id))
+    (let ((t9-0 (method-of-type seeker attack-target)))
+      (t9-0 this arg0)
+      )
+    (format 0 "turbo dash seeker kills ~A~%" arg0)
+    (go (method-of-object this die))
+    )
+  (none)
+  )
+
+(defmethod spawn-trail! ((this turbodash-seeker))
+  (if (= (-> *viewport-array* mode) (viewport-mode single))
+      (set! (-> this trail-tracker)
+            (ppointer->handle (light-trail-tracker-spawn
+                                light-trail-tracker-projectile
+                                :to this
+                                :param-list ((tracked-obj (process->handle this))
+                                 (appearance *success-seeker-trail*)
+                                 (max-num-crumbs (the int (* 0.5 (the float (-> *success-seeker-trail* max-age)))))
+                                 (track-immediately? #t)
+                                 )
+                                )
+                              )
+            )
+      (set! (-> this trail-tracker) (the-as handle #f))
+      )
+  (none)
+  )
+
+;; WARN: Return type mismatch object vs none.
+(defmethod kill-trail! ((this turbodash-seeker))
+  (send-event (handle->process (-> this trail-tracker)) 'notice 'die)
+  (none)
+  )
+
+;; WARN: Return type mismatch rgba vs none.
+(defmethod update! ((this turbodash-seeker))
+  (let ((f30-0 (get-hit-height this)))
+    (set! (-> this root trans y) (- (-> this root trans y) f30-0))
+    (let ((t9-1 (method-of-type seeker update!)))
+      (t9-1 this)
+      )
+    (+! (-> this root trans y) f30-0)
+    )
+  (set-quad!
+    (-> this center-quad)
+    (-> this root trans)
+    98304.0
+    98304.0
+    (new 'static 'rgba :r #x80 :g #x80 :b #x80 :a #x80)
+    )
+  (none)
+  )
+
+;; WARN: Return type mismatch object vs none.
+(defmethod update-target! ((this turbodash-seeker))
+  (let ((t9-0 (method-of-type seeker update-target!)))
+    (t9-0 this)
+    )
+  (if (and (= -1 (-> this target-id)) (< 1500 (- (- (- (if *net-mgr*
+                                                           (-> *net-mgr* game-state time)
+                                                           0
+                                                           )
+                                                       (if *net-world*
+                                                           (-> *net-world* net-state game-start-time)
+                                                           0
+                                                           )
+                                                       )
+                                                    (if *net-world*
+                                                        (-> *net-world* net-state total-pause-time)
+                                                        0
+                                                        )
+                                                    )
+                                                 (-> this birth-time)
+                                                 )
+                                         )
+           )
+      (go (method-of-object this die))
+      )
+  (none)
+  )
+
+(defmethod show ((this turbodash-seeker))
+  (when (type? (-> this root) collide-shape)
+    (let ((v1-2 (-> (the-as collide-shape (-> this root)) root-prim)))
+      (set! (-> v1-2 prim-core collide-as) (-> (the-as collide-shape (-> this root)) backup-collide-as))
+      (set! (-> v1-2 prim-core collide-with) (-> (the-as collide-shape (-> this root)) backup-collide-with))
+      )
+    )
+  (logclear! (-> this draw status) (draw-control-status no-draw))
+  (if (type? (-> this root) collide-shape)
+      (transform-post)
+      )
+  (let ((t9-3 (method-of-type seeker show)))
+    (t9-3 this)
+    )
+  (if (and (not (handle->process (-> this trail-tracker))) (zero? (-> *viewport-array* mode)))
+      (spawn-trail! this)
+      )
+  (none)
+  )
+
+(defmethod hide ((this turbodash-seeker))
+  (when (type? (-> this root) collide-shape)
+    (let ((v1-2 (-> (the-as collide-shape (-> this root)) root-prim)))
+      (set! (-> v1-2 prim-core collide-as) (collide-spec))
+      (set! (-> v1-2 prim-core collide-with) (collide-spec))
+      )
+    0
+    )
+  (logior! (-> this draw status) (draw-control-status no-draw))
+  (if (type? (-> this root) collide-shape)
+      (transform-post)
+      )
+  (let ((t9-3 (method-of-type seeker hide)))
+    (t9-3 this)
+    )
+  (set-quad!
+    (-> this center-quad)
+    (new 'static 'vector :x -409600000.0 :y -409600000.0 :z -409600000.0 :w 1.0)
+    0.0004096
+    0.0004096
+    (new 'static 'rgba :r #x80 :g #x80 :b #x80 :a #x80)
+    )
+  (kill-trail! this)
+  (none)
+  )
+
+(defmethod get-wpn-type ((this turbodash-seeker))
+  7
+  )
+
+(defmethod get-damage ((this turbodash-seeker))
+  15.0
+  )
+
+;; WARN: Return type mismatch texture-id vs none.
+(defmethod init-tracking! ((this turbodash-seeker))
+  (let ((t9-0 (method-of-type seeker init-tracking!)))
+    (t9-0 this)
+    )
+  (art-group-get-by-name *level* "fuel-cell" (&-> this level))
+  (initialize-skeleton this (art-group-get-by-name *level* "skel-fuel-cell" (the-as (pointer level) #f)) 0)
+  (set-vector! (-> this root scale) 1.0 1.0 1.0 1.0)
+  (spawn-trail! this)
+  (set! (-> this target-id) -1)
+  (let* ((v1-14 (-> *net-players* (-> this owner-id)))
+         (f0-4 (-> (the-as net-player-race v1-14) rstate lap))
+         (f1-0 1000.0)
+         )
+    (when v1-14
+      (dotimes (a0-14 *active-net-player-count*)
+        (let* ((a1-5 (-> *active-net-players* a0-14))
+               (f2-0 (-> (the-as net-player-race a1-5) rstate lap))
+               )
+          (when (and (!= (-> (the-as net-player-race v1-14) team) (-> a1-5 team)) (< f0-4 f2-0) (< f2-0 f1-0))
+            (set! (-> this target-id) (-> a1-5 player-id))
+            (set! f1-0 f2-0)
+            )
+          )
+        )
+      )
+    )
+  (set! (-> this center-quad) (new 'process 'camera-facing-quad))
+  (init-strip! (-> this center-quad) (new 'static 'texture-id :index #xae :page #x4))
+  (none)
+  )
+
+(defstate die (turbodash-seeker)
+  :virtual #t
+  :enter (behavior ()
+    (when (type? (-> self root) collide-shape)
+      (let ((v1-2 (-> (the-as collide-shape (-> self root)) root-prim)))
+        (set! (-> v1-2 prim-core collide-as) (collide-spec))
+        (set! (-> v1-2 prim-core collide-with) (collide-spec))
+        )
+      0
+      )
+    (logior! (-> self draw status) (draw-control-status no-draw))
+    (if (type? (-> self root) collide-shape)
+        (transform-post)
+        )
+    (let ((t9-3 (-> (method-of-type seeker die) enter)))
+      (if t9-3
+          (t9-3)
+          )
+      )
+    )
+  )
+
+(deftype v-wpn-success-seeker (vehicle-weapon-slot)
+  ((next-shot-time  int32  :offset 268)
+   (next-to-fire    uint8)
+   )
+  )
+
+
+(defbehavior fire-seeker v-wpn-success-seeker ()
+  (set! (-> self next-to-fire) (logand (+ (-> self next-to-fire) 1) 1))
+  (let ((s5-0 (new 'stack-no-clear 'inline-array 'vector 1))
+        (gp-0 (as-type (the-as wvehicle (handle->process (-> self owning-vehicle))) wvehicle))
+        )
+    (when gp-0
+      (send-event (handle->process (-> gp-0 wpn-drawables (-> self next-to-fire))) 'get-launchpoint (-> s5-0 0))
+      (vector+float*! (-> s5-0 0) (-> s5-0 0) (-> gp-0 root transv) (seconds-per-frame))
+      (case (-> self powerup-level)
+        ((1)
+         (success-seeker-1-spawn (-> s5-0 0) (-> gp-0 root rotation) (-> gp-0 player-id))
+         )
+        (else
+          (success-seeker-2-spawn (-> s5-0 0) (-> gp-0 root rotation) (-> gp-0 player-id))
+          )
+        )
+      (send-event gp-0 'weapon 'fire-discrete (-> self in-slot))
+      )
+    )
+  )
+
+(defstate idle (v-wpn-success-seeker)
+  :virtual #t
+  :event (behavior ((proc process) (argc int) (message symbol) (block event-message-block))
+    (case message
+      (('fire)
+       (when (< (-> self next-shot-time) (- (- (if *net-mgr*
+                                                   (-> *net-mgr* game-state time)
+                                                   0
+                                                   )
+                                               (if *net-world*
+                                                   (-> *net-world* net-state game-start-time)
+                                                   0
+                                                   )
+                                               )
+                                            (if *net-world*
+                                                (-> *net-world* net-state total-pause-time)
+                                                0
+                                                )
+                                            )
+                )
+         (set! (-> self next-shot-time) (+ (- (- 300 (if *net-world*
+                                                         (-> *net-world* net-state total-pause-time)
+                                                         0
+                                                         )
+                                                 )
+                                              (if *net-world*
+                                                  (-> *net-world* net-state game-start-time)
+                                                  0
+                                                  )
+                                              )
+                                           (if *net-mgr*
+                                               (-> *net-mgr* game-state time)
+                                               0
+                                               )
+                                           )
+               )
+         (if (owner-is-local? (the-as wvehicle (handle->process (-> self owning-vehicle))))
+             (fire-seeker)
+             )
+         (+! (-> self ammunition) -1)
+         (when (<= (-> self ammunition) 0)
+           (send-event self 'done)
+           (go empty-state)
+           )
+         )
+       )
+      (else
+        (v-wpn-event-base proc argc message block)
+        )
+      )
+    )
+  :code sleep-code
+  )
+
+(defmethod reset-weapon ((this v-wpn-success-seeker))
+  (set! (-> this ammunition) (get-max-ammo this))
+  (set! (-> this next-shot-time) (- (- (if *net-mgr*
+                                           (-> *net-mgr* game-state time)
+                                           0
+                                           )
+                                       (if *net-world*
+                                           (-> *net-world* net-state game-start-time)
+                                           0
+                                           )
+                                       )
+                                    (if *net-world*
+                                        (-> *net-world* net-state total-pause-time)
+                                        0
+                                        )
+                                    )
+        )
+  (set! (-> this next-to-fire) (the-as uint 0))
+  0
+  (none)
+  )
+
+(defmethod get-max-ammo ((this v-wpn-success-seeker))
+  1
+  )
+
+(defmethod get-ammo ((this v-wpn-success-seeker))
+  (-> this ammunition)
+  )
+
+(deftype v-wpn-chicken-drone (vehicle-weapon-slot)
+  ((next-shot-time  int32  :offset 268)
+   (next-to-fire    uint8)
+   )
+  )
+
+
+(defbehavior fire-drone v-wpn-chicken-drone ()
+  (set! (-> self next-to-fire) (logand (+ (-> self next-to-fire) 1) 1))
+  (let ((s5-0 (new 'stack-no-clear 'inline-array 'vector 1))
+        (gp-0 (as-type (the-as wvehicle (handle->process (-> self owning-vehicle))) wvehicle))
+        )
+    (when gp-0
+      (send-event (handle->process (-> gp-0 wpn-drawables (-> self next-to-fire))) 'get-launchpoint (-> s5-0 0))
+      (case (-> self powerup-level)
+        ((1)
+         (chicken-drone-spawn (-> s5-0 0) (-> gp-0 root rotation) (-> gp-0 player-id))
+         )
+        (else
+          (chicken-drone-2-spawn (-> s5-0 0) (-> gp-0 root rotation) (-> gp-0 player-id))
+          )
+        )
+      (send-event gp-0 'weapon 'fire-discrete (-> self in-slot))
+      )
+    )
+  )
+
+(defstate idle (v-wpn-chicken-drone)
+  :virtual #t
+  :event (behavior ((proc process) (argc int) (message symbol) (block event-message-block))
+    (case message
+      (('fire)
+       (when (< (-> self next-shot-time) (- (- (if *net-mgr*
+                                                   (-> *net-mgr* game-state time)
+                                                   0
+                                                   )
+                                               (if *net-world*
+                                                   (-> *net-world* net-state game-start-time)
+                                                   0
+                                                   )
+                                               )
+                                            (if *net-world*
+                                                (-> *net-world* net-state total-pause-time)
+                                                0
+                                                )
+                                            )
+                )
+         (set! (-> self next-shot-time) (+ (- (- 300 (if *net-world*
+                                                         (-> *net-world* net-state total-pause-time)
+                                                         0
+                                                         )
+                                                 )
+                                              (if *net-world*
+                                                  (-> *net-world* net-state game-start-time)
+                                                  0
+                                                  )
+                                              )
+                                           (if *net-mgr*
+                                               (-> *net-mgr* game-state time)
+                                               0
+                                               )
+                                           )
+               )
+         (when (owner-is-local? (the-as wvehicle (handle->process (-> self owning-vehicle))))
+           (send-countermeasure self (the-as process #f))
+           (fire-drone)
+           )
+         (+! (-> self ammunition) -1)
+         (when (<= (-> self ammunition) 0)
+           (send-event self 'done)
+           (go empty-state)
+           )
+         )
+       )
+      (else
+        (v-wpn-event-base proc argc message block)
+        )
+      )
+    )
+  :code sleep-code
+  )
+
+(defmethod reset-weapon ((this v-wpn-chicken-drone))
+  (set! (-> this ammunition) (get-max-ammo this))
+  (set! (-> this next-shot-time) (- (- (if *net-mgr*
+                                           (-> *net-mgr* game-state time)
+                                           0
+                                           )
+                                       (if *net-world*
+                                           (-> *net-world* net-state game-start-time)
+                                           0
+                                           )
+                                       )
+                                    (if *net-world*
+                                        (-> *net-world* net-state total-pause-time)
+                                        0
+                                        )
+                                    )
+        )
+  (set! (-> this next-to-fire) (the-as uint 0))
+  0
+  (none)
+  )
+
+(defmethod get-max-ammo ((this v-wpn-chicken-drone))
+  1
+  )
+
+(defmethod get-ammo ((this v-wpn-chicken-drone))
+  (-> this ammunition)
+  )
+
+(defun spawn-success-seeker-weapon ((arg0 wvehicle) (arg1 v-wpn-type) (arg2 int))
+  (process-spawn
+    v-wpn-success-seeker
+    :init v-wpn-base-init-by-other
+    arg0
+    arg1
+    arg2
+    :name "v-wpn-success-seeker"
+    :to *rigid-body-queue-manager*
+    )
+  )
+
+(defun spawn-chicken-drone-weapon ((arg0 wvehicle) (arg1 v-wpn-type) (arg2 int))
+  (process-spawn
+    v-wpn-chicken-drone
+    :init v-wpn-base-init-by-other
+    arg0
+    arg1
+    arg2
+    :name "v-wpn-chicken-drone"
+    :to *rigid-body-queue-manager*
+    )
+  )

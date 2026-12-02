@@ -22,34 +22,30 @@
 
 (defun cam-start ((arg0 symbol))
   (cam-stop)
-  (let* ((s5-0 view-set-active-camera-combiner)
-         (s4-0 (get-process *camera-dead-pool* camera-combiner #x4000 1))
-         (a0-4 (ppointer->process
-                 (when s4-0
-                   (let ((t9-2 (method-of-type camera-combiner activate)))
-                     (t9-2 (the-as camera-combiner s4-0) *camera-pool* "camera-combiner" (the-as pointer #x70004000))
-                     )
-                   (run-now-in-process s4-0 cam-combiner-init)
-                   (-> s4-0 ppointer)
-                   )
-                 )
-               )
-         )
+  (let ((s5-0 view-set-active-camera-combiner)
+        (a0-4 (ppointer->process (process-spawn
+                                   camera-combiner
+                                   :init cam-combiner-init
+                                   :name "camera-combiner"
+                                   :from *camera-dead-pool*
+                                   :to *camera-pool*
+                                   )
+                                 )
+              )
+        )
     (s5-0 a0-4)
     )
-  (let* ((s5-1 view-set-active-camera)
-         (s4-1 (get-process *camera-master-dead-pool* camera-master #x4000 1))
-         (a0-8 (ppointer->process
-                 (when s4-1
-                   (let ((t9-6 (method-of-type camera-master activate)))
-                     (t9-6 (the-as camera-master s4-1) *camera-pool* "camera-master" (the-as pointer #x70004000))
-                     )
-                   (run-now-in-process s4-1 cam-master-init)
-                   (-> s4-1 ppointer)
-                   )
-                 )
-               )
-         )
+  (let ((s5-1 view-set-active-camera)
+        (a0-8 (ppointer->process (process-spawn
+                                   camera-master
+                                   :init cam-master-init
+                                   :name "camera-master"
+                                   :from *camera-master-dead-pool*
+                                   :to *camera-pool*
+                                   )
+                                 )
+              )
+        )
     (s5-1 a0-8)
     )
   (if arg0

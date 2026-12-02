@@ -7,3 +7,693 @@
 
 ;; DECOMP BEGINS
 
+(define *text-display-nice-shot*
+  (new 'static 'boxed-array :type hud-item
+    (new 'static 'hud-item-string
+      :alpha #xff
+      :position-y -90
+      :width #x190
+      :zval #xfff0
+      :scale #x100
+      :flags (hud-item-flag center-x center-y)
+      :effect (new 'static 'hud-effect-group
+        :items (new 'static 'boxed-array :type hud-effect
+          (new 'static 'hud-effect-font-effect :message 'enter :font-effect #x4)
+          (new 'static 'hud-effect-font-effect :message 'exit :font-effect #xf)
+          )
+        )
+      :text-id (text-id text-id-4898)
+      :font-effect #x8
+      :color (font-color font-color-54)
+      :font-flags (hud-string-flag middle)
+      :has-outline #t
+      )
+    )
+  )
+
+(define *text-display-nice-shot-proc* (the-as text-display-nice-shot #f))
+
+(deftype text-display-nice-shot (in-game-hud)
+  ()
+  )
+
+
+;; WARN: Return type mismatch in-game-hud vs text-display-nice-shot.
+(defmethod relocate ((this text-display-nice-shot) (offset int))
+  (set! *text-display-nice-shot-proc* this)
+  (if (nonzero? *text-display-nice-shot-proc*)
+      (set! *text-display-nice-shot-proc* (&+ *text-display-nice-shot-proc* offset))
+      )
+  (the-as text-display-nice-shot ((method-of-type in-game-hud relocate) this offset))
+  )
+
+(defmethod init-callback ((this text-display-nice-shot))
+  (set! (-> this items) *text-display-nice-shot*)
+  (set! (-> this manager) (new 'static 'text-display-manager))
+  (set! *text-display-nice-shot-proc* this)
+  ((method-of-type in-game-hud init-callback) this)
+  (none)
+  )
+
+(defmethod deactivate ((this text-display-nice-shot))
+  "Make a process dead, clean it up, remove it from the active pool, and return to dead pool."
+  (set! *text-display-nice-shot-proc* #f)
+  ((method-of-type in-game-hud deactivate) this)
+  (none)
+  )
+
+(defmethod draw ((this text-display-nice-shot))
+  (when *debug-hud*
+    (set! (-> this real-items) *text-display-nice-shot*)
+    (init-callback this)
+    )
+  ((method-of-type in-game-hud draw) this)
+  (none)
+  )
+
+;; WARN: Return type mismatch process vs text-display-nice-shot.
+(defun spawn-text-display-nice-shot ()
+  (the-as
+    text-display-nice-shot
+    (cond
+      (*text-display-nice-shot-proc*
+        *text-display-nice-shot-proc*
+        )
+      (*net-game-mgr*
+        (let ((v0-0 (ppointer->process (process-spawn
+                                         text-display-nice-shot
+                                         :init hud-init-by-other
+                                         :name "text-display-nice-shot"
+                                         :to *net-game-mgr*
+                                         )
+                                       )
+                    )
+              )
+          (when v0-0
+            (set! (-> (the-as text-display-nice-shot v0-0) inited-strings-count) 0)
+            0
+            )
+          v0-0
+          )
+        )
+      (else
+        (the-as process #f)
+        )
+      )
+    )
+  )
+
+(defmethod hide-during-letterbox? ((this text-display-nice-shot))
+  #f
+  )
+
+(defmethod hide-during-finish-mode? ((this text-display-nice-shot))
+  #f
+  )
+
+;; WARN: Return type mismatch text-display-nice-shot vs object.
+(defun display-nice-shot-to-view ((arg0 int))
+  (let ((s5-0 (new 'static 'array int16 8 #x1322 #x1323 #x1324 #x1325 #x1326 #x1327 #x1328 #x1329))
+        (gp-0 (-> *text-display-nice-shot* 0))
+        (v1-1 (logand (rand-uint31-gen *random-generator*) 7))
+        )
+    (if (!= (-> s5-0 v1-1) (-> (the-as hud-item-string gp-0) text-id))
+        (set! (-> (the-as hud-item-string gp-0) text-id) (the-as text-id (-> s5-0 v1-1)))
+        (set! (-> (the-as hud-item-string gp-0) text-id) (the-as text-id (-> s5-0 (logand (+ v1-1 1) 7))))
+        )
+    )
+  (spawn-text-display-nice-shot)
+  )
+
+(deftype hud-headset-talker (hud-item-group)
+  ((decoder-talk-times  int32  8)
+   )
+  )
+
+
+(define *hud-headset-talker-race*
+  (new 'static 'boxed-array :type hud-item (new 'static 'hud-headset-talker
+                                             :position-x -30
+                                             :position-y #xa0
+                                             :scale #xcc
+                                             :flags (hud-item-flag align-right bit17)
+                                             :effect #f
+                                             :items (new 'static 'boxed-array :type hud-item
+                                               (new 'static 'hud-item-group
+                                                 :scale #xcc
+                                                 :effect #f
+                                                 :items (new 'static 'boxed-array :type hud-item
+                                                   (new 'static 'hud-item-string
+                                                     :alpha #xff
+                                                     :width #x190
+                                                     :height 18
+                                                     :zval #xfff0
+                                                     :scale #x80
+                                                     :flags (hud-item-flag align-right center-y bit17)
+                                                     :effect #f
+                                                     :font-effect #x8
+                                                     :color (font-color yellow)
+                                                     :font-flags (hud-string-flag right)
+                                                     :has-outline #t
+                                                     )
+                                                   (new 'static 'hud-item-sprite
+                                                     :alpha #xff
+                                                     :position-x 15
+                                                     :position-y 8
+                                                     :width 32
+                                                     :height 18
+                                                     :zval #xfff0
+                                                     :scale #x133
+                                                     :flags (hud-item-flag right-of-prev center-y bit17)
+                                                     :effect #f
+                                                     :scale-y #x133
+                                                     :color (new 'static 'vector4w :x #x80 :y #x80 :z #x80 :w #x80)
+                                                     :tex-id (new 'static 'texture-id :index #x178 :page #x9)
+                                                     :sprite-flags (hud-sprite-flags alpha-test)
+                                                     )
+                                                   )
+                                                 )
+                                               (new 'static 'hud-item-group
+                                                 :scale #xcc
+                                                 :flags (hud-item-flag below-prev)
+                                                 :effect #f
+                                                 :items (new 'static 'boxed-array :type hud-item
+                                                   (new 'static 'hud-item-string
+                                                     :alpha #xff
+                                                     :width #x190
+                                                     :height 18
+                                                     :zval #xfff0
+                                                     :scale #x80
+                                                     :flags (hud-item-flag align-right center-y bit17)
+                                                     :effect #f
+                                                     :font-effect #x8
+                                                     :color (font-color yellow)
+                                                     :font-flags (hud-string-flag right)
+                                                     :has-outline #t
+                                                     )
+                                                   (new 'static 'hud-item-sprite
+                                                     :alpha #xff
+                                                     :position-x 15
+                                                     :position-y 8
+                                                     :width 32
+                                                     :height 18
+                                                     :zval #xfff0
+                                                     :scale #x133
+                                                     :flags (hud-item-flag right-of-prev center-y bit17)
+                                                     :effect #f
+                                                     :scale-y #x133
+                                                     :color (new 'static 'vector4w :x #x80 :y #x80 :z #x80 :w #x80)
+                                                     :tex-id (new 'static 'texture-id :index #x178 :page #x9)
+                                                     :sprite-flags (hud-sprite-flags alpha-test)
+                                                     )
+                                                   )
+                                                 )
+                                               (new 'static 'hud-item-group
+                                                 :scale #xcc
+                                                 :flags (hud-item-flag below-prev)
+                                                 :effect #f
+                                                 :items (new 'static 'boxed-array :type hud-item
+                                                   (new 'static 'hud-item-string
+                                                     :alpha #xff
+                                                     :width #x190
+                                                     :height 18
+                                                     :zval #xfff0
+                                                     :scale #x80
+                                                     :flags (hud-item-flag align-right center-y bit17)
+                                                     :effect #f
+                                                     :font-effect #x8
+                                                     :color (font-color yellow)
+                                                     :font-flags (hud-string-flag right)
+                                                     :has-outline #t
+                                                     )
+                                                   (new 'static 'hud-item-sprite
+                                                     :alpha #xff
+                                                     :position-x 15
+                                                     :position-y 8
+                                                     :width 32
+                                                     :height 18
+                                                     :zval #xfff0
+                                                     :scale #x133
+                                                     :flags (hud-item-flag right-of-prev center-y bit17)
+                                                     :effect #f
+                                                     :scale-y #x133
+                                                     :color (new 'static 'vector4w :x #x80 :y #x80 :z #x80 :w #x80)
+                                                     :tex-id (new 'static 'texture-id :index #x178 :page #x9)
+                                                     :sprite-flags (hud-sprite-flags alpha-test)
+                                                     )
+                                                   )
+                                                 )
+                                               (new 'static 'hud-item-group
+                                                 :scale #xcc
+                                                 :flags (hud-item-flag below-prev)
+                                                 :effect #f
+                                                 :items (new 'static 'boxed-array :type hud-item
+                                                   (new 'static 'hud-item-string
+                                                     :alpha #xff
+                                                     :width #x190
+                                                     :height 18
+                                                     :zval #xfff0
+                                                     :scale #x80
+                                                     :flags (hud-item-flag align-right center-y bit17)
+                                                     :effect #f
+                                                     :font-effect #x8
+                                                     :color (font-color yellow)
+                                                     :font-flags (hud-string-flag right)
+                                                     :has-outline #t
+                                                     )
+                                                   (new 'static 'hud-item-sprite
+                                                     :alpha #xff
+                                                     :position-x 15
+                                                     :position-y 8
+                                                     :width 32
+                                                     :height 18
+                                                     :zval #xfff0
+                                                     :scale #x133
+                                                     :flags (hud-item-flag right-of-prev center-y bit17)
+                                                     :effect #f
+                                                     :scale-y #x133
+                                                     :color (new 'static 'vector4w :x #x80 :y #x80 :z #x80 :w #x80)
+                                                     :tex-id (new 'static 'texture-id :index #x178 :page #x9)
+                                                     :sprite-flags (hud-sprite-flags alpha-test)
+                                                     )
+                                                   )
+                                                 )
+                                               )
+                                             )
+                                           )
+  )
+
+(define *hud-headset-talker-race-proc* (the-as hud-headset-talker-race #f))
+
+(deftype hud-headset-talker-race (in-game-hud)
+  ()
+  )
+
+
+;; WARN: Return type mismatch in-game-hud vs hud-headset-talker-race.
+(defmethod relocate ((this hud-headset-talker-race) (offset int))
+  (set! *hud-headset-talker-race-proc* this)
+  (if (nonzero? *hud-headset-talker-race-proc*)
+      (set! *hud-headset-talker-race-proc* (&+ *hud-headset-talker-race-proc* offset))
+      )
+  (the-as hud-headset-talker-race ((method-of-type in-game-hud relocate) this offset))
+  )
+
+(defmethod init-callback ((this hud-headset-talker-race))
+  (set! (-> this items) *hud-headset-talker-race*)
+  (set! (-> this manager) (new 'static 'basic-manager))
+  (set! *hud-headset-talker-race-proc* this)
+  ((method-of-type in-game-hud init-callback) this)
+  (none)
+  )
+
+(defmethod deactivate ((this hud-headset-talker-race))
+  "Make a process dead, clean it up, remove it from the active pool, and return to dead pool."
+  (set! *hud-headset-talker-race-proc* #f)
+  ((method-of-type in-game-hud deactivate) this)
+  (none)
+  )
+
+(defmethod draw ((this hud-headset-talker-race))
+  (when *debug-hud*
+    (set! (-> this real-items) *hud-headset-talker-race*)
+    (init-callback this)
+    )
+  ((method-of-type in-game-hud draw) this)
+  (none)
+  )
+
+;; WARN: Return type mismatch process vs hud-headset-talker-race.
+(defun spawn-hud-headset-talker-race ()
+  (the-as
+    hud-headset-talker-race
+    (cond
+      (*hud-headset-talker-race-proc*
+        *hud-headset-talker-race-proc*
+        )
+      (*net-game-mgr*
+        (let ((v0-0 (ppointer->process (process-spawn
+                                         hud-headset-talker-race
+                                         :init hud-init-by-other
+                                         :name "hud-headset-talker-race"
+                                         :to *net-game-mgr*
+                                         )
+                                       )
+                    )
+              )
+          (when v0-0
+            (set! (-> (the-as hud-headset-talker-race v0-0) inited-strings-count) 0)
+            0
+            )
+          v0-0
+          )
+        )
+      (else
+        (the-as process #f)
+        )
+      )
+    )
+  )
+
+(define *hud-headset-talker-other*
+  (new 'static 'boxed-array :type hud-item (new 'static 'hud-headset-talker
+                                             :position-x 30
+                                             :position-y #xb4
+                                             :scale #xcc
+                                             :flags (hud-item-flag bit17)
+                                             :effect #f
+                                             :items (new 'static 'boxed-array :type hud-item
+                                               (new 'static 'hud-item-group
+                                                 :scale #xcc
+                                                 :effect #f
+                                                 :items (new 'static 'boxed-array :type hud-item
+                                                   (new 'static 'hud-item-string
+                                                     :alpha #xff
+                                                     :width #x190
+                                                     :height 24
+                                                     :zval #xfff0
+                                                     :scale #x80
+                                                     :flags (hud-item-flag center-y bit17)
+                                                     :effect #f
+                                                     :font-effect #x8
+                                                     :color (font-color yellow)
+                                                     :font-flags (hud-string-flag middle-vert)
+                                                     :has-outline #t
+                                                     )
+                                                   (new 'static 'hud-item-sprite
+                                                     :alpha #xff
+                                                     :position-x 10
+                                                     :position-y 8
+                                                     :width 32
+                                                     :height 28
+                                                     :zval #xfff0
+                                                     :scale #x133
+                                                     :flags (hud-item-flag left-of-prev center-y bit17)
+                                                     :effect #f
+                                                     :scale-y #x133
+                                                     :color (new 'static 'vector4w :x #x80 :y #x80 :z #x80 :w #x80)
+                                                     :tex-id (new 'static 'texture-id :index #x178 :page #x9)
+                                                     :sprite-flags (hud-sprite-flags alpha-test)
+                                                     )
+                                                   )
+                                                 )
+                                               (new 'static 'hud-item-group
+                                                 :scale #xcc
+                                                 :flags (hud-item-flag below-prev)
+                                                 :effect #f
+                                                 :items (new 'static 'boxed-array :type hud-item
+                                                   (new 'static 'hud-item-string
+                                                     :alpha #xff
+                                                     :width #x190
+                                                     :height 24
+                                                     :zval #xfff0
+                                                     :scale #x80
+                                                     :flags (hud-item-flag center-y bit17)
+                                                     :effect #f
+                                                     :font-effect #x8
+                                                     :color (font-color yellow)
+                                                     :font-flags (hud-string-flag middle-vert)
+                                                     :has-outline #t
+                                                     )
+                                                   (new 'static 'hud-item-sprite
+                                                     :alpha #xff
+                                                     :position-x 10
+                                                     :position-y 8
+                                                     :width 32
+                                                     :height 28
+                                                     :zval #xfff0
+                                                     :scale #x133
+                                                     :flags (hud-item-flag left-of-prev center-y bit17)
+                                                     :effect #f
+                                                     :scale-y #x133
+                                                     :color (new 'static 'vector4w :x #x80 :y #x80 :z #x80 :w #x80)
+                                                     :tex-id (new 'static 'texture-id :index #x178 :page #x9)
+                                                     :sprite-flags (hud-sprite-flags alpha-test)
+                                                     )
+                                                   )
+                                                 )
+                                               (new 'static 'hud-item-group
+                                                 :scale #xcc
+                                                 :flags (hud-item-flag below-prev)
+                                                 :effect #f
+                                                 :items (new 'static 'boxed-array :type hud-item
+                                                   (new 'static 'hud-item-string
+                                                     :alpha #xff
+                                                     :width #x190
+                                                     :height 24
+                                                     :zval #xfff0
+                                                     :scale #x80
+                                                     :flags (hud-item-flag center-y bit17)
+                                                     :effect #f
+                                                     :font-effect #x8
+                                                     :color (font-color yellow)
+                                                     :font-flags (hud-string-flag middle-vert)
+                                                     :has-outline #t
+                                                     )
+                                                   (new 'static 'hud-item-sprite
+                                                     :alpha #xff
+                                                     :position-x 10
+                                                     :position-y 8
+                                                     :width 32
+                                                     :height 28
+                                                     :zval #xfff0
+                                                     :scale #x133
+                                                     :flags (hud-item-flag left-of-prev center-y bit17)
+                                                     :effect #f
+                                                     :scale-y #x133
+                                                     :color (new 'static 'vector4w :x #x80 :y #x80 :z #x80 :w #x80)
+                                                     :tex-id (new 'static 'texture-id :index #x178 :page #x9)
+                                                     :sprite-flags (hud-sprite-flags alpha-test)
+                                                     )
+                                                   )
+                                                 )
+                                               (new 'static 'hud-item-group
+                                                 :scale #xcc
+                                                 :flags (hud-item-flag below-prev)
+                                                 :effect #f
+                                                 :items (new 'static 'boxed-array :type hud-item
+                                                   (new 'static 'hud-item-string
+                                                     :alpha #xff
+                                                     :width #x190
+                                                     :height 24
+                                                     :zval #xfff0
+                                                     :scale #x80
+                                                     :flags (hud-item-flag center-y bit17)
+                                                     :effect #f
+                                                     :font-effect #x8
+                                                     :color (font-color yellow)
+                                                     :font-flags (hud-string-flag middle-vert)
+                                                     :has-outline #t
+                                                     )
+                                                   (new 'static 'hud-item-sprite
+                                                     :alpha #xff
+                                                     :position-x 10
+                                                     :position-y 8
+                                                     :width 32
+                                                     :height 28
+                                                     :zval #xfff0
+                                                     :scale #x133
+                                                     :flags (hud-item-flag left-of-prev center-y bit17)
+                                                     :effect #f
+                                                     :scale-y #x133
+                                                     :color (new 'static 'vector4w :x #x80 :y #x80 :z #x80 :w #x80)
+                                                     :tex-id (new 'static 'texture-id :index #x178 :page #x9)
+                                                     :sprite-flags (hud-sprite-flags alpha-test)
+                                                     )
+                                                   )
+                                                 )
+                                               )
+                                             )
+                                           )
+  )
+
+(define *hud-headset-talker-other-proc* (the-as hud-headset-talker-other #f))
+
+(deftype hud-headset-talker-other (in-game-hud)
+  ()
+  )
+
+
+;; WARN: Return type mismatch in-game-hud vs hud-headset-talker-other.
+(defmethod relocate ((this hud-headset-talker-other) (offset int))
+  (set! *hud-headset-talker-other-proc* this)
+  (if (nonzero? *hud-headset-talker-other-proc*)
+      (set! *hud-headset-talker-other-proc* (&+ *hud-headset-talker-other-proc* offset))
+      )
+  (the-as hud-headset-talker-other ((method-of-type in-game-hud relocate) this offset))
+  )
+
+(defmethod init-callback ((this hud-headset-talker-other))
+  (set! (-> this items) *hud-headset-talker-other*)
+  (set! (-> this manager) (new 'static 'basic-manager))
+  (set! *hud-headset-talker-other-proc* this)
+  ((method-of-type in-game-hud init-callback) this)
+  (none)
+  )
+
+(defmethod deactivate ((this hud-headset-talker-other))
+  "Make a process dead, clean it up, remove it from the active pool, and return to dead pool."
+  (set! *hud-headset-talker-other-proc* #f)
+  ((method-of-type in-game-hud deactivate) this)
+  (none)
+  )
+
+(defmethod draw ((this hud-headset-talker-other))
+  (when *debug-hud*
+    (set! (-> this real-items) *hud-headset-talker-other*)
+    (init-callback this)
+    )
+  ((method-of-type in-game-hud draw) this)
+  (none)
+  )
+
+;; WARN: Return type mismatch process vs hud-headset-talker-other.
+(defun spawn-hud-headset-talker-other ()
+  (the-as
+    hud-headset-talker-other
+    (cond
+      (*hud-headset-talker-other-proc*
+        *hud-headset-talker-other-proc*
+        )
+      (*net-game-mgr*
+        (let ((v0-0 (ppointer->process (process-spawn
+                                         hud-headset-talker-other
+                                         :init hud-init-by-other
+                                         :name "hud-headset-talker-other"
+                                         :to *net-game-mgr*
+                                         )
+                                       )
+                    )
+              )
+          (when v0-0
+            (set! (-> (the-as hud-headset-talker-other v0-0) inited-strings-count) 0)
+            0
+            )
+          v0-0
+          )
+        )
+      (else
+        (the-as process #f)
+        )
+      )
+    )
+  )
+
+(define *last-talker-ids* (new 'static 'array int32 4 0 0 0 0))
+
+(defmethod init ((this hud-headset-talker))
+  (dotimes (v1-0 4)
+    (set! (-> *last-talker-ids* v1-0) -1)
+    )
+  (dotimes (v1-3 6)
+    (set! (-> this decoder-talk-times v1-3) -1500)
+    )
+  (call-parent-method this)
+  )
+
+(defmethod update ((this hud-headset-talker))
+  (let ((s5-0 (- (- (if *net-mgr*
+                        (-> *net-mgr* game-state time)
+                        0
+                        )
+                    (if *net-world*
+                        (-> *net-world* net-state game-start-time)
+                        0
+                        )
+                    )
+                 (if *net-world*
+                     (-> *net-world* net-state total-pause-time)
+                     0
+                     )
+                 )
+              )
+        )
+    0
+    (dotimes (s4-0 4)
+      (let* ((s3-0 s4-0)
+             (s2-0 (-> *headset* decoders s4-0 client-idx))
+             (v1-11 (-> *headset* client-talking-s8 s2-0))
+             (a0-10 (the-as hud-item-group (-> this items s3-0)))
+             (s1-0 (-> a0-10 items 0))
+             )
+        (let ((s0-0 (-> a0-10 items 1)))
+          (set! s2-0 (cond
+                       ((and (>= s2-0 0) (< s2-0 8))
+                        (cond
+                          ((> v1-11 0)
+                           (set! (-> this decoder-talk-times s2-0) s5-0)
+                           )
+                          (else
+                            (if (< 450 (- s5-0 (-> this decoder-talk-times s2-0)))
+                                (set! s2-0 -1)
+                                )
+                            )
+                          )
+                        s2-0
+                        )
+                       (else
+                         -1
+                         )
+                       )
+                )
+          (cond
+            ((>= s2-0 0)
+             (if (!= (-> *last-talker-ids* s4-0) s2-0)
+                 (copy-charp<-charp
+                   (-> (the-as hud-item-string s1-0) string text data)
+                   (-> *net-player-names* (* s2-0 2) format-name)
+                   )
+                 )
+             (set-real-alpha! s0-0 1.0)
+             )
+            (else
+              (set! (-> (the-as hud-item-string s1-0) string text data 0) (the-as uint 0))
+              (set-real-alpha! s0-0 0.0)
+              )
+            )
+          )
+        (set! (-> *last-talker-ids* s4-0) s2-0)
+        (when (!= s2-0 -1)
+          (let* ((v1-41 (-> *headset* client-talking-s8 s2-0))
+                 (a1-8 (+ s3-0 66))
+                 (s3-1 (-> *font-work* color-table a1-8))
+                 (s2-1 (+ (/ (* (min 128 v1-41) 64) 128) 64))
+                 )
+            (set-color! (the-as hud-item-string s1-0) (the-as font-color a1-8))
+            (set! (-> s3-1 color 0 r) (/ s2-1 2))
+            (set! (-> s3-1 color 0 g) (/ s2-1 2))
+            (set! (-> s3-1 color 0 b) (/ s2-1 2))
+            (set! (-> s3-1 color 1 r) s2-1)
+            (set! (-> s3-1 color 1 g) s2-1)
+            (set! (-> s3-1 color 1 b) s2-1)
+            (set! (-> s3-1 color 2 r) s2-1)
+            (set! (-> s3-1 color 2 g) s2-1)
+            (set! (-> s3-1 color 2 b) s2-1)
+            (set! (-> s3-1 color 3 r) s2-1)
+            (set! (-> s3-1 color 3 g) s2-1)
+            (set! (-> s3-1 color 3 b) s2-1)
+            )
+          )
+        )
+      )
+    )
+  ((method-of-type hud-item-group update) this)
+  (none)
+  )
+
+;; WARN: Return type mismatch in-game-hud vs object.
+(defun spawn-hud-headset-talker ()
+  (when (and *net-mgr*
+             (and (-> *net-mgr* next-state) (= (-> *net-mgr* next-state name) 'playing-game))
+             (= *view-count* 1)
+             )
+    (if (zero? (if *net-world*
+                   (the-as int (-> *net-world* task-node-info net-play-mode))
+                   18
+                   )
+               )
+        (spawn-hud-headset-talker-race)
+        (spawn-hud-headset-talker-other)
+        )
+    )
+  )

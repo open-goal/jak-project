@@ -189,11 +189,11 @@
     )
   )
 
-(defmethod path-control-method-14 ((this path-control) (arg0 vector) (arg1 float) (arg2 symbol))
+(defmethod get-point-at-percent-along-path! ((this path-control) (arg0 vector) (arg1 float) (arg2 symbol))
   (get-point-in-path! this arg0 (* arg1 (the float (+ (-> this curve num-cverts) -1))) arg2)
   )
 
-(defmethod path-control-method-14 ((this curve-control) (arg0 vector) (arg1 float) (arg2 symbol))
+(defmethod get-point-at-percent-along-path! ((this curve-control) (arg0 vector) (arg1 float) (arg2 symbol))
   (if (not (logtest? (-> this flags) (path-control-flag not-found)))
       (curve-evaluate!
         arg0
@@ -258,7 +258,7 @@
   (vector-normalize! arg0 1.0)
   )
 
-(defmethod path-control-method-16 ((this path-control) (arg0 vector) (arg1 float))
+(defmethod displacement-between-points-at-percent-normalized! ((this path-control) (arg0 vector) (arg1 float))
   (path-control-method-13 this arg0 (* arg1 (the float (+ (-> this curve num-cverts) -1))))
   )
 
@@ -367,7 +367,7 @@
   (path-control-method-32 this arg0 arg1 arg2)
   )
 
-(defmethod path-control-method-16 ((this curve-control) (arg0 vector) (arg1 float))
+(defmethod displacement-between-points-at-percent-normalized! ((this curve-control) (arg0 vector) (arg1 float))
   (path-control-method-32 this arg0 arg1 0.01)
   (vector-normalize! arg0 1.0)
   )
@@ -378,7 +378,11 @@
   )
 
 (defmethod path-control-method-13 ((this curve-control) (arg0 vector) (arg1 float))
-  (path-control-method-16 this arg0 (/ arg1 (the float (+ (-> this curve num-cverts) -1))))
+  (displacement-between-points-at-percent-normalized!
+    this
+    arg0
+    (/ arg1 (the float (+ (-> this curve num-cverts) -1)))
+    )
   )
 
 ;; WARN: op 30: float inf #x7f800000 moved to fpr
@@ -619,9 +623,9 @@
           (f30-0 0.0)
           )
       (let ((s3-0 (new 'stack-no-clear 'vector)))
-        (path-control-method-14 this s4-0 0.0 'interp)
+        (get-point-at-percent-along-path! this s4-0 0.0 'interp)
         (dotimes (s2-0 129)
-          (path-control-method-14 this s3-0 (* 0.0078125 (the float s2-0)) 'interp)
+          (get-point-at-percent-along-path! this s3-0 (* 0.0078125 (the float s2-0)) 'interp)
           (+! f30-0 (vector-vector-distance s3-0 s4-0))
           (set! (-> s5-0 s2-0) f30-0)
           (set! (-> s4-0 quad) (-> s3-0 quad))

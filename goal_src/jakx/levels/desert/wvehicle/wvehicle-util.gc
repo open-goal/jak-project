@@ -7,3 +7,1497 @@
 
 ;; DECOMP BEGINS
 
+(defun whoosh-shake-camera ((arg0 vector) (arg1 float) (arg2 float))
+  (dotimes (s3-0 (the-as int (-> *viewport-array* num-viewports)))
+    (let ((s2-0 (if (-> *net-players* s3-0)
+                    (get-vehicle (-> *net-players* s3-0))
+                    (the-as wvehicle #f)
+                    )
+                )
+          )
+      (if (and s2-0 (< (vector-vector-distance (-> s2-0 root trans) arg0) arg1))
+          (shake-camera s2-0 arg2 s3-0)
+          )
+      )
+    )
+  0
+  (none)
+  )
+
+(defmethod shake-camera ((this wvehicle) (arg0 float) (arg1 int))
+  (let ((f30-1 (* 65536.0 (rand-vu)))
+        (f28-0 (* 546.13336 arg0))
+        (gp-0 60)
+        (s5-1 (the int (* 37.5 arg0)))
+        (s4-0 (-> *display* camera-clock))
+        )
+    (set! arg1 (cond
+                 ((>= arg1 0)
+                  (empty)
+                  arg1
+                  )
+                 (else
+                   (view-get-active-index)
+                   )
+                 )
+          )
+    (cond
+      ((zero? arg1)
+       (activate! *camera-smush-control* (- f28-0) gp-0 s5-1 1.0 1.0 s4-0)
+       (activate! *camera-smush-control-horizontal* (* 0.5 (cos f30-1) f28-0) gp-0 s5-1 1.0 1.0 s4-0)
+       )
+      (else
+        (activate! *camera-smush-control-2* (- f28-0) gp-0 s5-1 1.0 1.0 s4-0)
+        (activate! *camera-smush-control-horizontal-2* (* 0.5 (cos f30-1) f28-0) gp-0 s5-1 1.0 1.0 s4-0)
+        )
+      )
+    )
+  0
+  (none)
+  )
+
+(defmethod crumple-body-from-impact! ((this wvehicle))
+  (let ((s5-0 (new 'stack-no-clear 'wvehicle-crumple-work)))
+    (matrix-copy! (-> s5-0 mat) (-> this rbody matrix))
+    (let ((v1-1 (-> this info)))
+      (set! (-> s5-0 damage)
+            (* (-> this sum-impact-impulse) (-> v1-1 info inv-mass) (-> v1-1 damage inv-toughness-factor))
+            )
+      (let ((f0-3 0.0)
+            (f1-4 (* (- (-> s5-0 damage) (-> v1-1 damage hit-threshold)) (-> v1-1 damage impact-damage-factor)))
+            (f2-2 16384.0)
+            )
+        (set! (-> s5-0 factor) (fmax f0-3 (* f1-4 (/ 1.0 f2-2))))
+        )
+      )
+    (let ((s3-0 #f)
+          (s4-0 #f)
+          )
+      (when (< 0.0 (-> s5-0 factor))
+        (set! (-> s5-0 impact-pos quad) (-> this impact-local-pos quad))
+        (let ((f0-8 (fmax (fabs (-> s5-0 impact-pos x)) (fabs (-> s5-0 impact-pos y)))))
+          (cond
+            ((< f0-8 (-> s5-0 impact-pos z))
+             (set! s3-0 #t)
+             (set! (-> s5-0 section) 0)
+             0
+             )
+            ((< (-> s5-0 impact-pos z) (- f0-8))
+             (set! s4-0 #t)
+             (set! (-> s5-0 section) 1)
+             )
+            (else
+              (set! (-> s5-0 section) -1)
+              )
+            )
+          )
+        (when (or s3-0 s4-0)
+          (vector-reset! (-> s5-0 trans))
+          (let ((s2-0 (-> this jmod-frame (-> s5-0 section))))
+            (set! (-> s5-0 trans quad) (-> s2-0 transform trans quad))
+            (set! (-> s5-0 trans x)
+                  (fmax
+                    -4096.0
+                    (fmin
+                      4096.0
+                      (+ (-> s5-0 trans x) (* 409.6 (vector-dot (-> this impact normal) (-> s5-0 mat rvec)) (-> s5-0 factor)))
+                      )
+                    )
+                  )
+            (set! (-> s5-0 trans y)
+                  (fmax
+                    -4096.0
+                    (fmin
+                      4096.0
+                      (+ (-> s5-0 trans y) (* 409.6 (vector-dot (-> this impact normal) (-> s5-0 mat uvec)) (-> s5-0 factor)))
+                      )
+                    )
+                  )
+            (set! (-> s5-0 trans z)
+                  (fmax
+                    -12288.0
+                    (fmin
+                      12288.0
+                      (+ (-> s5-0 trans z) (* 409.6 (vector-dot (-> this impact normal) (-> s5-0 mat fvec)) (-> s5-0 factor)))
+                      )
+                    )
+                  )
+            (set! (-> s5-0 yaw) (* 2.0 (-> s5-0 trans x)))
+            (set! (-> s5-0 pitch) (* 2.0 (-> s5-0 trans y)))
+            (set! (-> s2-0 transform trans quad) (-> s5-0 trans quad))
+            (quaternion-identity! (-> s5-0 quat))
+            (quaternion-rotate-local-x! (-> s5-0 quat) (-> s5-0 quat) (-> s5-0 pitch))
+            (quaternion-rotate-local-y! (-> s5-0 quat) (-> s5-0 quat) (-> s5-0 yaw))
+            (quaternion-copy! (the-as quaternion (-> s2-0 transform rot)) (-> s5-0 quat))
+            (attach-callback s2-0)
+            )
+          )
+        )
+      (when s3-0
+        (explode-wheel! this 0)
+        (explode-wheel! this 1)
+        (break-section! this 0)
+        (break-section! this 1)
+        (break-section! this 6)
+        (break-section! this 8)
+        )
+      (when s4-0
+        (explode-wheel! this 2)
+        (explode-wheel! this 3)
+        (break-section! this 2)
+        (break-section! this 3)
+        (break-section! this 7)
+        (break-section! this 9)
+        )
+      )
+    )
+  0
+  (none)
+  )
+
+(defmethod apply-impact-damage ((this wvehicle))
+  (with-pp
+    (let ((s5-0 (-> this info)))
+      (let* ((s4-0 (-> this impact surface))
+             (f30-0 (* (calc-impact-damage this (-> this sum-impact-impulse))
+                       (-> *game-info* collision-damage-multiplier)
+                       (-> s4-0 damage)
+                       )
+                    )
+             )
+        (set! f30-0 (cond
+                      ((handle->process (-> this impact-proc))
+                       (* f30-0 (-> *game-info* collision-vs-rbody-damage-multiplier))
+                       )
+                      (else
+                        (when (< (+ (-> this killed-time) (- (current-time) (-> pp clock old-frame-counter)))
+                                 (- (- (if *net-mgr*
+                                           (-> *net-mgr* game-state time)
+                                           0
+                                           )
+                                       (if *net-world*
+                                           (-> *net-world* net-state game-start-time)
+                                           0
+                                           )
+                                       )
+                                    (if *net-world*
+                                        (-> *net-world* net-state total-pause-time)
+                                        0
+                                        )
+                                    )
+                                 )
+                          (set! (-> this killed-by) -1)
+                          (set! (-> this killed-with) 0)
+                          0
+                          )
+                        f30-0
+                        )
+                      )
+              )
+        (apply-damage this f30-0 (-> this impact))
+        (if (< (-> this health) 0.0)
+            (crumple-body-from-impact! this)
+            )
+        (when (and (< 0.0 f30-0) (logtest? (-> this v-flags) (vehicle-flag player-driving)))
+          (let ((f0-6 0.0))
+            (cond
+              ((logtest? (vehicle-flag ignore-damage shield) (-> this v-flags))
+               (cpad-set-buzz!
+                 (-> *cpad-list* cpads (view-get-active-index))
+                 1
+                 (the int (* 255.0 (lerp-scale-clamp 0.0 0.4 f30-0 0.0 (* 0.8 (-> s5-0 damage hit-points)))))
+                 (seconds 0.47)
+                 )
+               (set! f0-6 1.0)
+               )
+              ((>= f30-0 (-> s5-0 damage hit-points))
+               (cpad-set-buzz! (-> *cpad-list* cpads (view-get-active-index)) 0 255 (seconds 1))
+               (cpad-set-buzz! (-> *cpad-list* cpads (view-get-active-index)) 1 178 (seconds 1))
+               (set! f0-6 4.0)
+               0
+               )
+              ((>= f30-0 (/ (-> s5-0 damage hit-points) 2))
+               (cpad-set-buzz! (-> *cpad-list* cpads (view-get-active-index)) 0 255 (seconds 0.5))
+               (cpad-set-buzz! (-> *cpad-list* cpads (view-get-active-index)) 1 178 (seconds 0.5))
+               (set! f0-6 3.0)
+               0
+               )
+              ((>= f30-0 (/ (-> s5-0 damage hit-points) 8))
+               (cpad-set-buzz! (-> *cpad-list* cpads (view-get-active-index)) 0 255 (seconds 0.5))
+               (cpad-set-buzz! (-> *cpad-list* cpads (view-get-active-index)) 1 63 (seconds 0.5))
+               (set! f0-6 2.0)
+               0
+               )
+              (else
+                (when (< (/ (-> s5-0 damage hit-points) 64) f30-0)
+                  (cpad-set-buzz! (-> *cpad-list* cpads (view-get-active-index)) 0 255 (seconds 0.25))
+                  (set! f0-6 1.0)
+                  0
+                  )
+                )
+              )
+            (when (< 0.0 f0-6)
+              (if (logtest? (-> this v-flags) (vehicle-flag dead))
+                  (set! f0-6 (/ f0-6 2))
+                  )
+              (shake-camera this f0-6 -1)
+              )
+            )
+          (when (logtest? (vehicle-flag turbo-toggle) (-> this v-flags))
+            (if (>= f30-0 (/ (-> s5-0 damage hit-points) 8))
+                (set! (-> this v-flags) (the-as vehicle-flag (logclear (-> this v-flags) (vehicle-flag turbo-toggle))))
+                )
+            )
+          )
+        )
+      (let* ((f0-16 (* (-> this sum-impact-impulse) (-> s5-0 info inv-mass) (-> s5-0 damage inv-toughness-factor)))
+             (f1-16 1.0)
+             (f2-3 40960.0)
+             (f30-1 (fmin f1-16 (* f0-16 (/ 1.0 f2-3))))
+             )
+        (when (< 0.2 f30-1)
+          (cond
+            ((logtest? (vehicle-flag shield) (-> this v-flags))
+             (let ((v1-82 (make-sound-instance snd-shield-impact (new 'static 'sound-id) (the-as handle #f))))
+               (if v1-82
+                   (-> v1-82 id)
+                   0
+                   )
+               )
+             )
+            (else
+              (when #t
+                (cond
+                  ((handle->process (-> this impact-proc))
+                   (cond
+                     ((>= f0-16 102400.0)
+                      (let ((v1-92 (make-sound-instance snd-car-impact-hvy (new 'static 'sound-id) (the-as handle #f))))
+                        (cond
+                          (v1-92
+                            (set! (-> v1-92 volume) (the int (* 1024.0 f30-1)))
+                            (logior! (-> v1-92 flags) (sound-spec-flag needs-update))
+                            (-> v1-92 id)
+                            )
+                          (else
+                            0
+                            )
+                          )
+                        )
+                      )
+                     (else
+                       (let ((v1-96 (make-sound-instance snd-car-impact-lt (new 'static 'sound-id) (the-as handle #f))))
+                         (cond
+                           (v1-96
+                             (set! (-> v1-96 volume) (the int (* 1024.0 f30-1)))
+                             (logior! (-> v1-96 flags) (sound-spec-flag needs-update))
+                             (-> v1-96 id)
+                             )
+                           (else
+                             0
+                             )
+                           )
+                         )
+                       )
+                     )
+                   )
+                  ((>= f0-16 102400.0)
+                   (let ((v1-101 (make-sound-instance snd-car-crash (new 'static 'sound-id) (the-as handle #f))))
+                     (cond
+                       (v1-101
+                         (set! (-> v1-101 volume) (the int (* 1024.0 f30-1)))
+                         (logior! (-> v1-101 flags) (sound-spec-flag needs-update))
+                         (-> v1-101 id)
+                         )
+                       (else
+                         0
+                         )
+                       )
+                     )
+                   (when (and (logtest? (-> this v-flags) (vehicle-flag dead))
+                              (logtest? (-> this v-flags) (vehicle-flag player-owned))
+                              )
+                     (let ((v1-110 (make-sound-instance snd-crash-land1 (new 'static 'sound-id) (the-as handle #f))))
+                       (cond
+                         (v1-110
+                           (set! (-> v1-110 volume) (the int (* 1024.0 f30-1)))
+                           (logior! (-> v1-110 flags) (sound-spec-flag needs-update))
+                           (-> v1-110 id)
+                           )
+                         (else
+                           0
+                           )
+                         )
+                       )
+                     )
+                   )
+                  (else
+                    (let ((v1-114 (make-sound-instance snd-car-glance (new 'static 'sound-id) (the-as handle #f))))
+                      (cond
+                        (v1-114
+                          (set! (-> v1-114 volume) (the int (* 1024.0 f30-1)))
+                          (logior! (-> v1-114 flags) (sound-spec-flag needs-update))
+                          (-> v1-114 id)
+                          )
+                        (else
+                          0
+                          )
+                        )
+                      )
+                    )
+                  )
+                )
+              )
+            )
+          )
+        )
+      )
+    (when (logtest? (-> this v-flags) (vehicle-flag player-driving))
+      (if (= (-> this scrape-sound-envelope) 1.0)
+          (cpad-set-buzz! (-> *cpad-list* cpads (view-get-active-index)) 0 255 (seconds 0.05))
+          )
+      (let ((v1-126 (handle->process (-> this impact-proc))))
+        (if (and v1-126 (logtest? (process-mask vehicle) (-> v1-126 mask)))
+            (play-bumping-speech (-> *net-players* (-> this player-id)))
+            )
+        )
+      )
+    0
+    (none)
+    )
+  )
+
+(defmethod place-at-transform! ((this wvehicle) (arg0 vector) (arg1 quaternion))
+  (let ((s2-0 (-> this info))
+        (gp-0 (new 'stack-no-clear 'wvehicle-place-work))
+        )
+    (set! (-> gp-0 height) (-> s2-0 setup settle-height))
+    (set! (-> gp-0 angle) (-> s2-0 setup settle-rot-x))
+    (when (= (-> this behavior) (vehicle-behavior idle))
+      (set! (-> gp-0 height) (-> s2-0 setup idle-settle-height))
+      (set! (-> gp-0 angle) (-> s2-0 setup idle-settle-rot-x))
+      (dotimes (v1-6 4)
+        (let ((a0-4 (-> this wheel v1-6)))
+          (when (nonzero? (-> a0-4 info))
+            (set! (-> a0-4 pos) (-> a0-4 info settle-pos))
+            (set! (-> a0-4 pos2) (-> a0-4 pos))
+            )
+          )
+        )
+      )
+    (quaternion->matrix (-> gp-0 mat) arg1)
+    (set-vector! (-> gp-0 offset) 0.0 (-> gp-0 height) (- (-> s2-0 info cm-offset-joint z)) 1.0)
+    (vector-rotate*! (-> gp-0 pos) (-> gp-0 offset) (-> gp-0 mat))
+    (vector+! (-> gp-0 pos) (-> gp-0 pos) arg0)
+    (quaternion-axis-angle! (-> gp-0 tilt) 1.0 0.0 0.0 (-> gp-0 angle))
+    (quaternion*! (-> gp-0 rot) arg1 (-> gp-0 tilt))
+    (set! (-> this root trans quad) (-> gp-0 pos quad))
+    (quaternion-copy! (-> this root rotation) (-> gp-0 rot))
+    (if (nonzero? (-> this rbody))
+        (set-transform! (-> this rbody) (-> gp-0 pos) (-> gp-0 rot))
+        )
+    )
+  0
+  (none)
+  )
+
+(defmethod clear-idle-throttle! ((this wvehicle))
+  (set! (-> this idle-throttle) 0.0)
+  0
+  (none)
+  )
+
+(defmethod set-rbody-info! ((this wvehicle) (arg0 rigid-body-info) (arg1 symbol))
+  (call-parent-method this arg0 arg1)
+  (let ((v1-0 (-> (the-as rigid-body-vehicle-constants arg0) physics-model)))
+    (set! (-> this wheel 0 info) (the-as vehicle-wheel-info v1-0))
+    (set! (-> this wheel 1 info) (the-as vehicle-wheel-info v1-0))
+    )
+  (let ((v1-1 (-> (the-as rigid-body-vehicle-constants arg0) physics-model rear-wheel)))
+    (set! (-> this wheel 2 info) v1-1)
+    (set! (-> this wheel 3 info) v1-1)
+    )
+  (when arg1
+    (let ((v1-3 (new 'stack-no-clear 'vector)))
+      (dotimes (a0-3 4)
+        (let* ((a3-0 (-> this wheel a0-3))
+               (a1-6 (-> a3-0 info))
+               (a2-3 (handle->process (-> a3-0 handle)))
+               )
+          (when a2-3
+            (let ((a2-5 (-> (the-as process-drawable a2-3) root)))
+              (let ((t0-5 (&-> v1-3 x)))
+                (set! (-> t0-5 0) (* (-> a3-0 x-scale) (-> a1-6 x-scale)))
+                (set! (-> t0-5 1) 1.0)
+                (set! (-> t0-5 2) 1.0)
+                (set! (-> t0-5 3) 1.0)
+                )
+              (vector-float*! (the-as vector (&-> v1-3 x)) (the-as vector (&-> v1-3 x)) (-> a1-6 scale))
+              (set! (-> a2-5 scale quad) (-> (the-as vector (&-> v1-3 x)) quad))
+              )
+            )
+          )
+        )
+      )
+    (set! (-> this f-track-width)
+          (* 2.0
+             (+ (-> (the-as rigid-body-vehicle-constants arg0) physics-model front-wheel local-pos x)
+                (-> (the-as rigid-body-vehicle-constants arg0) physics-model front-wheel susp-arm-length)
+                (-> (the-as rigid-body-vehicle-constants arg0) physics-model front-wheel steer-arm-length)
+                )
+             )
+          )
+    (set! (-> this r-track-width)
+          (* 2.0
+             (+ (-> (the-as rigid-body-vehicle-constants arg0) physics-model rear-wheel local-pos x)
+                (-> (the-as rigid-body-vehicle-constants arg0) physics-model rear-wheel susp-arm-length)
+                (-> (the-as rigid-body-vehicle-constants arg0) physics-model rear-wheel steer-arm-length)
+                )
+             )
+          )
+    (set! (-> this wheelbase)
+          (- (-> (the-as rigid-body-vehicle-constants arg0) physics-model front-wheel local-pos z)
+             (-> (the-as rigid-body-vehicle-constants arg0) physics-model rear-wheel local-pos z)
+             )
+          )
+    (let ((v1-9 (-> this draw shadow-ctrl)))
+      (set! (-> v1-9 settings shadow-dir w) (-> this info setup shadow-locus-dist))
+      (set! (-> v1-9 settings top-plane w) 0.0)
+      (set! (-> v1-9 settings bot-plane w) (- (-> this info setup shadow-bot-clip)))
+      )
+    (clear-idle-throttle! this)
+    (let ((v1-13 (new 'stack-no-clear 'array 'float 8)))
+      (set! (-> v1-13 3) (-> (the-as rigid-body-vehicle-constants arg0) engine powerband-width-rpm))
+      (set! (-> v1-13 4) (-> (the-as rigid-body-vehicle-constants arg0) engine peak-torque-rpm))
+      (set! (-> v1-13 5) (-> (the-as rigid-body-vehicle-constants arg0) engine drag))
+      (set! (-> v1-13 6) (/ 1.0 (square (-> v1-13 3))))
+      (set! (-> v1-13 0) (* -1.0 (-> v1-13 6)))
+      (set! (-> v1-13 1) (- (* 2.0 (-> v1-13 6) (-> v1-13 4)) (/ (-> v1-13 5) (-> v1-13 4))))
+      (set! (-> v1-13 2) (- 1.0 (* (square (-> v1-13 4)) (-> v1-13 6))))
+      (set! (-> v1-13 7)
+            (/ (- (- (-> v1-13 1)) (sqrtf (- (square (-> v1-13 1)) (* 4.0 (-> v1-13 2) (-> v1-13 0)))))
+               (* 2.0 (-> v1-13 0))
+               )
+            )
+      (set! (-> (the-as rigid-body-vehicle-constants arg0) engine max-rpm) (-> v1-13 7))
+      )
+    0
+    )
+  0
+  (none)
+  )
+
+(defmethod reload-info-and-callbacks! ((this wvehicle))
+  (call-parent-method this)
+  (set! (-> this rbody post-move-callback)
+        (the-as (function rigid-body-object float object) (method-of-object this post-move-callback))
+        )
+  (set! (-> this info physics-model front-wheel callback) (method-of-object this wheel-callback))
+  (set! (-> this info physics-model rear-wheel callback) (method-of-object this wheel-callback))
+  0
+  (none)
+  )
+
+(defmethod set-force-lod! ((this wvehicle) (arg0 int))
+  (call-parent-method this arg0)
+  (dotimes (v1-0 4)
+    (let ((a0-7 (handle->process (-> this wheel v1-0 handle))))
+      (when a0-7
+        (let ((a0-9 (-> (the-as process-drawable a0-7) draw)))
+          (when (nonzero? a0-9)
+            (set! (-> a0-9 force-lod) arg0)
+            (set! (-> a0-9 lod-set lod (-> a0-9 lod-set max-lod) dist) (if (>= arg0 0)
+                                                                           4096000.0
+                                                                           819200.0
+                                                                           )
+                  )
+            )
+          )
+        )
+      )
+    )
+  (send-event (handle->process (-> this rider-array 0)) 'set 'force-lod arg0)
+  0
+  (none)
+  )
+
+(defmethod set-surface-velocity! ((this wvehicle) (arg0 vector))
+  (with-pp
+    (vector-float*! (-> this surface-velocity) arg0 (-> pp clock frames-per-second))
+    0
+    (none)
+    )
+  )
+
+(defmethod get-rider-attach-point-count ((this wvehicle))
+  (-> this info rider attach-point-count)
+  )
+
+(defmethod get-rider-attach-point-pos ((this wvehicle) (arg0 vector) (arg1 int))
+  (let ((a3-0 (-> this info)))
+    (vector-matrix*! arg0 (-> a3-0 rider attach-point-array arg1 trans) (-> this node-list data 3 bone transform))
+    )
+  0
+  (none)
+  )
+
+(defmethod get-rider-attach-point-transform ((this wvehicle) (arg0 transformq) (arg1 int))
+  (let ((s5-0 (new 'stack-no-clear 'matrix)))
+    (let ((a1-1 (-> this info)))
+      (matrix*!
+        (the-as matrix (-> s5-0 rvec))
+        (-> a1-1 rider attach-point-array arg1)
+        (-> this node-list data 3 bone transform)
+        )
+      )
+    (set! (-> arg0 trans quad) (-> s5-0 trans quad))
+    (matrix->quat (the-as matrix (-> s5-0 rvec)) (the-as quaternion (-> arg0 rot)))
+    )
+  (vector-identity! (-> arg0 scale))
+  0
+  (none)
+  )
+
+(defmethod find-nearest-free-attach-point ((this wvehicle) (arg0 vector))
+  (let ((gp-0 (new 'stack-no-clear 'wvehicle-attach-search-work)))
+    (set! (-> gp-0 best-dist) (the-as float #x7f800000))
+    (set! (-> gp-0 best-idx) -1)
+    (dotimes (s3-0 (-> this info rider attach-point-count))
+      (when (not (as-type (handle->process (-> this attached-array s3-0)) process-focusable))
+        (get-rider-attach-point-pos this (-> gp-0 pos) s3-0)
+        (set! (-> gp-0 dist) (vector-vector-distance-squared arg0 (-> gp-0 pos)))
+        (when (< (-> gp-0 dist) (-> gp-0 best-dist))
+          (set! (-> gp-0 best-dist) (-> gp-0 dist))
+          (set! (-> gp-0 best-idx) s3-0)
+          )
+        )
+      )
+    (-> gp-0 best-idx)
+    )
+  )
+
+;; WARN: Return type mismatch process vs process-focusable.
+(defmethod get-attached-by-idx ((this wvehicle) (arg0 int))
+  (the-as process-focusable (as-type (handle->process (-> this attached-array arg0)) process-focusable))
+  )
+
+(defmethod add-attached-at-idx ((this wvehicle) (arg0 int) (arg1 process-focusable))
+  (if arg1
+      (set! (-> this attached-array arg0) (process->handle arg1))
+      )
+  0
+  (none)
+  )
+
+;; WARN: Return type mismatch symbol vs none.
+(defmethod remove-attached-from-arr ((this wvehicle) (arg0 process-focusable))
+  (let ((v1-2 (process->handle arg0)))
+    (dotimes (a1-4 (-> this info rider attach-point-count))
+      (if (= v1-2 (-> this attached-array a1-4))
+          (set! (-> this attached-array a1-4) (the-as handle #f))
+          )
+      )
+    )
+  (none)
+  )
+
+;; WARN: Return type mismatch float vs none.
+(defmethod clear-wheel-rev! ((this wvehicle))
+  (reset-momentum! (-> this rbody))
+  (set! (-> this wheel-rev) 0.0)
+  (none)
+  )
+
+;; WARN: Return type mismatch vehicle-flag vs none.
+(defmethod enable-physics ((this wvehicle))
+  (let ((t9-0 (method-of-type vehicle enable-physics)))
+    (t9-0 this)
+    )
+  (logior! (-> this v-flags) (vehicle-flag joints))
+  (none)
+  )
+
+;; WARN: Return type mismatch float vs none.
+(defmethod disable-physics ((this wvehicle))
+  (let ((t9-0 (method-of-type vehicle disable-physics)))
+    (t9-0 this)
+    )
+  (set! (-> this ai no-physics-speed) (vector-length (-> this ai current-travel)))
+  (none)
+  )
+
+(defmethod get-rider-hand-pos ((this wvehicle) (arg0 vector) (arg1 int))
+  (vector-matrix*!
+    arg0
+    (-> this info rider rider-hand-offset arg1)
+    (-> this node-list data (-> this jmod-steering-wheel node-index) bone transform)
+    )
+  0
+  (none)
+  )
+
+(defmethod explode-wheel! ((this wvehicle) (arg0 int))
+  (let ((s5-0 (new 'stack-no-clear 'wvehicle-wheel-explode-work))
+        (gp-0 (-> this wheel arg0))
+        )
+    (get-velocity-at-point (-> this rbody) (-> gp-0 trans) (-> s5-0 pos))
+    (vector-! (-> s5-0 offset) (-> gp-0 trans) (-> this rbody position))
+    (vector+float*! (-> s5-0 pos) (-> s5-0 pos) (-> s5-0 offset) 6.0)
+    (+! (-> s5-0 pos y) 40960.0)
+    (quaternion->matrix (-> s5-0 mat) (-> gp-0 quat))
+    (vector-float*! (-> s5-0 vel) (-> s5-0 mat rvec) (-> gp-0 rev))
+    (vector+! (-> s5-0 vel) (-> s5-0 vel) (-> this rbody ang-velocity))
+    (send-event (handle->process (-> gp-0 handle)) 'explode (-> s5-0 pos) (-> s5-0 vel))
+    (set! (-> gp-0 handle) (the-as handle #f))
+    )
+  0
+  (none)
+  )
+
+(defmethod setup-wheel-callbacks! ((this wvehicle))
+  (attach-callback (-> this jmod-steering-wheel))
+  (dotimes (s5-0 4)
+    (attach-callback (-> this jmod-axles s5-0))
+    )
+  0
+  (none)
+  )
+
+(defmethod remove-wheel-callbacks! ((this wvehicle))
+  (remove-callback (-> this jmod-steering-wheel))
+  (dotimes (s5-0 4)
+    (remove-callback (-> this jmod-axles s5-0))
+    )
+  0
+  (none)
+  )
+
+;; WARN: Return type mismatch object vs none.
+(defmethod modify-draw-status ((this wvehicle) (arg0 draw-control-status) (arg1 draw-control-status))
+  (call-parent-method this arg0 arg1)
+  (dotimes (s3-0 4)
+    (let ((v1-3 (-> this wheel s3-0)))
+      (send-event (handle->process (-> v1-3 handle)) 'modify-draw-status arg0 arg1)
+      )
+    )
+  (dotimes (s3-1 2)
+    (send-event (handle->process (-> this wpn-drawables s3-1)) 'modify-draw-status arg0 arg1)
+    )
+  (send-event (handle->process (-> this antenna)) 'modify-draw-status arg0 arg1)
+  (none)
+  )
+
+(defmethod deactivate ((this wvehicle))
+  "Make a process dead, clean it up, remove it from the active pool, and return to dead pool."
+  (kill-particles (-> this dark-seeking-me))
+  (kill-particles (-> this turbo-suppressor-particle))
+  (dotimes (s5-0 4)
+    (kill-particles (-> this wheel-launcher s5-0))
+    (kill-particles (-> this wheel-fire-launcher s5-0))
+    )
+  (call-parent-method this)
+  (none)
+  )
+
+;; WARN: Return type mismatch vehicle vs wvehicle.
+(defmethod relocate ((this wvehicle) (offset int))
+  (dotimes (v1-0 4)
+    (if (nonzero? (-> this wheel-launcher v1-0))
+        (&+! (-> this wheel-launcher v1-0) offset)
+        )
+    (if (nonzero? (-> this wheel-fire-launcher v1-0))
+        (&+! (-> this wheel-fire-launcher v1-0) offset)
+        )
+    )
+  (if (nonzero? (-> this dark-seeking-me))
+      (&+! (-> this dark-seeking-me) offset)
+      )
+  (if (nonzero? (-> this turbo-suppressor-particle))
+      (&+! (-> this turbo-suppressor-particle) offset)
+      )
+  (dotimes (v1-11 2)
+    (if (nonzero? (-> this vehicle-exhaust-subsampler v1-11))
+        (&+! (-> this vehicle-exhaust-subsampler v1-11) offset)
+        )
+    )
+  (the-as wvehicle ((method-of-type vehicle relocate) this offset))
+  )
+
+(defmethod go-hostile ((this wvehicle))
+  (set! (-> this behavior) (vehicle-behavior hostile))
+  (go-to-behavior-state this)
+  (none)
+  )
+
+(defmethod init-from-net-player! ((this wvehicle) (arg0 net-player))
+  (set! (-> this wpn-spin-done-right) -1)
+  (set! (-> this wpn-spin-done-left) -1)
+  (let ((v1-2 (-> this player-id)))
+    (when (and (>= v1-2 0) (< v1-2 24) (-> *net-players* v1-2))
+      (cond
+        ((and (and (>= (-> this player-id) 0) (< (-> this player-id) 16))
+              (= (/ (-> this player-id) 2) (if *net-mgr*
+                                               (-> *net-mgr* game-state local-machine-idx)
+                                               0
+                                               )
+                 )
+              )
+         (set! (-> this reticle-on-me)
+               (process->handle
+                 (ppointer->process
+                   (process-spawn vehicle-reticle-on-me this :name "vehicle-reticle-on-me" :to *rigid-body-queue-manager*)
+                   )
+                 )
+               )
+         (set! (-> this reticle-on-them)
+               (process->handle
+                 (ppointer->process
+                   (process-spawn vehicle-reticle-on-them this :name "vehicle-reticle-on-them" :to *rigid-body-queue-manager*)
+                   )
+                 )
+               )
+         )
+        (else
+          (set! (-> this reticle-on-me) (the-as handle #f))
+          (set! (-> this reticle-on-them) (the-as handle #f))
+          )
+        )
+      (set! (-> this turbo-supply) (* 0.003921569 (the float (-> arg0 turbo-qty))))
+      (let ((f0-3 (* 0.003921569 (the float (-> arg0 health)))))
+        (if (< 0.0 f0-3)
+            (set! (-> this health) f0-3)
+            )
+        )
+      (set! (-> this eco-level) (* 0.003921569 (the float (-> arg0 dark-eco))))
+      (if (logtest? (-> arg0 flags) (net-player-flag superhero))
+          (set! (-> this v-flags) (the-as vehicle-flag (logior (vehicle-flag superhero) (-> this v-flags))))
+          )
+      (let ((a1-9 (-> arg0 wpn-left-type)))
+        (when (and (nonzero? a1-9) (!= a1-9 7))
+          (let ((v1-44 (equip-weapon-slot this 0 a1-9 (the-as uint (vehicle-get-weapon-level this a1-9)))))
+            (if v1-44
+                (set! (-> v1-44 ammunition) (if (< (-> arg0 wpn-left-ammo) (the-as uint 255))
+                                                (the-as int (-> arg0 wpn-left-ammo))
+                                                -1
+                                                )
+                      )
+                )
+            )
+          )
+        )
+      (let ((a1-11 (-> arg0 wpn-right-type)))
+        (when (and (nonzero? a1-11) (!= a1-11 15))
+          (let ((v1-47 (equip-weapon-slot this 1 a1-11 (the-as uint (vehicle-get-weapon-level this a1-11)))))
+            (if v1-47
+                (set! (-> v1-47 ammunition) (if (< (-> arg0 wpn-right-ammo) (the-as uint 255))
+                                                (the-as int (-> arg0 wpn-right-ammo))
+                                                -1
+                                                )
+                      )
+                )
+            )
+          )
+        )
+      )
+    )
+  0
+  (none)
+  )
+
+(defmethod go-player-control ((this wvehicle))
+  (if (focus-test? this grabbed)
+      (go (method-of-object this race-waiting))
+      (go (method-of-object this player-control))
+      )
+  0
+  (none)
+  )
+
+(defmethod go-to-behavior-state ((this wvehicle))
+  (cond
+    ((or (owner-is-local? this) (< (-> this player-id) 0))
+     (case (-> this behavior)
+       (((vehicle-behavior hostile))
+        (set! (-> this ai mode) (wvehicle-ai-mode chase-target))
+        (logior! (-> this ai flags) (wvehicle-ai-state-flag seek-pickups use-weapons use-turbo))
+        (go (method-of-object this hostile))
+        )
+       (((vehicle-behavior race))
+        (set! (-> this ai mode) (wvehicle-ai-mode race))
+        (logior! (-> this v-flags) (vehicle-flag riding ai-driving))
+        (case (-> *race-state* race-state)
+          (((race-state-enum racing))
+           (logior! (-> this ai flags) (wvehicle-ai-state-flag seek-pickups use-weapons use-turbo))
+           (go (method-of-object this race-racing))
+           )
+          (else
+            (set! (-> this ai flags) (-> this ai flags))
+            (go (method-of-object this race-waiting))
+            )
+          )
+        )
+       (((vehicle-behavior race-no-powerups))
+        (set! (-> this ai mode) (wvehicle-ai-mode race))
+        (set! (-> this ai flags) (-> this ai flags))
+        (set! (-> this v-flags)
+              (the-as vehicle-flag (logior (vehicle-flag riding ai-driving ignore-powerups) (-> this v-flags)))
+              )
+        (go (method-of-object this race-racing))
+        )
+       (((vehicle-behavior player-control))
+        (go (method-of-object this player-control))
+        )
+       (((vehicle-behavior net-remote-control))
+        (go (method-of-object this net-remote-control))
+        )
+       (((vehicle-behavior ghost))
+        (go (method-of-object this ghost))
+        )
+       (((vehicle-behavior inactive))
+        (go-inactive this)
+        )
+       (((vehicle-behavior idle))
+        (go (method-of-object this idle))
+        )
+       )
+     )
+    ((not (and (-> this next-state) (= (-> this next-state name) 'net-remote-control)))
+     (let ((s5-0 (-> this rbody)))
+       (set! (-> this pred last-net pos quad) (-> s5-0 position quad))
+       (quaternion-copy! (-> this pred last-net rot) (the-as quaternion (-> s5-0 rot)))
+       (set! (-> this pred last-net vel quad) (-> s5-0 lin-velocity quad))
+       (set! (-> this pred last-net angvel quad) (-> s5-0 ang-velocity quad))
+       )
+     (set! (-> this pred last-net time) (- (- (if *net-mgr*
+                                                  (-> *net-mgr* game-state time)
+                                                  0
+                                                  )
+                                              (if *net-world*
+                                                  (-> *net-world* net-state game-start-time)
+                                                  0
+                                                  )
+                                              )
+                                           (if *net-world*
+                                               (-> *net-world* net-state total-pause-time)
+                                               0
+                                               )
+                                           )
+           )
+     (snap-to-last-net! (-> this pred))
+     (go (method-of-object this net-remote-control))
+     )
+    )
+  0
+  (none)
+  )
+
+(defmethod needs-physics? ((this wvehicle))
+  (logtest? (-> this v-flags) (vehicle-flag disturbed player-driving))
+  )
+
+(defmethod update-disturbed! ((this wvehicle))
+  (when (>= (the-as uint (- (current-time) (the-as int (-> this disturbed-time)))) (the-as uint 600))
+    (let ((f0-3 (* (square (-> this camera-dist)) (square 0.000024414063))))
+      (when (and (< (vector-length-squared (-> this rbody ang-velocity)) f0-3)
+                 (< (vector-length-squared (-> this rbody lin-velocity)) (* f0-3 (square 614.4)))
+                 )
+        (logclear! (-> this v-flags) (vehicle-flag disturbed))
+        (clear-wheel-rev! this)
+        )
+      )
+    )
+  0
+  (none)
+  )
+
+(defmethod spawn-wheels! ((this wvehicle) (arg0 art-group) (arg1 symbol))
+  (let ((s5-0 (new 'stack-no-clear 'vehicle-wheel-init-params)))
+    (set! (-> s5-0 vehicle) this)
+    (set! (-> s5-0 position quad) (-> this root trans quad))
+    (quaternion-identity! (-> s5-0 rotation))
+    (vector-identity! (-> s5-0 scale))
+    (set! (-> s5-0 skel) (the-as skeleton-group arg0))
+    (set! (-> s5-0 level) (-> this level))
+    (set! (-> s5-0 radius) 4096.0)
+    (&-> s5-0 vehicle)
+    (dotimes (s4-1 4)
+      (let ((s3-0 (-> this wheel s4-1)))
+        (set! (-> s5-0 radius) (* 1.3 (-> s3-0 info scale) (-> s3-0 info radius)))
+        (vector-identity! (-> s5-0 scale))
+        (set! (-> s5-0 scale x) (* (-> s3-0 x-scale) (-> s3-0 info x-scale)))
+        (vector-float*! (-> s5-0 scale) (-> s5-0 scale) (-> s3-0 info scale))
+        (set! (-> s3-0 handle)
+              (process->handle (vehicle-wheel-spawn this (the-as vehicle-wheel-init-params (&-> s5-0 vehicle))))
+              )
+        (set! (-> s3-0 pos) (-> s3-0 info settle-pos))
+        (set! (-> s3-0 pos2) (-> s3-0 pos))
+        )
+      )
+    )
+  (when (nonzero? (-> this behavior))
+    (fill-collide-cache this)
+    (update-wheel-transforms! this)
+    (post-move-callback this)
+    (dotimes (v1-28 4)
+      (let ((a0-19 (-> this wheel v1-28)))
+        (set! (-> a0-19 pos2) (-> a0-19 pos))
+        )
+      )
+    )
+  (update-wheel-transforms! this)
+  (update-joint-mods this)
+  0
+  (none)
+  )
+
+(defmethod connect-camera-settings! ((this wvehicle))
+  (with-pp
+    (call-parent-method this)
+    (cam-reconnect *setting-control* (view-get-active-index) pp 'rapid-tracking #f 0.0 0)
+    (let ((s5-1 (process->ppointer this)))
+      (cam-connect-pers
+        *setting-control*
+        (view-get-active-index)
+        'butt-handle
+        (seconds 1.5)
+        'butt-handle
+        s5-1
+        32768.0
+        (-> s5-1 0 pid)
+        )
+      )
+    0
+    (none)
+    )
+  )
+
+(defmethod disconnect-camera-settings! ((this wvehicle))
+  (call-parent-method this)
+  0
+  (none)
+  )
+
+;; WARN: Return type mismatch int vs search-info-flag.
+(defmethod get-search-info-flag ((this wvehicle))
+  (let ((v0-0 0))
+    (if (or (logtest? (-> this v-flags) (vehicle-flag ai-driving)) #t)
+        (set! v0-0 (logior v0-0 40))
+        )
+    (if (logtest? (vehicle-flag dead ignore-impulse) (-> this v-flags))
+        (set! v0-0 0)
+        )
+    (the-as search-info-flag v0-0)
+    )
+  )
+
+(defmethod snap-to-ground! ((this wvehicle))
+  (let ((gp-0 (new 'stack-no-clear 'wvehicle-ground-snap-work)))
+    (set! (-> gp-0 radius) 4096.0)
+    (quaternion->matrix (-> gp-0 mat) (-> this root rotation))
+    (set! (-> gp-0 mat trans quad) (-> this root trans quad))
+    (set! (-> gp-0 dir quad) (-> gp-0 mat fvec quad))
+    (set! (-> gp-0 pos quad) (-> this root trans quad))
+    (set! (-> gp-0 cquery start-pos quad) (-> gp-0 pos quad))
+    (+! (-> gp-0 cquery start-pos y) 4096.0)
+    (vector-reset! (-> gp-0 normal))
+    (set! (-> gp-0 normal y) 1.0)
+    (vector-z-quaternion! (-> gp-0 dir) (-> this root rotation))
+    (set-vector! (-> gp-0 cquery move-dist) 0.0 -204800.0 0.0 1.0)
+    (let ((v1-11 (-> gp-0 cquery)))
+      (set! (-> v1-11 radius) (-> gp-0 radius))
+      (set! (-> v1-11 collide-with) (collide-spec backgnd))
+      (set! (-> v1-11 ignore-process0) #f)
+      (set! (-> v1-11 ignore-process1) #f)
+      (set! (-> v1-11 ignore-pat)
+            (new 'static 'pat-surface :noentity #x1 :nojak #x1 :probe #x1 :noendlessfall #x1 :board #x1)
+            )
+      (set! (-> v1-11 action-mask) (collide-action solid))
+      (set! (-> v1-11 best-other-prim) #f)
+      )
+    (let ((f0-9 (fill-and-probe-using-line-sphere *collide-cache* (-> gp-0 cquery))))
+      (when (>= f0-9 0.0)
+        (vector+float*! (-> gp-0 pos) (-> gp-0 cquery start-pos) (-> gp-0 cquery move-dist) f0-9)
+        (set! (-> gp-0 pos y) (- (-> gp-0 pos y) (-> gp-0 radius)))
+        (let ((a0-20 (the-as int (-> gp-0 cquery best-other-tri pat material)))
+              (v1-19 7)
+              )
+          (let ((a0-21 (logand a0-20 63)))
+            (if (< a0-21 34)
+                (set! v1-19 (the-as int (-> *material-to-rb-material-table* a0-21)))
+                )
+            )
+          (let ((v1-23 (-> *rigid-body-surfaces* v1-19)))
+            (set! (-> gp-0 pos y) (- (-> gp-0 pos y) (-> v1-23 depth)))
+            )
+          )
+        (set! (-> gp-0 normal quad) (-> gp-0 cquery best-other-tri normal quad))
+        (set! (-> this root trans quad) (-> gp-0 pos quad))
+        0
+        )
+      (if (< f0-9 0.0)
+          0
+          )
+      )
+    (set! (-> this root trans quad) (-> gp-0 pos quad))
+    (forward-up-nopitch->quaternion (-> this root rotation) (-> gp-0 dir) (-> gp-0 normal))
+    )
+  0
+  (none)
+  )
+
+;; WARN: Return type mismatch symbol vs none.
+(defmethod update-weapons! ((this wvehicle))
+  (with-pp
+    (when (and (not (logtest? (vehicle-flag dark-eco-boost-triggered) (-> this v-flags))) (>= (-> this eco-level) 1.0))
+      (set! (-> this v-flags)
+            (the-as vehicle-flag (logior (vehicle-flag dark-eco-boost-triggered) (-> this v-flags)))
+            )
+      (send-event this 'set 'repair #x3f800000)
+      (when (and (if (= (/ (-> this player-id) 2) (if *net-mgr*
+                                                      (-> *net-mgr* game-state local-machine-idx)
+                                                      0
+                                                      )
+                        )
+                     #t
+                     #f
+                     )
+                 (< 0.0 (-> this health))
+                 )
+        (let ((v1-22 (make-sound-instance snd-full-eco (new 'static 'sound-id) (the-as handle #f))))
+          (if v1-22
+              (-> v1-22 id)
+              0
+              )
+          )
+        )
+      )
+    (set! (-> this dark-suck-sound-pending) (min 4 (-> this dark-suck-sound-pending)))
+    (when (> (-> this dark-suck-sound-pending) 0)
+      (let ((v1-32 (make-sound-instance snd-eco-absorb (new 'static 'sound-id) (process->handle this))))
+        (if v1-32
+            (-> v1-32 id)
+            0
+            )
+        )
+      (+! (-> this dark-suck-sound-pending) -1)
+      )
+    (when (and (> (-> this wpn-spin-done-left) 0)
+               (< (-> this wpn-spin-done-left) (- (- (if *net-mgr*
+                                                         (-> *net-mgr* game-state time)
+                                                         0
+                                                         )
+                                                     (if *net-world*
+                                                         (-> *net-world* net-state game-start-time)
+                                                         0
+                                                         )
+                                                     )
+                                                  (if *net-world*
+                                                      (-> *net-world* net-state total-pause-time)
+                                                      0
+                                                      )
+                                                  )
+                  )
+               )
+      (set! (-> this wpn-spin-done-left) -1)
+      (let ((a1-9 (new 'stack-no-clear 'event-message-block)))
+        (set! (-> a1-9 from) (process->ppointer pp))
+        (set! (-> a1-9 num-params) 2)
+        (set! (-> a1-9 message) 'stop-spinning)
+        (set! (-> a1-9 param 0) (the-as uint 'left))
+        (let ((v1-47 (the-as vehicle-weapon-slot (handle->process (-> this wpn-left)))))
+          (set! (-> a1-9 param 1) (the-as uint (if v1-47
+                                                   (the-as int (-> v1-47 my-type))
+                                                   0
+                                                   )
+                                          )
+                )
+          )
+        (send-event-function (handle->process (-> this hud-hand)) a1-9)
+        )
+      )
+    (when (and (> (-> this wpn-spin-done-right) 0)
+               (< (-> this wpn-spin-done-right) (- (- (if *net-mgr*
+                                                          (-> *net-mgr* game-state time)
+                                                          0
+                                                          )
+                                                      (if *net-world*
+                                                          (-> *net-world* net-state game-start-time)
+                                                          0
+                                                          )
+                                                      )
+                                                   (if *net-world*
+                                                       (-> *net-world* net-state total-pause-time)
+                                                       0
+                                                       )
+                                                   )
+                  )
+               )
+      (set! (-> this wpn-spin-done-right) -1)
+      (let ((a1-16 (new 'stack-no-clear 'event-message-block)))
+        (set! (-> a1-16 from) (process->ppointer pp))
+        (set! (-> a1-16 num-params) 2)
+        (set! (-> a1-16 message) 'stop-spinning)
+        (set! (-> a1-16 param 0) (the-as uint 'right))
+        (let ((v1-64 (the-as vehicle-weapon-slot (handle->process (-> this wpn-right)))))
+          (set! (-> a1-16 param 1) (the-as uint (if v1-64
+                                                    (the-as int (-> v1-64 my-type))
+                                                    0
+                                                    )
+                                           )
+                )
+          )
+        (send-event-function (handle->process (-> this hud-hand)) a1-16)
+        )
+      )
+    (cond
+      ((and (logtest? (-> this controls flags) (vehicle-controls-flag fire-left))
+            (not (logtest? (vehicle-flag disable-weapons) (-> this v-flags)))
+            )
+       (send-event (handle->process (-> this hud-hand)) 'fire 'left)
+       (when (> (-> this wpn-spin-done-left) 0)
+         (set! (-> this hack-armed-left) #f)
+         (set! (-> this wpn-spin-done-left) (- (- (if *net-mgr*
+                                                      (-> *net-mgr* game-state time)
+                                                      0
+                                                      )
+                                                  (if *net-world*
+                                                      (-> *net-world* net-state game-start-time)
+                                                      0
+                                                      )
+                                                  )
+                                               (if *net-world*
+                                                   (-> *net-world* net-state total-pause-time)
+                                                   0
+                                                   )
+                                               )
+               )
+         )
+       (when (or (not (owner-is-local? this)) (-> this hack-armed-left))
+         (let ((a0-56 (the-as vehicle-weapon-slot (handle->process (-> this wpn-left)))))
+           (cond
+             (a0-56
+               (send-event a0-56 'defer-fire)
+               )
+             (else
+               (when (and (if (= (/ (-> this player-id) 2) (if *net-mgr*
+                                                               (-> *net-mgr* game-state local-machine-idx)
+                                                               0
+                                                               )
+                                 )
+                              #t
+                              #f
+                              )
+                          (< (-> *net-game-mgr* scheduled-finish-time) 0)
+                          )
+                 (let ((v1-109 (make-sound-instance snd-weapon-out (new 'static 'sound-id) (the-as handle #f))))
+                   (cond
+                     (v1-109
+                       (logior! (-> v1-109 flags) (sound-spec-flag needs-update non-positional))
+                       (-> v1-109 id)
+                       )
+                     (else
+                       0
+                       )
+                     )
+                   )
+                 )
+               (set! (-> this hack-armed-left) #f)
+               )
+             )
+           )
+         )
+       )
+      (else
+        (set! (-> this hack-armed-left) (<= (-> this wpn-spin-done-left) 0))
+        )
+      )
+    (when (and (!= (-> this behavior) 7)
+               (and (not (the-as vehicle-weapon-slot (handle->process (-> this wpn-right))))
+                    (and (or (nonzero? (if *net-world*
+                                           (the-as int (-> *net-world* task-node-info net-play-mode))
+                                           18
+                                           )
+                                       )
+                             *cheat-defaultgun-in-race*
+                             )
+                         (!= (if *net-world*
+                                 (the-as int (-> *net-world* task-node-info net-play-mode))
+                                 18
+                                 )
+                             13
+                             )
+                         (!= (if *net-world*
+                                 (the-as int (-> *net-world* task-node-info net-play-mode))
+                                 18
+                                 )
+                             2
+                             )
+                         (!= (if *net-world*
+                                 (the-as int (-> *net-world* task-node-info net-play-mode))
+                                 18
+                                 )
+                             3
+                             )
+                         (!= (if *net-world*
+                                 (the-as int (-> *net-world* task-node-info net-play-mode))
+                                 18
+                                 )
+                             10
+                             )
+                         (!= (if *net-world*
+                                 (the-as int (-> *net-world* task-node-info net-play-mode))
+                                 18
+                                 )
+                             15
+                             )
+                         (!= (if *net-world*
+                                 (the-as int (-> *net-world* task-node-info net-play-mode))
+                                 18
+                                 )
+                             16
+                             )
+                         (<= (-> this wpn-spin-done-right) 0)
+                         )
+                    )
+               )
+      (equip-weapon-slot this 1 (v-wpn-type yellow-default-gun) (the-as uint 1))
+      (send-event (handle->process (-> this hud-hand)) 'default-gun-equipped 1)
+      )
+    (cond
+      ((and (logtest? (-> this controls flags) (vehicle-controls-flag fire-right))
+            (not (logtest? (vehicle-flag disable-weapons) (-> this v-flags)))
+            )
+       (send-event (handle->process (-> this hud-hand)) 'fire 'right)
+       (when (> (-> this wpn-spin-done-right) 0)
+         (set! (-> this hack-armed-right) #f)
+         (set! (-> this wpn-spin-done-right) (- (- (if *net-mgr*
+                                                       (-> *net-mgr* game-state time)
+                                                       0
+                                                       )
+                                                   (if *net-world*
+                                                       (-> *net-world* net-state game-start-time)
+                                                       0
+                                                       )
+                                                   )
+                                                (if *net-world*
+                                                    (-> *net-world* net-state total-pause-time)
+                                                    0
+                                                    )
+                                                )
+               )
+         )
+       (when (or (not (owner-is-local? this)) (-> this hack-armed-right))
+         (let ((a0-98 (the-as vehicle-weapon-slot (handle->process (-> this wpn-right)))))
+           (cond
+             (a0-98
+               (send-event a0-98 'defer-fire)
+               )
+             (else
+               (when (if (= (/ (-> this player-id) 2) (if *net-mgr*
+                                                          (-> *net-mgr* game-state local-machine-idx)
+                                                          0
+                                                          )
+                            )
+                         #t
+                         #f
+                         )
+                 (let ((v1-202 (make-sound-instance snd-weapon-out (new 'static 'sound-id) (the-as handle #f))))
+                   (cond
+                     (v1-202
+                       (logior! (-> v1-202 flags) (sound-spec-flag needs-update non-positional))
+                       (-> v1-202 id)
+                       )
+                     (else
+                       0
+                       )
+                     )
+                   )
+                 )
+               (set! (-> this hack-armed-right) #f)
+               )
+             )
+           )
+         )
+       )
+      (else
+        (set! (-> this hack-armed-right) (<= (-> this wpn-spin-done-right) 0))
+        )
+      )
+    (cond
+      ((the-as vehicle-weapon-slot (handle->process (-> this wpn-right)))
+       (let ((s5-0 (the-as
+                     handle
+                     (send-event (the-as vehicle-weapon-slot (handle->process (-> this wpn-right))) 'acquire-target)
+                     )
+                   )
+             )
+         (when (!= (-> this wpn-current-target) s5-0)
+           (send-event (the-as process-focusable (handle->process (-> this wpn-current-target))) 'been-untargeted)
+           (set! (-> this wpn-current-target) s5-0)
+           (set-time! (-> this wpn-current-target-acquired))
+           (send-event (handle->process s5-0) 'been-targeted (-> this wpn-right))
+           )
+         )
+       0
+       )
+      (else
+        (when (the-as process-focusable (handle->process (-> this wpn-current-target)))
+          (send-event (the-as process-focusable (handle->process (-> this wpn-current-target))) 'been-untargeted)
+          (set! (-> this wpn-current-target) (the-as handle #f))
+          )
+        )
+      )
+    (let* ((v1-247 (-> *game-info* turbo-disabled))
+           (s5-1 this)
+           (a0-133 v1-247)
+           )
+      (cond
+        ((and (and (>= a0-133 0) (< a0-133 24) (-> *net-players* a0-133))
+              (and (!= v1-247 (-> s5-1 player-id))
+                   (not (is-friendly-fire-helper (get-vehicle (-> *net-players* v1-247)) s5-1))
+                   )
+              )
+         (let ((s5-2 (-> this info particles))
+               (s4-1 (matrix-copy! (new 'stack-no-clear 'matrix) (-> this node-list data 0 bone transform)))
+               (s3-0 (new 'stack-no-clear 'vector))
+               )
+           (dotimes (s2-0 (-> s5-2 thruster-count))
+             (vector-orient-by-quat! s3-0 (-> s5-2 thruster-local-pos s2-0) (-> this root rotation))
+             (vector+! (-> s4-1 trans) (-> this node-list data 0 bone transform trans) s3-0)
+             (spawn-from-mat (-> this turbo-suppressor-particle) s4-1)
+             )
+           )
+         )
+        (else
+          )
+        )
+      )
+    (none)
+    )
+  )
+
+(defmethod equip-weapon-slot ((this wvehicle) (arg0 int) (arg1 v-wpn-type) (arg2 uint))
+  (let ((s5-0 (logand arg0 1)))
+    (when (= s5-0 1)
+      (send-event
+        (the-as gunmount-drawable (handle->process (-> this wpn-drawable-left)))
+        'change-config
+        (v-wpn-type->gunmount-config arg1)
+        )
+      (send-event
+        (the-as gunmount-drawable (handle->process (-> this wpn-drawable-right)))
+        'change-config
+        (v-wpn-type->gunmount-config arg1)
+        )
+      )
+    (let ((v0-4 (make-vehicle-weapon-slot arg1 this s5-0)))
+      (cond
+        (v0-4
+          (set! (-> v0-4 powerup-level) arg2)
+          (set! (-> this wpn-slots s5-0) (process->handle v0-4))
+          )
+        (else
+          (set! (-> this wpn-slots s5-0) (the-as handle #f))
+          )
+        )
+      v0-4
+      )
+    )
+  )
+
+(defmethod set-speed-factor! ((this wvehicle) (arg0 float))
+  (let ((t9-0 (method-of-type vehicle set-speed-factor!)))
+    (t9-0 this arg0)
+    )
+  (let* ((v1-1 (-> this info))
+         (f0-0 (-> v1-1 engine max-rpm))
+         )
+    (set! (-> this max-speed) (* (/ (* 0.10471976 f0-0) (-> v1-1 transmission final-drive-ratio))
+                                 (-> this avg-drive-wheel-radius)
+                                 (-> this speed-factor)
+                                 )
+          )
+    )
+  0
+  (none)
+  )
+
+(deftype vehicle-respawn-invul (process)
+  ((vehicle  handle)
+   )
+  (:state-methods
+    idle
+    )
+  )
+
+
+(defstate idle (vehicle-respawn-invul)
+  :virtual #t
+  :code (behavior ()
+    (suspend-for (seconds 2)
+      )
+    (send-event (handle->process (-> self vehicle)) 'set 'respawn-invul #f)
+    )
+  )
+
+(defbehavior vehicle-respawn-invul-init-by-other vehicle-respawn-invul ((arg0 process))
+  (stack-size-set! (-> self main-thread) 128)
+  (set! (-> self vehicle) (process->handle arg0))
+  (send-event (handle->process (-> self vehicle)) 'set 'respawn-invul #t)
+  (go-virtual idle)
+  )
+
+(defun vehicle-respawn-invul-spawn ((arg0 vehicle))
+  (process-spawn vehicle-respawn-invul arg0 :name "vehicle-respawn-invul" :to arg0)
+  0
+  (none)
+  )
+
+(deftype vehicle-suppress-look (process)
+  ((vehicle  handle)
+   )
+  (:state-methods
+    idle
+    )
+  )
+
+
+(defstate idle (vehicle-suppress-look)
+  :virtual #t
+  :code (behavior ()
+    (send-event (handle->process (-> self vehicle)) 'set 'suppress-look #t)
+    (suspend-for (seconds 1)
+      )
+    (send-event (handle->process (-> self vehicle)) 'set 'suppress-look #f)
+    )
+  )
+
+(defbehavior vehicle-suppress-look-init-by-other vehicle-suppress-look ((arg0 process))
+  (stack-size-set! (-> self main-thread) 128)
+  (set! (-> self vehicle) (process->handle arg0))
+  (go-virtual idle)
+  )
+
+(defun suppress-look-start ((arg0 process))
+  (process-spawn vehicle-suppress-look arg0 :name "vehicle-suppress-look" :to arg0)
+  0
+  (none)
+  )
+
+;; WARN: Return type mismatch int vs object.
+(defun local-space-proc-vehicle-turbo ((arg0 particle-local-space-info))
+  (let ((s5-0 (handle->process (-> arg0 hand))))
+    (when s5-0
+      (let* ((a2-0 (-> (the-as wvehicle s5-0) info particles))
+             (s3-0
+               (-> a2-0 thruster-local-pos (max 0 (min (the-as int (-> arg0 params 1)) (+ (-> a2-0 thruster-count) -1))))
+               )
+             (s4-0 (new 'stack-no-clear 'vector))
+             )
+        (quaternion->matrix (-> arg0 mat-new) (-> (the-as wvehicle s5-0) root rotation))
+        (vector-orient-by-quat! s4-0 s3-0 (-> (the-as wvehicle s5-0) root rotation))
+        (vector+! (-> arg0 mat-new trans) s4-0 (-> (the-as wvehicle s5-0) root trans))
+        )
+      )
+    )
+  0
+  )
