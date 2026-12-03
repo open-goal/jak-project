@@ -1,5 +1,5 @@
 ("JKBLEV.DGO"
- ("tpage-3696.o"
+ ("tpage-3696.go"
   "jakb-ag.go"
-  "jkblev.o"
+  "jkblev.go"
  ))

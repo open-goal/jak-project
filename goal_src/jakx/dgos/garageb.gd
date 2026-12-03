@@ -5,5 +5,5 @@
   "tpage-2288.go"
   "tpage-1986.go"
   "garage-sliding-door-ag.go"
-  "garageb.o"
+  "garageb.go"
  ))

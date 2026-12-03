@@ -4,5 +4,5 @@
   "net-beasthunt.o"
   "tpage-3718.go"
   "metal-raptor-ag.go"
-  "desrapt.o"
+  "desrapt.go"
  ))

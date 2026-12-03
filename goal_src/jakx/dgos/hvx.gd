@@ -7,5 +7,5 @@
   "construction-obs.o"
   "tpage-1697.go"
   "jungle-flaming-arrow-ag.go"
-  "havenx-vis.o"
+  "havenx-vis.go"
  ))

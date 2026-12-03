@@ -5,5 +5,5 @@
   "tpage-2268.go"
   "tpage-3912.go"
   "deathrace-drone-ag.go"
-  "snowtrn2.o"
+  "snowtrn2.go"
  ))

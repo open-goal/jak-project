@@ -9,5 +9,5 @@
   "temple-ocean.o"
   "temple-part.o"
   "temple-effects.o"
-  "spartemw.o"
+  "spartemw.go"
  ))

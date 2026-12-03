@@ -5,5 +5,5 @@
   "tpage-2829.go"
   "time-freeze-ag.go"
   "time-freeze-debris-ag.go"
-  "dkkrtbox.o"
+  "dkkrtbox.go"
  ))

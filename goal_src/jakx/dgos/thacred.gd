@@ -1,5 +1,5 @@
 ("THACRED.DGO"
- ("tpage-3936.o"
+ ("tpage-3936.go"
   "tha-hr-cred-ag.go"
-  "thacred.o"
+  "thacred.go"
  ))

@@ -1,5 +1,5 @@
 ("DAXLEV.DGO"
- ("tpage-3692.o"
+ ("tpage-3692.go"
   "dax-driver-ag.go"
-  "daxlev.o"
+  "daxlev.go"
  ))

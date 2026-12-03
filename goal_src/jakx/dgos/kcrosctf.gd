@@ -6,5 +6,5 @@
   "tpage-2220.go"
   "ctf-base-ag.go"
   "fuel-cell-ag.go"
-  "kcrosctf.o"
+  "kcrosctf.go"
  ))

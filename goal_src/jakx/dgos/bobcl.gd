@@ -1,5 +1,5 @@
 ("BOBCL.DGO"
- ("bobcat-chassis-ag.o"
+ ("bobcat-chassis-ag.go"
   "bobcat-door-a-ag.go"
   "bobcat-door-b-ag.go"
   "bobcat-door-c-ag.go"
@@ -47,5 +47,5 @@
   "wheel-t-ag.go"
   "wheel-u-ag.go"
   "wheel-v-ag.go"
-  "bobcl.o"
+  "bobcl.go"
  ))

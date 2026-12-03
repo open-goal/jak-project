@@ -8,5 +8,5 @@
   "tpage-544.go"
   "jungle-flaming-arrow-ag.go"
   "jungle-branch-collision-a-ag.go"
-  "junglew.o"
+  "junglew.go"
  ))

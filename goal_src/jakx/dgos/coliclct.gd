@@ -3,5 +3,5 @@
   "tpage-1326.go"
   "collectoid-debris-ag.go"
   "collectoid-ag.go"
-  "coliclct.o"
+  "coliclct.go"
  ))

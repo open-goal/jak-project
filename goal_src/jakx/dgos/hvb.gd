@@ -1,5 +1,5 @@
 ("HVB.DGO"
- ("tpage-658.o"
+ ("tpage-658.go"
   "tpage-968.go"
-  "havenb-vis.o"
+  "havenb-vis.go"
  ))

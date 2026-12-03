@@ -13,5 +13,5 @@
   "drome-ocean.o"
   "tpage-2886.go"
   "kras-fireworks-ship-a-ag.go"
-  "kratourw.o"
+  "kratourw.go"
  ))

@@ -17,5 +17,5 @@
   "palm-tree-c-ag.go"
   "palm-tree-b-ag.go"
   "palm-tree-debris-ag.go"
-  "desarena-vis.o"
+  "desarena-vis.go"
  ))

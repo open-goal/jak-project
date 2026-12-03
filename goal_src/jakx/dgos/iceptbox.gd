@@ -5,5 +5,5 @@
   "tpage-3459.go"
   "time-freeze-ag.go"
   "time-freeze-debris-ag.go"
-  "iceptbox.o"
+  "iceptbox.go"
  ))

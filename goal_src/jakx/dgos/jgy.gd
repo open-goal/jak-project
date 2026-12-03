@@ -1,5 +1,5 @@
 ("JGY.DGO"
- ("tpage-1621.o"
+ ("tpage-1621.go"
   "tpage-1624.go"
   "tpage-1623.go"
   "jungle-debris-jar-a-ag.go"
@@ -9,5 +9,5 @@
   "jungle-clay-jar-a-ag.go"
   "jungle-tree-root-large-b-ag.go"
   "jungle-tree-root-large-a-ag.go"
-  "jungley-vis.o"
+  "jungley-vis.go"
  ))

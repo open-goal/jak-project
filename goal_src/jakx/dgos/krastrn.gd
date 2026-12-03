@@ -8,5 +8,5 @@
   "deathrace-drone-ag.go"
   "start-light-ag.go"
   "training-marker-ag.go"
-  "krastrn.o"
+  "krastrn.go"
  ))

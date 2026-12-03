@@ -1,5 +1,5 @@
 ("CHEEL.DGO"
- ("cheetah-chassis-ag.o"
+ ("cheetah-chassis-ag.go"
   "cheetah-door-a-ag.go"
   "cheetah-door-b-ag.go"
   "cheetah-door-c-ag.go"
@@ -47,5 +47,5 @@
   "wheel-t-ag.go"
   "wheel-u-ag.go"
   "wheel-v-ag.go"
-  "cheel.o"
+  "cheel.go"
  ))

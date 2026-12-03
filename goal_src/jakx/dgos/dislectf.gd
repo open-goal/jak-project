@@ -6,5 +6,5 @@
   "tpage-2758.go"
   "ctf-base-ag.go"
   "fuel-cell-ag.go"
-  "dislectf.o"
+  "dislectf.go"
  ))

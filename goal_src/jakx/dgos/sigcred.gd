@@ -1,5 +1,5 @@
 ("SIGCRED.DGO"
- ("tpage-3953.o"
+ ("tpage-3953.go"
   "sig-hr-cred-ag.go"
-  "sigcred.o"
+  "sigcred.go"
  ))

@@ -6,5 +6,5 @@
   "tpage-1794.go"
   "ctf-base-ag.go"
   "fuel-cell-ag.go"
-  "desactf.o"
+  "desactf.go"
  ))

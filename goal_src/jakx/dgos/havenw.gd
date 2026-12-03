@@ -7,5 +7,5 @@
   "construction-obs.o"
   "tpage-488.go"
   "jungle-flaming-arrow-ag.go"
-  "havenw.o"
+  "havenw.go"
  ))

@@ -4,5 +4,5 @@
   "canyon-obs.o"
   "tpage-2442.go"
   "tpage-3013.go"
-  "canyonx-vis.o"
+  "canyonx-vis.go"
  ))

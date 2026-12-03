@@ -8,5 +8,5 @@
   "drome-obs.o"
   "drome-ocean.o"
   "tpage-2872.go"
-  "dromdocw.o"
+  "dromdocw.go"
  ))

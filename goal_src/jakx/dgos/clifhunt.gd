@@ -4,5 +4,5 @@
   "net-beasthunt.o"
   "tpage-1315.go"
   "metal-raptor-ag.go"
-  "clifhunt.o"
+  "clifhunt.go"
  ))

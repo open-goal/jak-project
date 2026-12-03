@@ -12,5 +12,5 @@
   "tpage-2663.go"
   "tpage-2664.go"
   "tpage-3412.go"
-  "spartemx-vis.o"
+  "spartemx-vis.go"
  ))

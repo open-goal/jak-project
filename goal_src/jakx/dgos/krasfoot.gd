@@ -12,5 +12,5 @@
   "pre-artifact-b-ag.go"
   "pre-artifact-c-ag.go"
   "fuel-cell-shield-ag.go"
-  "krasfoot.o"
+  "krasfoot.go"
  ))

@@ -7,5 +7,5 @@
   "tpage-2677.go"
   "tpage-2678.go"
   "train-ag.go"
-  "docksx-vis.o"
+  "docksx-vis.go"
  ))

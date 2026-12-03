@@ -1,4 +1,4 @@
 ("KRASTT.DGO"
  ("net-time-trial.o"
-  "krastt.o"
+  "krastt.go"
  ))
