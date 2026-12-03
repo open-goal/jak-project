@@ -3551,6 +3551,7 @@
   )
 
 ;; definition for function spawn-vehicle-hud
+;; WARN: Return type mismatch in-game-hud vs hud.
 (defun spawn-vehicle-hud ()
   (let ((v1-3 (if *net-world*
                   (the-as int (-> *net-world* task-node-info net-play-mode))
@@ -3558,40 +3559,41 @@
                   )
               )
         )
-    (cond
-      ((or (= v1-3 15) (= v1-3 16))
-       (case (if *net-world*
-                 (the-as int (-> *net-world* task-node-info net-play-mode))
-                 18
-                 )
-         ((15 16)
-          (case (-> (get-open-task-node-info) level)
-            (('snow)
-             (spawn-vehicle-hud-training)
-             )
-            (('ice)
-             (spawn-vehicle-hud-training)
-             )
-            (('jungle)
-             (spawn-vehicle-hud-training)
-             )
-            (else
-              (spawn-vehicle-hud-view-0)
-              )
+    (the-as hud (cond
+                  ((or (= v1-3 15) (= v1-3 16))
+                   (case (if *net-world*
+                             (the-as int (-> *net-world* task-node-info net-play-mode))
+                             18
+                             )
+                     ((15 16)
+                      (case (-> (get-open-task-node-info) level)
+                        (('snow)
+                         (spawn-vehicle-hud-training)
+                         )
+                        (('ice)
+                         (spawn-vehicle-hud-training)
+                         )
+                        (('jungle)
+                         (spawn-vehicle-hud-training)
+                         )
+                        (else
+                          (spawn-vehicle-hud-view-0)
+                          )
+                        )
+                      )
+                     (else
+                       (the-as in-game-hud #f)
+                       )
+                     )
+                   )
+                  ((zero? (view-get-active-index))
+                   (spawn-vehicle-hud-view-0)
+                   )
+                  (else
+                    (spawn-vehicle-hud-view-1)
+                    )
+                  )
             )
-          )
-         (else
-           (the-as in-game-hud #f)
-           )
-         )
-       )
-      ((zero? (view-get-active-index))
-       (spawn-vehicle-hud-view-0)
-       )
-      (else
-        (spawn-vehicle-hud-view-1)
-        )
-      )
     )
   )
 
