@@ -42,7 +42,8 @@ std::vector<u32> gltf_index_buffer(const tinygltf::Model& model, int indices_idx
 std::vector<math::Matrix4f> extract_mat4(const tinygltf::Model& model, int accessor_idx);
 std::vector<JointsAndWeights> extract_and_flatten_joints_and_weights(
     const tinygltf::Model& model,
-    const tinygltf::Primitive& prim);
+    const tinygltf::Primitive& prim,
+    int joint_offset);
 
 struct ExtractedVertices {
   std::vector<tfrag3::PreloadedVertex> vtx;
@@ -135,6 +136,10 @@ bool envmap_is_valid(const tinygltf::Material& mat);
 std::optional<int> find_single_skin(const tinygltf::Model& model,
                                     const std::vector<NodeWithTransform>& all_nodes);
 int get_joint_count(const tinygltf::Model& model, int skin_idx);
+/*!
+ * Returns 0 if the model already has an "align" joint, 1 otherwise.
+ */
+int gltf_to_game_joint_offset(const tinygltf::Model& model, std::optional<int> skin_idx);
 
 template <typename T, int n>
 std::vector<math::Vector<T, n>> extract_vec(const tinygltf::Model& model,
