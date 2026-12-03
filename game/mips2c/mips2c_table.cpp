@@ -783,14 +783,9 @@ PerGameVersion<std::unordered_map<std::string, std::vector<void (*)()>>> gMips2C
       {jakx::light_hash_get_bucket_index::link, jakx::add_light_sphere_to_light_group::link,
        jakx::light_hash_count_items::link, jakx::light_hash_add_items::link}},
      {"debug",
-      {
-          jakx::debug_line_clip::link,
-          jakx::set_sky_vf27::link,
-          jakx::init_boundary_regs::link,
-          jakx::draw_boundary_polygon::link,
-          jakx::render_boundary_quad::link,
-          jakx::render_boundary_tri::link
-      }},
+      {jakx::debug_line_clip::link, jakx::set_sky_vf27::link, jakx::init_boundary_regs::link,
+       jakx::draw_boundary_polygon::link, jakx::render_boundary_quad::link,
+       jakx::render_boundary_tri::link}},
      {"generic-effect",
       {jakx::generic_light_proc::link, jakx::generic_envmap_proc::link,
        jakx::generic_prepare_dma_single::link, jakx::generic_warp_source_proc::link,
@@ -799,10 +794,7 @@ PerGameVersion<std::unordered_map<std::string, std::vector<void (*)()>>> gMips2C
      {"texture", {jakx::adgif_shader_texture_with_update::link}},
      {"collide-func",
       {jakx::moving_sphere_triangle_intersect::link, jakx::collide_do_primitives::link}},
-     {"joint",
-      {
-          jakx::cspace_parented_transformq_joint::link
-      }},
+     {"joint", {jakx::cspace_parented_transformq_joint::link}},
      {"particle-curves", {jakx::live_func_curve::link, jakx::birth_func_curve::link}},
      {"collide-hash",
       {jakx::method_11_collide_hash::link, jakx::method_12_collide_hash::link,
