@@ -1058,7 +1058,8 @@
 
 ;; WARN: Return type mismatch none vs object.
 (defbehavior part-tracker-init-base part-tracker ((arg0 part-tracker-init-params))
-  (stack-size-set! (-> self main-thread) 16)
+  ;; og:preserve-this
+  (stack-size-set! (-> self main-thread) 64)
   (when (= pointer process-tree)
     (+! (-> self clock ref-count) -1)
     (+! (-> *display* part-clock ref-count) 1)
@@ -1700,7 +1701,8 @@
   )
 
 (defmethod init-from-entity! ((this part-spawner) (arg0 entity-actor))
-  (stack-size-set! (-> this main-thread) 16)
+  ;; og:preserve-this
+  (stack-size-set! (-> this main-thread) 64)
   (logior! (-> this mask) (process-mask ambient))
   (+! (-> this clock ref-count) -1)
   (+! (-> *display* part-clock ref-count) 1)
@@ -2490,7 +2492,8 @@
     (set! (-> this path) (new 'process 'path-control this 'path 0.0 arg0 #f))
     (logior! (-> this path flags) (path-control-flag display draw-line draw-point draw-text))
     (logclear! (-> this mask) (process-mask actor-pause))
-    (when (and (= s4-0 "") (not (logtest? (-> this flags) (sound-on-path-flag sop1))))
+    ;; og:preserve-this
+    (when (and (string= (the string s4-0) "") (not (logtest? (-> this flags) (sound-on-path-flag sop1))))
       (go (method-of-object this no-play))
       (return 0)
       )
@@ -2500,7 +2503,8 @@
              (add-process *gui-control* this (gui-channel background) (gui-action queue) (the-as string s4-0) -99.0 0)
              )
        )
-      ((!= s4-0 "")
+      ;; og:preserve-this
+      ((not (string= (the string s4-0) ""))
        (set! (-> this amb-sound) (new 'process 'ambient-sound (the-as basic s4-0) (-> this root trans) 0.0))
        (let ((f0-5 (res-lump-float arg0 'sound-falloff-far :default -1.0)))
          (if (< 0.0 f0-5)
