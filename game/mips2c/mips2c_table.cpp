@@ -425,9 +425,6 @@ namespace generic_no_light_proc { extern void link(); }
 namespace adgif_shader_texture_with_update { extern void link(); }
 namespace moving_sphere_triangle_intersect { extern void link(); }
 namespace collide_do_primitives { extern void link(); }
-namespace foreground_check_longest_edge_asm { extern void link(); }
-namespace foreground_merc { extern void link(); }
-namespace foreground_generic_merc { extern void link(); }
 namespace live_func_curve { extern void link(); }
 namespace birth_func_curve { extern void link(); }
 namespace method_11_collide_hash { extern void link(); }
@@ -453,7 +450,6 @@ namespace nav_dma_send_to_spr_no_flush { extern void link(); }
 namespace blerc_execute { extern void link(); }
 namespace setup_blerc_chains_for_one_fragment { extern void link(); }
 namespace sparticle_motion_blur_dirt { extern void link(); }
-namespace foreground_draw_hud { extern void link(); }
 namespace ripple_matrix_scale { extern void link(); }
 namespace ripple_apply_wave_table { extern void link(); }
 namespace ripple_create_wave_table { extern void link(); }
@@ -497,6 +493,12 @@ namespace method_21_cloth_system { extern void link(); }
 namespace method_16_sky_work { extern void link(); }
 namespace method_28_sky_work { extern void link(); }
 namespace method_33_sky_work { extern void link(); }
+namespace clip_polygon_against_negative_hyperplane { extern void link(); }
+namespace clip_polygon_against_positive_hyperplane { extern void link(); }
+namespace draw_string_init_justify { extern void link(); }
+namespace get_string_length_asm { extern void link(); }
+namespace draw_string3d_asm { extern void link(); }
+namespace draw_string_asm_packed { extern void link(); }
 namespace method_11_collide_mesh { extern void link(); }
 namespace method_13_collide_mesh { extern void link(); }
 namespace method_21_grid_hash { extern void link(); }
@@ -778,19 +780,17 @@ PerGameVersion<std::unordered_map<std::string, std::vector<void (*)()>>> gMips2C
       }},
      {"generic-effect",
       {jakx::generic_light_proc::link, jakx::generic_envmap_proc::link,
-       jakx::generic_prepare_dma_single::link, jakx::generic_warp_source_proc::link,
-       jakx::generic_warp_dest_proc::link, jakx::generic_warp_dest::link,
-       jakx::generic_warp_envmap_dest::link, jakx::generic_no_light_proc::link}},
+       jakx::generic_prepare_dma_double::link, jakx::generic_prepare_dma_single::link,
+       jakx::generic_warp_source_proc::link, jakx::generic_warp_dest_proc::link,
+       jakx::generic_warp_dest::link, jakx::generic_warp_envmap_dest::link,
+       jakx::generic_no_light_proc::link}},
      {"texture", {jakx::adgif_shader_texture_with_update::link}},
      {"font",
       {jakx::draw_string_init_justify::link, jakx::get_string_length_asm::link,
        jakx::draw_string3d_asm::link, jakx::draw_string_asm_packed::link}},
      {"collide-func",
       {jakx::moving_sphere_triangle_intersect::link, jakx::collide_do_primitives::link}},
-     {"joint",
-      {
-          // jakx::cspace_parented_transformq_joint::link
-      }},
+     {"joint", {jakx::cspace_parented_transformq_joint::link}},
      {"particle-curves", {jakx::live_func_curve::link, jakx::birth_func_curve::link}},
      {"collide-hash",
       {jakx::method_11_collide_hash::link, jakx::method_12_collide_hash::link,
@@ -830,7 +830,9 @@ PerGameVersion<std::unordered_map<std::string, std::vector<void (*)()>>> gMips2C
        jakx::method_17_sky_work::link, jakx::method_29_sky_work::link,
        jakx::method_30_sky_work::link, jakx::method_32_sky_work::link,
        jakx::draw_large_polygon::link, jakx::method_16_sky_work::link,
-       jakx::method_28_sky_work::link, jakx::method_33_sky_work::link}},
+       jakx::method_28_sky_work::link, jakx::method_33_sky_work::link,
+       jakx::clip_polygon_against_negative_hyperplane::link,
+       jakx::clip_polygon_against_positive_hyperplane::link}},
      {"shadow-cpu",
       {jakx::shadow_xform_verts::link, jakx::shadow_execute::link,
        jakx::shadow_calc_dual_verts::link, jakx::shadow_scissor_edges::link,
