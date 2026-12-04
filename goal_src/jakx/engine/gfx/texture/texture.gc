@@ -704,6 +704,11 @@
 
 ;; WARN: Return type mismatch symbol vs none.
 (defun upload-vram-data ((arg0 dma-buffer) (arg1 int) (arg2 pointer) (arg3 int) (arg4 int))
+  ;; og:preserve-this
+  (#when PC_PORT
+    ;; disabled.
+    (return #f)
+    )
   (let ((v1-0 *display*)
         (a0-2 (* 96 (+ (sar arg3 11) 1)))
         )
@@ -1339,6 +1344,11 @@
 (kmemclose)
 
 (defmethod upload-now! ((this texture-page) (arg0 tex-upload-mode))
+  ;; og:preserve-this
+  (#when PC_PORT
+    ;; load it to the PC Port's texture pool.
+    (__pc-texture-upload-now this arg0)
+    )
   (let ((gp-0 *txt-dma-list*))
     (let ((v1-0 gp-0))
       (set! (-> v1-0 base) (-> v1-0 data))
@@ -1353,7 +1363,10 @@
       (set! (-> (the-as (pointer uint64) a0-7) 1) (the-as uint 0))
       (set! (-> v1-6 base) (&-> (the-as (pointer uint64) a0-7) 2))
       )
-    (dma-buffer-send-chain (the-as dma-bank-source #x1000a000) gp-0)
+    ;; og:preserve-this
+    (#unless PC_PORT
+      (dma-buffer-send-chain (the-as dma-bank-source #x1000a000) gp-0)
+      )
     )
   (dma-sync (the-as pointer #x1000a000) 0 0)
   (none)
@@ -1404,6 +1417,11 @@
   )
 
 (defun texture-relocate ((arg0 dma-buffer) (arg1 texture) (arg2 int) (arg3 gs-psm) (arg4 int))
+  ;; og:preserve-this
+  (#when PC_PORT
+    (__pc-texture-relocate (/ arg2 64) (-> arg1 dest 0) arg3)
+    (return arg0)
+    )
   (dotimes (v1-0 (the-as int (-> arg1 num-mips)))
     (let ((t1-1 (ash (-> arg1 w) (- v1-0)))
           (t2-3 (ash (-> arg1 h) (- v1-0)))
@@ -1541,7 +1559,10 @@
         (set! (-> (the-as (pointer uint64) a0-32) 1) (the-as uint 0))
         (set! (-> v1-30 base) (&-> (the-as (pointer uint64) a0-32) 2))
         )
-      (dma-buffer-send-chain (the-as dma-bank-source #x10009000) s4-0)
+      ;; og:preserve-this
+      (#unless PC_PORT
+        (dma-buffer-send-chain (the-as dma-bank-source #x10009000) s4-0)
+        )
       )
     (dma-sync (the-as pointer #x10009000) 0 0)
     (if (and s5-0 (-> s5-0 page) (= (-> this cur) (+ sv-16 (-> s5-0 page size))))
@@ -1619,6 +1640,14 @@
         )
       (set! (-> this segment 1 dest) (-> this segment 0 size))
       (set! (-> this segment 2 dest) (+ (-> this segment 0 size) (-> this segment 1 size)))
+      ;; og:preserve-this added texture remap
+      (dotimes (texture-idx (-> this length))
+        (let ((tex (-> this data texture-idx)))
+          (when (and tex (nonzero? tex))
+            (+! (-> tex dest 0) (__pc-get-tex-remap (the int (-> this id)) texture-idx))
+            )
+          )
+        )
       (set! (-> this vram-size) (-> this size))
       (let* ((s3-0 (-> this id))
              (s4-0 (find-entry *texture-page-dir* (-> *level* loading-level) s3-0))
@@ -2018,7 +2047,8 @@
     )
   )
 
-(when (not *debug-segment*)
+;; og:preserve-this the debug-mode texture login does not work on pc
+(when (or (not *debug-segment*) PC_PORT)
   (set! adgif-shader-login adgif-shader-login-fast)
   (set! adgif-shader-login-no-remap adgif-shader-login-no-remap-fast)
   )
@@ -2150,5 +2180,47 @@
   (none)
   )
 
+(defun adgif-shader<-texture! ((arg0 adgif-shader) (arg1 texture))
+  "Set up an adgif-shader from a texture."
+  (set! (-> arg0 tex1 mxl) (+ (-> arg1 num-mips) -1))
+  (set! (-> arg0 tex1 l) (-> arg1 mip-shift))
+  (set! (-> arg0 tex1 mmag) (logand (-> arg1 tex1-control) 1))
+  (set! (-> arg0 tex1 mmin) (shr (-> arg1 tex1-control) 1))
+  (set! (-> arg0 tex0) (new 'static 'gs-tex0
+                         :tcc #x1
+                         :cld #x1
+                         :cpsm (-> arg1 clutpsm)
+                         :cbp (-> arg1 clutdest)
+                         :tfx (-> arg0 tex0 tfx)
+                         :th (log2 (-> arg1 h))
+                         :tw (log2 (-> arg1 w))
+                         :tbw (-> arg1 width 0)
+                         :tbp0 (-> arg1 dest 0)
+                         :psm (the-as int (-> arg1 psm))
+                         )
+        )
+  (set! (-> arg0 miptbp1) (new 'static 'gs-miptbp
+                            :tbp1 (-> arg1 dest 1)
+                            :tbw1 (-> arg1 width 1)
+                            :tbp2 (-> arg1 dest 2)
+                            :tbw2 (-> arg1 width 2)
+                            :tbp3 (-> arg1 dest 3)
+                            :tbw3 (-> arg1 width 3)
+                            )
+        )
+  (when (< (the-as uint 4) (-> arg1 num-mips))
+    (set! (-> arg0 alpha-as-miptb2) (new 'static 'gs-miptbp
+                                      :tbp1 (-> arg1 dest 4)
+                                      :tbw1 (-> arg1 width 4)
+                                      :tbp2 (-> arg1 dest 5)
+                                      :tbw2 (-> arg1 width 5)
+                                      :tbp3 (-> arg1 dest 6)
+                                      :tbw3 (-> arg1 width 6)
+                                      )
+          )
+    (set! (-> (&-> arg0 reg-4-u32) 0) (gs-reg32 miptbp2-1))
+    )
+  arg0
+  )
 
 (define *texture-pool* (new 'global 'texture-pool))

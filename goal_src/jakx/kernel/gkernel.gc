@@ -16,6 +16,8 @@
 (define-extern *null-process* process)
 (define-extern *vis-boot* symbol)
 (define-extern *listener-process* process)
+(define-extern view-get-real-active (function view))
+(define-extern view-print (function process object))
 (define-extern *active-pool* process-tree)
 (define-extern *default-level* level)
 
@@ -437,6 +439,9 @@
 (defmethod print ((this process))
   (cond
     ((and (-> this top-thread) (!= (-> this status) 'dead))
+     (if (nonzero? view-print)
+         (view-print this)
+         )
      (format #t "#<~A ~S ~A :state ~S " (-> this type) (-> this name) (-> this status) (if (-> this state)
                                                                                            (-> this state name)
                                                                                            )
@@ -2524,6 +2529,10 @@
   (set! (-> this connection-list next1) #f)
   (set! (-> this connection-list prev1) #f)
   (set! (-> this main-thread) (new 'process 'cpu-thread this 'code 256 stack-pointer))
+  (if (nonzero? view-get-real-active)
+      (set! (-> this view) (view-get-real-active))
+      (set! (-> this view) #f)
+      )
   (change-parent this active-tree)
   )
 
@@ -2788,6 +2797,7 @@
     (set! (-> gp-0 status) 'ready)
     (set! (-> gp-0 pid) 1)
     (set! (-> gp-0 main-thread) (new 'process 'cpu-thread gp-0 'main 256 *kernel-dram-stack*))
+    (set! (-> gp-0 view) #f)
     )
   )
 
@@ -2805,9 +2815,9 @@
 
 (define *8k-dead-pool* (new 'global 'dead-pool 4 #x2800 "*8k-dead-pool*"))
 (define *4k-dead-pool* (new 'global 'dead-pool 4 4096 "*4k-dead-pool*"))
-(define *target-dead-pool* (new 'global 'dead-pool 1 #x16800 "*target-dead-pool*"))
-(define *camera-dead-pool* (new 'global 'dead-pool 7 4096 "*camera-dead-pool*"))
-(define *camera-master-dead-pool* (new 'global 'dead-pool 1 8192 "*camera-master-dead-pool*"))
+(define *target-dead-pool* (new 'global 'dead-pool 2 4096 "*target-dead-pool*"))
+(define *camera-dead-pool* (new 'global 'dead-pool 14 4096 "*camera-dead-pool*"))
+(define *camera-master-dead-pool* (new 'global 'dead-pool 2 8192 "*camera-master-dead-pool*"))
 (when *debug-segment*
 (define *debug-dead-pool* (new 'debug 'dead-pool-heap "*debug-dead-pool*" 768 #x100000))
 

@@ -80,5 +80,5 @@
   "garage-turntable-ag.go"
   "garage-door-ag.go"
   "interface-cam-ag.go"
-  "menu2.go"
+  "menu2-MENU2.go"
  ))

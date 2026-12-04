@@ -17109,6 +17109,8 @@
    (mat              matrix             :offset-assert 176)
    (effect-time      float              :offset-assert 180)
    (color            font-color              :offset-assert 184) ;; font-color
+   (color-signed     int8                    :offset 184)
+   (ialpha-unsigned  uint32                  :offset 12)
    (effect           uint8              :offset-assert 185) ;; TODO - some enum
    (effect-color     font-color              :offset-assert 186)
    )
@@ -17119,7 +17121,7 @@
     (new (symbol type matrix int int float font-color font-flags) _type_)
     (setup-2d! (_type_ string) none) ;; 9
     (setup-3d! (font-context int int) font-context)
-    (count-lines (_type_ int) int) ;; 11 ;; (set-depth! (font-context int) font-context)
+    (count-lines (_type_ string) int) ;; 11
     (center-vertically! (_type_ int) none) ;; 12 ;; (set-w! (font-context float) font-context)
     (set-mat! (_type_ matrix) none) ;; 13 ;; (set-width! (font-context int) font-context)
     (set-origin! (_type_ int int) none) ;; 14 ;; (set-height! (font-context int) font-context)
@@ -17291,7 +17293,10 @@
    (screen-max             vector2w       :inline :offset-assert 6160)
    (last-color             uint8                  :offset-assert 6168) ;; font-color
    (save-last-color        uint8                  :offset-assert 6169) ;; font-color
-   (buf                    basic                  :offset-assert 6172)
+   (last-color-signed      int8                   :offset 6168)
+   (save-last-color-signed int8                   :offset 6169)
+   (last-color-word        int32                  :offset 6168)
+   (buf                    dma-buffer             :offset-assert 6172)
    (str-ptr                uint32                 :offset-assert 6176) ;; guessed by decompiler
    )
   :method-count-assert 9
@@ -17306,7 +17311,7 @@
 (define-extern *font-default-matrix-3d* matrix)
 (define-extern *font-context* font-context)
 (define-extern *font-context-3d* font-context)
-(define-extern *font-char-effect* font-char-effect)
+(define-extern *font-char-effect* (inline-array font-char-effect))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; decomp-h                       ;;
@@ -39112,15 +39117,16 @@
 (define-extern *font-random-generator* random-generator)
 (define-extern *font-curve-ghosting* (array vector))
 (define-extern *font-curve-ghosting-2* (array vector))
-;; (define-extern evaluate-font-curve function)
-;; (define-extern in-out-curve function)
-(define-extern char-effect-compute-colors (function font-char-effect int font-color font-context none)) ;; int might be a dma-buffer
-;; (define-extern char-effect-compute2 function)
+(define-extern evaluate-font-curve (function (array vector) float float))
+(define-extern in-out-curve (function float float float float))
+(define-extern char-effect-compute-colors (function (inline-array font-char-effect) int font-color font-context none))
+(define-extern char (pointer uint8)) ;; never defined, char-effect-compute2 has a typo that uses it
+(define-extern char-effect-compute2 (function (inline-array font-char-effect) int int float symbol))
 (define-extern *loading-pad-leftx* float)
 (define-extern *loading-pad-lefty* float)
 (define-extern *loading-pad-rightx* float)
 (define-extern *loading-pad-righty* float)
-;; (define-extern char-effect-compute function)
+(define-extern char-effect-compute (function (inline-array font-char-effect) int int float symbol))
 (define-extern draw-string-init-justify (function string dma-buffer font-context draw-string-result))
 (define-extern draw-string-no-asm (function string dma-buffer font-context draw-string-result))
 (define-extern draw-string-asm-packed (function string dma-buffer font-context draw-string-result))

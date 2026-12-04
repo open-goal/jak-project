@@ -5,6 +5,11 @@
 ;; name in dgo: credits-obs
 ;; dgos: CREDITS
 
+(declare-type credits-char structure)
+(declare-type hirez-viewer process-drawable)
+(declare-type garage-turntable process-drawable)
+(define-extern hirez-viewer-init-by-other (function credits-char symbol object :behavior hirez-viewer))
+
 ;; DECOMP BEGINS
 
 (deftype credits-char (structure)
@@ -17,7 +22,6 @@
    (rotvel   float)
    )
   )
-
 
 (defskelgroup skel-jakd-hr-cred jakd-hr-cred jakd-hr-cred-lod0-jg -1
               ((jakd-hr-cred-lod0-mg (meters 999999)))
@@ -380,7 +384,6 @@
     )
   )
 
-
 (defstate idle (hirez-viewer)
   :virtual #t
   :trans (behavior ()
@@ -425,13 +428,13 @@
   (set! (-> self char) arg0)
   (set! (-> self root) (new 'process 'trsqv))
   (set-vector! (-> self root scale) 1.0 1.0 1.0 1.0)
-  (quaternion-copy! (the-as quaternion (-> self root rot)) *unity-quaternion*)
+  (quaternion-copy! (-> self root rotation) *unity-quaternion*)
   (set! (-> self root trans quad) (the-as uint128 0))
   (set! (-> self level) (level-get *level* 'jakcred))
   (let ((gp-1 (art-group-get-by-name *level* (-> arg0 skel) (&-> self level))))
     (when gp-1
       (when (art-group-get-by-name *level* (the-as string (-> gp-1 data 0)) (&-> self level))
-        (process-drawable-method-42 self gp-1 0)
+        (initialize-skeleton self gp-1 0)
         (logior! (-> self skel status) (joint-control-status blend-shape eye-anim))
         )
       )
@@ -481,11 +484,13 @@
         (dotimes (s3-0 (length *credits-ids*))
           (let ((s2-0 (lookup-text arg0 (-> *credits-ids* s3-0) #f)))
             (set! (-> s5-0 origin y) (the float s4-1))
-            (let* ((f0-8 (print-game-text s2-0 s5-0 #t 44 (bucket-id bucket787) #f (the-as dma-buffer #f)))
+            (let* ((f0-8
+                     (print-game-text s2-0 s5-0 #t 44 (bucket-id hud-draw-hud-alpha) (the-as string #f) (the-as dma-buffer #f))
+                     )
                    (f30-0 (+ 3.0 f0-8))
                    )
               (if (and (< s4-1 416) (> (+ s4-1 (the int f30-0)) 0))
-                  (print-game-text s2-0 s5-0 #f 44 (bucket-id bucket787) #f (the-as dma-buffer #f))
+                  (print-game-text s2-0 s5-0 #f 44 (bucket-id hud-draw-hud-alpha) (the-as string #f) (the-as dma-buffer #f))
                   )
               (if (and (= s3-0 (+ (length *credits-ids*) -1)) (< s4-1 -10))
                   (return #t)
@@ -509,7 +514,6 @@
     )
   )
 
-
 (deftype end-credits-character-viewer (process)
   ((hirez-viewer      handle)
    (vehicle           handle)
@@ -524,7 +528,6 @@
     die
     )
   )
-
 
 (defbehavior end-credits-character-viewer-init-by-other end-credits-character-viewer ()
   (stack-size-set! (-> self main-thread) 512)
@@ -545,9 +548,9 @@
       )
     )
   :code (behavior ()
-    (local-vars (a0-2 symbol))
+    (local-vars (a0-2 object))
     (lobby-level-set! 1 'credits 'special)
-    (until a0-2
+    (until (the-as symbol a0-2)
       (suspend)
       (let ((v1-1 (level-get *level* 'credits)))
         (set! a0-2 (and v1-1 (= (-> v1-1 status) (the-as symbol 'active))))
@@ -582,12 +585,12 @@
   )
 
 (defbehavior update-stuff end-credits-character-viewer ()
-  (let ((v1-1 (handle->process (-> self hirez-viewer)))
-        (gp-0 (handle->process (-> self turntable-handle)))
+  (let ((v1-1 (the-as hirez-viewer (handle->process (-> self hirez-viewer))))
+        (gp-0 (the-as garage-turntable (handle->process (-> self turntable-handle))))
         )
     (when (and v1-1 gp-0)
       (set! (-> v1-1 root trans quad) (-> gp-0 root trans quad))
-      (quaternion-copy! (the-as quaternion (-> v1-1 root rot)) (the-as quaternion (-> gp-0 root rot)))
+      (quaternion-copy! (-> v1-1 root rotation) (-> gp-0 root rotation))
       (let ((f0-1 (the float (- (current-time) (the-as time-frame (-> self last-up-time)))))
             (s5-0 (new 'stack-no-clear 'quaternion))
             )
@@ -596,7 +599,7 @@
                )
           (quaternion-axis-angle! (the-as quaternion (&-> s5-0 x)) 0.0 1.0 0.0 f0-5)
           )
-        (quaternion-copy! (the-as quaternion (-> gp-0 root rot)) (the-as quaternion (&-> s5-0 x)))
+        (quaternion-copy! (-> gp-0 root rotation) (the-as quaternion (&-> s5-0 x)))
         )
       )
     )
@@ -658,7 +661,7 @@
       (dotimes (gp-0 6)
         (load-state-method-23 *load-state* gp-0 #f #f)
         )
-      (copy-string<-string (the-as string (-> *lobby-menu-manager* cam-string)) "camera-71")
+      (copy-string<-string (-> *lobby-menu-manager* cam-string) "camera-71")
       (let* ((gp-1 (-> *credits-chars* length))
              (s5-0 0)
              (s4-0 (-> *credits-chars* s5-0))
@@ -689,7 +692,7 @@
             )
           #f
           (label cfg-45)
-          (let ((s3-0 (the-as structure #f)))
+          (let ((s3-0 (the-as net-driver #f)))
             (let* ((v1-53 (-> *net-drivers* length))
                    (a0-29 0)
                    (a1-12 (-> *net-drivers* a0-29))
@@ -702,22 +705,19 @@
                 (set! a1-12 (-> *net-drivers* a0-29))
                 )
               )
-            (let ((s2-0 (if (the-as net-driver s3-0)
-                            (-> (the-as process-drawable s3-0) pool child)
+            (let ((s2-0 (if s3-0
+                            (-> s3-0 ai-car-levels 3)
                             'ashvl
                             )
                         )
                   )
-              (vehicle-idx-from-level-name (the-as symbol s2-0))
-              (let ((s1-0 (find-prebuilt-ai-vehicle (the-as symbol s2-0)))
+              (vehicle-idx-from-level-name s2-0)
+              (let ((s1-0 (find-prebuilt-ai-vehicle s2-0))
                     (s0-0 (-> *car-level-array* data 5))
                     )
                 1
-                (car-rgb-color-method-11 (-> s0-0 base-color) (the-as rgba (-> (the-as process-drawable s3-0) self)))
-                (car-rgb-color-method-11
-                  (-> s0-0 stripe-color)
-                  (the-as rgba (-> (the-as process-drawable s3-0) profile-ticks))
-                  )
+                (from-rgba! (-> s0-0 base-color) (the-as rgba (-> s3-0 base-color)))
+                (from-rgba! (-> s0-0 stripe-color) (the-as rgba (-> s3-0 stripe-color)))
                 (cond
                   (s1-0
                     (set! (-> s0-0 car-type) (the-as car-type (-> s1-0 v-type)))
@@ -725,18 +725,16 @@
                     (convert-load-parts-to-car-info (-> s1-0 load-parts) s0-0)
                     )
                   (else
-                    (set! (-> s0-0 car-type)
-                          (car-type-from-level-name (the-as symbol (-> (the-as process-drawable s3-0) pool view)))
-                          )
+                    (set! (-> s0-0 car-type) (car-type-from-level-name (-> s3-0 ai-car-levels 0)))
                     (set! s3-1 (the-as int (-> s0-0 car-type)))
-                    (convert-load-parts-to-car-info (the-as uint *default-vehicle-load-parts*) s0-0)
+                    (convert-load-parts-to-car-info *default-vehicle-load-parts* s0-0)
                     )
                   )
                 )
-              (load-state-method-23 *load-state* 5 (the-as symbol s2-0) #f)
+              (load-state-method-23 *load-state* 5 s2-0 #f)
               (until #f
                 (suspend)
-                (let ((v1-71 (level-get *level* (the-as symbol s2-0))))
+                (let ((v1-71 (level-get *level* s2-0)))
                   (when v1-71
                     (if (= (-> v1-71 status) 'active)
                         (goto cfg-62)
@@ -750,7 +748,7 @@
           (label cfg-62)
           (let ((s2-1 (new 'stack-no-clear 'vehicle-spawn-params)))
             (mem-clear! (&-> s2-1 behavior) 104)
-            (set! (-> s2-1 behavior) (the-as uint 0))
+            (set! (-> s2-1 behavior) (vehicle-behavior idle))
             (set! (-> s2-1 nav-mesh) #f)
             (set! (-> s2-1 proc) #f)
             (set! (-> s2-1 handle) (the-as handle #f))
@@ -760,7 +758,7 @@
             (set! (-> s2-1 player-id) -1)
             (vector-reset! (-> s2-1 velocity))
             (set! (-> s2-1 level-slot) 11)
-            (set! (-> s2-1 driver-slot) 12)
+            (set! (-> s2-1 driver-slot) (the-as uint 12))
             (set! (-> s2-1 driver-type) (driver-type none))
             (set! (-> s2-1 impact-callback) #f)
             (set! (-> *lobby-menu-manager* vehicle-handle)
@@ -857,7 +855,7 @@
   )
 
 (defun activate-end-credits-proc ()
-  (set! (-> *end-credits-proc* 0)
+  (set! (-> *end-credits-proc* handle)
         (process->handle (ppointer->process (process-spawn end-credits-proc :name "end-credits-proc")))
         )
   0
