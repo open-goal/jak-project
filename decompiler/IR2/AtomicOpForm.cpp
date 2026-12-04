@@ -973,7 +973,11 @@ FormElement* StackSpillLoadOp::get_as_form(FormPool& pool, const Env& env) const
   }
   std::optional<TypeSpec> read_type;
   if (env.has_type_analysis()) {
-    read_type = env.get_types_before_op(m_my_idx).get_slot(m_offset).typespec();
+    const auto& slots = env.get_types_before_op(m_my_idx).spill_slots;
+    auto slot = slots.find(m_offset);
+    if (slot != slots.end()) {
+      read_type = slot->second.typespec();
+    }
   }
   return pool.alloc_element<SetVarElement>(
       m_dst,

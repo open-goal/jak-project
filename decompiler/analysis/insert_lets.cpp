@@ -3070,7 +3070,8 @@ FormElement* rewrite_rand_float_gen(LetElement* in, const Env& env, FormPool& po
     auto make_macro = [&](FormElement* /*s_in*/, const MatchResult& /*mr*/, const Env& /*env*/,
                           FormPool& pool) {
       auto head = GenericOperator::make_function(pool.form<ConstantTokenElement>("rand-float-gen"));
-      return gen ? pool.form<GenericElement>(head, gen) : pool.form<GenericElement>(head);
+      return gen ? pool.form<GenericElement>(head, pool.form<ConstantTokenElement>(":gen"), gen)
+                 : pool.form<GenericElement>(head);
     };
 
     bool ret_in_body = idx + 2 == entries.size();

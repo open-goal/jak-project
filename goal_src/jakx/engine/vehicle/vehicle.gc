@@ -523,18 +523,21 @@
 
 (defmethod simulate-remaining-time! ((this vehicle))
   (set! *tmp-rigid-body-control* (-> this rbody))
-  (let ((s5-0 #x70000000))
+  ;; og:preserve-this
+  (let ((s5-0 (scratchpad-object int)))
     (let ((a1-0 (&-> this rbody type)))
       (quad-copy! (the-as pointer s5-0) a1-0 19)
       )
     (set! (-> this rbody) (the-as rigid-body-control (+ s5-0 4)))
     )
   (set! *tmp-vehicle-info* (-> this info))
-  (let ((s5-1 #x70000130))
+  ;; og:preserve-this
+  (let ((s5-1 (scratchpad-object int :offset #x130)))
     (quad-copy! (the-as pointer s5-1) (the-as pointer (-> this info)) 204)
     (set-rbody-info! this (the-as rigid-body-info s5-1) #f)
     )
-  (breakpoint-range-set! (the-as uint #x20200000) (the-as uint #x70000800) (the-as uint #xfffff800))
+  ;; og:preserve-this
+  ; (breakpoint-range-set! (the-as uint #x20200000) (the-as uint #x70000800) (the-as uint #xfffff800))
   (simulate! (-> this rbody) this (-> this rbody time-remaining) (-> this max-time-step))
   0
   (none)
@@ -580,12 +583,14 @@
     (set! (-> this node-list data 0 bone transform trans quad) (-> this root trans quad))
     (post-physics-update! this)
     (set! (-> this rbody) *tmp-rigid-body-control*)
-    (let ((a1-8 #x70000000)
+    ;; og:preserve-this
+    (let ((a1-8 (scratchpad-object int))
           (a0-13 (&-> this rbody type))
           )
       (quad-copy! a0-13 (the-as pointer a1-8) 19)
       )
-    (breakpoint-range-set! (the-as uint #x20200000) (the-as uint 0) (the-as uint #xffffffff))
+    ;; og:preserve-this
+    ; (breakpoint-range-set! (the-as uint #x20200000) (the-as uint 0) (the-as uint #xffffffff))
     (set-rbody-info! this (the-as rigid-body-info *tmp-vehicle-info*) #f)
     (if (logtest? (vehicle-flag camera) (-> this v-flags))
         (update-camera-settings! this)

@@ -71,7 +71,8 @@
 
 (defmethod lay-out-spad-memory ((this nav-engine) (arg0 nav-mesh))
   (let ((s5-0 0))
-    (set! (-> this spr-addr) (the-as uint #x70000060))
+    ;; og:preserve-this
+    (set! (-> this spr-addr) (scratchpad-object uint :offset #x60))
     (let* ((v1-1 this)
            (a1-1 320)
            (a0-1 (-> v1-1 spr-addr))
@@ -454,7 +455,8 @@
       (reloc-ptrs-to-mem this (-> gp-0 0))
       (dotimes (s4-0 (-> gp-0 0 nav-count))
         (let ((a2-1 (-> gp-0 0 spr-addr s4-0 state mesh)))
-          (when (>= (the-as uint a2-1) (the-as uint #x70000000))
+          ;; og:preserve-this
+          (when (in-scratchpad? a2-1)
             (format 0 "nav-engine::update-nav-controls-in-spr: (pre-dma) bad mesh pointer found (#x0~x)~%" a2-1)
             (break!)
             0
@@ -465,7 +467,8 @@
       (dma-sync (the-as pointer #x1000d000) 0 0)
       (dotimes (s5-1 (-> gp-0 0 nav-count))
         (let ((a2-3 (-> (&+ (-> gp-0 0 mem-addr) (* 288 s5-1)) 31)))
-          (when (>= (the-as uint a2-3) (the-as uint #x70000000))
+          ;; og:preserve-this
+          (when (in-scratchpad? a2-3)
             (format 0 "nav-engine::update-nav-controls-in-spr: (post-dma) bad mesh pointer found (#x0~x)~%" a2-3)
             (break!)
             0
@@ -489,7 +492,8 @@
      (the-as none sp-0)
      (set! sp-0 #x70003fc0)
      (set! (-> this work mesh) this)
-     (let ((s4-0 (the-as nav-engine #x70000000)))
+     ;; og:preserve-this
+     (let ((s4-0 (scratchpad-object nav-engine)))
        (lay-out-spad-memory s4-0 this)
        (add-all-spheres s4-0)
        (do-sphere-lookups s4-0)
