@@ -304,6 +304,8 @@ uint32_t link_control::jakx_work_v5() {
     m_link_hdr->length_to_get_to_link = link_data - g_ee_main_mem;
 
     m_n_segments = m_link_hdr->n_segments;
+    //NOTE that m_n_segments seems to normally always be 1 here? Jak 3 has an assert for this.
+    //This means that seg_id is 0 for the loop below...
 
     // the link segments table is just at the start of the link data:
     m_link_segments_table = (SegmentInfoV5*)link_data;
@@ -397,7 +399,7 @@ uint32_t link_control::jakx_work_v5() {
           u8 m_reloc;
           for (uint16_t counter = 0x400; counter > 0; --counter) {
             if (m_table_toggle == 0) {
-              m_loc_ptr += *(m_reloc_ptr.cast<u32>()) * 4;
+              m_loc_ptr += (*m_reloc_ptr) * 4;
             } else {
               for (u32 curTime = 0; curTime < *m_reloc_ptr; ++curTime) {
                 u32 loc = *(m_loc_ptr.cast<u32>());

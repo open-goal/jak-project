@@ -919,8 +919,6 @@ void Debugger::read_symbol_table_jakx() {
   lg::print("Read symbol table ({} bytes, {} reads, {} symbols, {:.2f} ms)\n", bytes_read, reads,
             m_symbol_name_to_offset_map.size(), timer.getMs());
 }
-
-
 /*!
  * Read the GOAL Symbol table from an attached and halted target.
  */
