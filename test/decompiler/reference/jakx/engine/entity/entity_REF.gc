@@ -150,6 +150,7 @@
   )
 
 ;; definition for method 3 of type actor-group
+;; INFO: this function exists in multiple non-identical object files
 (defmethod inspect ((this actor-group))
   (format #t "[~8x] ~A~%" this (-> this type))
   (format #t "~Tlength: ~D~%" (-> this length))
@@ -608,6 +609,7 @@
   )
 
 ;; definition for method 2 of type process
+;; INFO: this function exists in multiple non-identical object files
 (defmethod print ((this process))
   (cond
     ((and (-> this top-thread) (!= (-> this status) 'dead))
@@ -1016,27 +1018,18 @@
 ;; INFO: Used lq/sq
 ;; WARN: Return type mismatch symbol vs object.
 (defun expand-bounding-box-from-nav-meshes ((arg0 entity) (arg1 vector) (arg2 vector))
-  (local-vars (r0-0 uint128) (v1-7 uint128))
-  (let ((sv-16 0))
-    (res-lump-data arg0 'nav-mesh-actor pointer :tag-ptr (the-as (pointer res-tag) (& sv-16)))
-    (let ((s3-0 0))
-      (while (begin
-               (let ((v1-6 (the-as uint128 sv-16)))
-                 (.pcpyud v1-7 v1-6 r0-0)
-                 )
-               (< s3-0 (shr (* (the-as int v1-7) 2) 49))
-               )
-        (let ((a0-3 (nav-mesh-from-res-tag arg0 'nav-mesh-actor s3-0)))
-          (when a0-3
-            (let ((s2-0 (new 'stack-no-clear 'vector))
-                  (s1-0 (new 'stack-no-clear 'vector))
-                  )
-              (compute-bounding-box-from-vertices a0-3 s2-0 s1-0)
-              (expand-bounding-box arg1 arg2 s2-0 s1-0)
-              )
+  (let ((sv-16 (new 'static 'res-tag)))
+    (res-lump-data arg0 'nav-mesh-actor pointer :tag-ptr (& sv-16))
+    (dotimes (s3-0 (the-as int (-> sv-16 elt-count)))
+      (let ((a0-3 (nav-mesh-from-res-tag arg0 'nav-mesh-actor s3-0)))
+        (when a0-3
+          (let ((s2-0 (new 'stack-no-clear 'vector))
+                (s1-0 (new 'stack-no-clear 'vector))
+                )
+            (compute-bounding-box-from-vertices a0-3 s2-0 s1-0)
+            (expand-bounding-box arg1 arg2 s2-0 s1-0)
             )
           )
-        (+! s3-0 1)
         )
       )
     )
@@ -2772,3 +2765,7 @@
   0
   (none)
   )
+
+
+
+
