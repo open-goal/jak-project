@@ -5,6 +5,37 @@
 ;; name in dgo: level
 ;; dgos: ENGINE, GAME
 
+(defmacro start-debug (str &rest args)
+  `(format 0 ,(string-append "[START] " str) ,@args)
+  )
+
+(defmacro test-play ()
+  "Temporary start macro"
+  `(begin
+     (start-debug "test-play~%")
+     (define *kernel-boot-message* 'play)
+     (start-debug "loading GAME.DGO~%")
+     (load-package "game" global)
+     (play-boot)
+
+     ;; wait 10 frames and then turn on profile bars.
+     ;; they get shut off as part of startup, so we can't do it here.
+     (process-spawn-function
+       process
+       (lambda ()
+         (dotimes (i 10)
+           (suspend)
+           )
+         ;; (true! *display-profile*)
+         ;; (true! *stats-profile-bars*)
+         ;; (true! *display-actor-marks*)
+         ;; (true! *display-bones*)
+        ;;  (give-all-stuff)
+         )
+       )
+     )
+  )
+
 ;; DECOMP BEGINS
 
 (define *max-dma* 0)
