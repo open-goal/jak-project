@@ -17,7 +17,7 @@ class VisDataHandler : public BucketRenderer {
     bool has_vis = false;
     int num_visible = 0;
   };
-  static constexpr int kMaxLevels = 10;
+  static constexpr int kMaxLevels = 32;
   LevelStats m_stats[kMaxLevels];
   bool m_count_vis = false;
 };
