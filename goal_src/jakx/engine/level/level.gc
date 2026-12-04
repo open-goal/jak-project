@@ -5,6 +5,15 @@
 ;; name in dgo: level
 ;; dgos: ENGINE, GAME
 
+(defglobalconstant NUM_LEVEL_PAGES 96)
+(defglobalconstant LEVEL_PAGE_SIZE_KB 126)
+(defglobalconstant LEVEL_PAGE_SIZE (* LEVEL_PAGE_SIZE_KB 1024))
+
+(defglobalconstant LEVEL_HEAP_SIZE (* NUM_LEVEL_PAGES LEVEL_PAGE_SIZE))
+(defglobalconstant DEBUG_LEVEL_HEAP_MULT 2)
+(defglobalconstant DEBUG_LEVEL_PAGE_SIZE (* 1024 (* DEBUG_LEVEL_HEAP_MULT LEVEL_PAGE_SIZE_KB)))
+(defglobalconstant DEBUG_LEVEL_HEAP_SIZE (* NUM_LEVEL_PAGES DEBUG_LEVEL_PAGE_SIZE))
+
 ;; DECOMP BEGINS
 
 (define *max-dma* 0)
@@ -1046,24 +1055,25 @@
                (sv-32 0)
                (sv-40 0)
                (v1-76 s5-0)
+               ;; og:preserve-this level heap size constants
                (sv-48 (cond
                         ((= v1-76 (level-memory-mode superhuge))
-                         #xbd0000
+                         (* LEVEL_PAGE_SIZE 96)
                          )
                         ((= v1-76 (level-memory-mode huge))
-                         #x9d8000
+                         (* LEVEL_PAGE_SIZE 80)
                          )
                         ((= v1-76 (level-memory-mode medium))
-                         #x4ec000
+                         (* LEVEL_PAGE_SIZE 40)
                          )
                         ((= v1-76 (level-memory-mode small))
-                         #x2f4000
+                         (* LEVEL_PAGE_SIZE 24)
                          )
                         ((= v1-76 (level-memory-mode tiny))
-                         #x1f8000
+                         (* LEVEL_PAGE_SIZE 16)
                          )
                         (else
-                          #x9d8000
+                          (* LEVEL_PAGE_SIZE 80)
                           )
                         )
                       )
@@ -1152,19 +1162,22 @@
               (set! (-> this memory-mask) (the-as level-memory-mask sv-56))
               (format 0 "lev ~A ~X micro ~X tiny ~X~%" (-> this name) (-> this memory-mask) sv-32 sv-40)
               (cond
-                ((= (&- (-> *level* heap top) (the-as uint (-> *level* heap base))) #x17a0000)
+                ;; og:preserve-this
+                ((= (&- (-> *level* heap top) (the-as uint (-> *level* heap base))) DEBUG_LEVEL_HEAP_SIZE)
                  (format 0 "init heap debug ~A ~D ~DK~%" (-> this name) sv-24 (sar sv-48 10))
                  (let ((v1-113 (-> this heap)))
-                   (set! (-> v1-113 base) (&+ (-> *level* heap base) (* #x3f000 sv-24)))
+                   ;; og:preserve-this
+                   (set! (-> v1-113 base) (&+ (-> *level* heap base) (* DEBUG_LEVEL_PAGE_SIZE sv-24)))
                    (set! (-> v1-113 current) (-> v1-113 base))
-                   (set! (-> v1-113 top-base) (&+ (-> v1-113 base) (* sv-48 2)))
+                   (set! (-> v1-113 top-base) (&+ (-> v1-113 base) (* DEBUG_LEVEL_PAGE_SIZE (/ sv-48 LEVEL_PAGE_SIZE))))
                    (set! (-> v1-113 top) (-> v1-113 top-base))
                    )
                  )
                 (else
                   (format 0 "init heap ~A ~D ~DK mask #x~X~%" (-> this name) sv-24 (sar sv-48 10) sv-56)
                   (let ((v1-115 (-> this heap)))
-                    (set! (-> v1-115 base) (&+ (-> *level* heap base) (* #x1f800 sv-24)))
+                    ;; og:preserve-this
+                    (set! (-> v1-115 base) (&+ (-> *level* heap base) (* LEVEL_PAGE_SIZE sv-24)))
                     (set! (-> v1-115 current) (-> v1-115 base))
                     (set! (-> v1-115 top-base) (&+ (-> v1-115 base) sv-48))
                     (set! (-> v1-115 top) (-> v1-115 top-base))
@@ -1445,16 +1458,17 @@
   0
   (let ((s3-0 (-> arg0 bsp drawable-trees)))
     0
-    (.mfc0 s5-0 Count)
+    ;; og:preserve-this
+    ; (.mfc0 s5-0 Count)
     (label cfg-1)
     0
-    (.mfc0 v1-5 Count)
-    (let ((v1-6 (- v1-5 s5-0)))
-      (when (< #x186a0 v1-6)
-        (set! arg0 arg0)
-        (goto cfg-130)
-        )
-      )
+    ; (.mfc0 v1-5 Count)
+    ; (let ((v1-6 (- v1-5 s5-0)))
+    ;   (when (< #x186a0 v1-6)
+    ;     (set! arg0 arg0)
+    ;     (goto cfg-130)
+    ;     )
+    ;   )
     (let ((s1-0 (the-as int (-> arg1 pos))))
       (when (= (-> arg1 state) -1)
         (when (< s1-0 (-> s3-0 length))
@@ -1734,8 +1748,8 @@
   (set! (-> *level* log-in-level-bsp) #f)
   (set! (-> arg0 load-stop-time) (-> *display* real-clock frame-counter))
   0
-  (.mfc0 v1-278 Count)
-  (- v1-278 s5-0)
+  ; (.mfc0 v1-278 Count)
+  ; (- v1-278 s5-0)
   (set! (-> *level* load-login-time)
         (* 0.016666668 (the float (- (-> *display* real-clock integral-frame-counter) *dgo-time*)))
         )
@@ -2210,10 +2224,14 @@
       (set! (-> s4-0 top-base) (&+ (-> s4-0 base) s3-0))
       (set! (-> s4-0 top) (-> s4-0 top-base))
       )
-    (let ((s3-1 (if (and arg0 (not *debug-segment*))
-                    #xbd0000
-                    #xbd0000
-                    )
+    ;; og:preserve-this always use the debug level heap size on pc
+    (let ((s3-1 (#if PC_PORT
+                     DEBUG_LEVEL_HEAP_SIZE
+                     (if (and arg0 (not *debug-segment*))
+                         LEVEL_HEAP_SIZE
+                         LEVEL_HEAP_SIZE
+                         )
+                     )
                 )
           (s4-1 (-> this heap))
           )
