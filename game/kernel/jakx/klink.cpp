@@ -304,8 +304,8 @@ uint32_t link_control::jakx_work_v5() {
     m_link_hdr->length_to_get_to_link = link_data - g_ee_main_mem;
 
     m_n_segments = m_link_hdr->n_segments;
-    //NOTE that m_n_segments seems to normally always be 1 here? Jak 3 has an assert for this.
-    //This means that seg_id is 0 for the loop below...
+    // NOTE that m_n_segments seems to normally always be 1 here? Jak 3 has an assert for this.
+    // This means that seg_id is 0 for the loop below...
 
     // the link segments table is just at the start of the link data:
     m_link_segments_table = (SegmentInfoV5*)link_data;

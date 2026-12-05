@@ -2,6 +2,7 @@
 
 #include "common/global_profiler/GlobalProfiler.h"
 #include "common/log/log.h"
+#include "common/util/Assert.h"
 #include "common/util/Timer.h"
 
 #include "game/kernel/common/fileio.h"
@@ -223,9 +224,7 @@ void load_and_link_dgo_from_c(const char* name,
     KernelShutdown(3);
     ShutdownMachine(3);
     Msg(6, "load_and_link_dgo_from_c: cannot continue; load aborted\n");
-    while (true) {
-      ; /* WARNING: Do nothing block with infinite loop */
-    }
+    ASSERT_NOT_REACHED();
   }
 }
 

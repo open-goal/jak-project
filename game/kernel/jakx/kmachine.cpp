@@ -219,31 +219,6 @@ void initializePowerOffHandler_W() {
   // scePowerOffHandler(globalPowerOff_W,0x0);
 }
 
-// knet_lg_set_recording_S
-// knet_lg_set_playback_S
-
-// void FUN_0027c204_set_smt_in_knet(bool param_1)
-// {
-//   if (BOOL_002867e2_knet_some_flag != param_1) {
-//     BOOL_002867e2_knet_some_flag = param_1;
-//     if (LG_AUD_INITIALIZED_W != '\0') {
-//       knet_lg_set_recording_S((bool)DAT_002867e9);
-//       knet_lg_set_playback_S((bool)BOOL_002867eb_lg_playback_set);
-//     }
-//     DAT_002867ec = DAT_002833f8;
-//   }
-//   return;
-// }
-
-void IncrementUSBTransferStack() {
-  // if(USB_TRANSFER_STACK_CODE == -1){
-  // printf("Warning: USB transfer stack overflow\n");
-  //}
-  // else{
-  // USB_TRANSFER_STACK_CODE += 1;
-  //}
-  // FUN_0027c204_set_smt_in_knet(false);
-}
 
 // void cd_dvd_disk_drive_ready(void)
 // {
@@ -330,9 +305,6 @@ void IncrementUSBTransferStack() {
 // }
 
 void InitIOP() {
-  // USB transfer stack function
-  IncrementUSBTransferStack();
-
   if ((modsrc != 0) || (reboot_iop != 0) || (isodrv != 0)) {
     cd_S_INITIALIZE_CD_W = false;
   } else {
