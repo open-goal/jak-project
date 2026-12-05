@@ -411,11 +411,13 @@ namespace light_hash_count_items { extern void link(); }
 namespace light_hash_add_items { extern void link(); }
 namespace debug_line_clip { extern void link(); }
 namespace init_boundary_regs { extern void link(); }
+namespace set_sky_vf27 { extern void link(); }
 namespace draw_boundary_polygon { extern void link(); }
 namespace render_boundary_quad { extern void link(); }
 namespace render_boundary_tri { extern void link(); }
 namespace generic_light_proc { extern void link(); }
 namespace generic_envmap_proc { extern void link(); }
+namespace generic_prepare_dma_double { extern void link(); }
 namespace generic_prepare_dma_single { extern void link(); }
 namespace generic_warp_source_proc { extern void link(); }
 namespace generic_warp_dest_proc { extern void link(); }
@@ -493,6 +495,7 @@ namespace method_21_cloth_system { extern void link(); }
 namespace method_16_sky_work { extern void link(); }
 namespace method_28_sky_work { extern void link(); }
 namespace method_33_sky_work { extern void link(); }
+namespace set_sky_vf23_value { extern void link(); }
 namespace clip_polygon_against_negative_hyperplane { extern void link(); }
 namespace clip_polygon_against_positive_hyperplane { extern void link(); }
 namespace draw_string_init_justify { extern void link(); }
@@ -772,12 +775,9 @@ PerGameVersion<std::unordered_map<std::string, std::vector<void (*)()>>> gMips2C
       {jakx::light_hash_get_bucket_index::link, jakx::add_light_sphere_to_light_group::link,
        jakx::light_hash_count_items::link, jakx::light_hash_add_items::link}},
      {"debug",
-      {
-          jakx::debug_line_clip::link,
-          jakx::init_boundary_regs::link,
-          jakx::draw_boundary_polygon::link,
-          jakx::render_boundary_quad::link,
-      }},
+      {jakx::debug_line_clip::link, jakx::set_sky_vf27::link, jakx::init_boundary_regs::link,
+       jakx::draw_boundary_polygon::link, jakx::render_boundary_quad::link,
+       jakx::render_boundary_tri::link}},
      {"generic-effect",
       {jakx::generic_light_proc::link, jakx::generic_envmap_proc::link,
        jakx::generic_prepare_dma_double::link, jakx::generic_prepare_dma_single::link,
@@ -832,7 +832,7 @@ PerGameVersion<std::unordered_map<std::string, std::vector<void (*)()>>> gMips2C
        jakx::draw_large_polygon::link, jakx::method_16_sky_work::link,
        jakx::method_28_sky_work::link, jakx::method_33_sky_work::link,
        jakx::clip_polygon_against_negative_hyperplane::link,
-       jakx::clip_polygon_against_positive_hyperplane::link}},
+       jakx::clip_polygon_against_positive_hyperplane::link, jakx::set_sky_vf23_value::link}},
      {"shadow-cpu",
       {jakx::shadow_xform_verts::link, jakx::shadow_execute::link,
        jakx::shadow_calc_dual_verts::link, jakx::shadow_scissor_edges::link,
@@ -871,8 +871,8 @@ void LinkedFunctionTable::reg(const std::string& name, u64 (*exec)(void*), u32 s
           ::jak3::u32_in_fixed_sym(jak3_symbols::FIX_SYM_FUNCTION_TYPE), 0x40, UNKNOWN_PP));
       break;
     case GameVersion::JakX:
-      jump_to_asm = Ptr<u8>(::jak3::alloc_heap_object(
-          s7.offset + jak3_symbols::FIX_SYM_GLOBAL_HEAP,
+      jump_to_asm = Ptr<u8>(::jakx::alloc_heap_object(
+          s7.offset + jakx_symbols::FIX_SYM_GLOBAL_HEAP,
           ::jakx::u32_in_fixed_sym(jakx_symbols::FIX_SYM_FUNCTION_TYPE), 0x40, UNKNOWN_PP));
       break;
     default:
