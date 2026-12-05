@@ -906,7 +906,7 @@ void link() {
   cache.sp_init_fields = intern_from_c(-1, 0, "sp-init-fields!").c();
   cache.sp_queue_launch = intern_from_c(-1, 0, "sp-queue-launch").c();
   cache.sp_rotate_system = intern_from_c(-1, 0, "sp-rotate-system").c();
-  gLinkedFunctionTable.reg("sp-launch-particles-var", execute, 256);
+  gLinkedFunctionTable.reg("sp-launch-particles-var", execute, 512);
 }
 
 } // namespace sp_launch_particles_var
