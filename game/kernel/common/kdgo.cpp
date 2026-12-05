@@ -5,7 +5,6 @@
 
 #include "common/log/log.h"
 #include "common/versions/versions.h"
-#include "third-party/curl/src/tool_sleep.h"
 
 #include "game/common/dgo_rpc_types.h"
 #include "game/common/loader_rpc_types.h"
@@ -37,12 +36,12 @@ struct RpcCallEndFunctionArg_W {
 };
 RpcCallEndFunctionArg_W RpcCallEndFunctionArgs_W[NUMBER_OF_RPC_CHANNELS];
 
-//const s32 NUMBER_OF_RPC_CHANNEL_PAIRS = 6;  // FIXME: Why is this 6 and not 7?
-// struct RpcChannelIdPair_W {
-//   int channel;
-//   int id;
-// };
-// RpcChannelIdPair_W RpcChannels_W[NUMBER_OF_RPC_CHANNEL_PAIRS];
+// const s32 NUMBER_OF_RPC_CHANNEL_PAIRS = 6;  // FIXME: Why is this 6 and not 7?
+//  struct RpcChannelIdPair_W {
+//    int channel;
+//    int id;
+//  };
+//  RpcChannelIdPair_W RpcChannels_W[NUMBER_OF_RPC_CHANNEL_PAIRS];
 
 void kdgo_init_globals() {
   memset(x, 0, sizeof(x));
@@ -222,21 +221,21 @@ s32 InitRPC() {
         RpcCallEndFunctionArgs_W[i].callback = nullptr;
         RpcCallEndFunctionArgs_W[i].third = 0;
       }
-      //for (int i = 0; i < NUMBER_OF_RPC_CHANNELS; i++) {
-        // FIXME: What to do with this?
-        // ee_sema_t someSema;
-        // memset(&someSema, 0, 0x18); // MACRO
-        // someSema.init_count = 1;
-        // someSema.max_count = 1;
-        // int semaId = CreateSema(&someSema);
-        // RpcCallEndFunctionArgs_W[i].sema_id = semaId;
-        // if (semaId < 0) {
-        //   for (int j = i; j > 0; --j) {
-        //     DeleteSema(RpcCallEndFunctionArgs_W[j].sema_id);
-        //     RpcCallEndFunctionArgs_W[j].sema_id = -1;
-        //   }
-        //   return -1;
-        // }
+      // for (int i = 0; i < NUMBER_OF_RPC_CHANNELS; i++) {
+      //  FIXME: What to do with this?
+      //  ee_sema_t someSema;
+      //  memset(&someSema, 0, 0x18); // MACRO
+      //  someSema.init_count = 1;
+      //  someSema.max_count = 1;
+      //  int semaId = CreateSema(&someSema);
+      //  RpcCallEndFunctionArgs_W[i].sema_id = semaId;
+      //  if (semaId < 0) {
+      //    for (int j = i; j > 0; --j) {
+      //      DeleteSema(RpcCallEndFunctionArgs_W[j].sema_id);
+      //      RpcCallEndFunctionArgs_W[j].sema_id = -1;
+      //    }
+      //    return -1;
+      //  }
       //}
       // for (int i = 0; i < NUMBER_OF_RPC_CHANNEL_PAIRS; i++) {
       //   if (!RpcBind(RpcChannels_W[i].channel, RpcChannels_W[i].id)) {
