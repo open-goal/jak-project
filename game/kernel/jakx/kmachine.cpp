@@ -219,91 +219,6 @@ void initializePowerOffHandler_W() {
   // scePowerOffHandler(globalPowerOff_W,0x0);
 }
 
-
-// void cd_dvd_disk_drive_ready(void)
-// {
-//   //s32 result;
-//   s32 diskType;
-//   if (cd_S_INITIALIZE_CD_W) {
-//     // result = sceCdDiskReady(1);
-//     // if (result != SCECdComplete) {
-//     //   Msg(6,"dkernel: CD/DVD disk drive not ready; waiting for disk...\n");
-//     //   do {
-//     //     result = sceCdDiskReady(0);
-//     //   } while (result != SCECdComplete);
-//     // }
-//     //TODO: sceCdGetDiskType seems different in JakX. Probably nothing important.
-//     diskType = sceCdGetDiskType();
-//     Msg(6,"dkernel: CD/DVD disk drive ready; disk type = %d\n",diskType);
-//     return;
-//   }
-//   return;
-// }
-
-// void MakeDriverPath_S(char *outDriverPath_W,char *outDriverPathChild_W,long fromHost,
-//                      bool useLocalDnasMc300scee_W)
-
-// {
-//   s32 stringLength;
-//   char *nextStringPart;
-//   char null_chr;
-
-//   if ((outDriverPath_W == (char *)0x0) ||
-//      (fromHost, outDriverPathChild_W == (char *)0x0)) {
-//     MsgErr("dkernel: MakeDriverPath() error; invalid args\n");
-//     if (outDriverPath_W != (char *)0x0) {
-//       *outDriverPath_W = '\0';
-//     }
-//     return;
-//   }
-//   if (fromHost) {
-//     nextStringPart = "host0:";
-//   }
-//   else {
-//     nextStringPart = "cdrom0:";
-//   }
-//   strcpy(outDriverPath_W,nextStringPart);
-//   if (fromHost) {
-//     if (useLocalDnasMc300scee_W) {
-//       nextStringPart = "/usr/local/dnas/ioprp/mc300scee";
-//     }
-//     else {
-//       nextStringPart = "";
-//       //nextStringPart = PTR_s_bin_00283420;
-//     }
-//   }
-//   else {
-//     nextStringPart = "";
-//     //nextStringPart = PTR_s_\DRIVERS_00283448;
-//   }
-//   strcat(outDriverPath_W,nextStringPart);
-//   stringLength = (s32)strlen(outDriverPath_W);
-//   null_chr = outDriverPath_W[stringLength];
-//                     /* This is essentially if(true) since at strlen there is a '\0' */
-//   if ((null_chr != '/') && (null_chr != '\\')) {
-//     outDriverPath_W[stringLength] = '/';
-//     stringLength += 1;
-//   }
-//   strcpy(outDriverPath_W + stringLength,outDriverPathChild_W);
-//   if (!fromHost) {
-//     strcat(outDriverPath_W + stringLength,";1");
-//   }
-//   stringLength = strlen(outDriverPath_W);
-//                     /* The char array has 1024 bytes, which means the maximum length of the
-//                     string
-//                        is 1023, with the last character being its null terminator. If we went
-//                        beyond this, then we have overwritten our stack variables from the parent
-//                        function and have big problems. */
-//   if (stringLength < 1024) {
-//     convertPathSeparators_W(outDriverPath_W,fromHost_W);
-//     return;
-//   }
-//   MsgErr("dkernel: MakeDriverPath() fatal error; buffer overflow\n");
-//   do {
-//                     /* WARNING: Do nothing block with infinite loop */
-//   } while( true );
-// }
-
 void InitIOP() {
   if ((modsrc != 0) || (reboot_iop != 0) || (isodrv != 0)) {
     cd_S_INITIALIZE_CD_W = false;
@@ -314,142 +229,26 @@ void InitIOP() {
   Msg(6, "dkernel: boot:%d debug:%d mem:%d syms:%d dev:%d mod:%d\n", DiskBoot, MasterDebug,
       DebugSegment, DebugSymbols, isodrv, modsrc);
   sceSifInitRpc(0);
-  // IOP_CALLED_W = true;
   InitCD();
-  // do{
-  //   cd_dvd_disk_drive_ready();
-  //   MakeDriverPath_S(out_driver_path, "dnas300.img", isodrv | reboot_G, true);
-  //   s32 stringLength = strlen(out_driver_path);
-  //   if (0x45 < stringLength) {
-  //     printf("dkernel: error; invalid ioprp path; %d chars max\n", 0x45);
-  //     FUN_0027C2A4_usb();
-  //     return -1;
-  //   }
-  //   printf("dkernel: Rebooting IOP using \"%s\"...",out_driver_path);
-  //   iVar3 = SifIopReboot(out_driver_path);
-  //   if (iVar3 == 0) {
-  //     cmd = "  Failed, retrying...\n";
-  //   }
-  //   else {
-  //     printf("  Syncing...");
-  //     do {
-  //       iVar4 = sceSifSyncIop();
-  //     } while (iVar4 == 0);
-  //     cmd = "  Done.\n";
-  //   }
-  //   printf(cmd);
-  // } while (iVar3 == 0);
   sceSifInitRpc(0);
   // sceSifInitIopHeap();
   // sceSifLoadFileReset();
   sceFsReset();
   InitCD();
   sceCdMmode(0);
-  // cd_dvd_disk_drive_ready();
-  //  DAT_00284af0_sce_or_sif_or_iop_or_fs_ok_W = true;
-  //  iVar3 = sceSifSearchModuleByName("cdvd_ee_driver");
-  //  maxLen = iVar3;
-  //  if (((searchResult < 0) ||
-  //    (maxLen = sceSifStopModule(searchResult,0,(const_char *)0x0,&iStack_30), maxLen < 0)) ||
-  //    (maxLen = sceSifUnloadModule(searchResult), maxLen < 0)) {
-  //    cmd = "dkernel: unload cdvd_ee_driver failed %d\n";
-  //  }
-  //  else {
-  // DUMPIOPMemStats_Q("Initial IOP mem stats");
-  // result = InitUnderlord_S():
-  // if(result < 0)goto failedToLoadModule
-  // result = underlordRpcCall2_W(s__00282fd8);
-  //  if (result == 0) {
-  //    s__00282fd8[0xe] = '\0';
-  //    memset(s__00282fd8,L'0',0xe);
-  //    s__00282fd8[4] = s__00282fd8[4] ^ 0x71; // q
-  //    s__00282fd8[5] = s__00282fd8[5] ^ 0x73; // s
-  //  }
-  //  RUN_AS_DEMO_W = s__00282fd8[4] == 0x54;
-  //  do {
-  //    iVar3 = loadModuleByString_G_underlordRpcCall3_W(&DAT_00282fe8_arg_for_module,knetSCUS_WS);
-  //  // } while (iVar3 == 0);
-  //  MakeDriverPath_S(out_driver_path,"overlay.bin",(long)modsrc_S,false);
-  //  do {
-  //    result = underlordRpcCall0_W(out_driver_path,(uint8_t *)&auStack_1b0);
-  //  } while (result < 0);
-  //  PTR_DAT_002833f0 = local_1a8;
-  //  s32 languageUnits1248[12];
-  //  for(int i = 0; i < 3;++i){
-  //    languageUnits1248[i * 4] = 1;
-  //    languageUnits1248[i * 4 + 1] = 2;
-  //    languageUnits1248[i * 4 + 2] = 4;
-  //    languageUnits1248[i * 4 + 3] = 8;
-  //  }
-  //  for(int i = 0; i < 12;++i){
-  // MakeVagwadPath_S()
-  // result =
-  //  if (result == 0) {
-  //    AUDIO_LANGUAGE_MASK_G = AUDIO_LANGUAGE_MASK_G | languageUnits1248[i];
-  //  }
-  // }
-  // printf("dkernel: audio language mask = 0x%08x\n",AUDIO_LANGUAGE_MASK_G);
   char overlord_boot_command[256];
   char* cmd = overlord_boot_command;
   kstrcpy(cmd, init_types[(int)isodrv]);
   cmd = cmd + strlen(cmd) + 1;
-  // if(false){ //if(RUN_AS_DEMO_W)
-  //   if (!strcmp(DebugBootMessage, "demo") || !strcmp(DebugBootMessage, "demo-shared"))
-  //     masterConfig.aspect = 1;
-  //   else
-  //     masterConfig.aspect = 0;
-  // T10kConfig_W.field4_0x5 = 0;
-  // T10kConfig_W.field5_0x6 = 0;
-  // T10kConfig_W.field6_0x7 = 1;
-  // T10kConfig_W.field2_0x3 = 1;
-  // masterConfig.language = 0;
-  // masterConfig.inactive_timeout = 0;
-  // masterConfig.volume = 100;
-  // T10kConfig_W.aspect_W = (byte)masterConfig.aspect;
-  // masterConfig.timeout = 0;
-  // T10kConfig_W.field0_0x0 = -0x1e0;
-  // T10kConfig_W.field3_0x4 = 1;
-  // sceScfSetT10kConfig(&T10kConfig_W);
-  //}
-  // int dev9Present = 1;
-  // result = sceSifLoadModule_Variant
-  //                    ("dev9.irx",0,(char *)0x0,(long)(int)&dev9Present,(long)modsrc_S);
-  // if (result < 0) goto LAB_failedToLoadModule;
-  // DEV9_PRESENT_W = dev9Present != 1;
-  // if (DEV9_PRESENT_W) {
-  //   cmd = "";
-  // }
-  // else {
-  //   cmd = "not ";
-  // }
-  // DEV9_PRESENT_PROXY_W = DEV9_PRESENT_W;
-  // printf("dkernel: dev9 %spresent\n",cmd);
-  //}
   initializePowerOffHandler_W();
 
-  // sceSifLoadModule for "sio2man.irx", "sio2d.irx", "dbcman.irx", "mc2_d.irx", "ds2o_d.irx"
-  //"ds2o_d.irx", "libsd.irx", "usbd.irx", "usbkeybd.irx",
-  //  "989nsnm.irx" if USE_OVERLORD2 else "989nostr.irx", "lgaud.irx"
-
-  // if(strncmp(DebugBootMessage,"demo",4) == 0), use SCREEN1.DEE
-  // switch masterConfig.language - 1:SCREEN1.FRE, 2:SCREEN1.GER, 3: SCREEN1.SPA, 4:SCREEN1.ITA
-  // 9: screen1.POR, default SCREEN.EUR
   kstrcpy(cmd, "SCREEN1.USA");
   cmd = cmd + strlen(cmd) + 1;
   int total_len = cmd - overlord_boot_command;
-  // TODO: use overlord 2 if USE_OVERLORD2_W is set? Do we need this?
-  //  if(USE_OVERLORD2_W){
-  //    if (sceSifLoadModule("host0:bin/overlord2.irx", total_len, overlord_boot_command) < 0) {
-  //      MsgErr("loading overlord2.irx <3> failed\n");
-  //      exit(0);
-  //    }
-  //  }
-  //  else{
   if (sceSifLoadModule("host0:bin/overlord.irx", total_len, overlord_boot_command) < 0) {
     MsgErr("loading overlord.irx <3> failed\n");
     exit(0);
   }
-  //}
   int rv = sceMcInit();
   if (rv < 0) {
     MsgErr("MC driver init failed %d\n", rv);
