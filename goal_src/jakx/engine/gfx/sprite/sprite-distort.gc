@@ -104,6 +104,24 @@
                          (clamp-1 (-> arg1 clamp))
                          (alpha-1 (new 'static 'gs-alpha :b #x1 :d #x1))
                          )
+  ;; og:preserve-this send current aspect used by the sine tables (PC only)
+  (#when PC_PORT
+    (let ((packet (the-as dma-packet (-> arg0 base))))
+      (set! (-> packet dma) (new 'static 'dma-tag :id (dma-tag-id cnt) :qwc 1))
+      (set! (-> packet vif0) (new 'static 'vif-tag))
+      (set! (-> packet vif1) (new 'static 'vif-tag :cmd (vif-cmd pc-port)))
+      (&+! (-> arg0 base) 16)
+      )
+    (let ((aspect-vec (the-as vector (-> arg0 base))))
+      (set-vector! aspect-vec
+                   (-> *sprite-distorter-sine-tables* aspx)
+                   (-> *sprite-distorter-sine-tables* aspy)
+                   0.0
+                   0.0
+                   )
+      (&+! (-> arg0 base) 16)
+      )
+    )
   (let* ((v1-3 arg0)
          (a1-6 (the-as object (-> v1-3 base)))
          )
