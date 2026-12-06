@@ -95,20 +95,21 @@ u64 alloc_from_heap(u32 heap_symbol, u32 type, s32 size, u32 pp) {
 
     return kmalloc(heap_ptr, size, KMALLOC_MEMSET, gstr->data()).offset;
   } else if (heap_symbol == s7.offset + FIX_SYM_PROCESS_TYPE) {
-    u32 start = *Ptr<u32>(pp + 0x64);
-    u32 heapEnd = *Ptr<u32>(pp + 0x60);
+    u32 start = *Ptr<u32>(pp + 0x74);
+    u32 heapEnd = *Ptr<u32>(pp + 0x70);
     u32 allocEnd = start + aligned_size;
 
     if (allocEnd < heapEnd) {
-      *Ptr<u32>(pp + 0x64) = allocEnd;
+      *Ptr<u32>(pp + 0x74) = allocEnd;
       memset(Ptr<u8>(start).c(), 0, aligned_size);
       return start;
     } else {
-      MsgErr("kmalloc: !alloc mem in heap for #<process @ #x%x> (%d bytes)\n", pp, aligned_size);
+      MsgErr("kmalloc: !alloc mem in heap for #<process @ #x%x> (%d bytes / %d bytes free)\n", pp,
+             aligned_size, heapEnd - start);
       return 0;
     }
   } else if (heap_symbol == s7.offset + FIX_SYM_SCRATCH) {
-    auto& scratch_top = *Ptr<u32>(s7.offset + FIX_SYM_SCRATCH_TOP);
+    auto& scratch_top = *Ptr<u32>(s7.offset + FIX_SYM_SCRATCH_TOP - 1);
     u32 start = scratch_top;
     scratch_top += aligned_size;
     memset(Ptr<u8>(start).c(), 0, (size_t)aligned_size);

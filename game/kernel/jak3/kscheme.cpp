@@ -108,7 +108,7 @@ u64 alloc_from_heap(u32 heap_symbol, u32 type, s32 size, u32 pp) {
       return 0;
     }
   } else if (heap_symbol == s7.offset + FIX_SYM_SCRATCH) {
-    auto& scratch_top = *Ptr<u32>(s7.offset + FIX_SYM_SCRATCH_TOP);
+    auto& scratch_top = *Ptr<u32>(s7.offset + FIX_SYM_SCRATCH_TOP - 1);
     u32 start = scratch_top;
     scratch_top += aligned_size;
     memset(Ptr<u8>(start).c(), 0, (size_t)aligned_size);
