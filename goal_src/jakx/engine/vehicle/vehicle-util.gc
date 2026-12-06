@@ -933,7 +933,16 @@
          (set! sp-0 #x70000950)
          (let ((s2-0 (new 'stack-no-clear 'inline-array 'vector 2))
                (s3-0 (new 'stack-no-clear 'collide-query))
-               (s1-0 (new 'stack 'collide-cache 4 64))
+               ;; og:preserve-this allocate on the stack instead of moving the stack pointer to the scratchpad
+               ;; size comes out to (+ (psize-of collide-cache) 16 (* (psize-of collide-cache-prim) 4) (* (psize-of collide-cache-tri) (+ 64 1)))
+               ; (s1-0 (new 'stack 'collide-cache 4 64))
+               (s1-0 ((method-of-type collide-cache new)
+                      (the symbol (new 'stack-no-clear 'array 'uint8 4512))
+                      collide-cache
+                      4
+                      64
+                      )
+                     )
                (s4-0 (-> this nav))
                )
            (let ((f1-1 f30-0)
