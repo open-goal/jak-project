@@ -95,6 +95,7 @@ set(RUNTIME_SOURCE
         graphics/opengl_renderer/TextureAnimatorDefsJak3.cpp
         graphics/opengl_renderer/TextureAnimatorDefsJakX.cpp
         graphics/opengl_renderer/TextureUploadHandler.cpp
+        graphics/opengl_renderer/CarTextureRenderer.cpp
         graphics/opengl_renderer/VisDataHandler.cpp
         graphics/opengl_renderer/Warp.cpp
         graphics/pipelines/opengl.cpp
