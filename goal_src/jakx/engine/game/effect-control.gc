@@ -456,7 +456,7 @@
   (let* ((sv-144 arg3)
          (sv-128 arg4)
          (gp-0 (new 'stack 'sound-spec))
-         (s5-0 (sound-info-by-name (the-as string sv-128)))
+         (s5-0 (sound-info-by-name sv-128))
          (s4-0 (if (or (> arg2 0) ((method-of-type res-lump get-property-struct)
                                    (the-as res-lump sv-144)
                                    'effect-sound-track
@@ -506,6 +506,8 @@
           )
         )
       (if (and (logtest? (-> gp-0 flags) (sound-spec-flag fo-max))
+               ;; og:preserve-this
+               s4-0
                (< (-> gp-0 fo-max) (vector-vector-distance (ear-trans 0 0) s4-0))
                )
           (return 0)
@@ -535,7 +537,11 @@
         (cond
           (s5-1
             (quad-copy! (the-as pointer s5-1) (the-as pointer gp-0) 4)
-            (set! (-> s5-1 trans quad) (-> s4-0 quad))
+            ;; og:preserve-this this can be #f
+            (if s4-0
+                (vector-copy! (-> s5-1 trans) s4-0)
+                (set! (-> s5-1 trans quad) (the uint128 0))
+                )
             (logior! (-> s5-1 flags) (sound-spec-flag no-track needs-update))
             (-> s5-1 id)
             )
