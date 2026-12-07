@@ -164,6 +164,7 @@ set(RUNTIME_SOURCE
         kernel/jakx/kmachine_extras.cpp
         kernel/jakx/kmalloc.cpp
         kernel/jakx/kmemcard.cpp
+        kernel/jakx/knetwork.cpp
         kernel/jakx/kprint.cpp
         kernel/jakx/kscheme.cpp
         kernel/jakx/ksocket.cpp

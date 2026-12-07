@@ -22,6 +22,7 @@
 #include "game/kernel/jakx/klisten.h"
 #include "game/kernel/jakx/kmachine.h"
 #include "game/kernel/jakx/kmalloc.h"
+#include "game/kernel/jakx/kmemcard.h"
 #include "game/kernel/jakx/kprint.h"
 
 #define JAKX_HASH_TABLE
@@ -1887,13 +1888,13 @@ int InitHeapAndSymbol() {
   make_stack_arg_function_symbol_from_c("link-begin", (void*)link_begin);
   make_function_symbol_from_c("link-resume", (void*)link_resume);
   make_function_symbol_from_c("sql-query", (void*)sql_query_sync);
-  make_function_symbol_from_c("mc-run", (void*)MC_run);
-  make_function_symbol_from_c("mc-format", (void*)MC_format);
-  make_function_symbol_from_c("mc-unformat", (void*)MC_unformat);
-  make_function_symbol_from_c("mc-create-file", (void*)MC_createfile);
-  make_function_symbol_from_c("mc-save", (void*)MC_save);
-  make_function_symbol_from_c("mc-load", (void*)MC_load);
-  make_function_symbol_from_c("mc-check-result", (void*)MC_check_result);
+  make_function_symbol_from_c("mc-run", (void*)jakx::MC_run);
+  make_function_symbol_from_c("mc-format", (void*)jakx::MC_format);
+  make_function_symbol_from_c("mc-unformat", (void*)jakx::MC_unformat);
+  make_function_symbol_from_c("mc-create-file", (void*)jakx::MC_createfile);
+  make_function_symbol_from_c("mc-save", (void*)jakx::MC_save);
+  make_function_symbol_from_c("mc-load", (void*)jakx::MC_load);
+  make_function_symbol_from_c("mc-check-result", (void*)jakx::MC_check_result);
   make_function_symbol_from_c("mc-get-slot-info", (void*)MC_get_status);
   make_function_symbol_from_c("mc-makefile", (void*)MC_makefile);
   make_function_symbol_from_c("kset-language", (void*)MC_set_language);
