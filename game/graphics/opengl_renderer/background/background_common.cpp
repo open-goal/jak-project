@@ -241,6 +241,15 @@ void first_tfrag_draw_setup(const GoalBackgroundCameraData& settings,
 
   auto newcam =
       make_new_cam_mat(settings.rot, settings.perspective, settings.fog.x(), settings.hvdf_off.z());
+  if (render_state->version == GameVersion::JakX) {
+    // split screen viewports aren't centered on the screen
+    const float x_offset = (settings.hvdf_off.x() - 2048.f) / 256.f;
+    const float y_offset = (settings.hvdf_off.y() - 2048.f) / -128.f;
+    for (int row = 0; row < 3; row++) {
+      newcam[row][0] += x_offset * newcam[row][3];
+      newcam[row][1] += y_offset * newcam[row][3];
+    }
+  }
 
   /*
   fmt::print("camera:\n{}\n{}\n{}\n{}\n", settings.camera[0].to_string_aligned(),

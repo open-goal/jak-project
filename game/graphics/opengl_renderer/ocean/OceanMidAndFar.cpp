@@ -39,10 +39,87 @@ void OceanMidAndFar::render(DmaFollower& dma,
       break;
     case GameVersion::Jak2:
     case GameVersion::Jak3:
-    case GameVersion::JakX:
       render_jak2(dma, render_state, prof);
       break;
+    case GameVersion::JakX:
+      render_jakx(dma, render_state, prof);
+      break;
   }
+}
+
+void OceanMidAndFar::render_jakx(DmaFollower& dma,
+                                 SharedRenderState* render_state,
+                                 ScopedProfilerNode& prof) {
+  // jump to bucket
+  auto data0 = dma.read_and_advance();
+  ASSERT(data0.size_bytes == 0);
+
+  // see if bucket is empty or not
+  if (dma.current_tag_offset() == render_state->next_bucket) {
+    return;
+  }
+  m_direct.reset_state();
+
+  // in split screen, there's one chain per viewport
+  for (int viewport = 0; dma.current_tag_offset() != render_state->next_bucket; viewport++) {
+    render_state->select_viewport(viewport);
+    render_jakx_viewport(dma, render_state, prof);
+  }
+  render_state->select_viewport(-1);
+}
+
+void OceanMidAndFar::render_jakx_viewport(DmaFollower& dma,
+                                          SharedRenderState* render_state,
+                                          ScopedProfilerNode& prof) {
+  // viewport setup
+  {
+    auto data = dma.read_and_advance();
+    ASSERT(data.vifcode1().kind == VifCode::Kind::DIRECT);
+    ASSERT(data.size_bytes == 64);
+  }
+
+  // far
+  static constexpr int FAR_SETUP_SIZE = 176;
+  static constexpr int FAR_SETUP_TEXA_OFFSET = 16 + 6 * 16;
+  while (dma.current_tag_offset() != render_state->next_bucket &&
+         dma.current_tag().kind == DmaTag::Kind::CNT &&
+         dma.current_tag_vifcode0().kind == VifCode::Kind::NOP &&
+         dma.current_tag_vifcode1().kind == VifCode::Kind::DIRECT) {
+    auto data = dma.read_and_advance();
+    if (data.size_bytes == FAR_SETUP_SIZE) {
+      u8 buffer[FAR_SETUP_SIZE];
+      memcpy(buffer, data.data, FAR_SETUP_SIZE);
+      buffer[FAR_SETUP_TEXA_OFFSET] = 0;
+      m_direct.render_gif(buffer, FAR_SETUP_SIZE, render_state, prof);
+    } else {
+      m_direct.render_gif(data.data, data.size_bytes, render_state, prof);
+    }
+  }
+  m_direct.flush_pending(render_state, prof);
+
+  if (dma.current_tag_offset() != render_state->next_bucket &&
+      dma.current_tag_vifcode0().kind == VifCode::Kind::BASE) {
+    m_direct.set_mipmap(true);
+    handle_ocean_mid(dma, render_state, prof);
+  }
+
+  // skip to the end, or to the viewport setup of the next viewport's chain
+  while (dma.current_tag_offset() != render_state->next_bucket) {
+    constexpr u64 VIEWPORT_SETUP_GIFTAG = 0x3000000000008001;
+    DmaFollower peek = dma;
+    auto data = peek.read_and_advance();
+    u64 giftag = 0;
+    if (data.size_bytes == 64) {
+      memcpy(&giftag, data.data, 8);
+    }
+    if (data.vifcode1().kind == VifCode::Kind::DIRECT && giftag == VIEWPORT_SETUP_GIFTAG) {
+      break;
+    }
+    dma.read_and_advance();
+  }
+
+  m_direct.flush_pending(render_state, prof);
+  m_direct.set_mipmap(false);
 }
 
 void OceanMidAndFar::render_jak1(DmaFollower& dma,

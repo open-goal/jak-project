@@ -80,6 +80,7 @@ class OpenGLRenderer {
   void dispatch_buckets_jak1(DmaFollower dma, ScopedProfilerNode& prof, bool sync_after_buckets);
   void dispatch_buckets_jak2(DmaFollower dma, ScopedProfilerNode& prof, bool sync_after_buckets);
   void dispatch_buckets_jak3(DmaFollower dma, ScopedProfilerNode& prof, bool sync_after_buckets);
+  void dispatch_buckets_jakx(DmaFollower dma, ScopedProfilerNode& prof, bool sync_after_buckets);
 
   void do_pcrtc_effects(float alp,
                         int brightness_contrast_color,
@@ -90,6 +91,7 @@ class OpenGLRenderer {
   void init_bucket_renderers_jak1();
   void init_bucket_renderers_jak2();
   void init_bucket_renderers_jak3();
+  void init_bucket_renderers_jakx();
   void draw_renderer_selection_window();
   void finish_screenshot(const std::string& output_name,
                          int px,
@@ -105,6 +107,8 @@ class OpenGLRenderer {
     T* ret = renderer.get();
     m_bucket_renderers.at((int)id) = std::move(renderer);
     m_bucket_categories.at((int)id) = cat;
+    m_bucket_viewports.resize(m_bucket_renderers.size(), -1);
+    m_bucket_viewports.at((int)id) = m_init_viewport;
     return ret;
   }
 
@@ -123,6 +127,9 @@ class OpenGLRenderer {
   std::shared_ptr<TextureAnimator> m_texture_animator;
   std::vector<std::unique_ptr<BucketRenderer>> m_bucket_renderers;
   std::vector<BucketCategory> m_bucket_categories;
+  // jak x: viewport that a bucket draws to, -1 for the whole screen
+  std::vector<s8> m_bucket_viewports;
+  int m_init_viewport = -1;
   class BlitDisplays* m_blit_displays = nullptr;
 
   std::array<float, (int)BucketCategory::MAX_CATEGORIES> m_category_times;

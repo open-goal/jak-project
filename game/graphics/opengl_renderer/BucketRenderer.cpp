@@ -97,9 +97,12 @@ void PrintRenderer::render(DmaFollower& dma,
 
 void SharedRenderState::reset() {
   has_pc_data = false;
-  for (auto& x : occlusion_vis) {
-    x.valid = false;
+  for (auto& viewport_vis : viewport_occlusion_vis) {
+    for (auto& x : viewport_vis) {
+      x.valid = false;
+    }
   }
+  occlusion_vis = viewport_occlusion_vis[0];
   load_status_debug.clear();
 }
 

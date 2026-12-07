@@ -1,5 +1,6 @@
 #pragma once
 
+#include <functional>
 #include <memory>
 #include <string>
 
@@ -48,8 +49,13 @@ struct SharedRenderState {
   void reset();
   bool has_pc_data = false;
 
+  // jak x split screen has one set per viewport
+  static constexpr int MAX_VIEWPORTS = 2;
   // limit is arbitrary so let's go ham in case we want more levels in the future
-  LevelVis occlusion_vis[32];
+  LevelVis viewport_occlusion_vis[MAX_VIEWPORTS][32];
+  LevelVis* occlusion_vis = viewport_occlusion_vis[0];
+  // switches the vis, camera and draw region to a viewport, -1 for the whole screen
+  std::function<void(int)> select_viewport;
 
   math::Vector4f camera_planes[4];
 

@@ -85,6 +85,7 @@ class FullScreenTexDraw {
   ~FullScreenTexDraw();
   FullScreenTexDraw(const FullScreenTexDraw&) = delete;
   FullScreenTexDraw& operator=(const FullScreenTexDraw&) = delete;
+  void draw_bound_shader(ScopedProfilerNode& prof);
   void draw(const math::Vector4f& color,
             const math::Vector2f& tex0,
             const math::Vector2f& tex1,
