@@ -91,6 +91,9 @@ set(RUNTIME_SOURCE
         graphics/opengl_renderer/sprite/Sprite3.cpp
         graphics/opengl_renderer/TextureAnimator.cpp
         graphics/opengl_renderer/TextureAnimatorDefs.cpp
+        graphics/opengl_renderer/TextureAnimatorDefsJak2.cpp
+        graphics/opengl_renderer/TextureAnimatorDefsJak3.cpp
+        graphics/opengl_renderer/TextureAnimatorDefsJakX.cpp
         graphics/opengl_renderer/TextureUploadHandler.cpp
         graphics/opengl_renderer/VisDataHandler.cpp
         graphics/opengl_renderer/Warp.cpp
@@ -99,6 +102,7 @@ set(RUNTIME_SOURCE
         graphics/texture/jak1_tpage_dir.cpp
         graphics/texture/jak2_tpage_dir.cpp
         graphics/texture/jak3_tpage_dir.cpp
+        graphics/texture/jakx_tpage_dir.cpp
         graphics/texture/TextureConverter.cpp
         graphics/texture/TexturePool.cpp
         ${OG_ASM_FUNCS_FILE}

@@ -8,6 +8,7 @@ uniform int set_alpha;
 uniform int tcc;
 uniform ivec4 channel_scramble;
 uniform float alpha_multiply;
+uniform float alpha_ref;
 uniform float minimum;
 uniform float maximum;
 uniform float slime_scroll;
@@ -57,6 +58,9 @@ void main() {
     color = texelFetch(tex_T10, int(tex_color.r * 255.f), 0);
   } else {
     color = (rgba / 128.);
+  }
+  if (alpha_ref > 0. && color.a <= alpha_ref) {
+    discard;
   }
   if (set_alpha == 1) {
     color.a = 0.5;
