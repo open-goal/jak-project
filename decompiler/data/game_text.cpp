@@ -29,6 +29,10 @@ T get_word(const LinkedWord& word) {
   return result;
 }
 
+u8 get_byte(const std::vector<LinkedWord>& words, u32 byte_offset) {
+  return get_word<u32>(words.at(byte_offset / 4)) >> (8 * (byte_offset % 4));
+}
+
 DecompilerLabel get_label(ObjectFileData& data, const LinkedWord& word) {
   ASSERT(word.kind() == LinkedWord::PTR);
   return data.linked_data.labels.at(word.label_id());
@@ -108,6 +112,7 @@ GameTextResult process_game_text(ObjectFileData& data, GameTextVersion version) 
   read_words.at(offset)++;
   auto group_label = get_label(data, words.at(offset++));
   auto group_name = data.linked_data.get_goal_string_by_label(group_label);
+  result.group_name = group_name;
   if (version == GameTextVersion::JAKX) {
     ASSERT(group_name == "common" || group_name == "subtitles");
   } else {
@@ -214,7 +219,7 @@ GameTextResult process_game_text(ObjectFileData& data, GameTextVersion version) 
 
       // number of dictionary elements
       read_words.at(text_offset / 4)++;
-      u32 entries = data.data.at(text_offset++ + 0x80);
+      u32 entries = get_byte(words, text_offset++);
 
       auto flag = entries & 128;
       entries = 127 & entries;
@@ -223,7 +228,7 @@ GameTextResult process_game_text(ObjectFileData& data, GameTextVersion version) 
         u32 add;
         do {
           read_words.at(text_offset / 4)++;
-          add = data.data.at(text_offset++ + 0x80);
+          add = get_byte(words, text_offset++);
           entries += add;
         } while (add == 255);
       }
@@ -238,21 +243,21 @@ GameTextResult process_game_text(ObjectFileData& data, GameTextVersion version) 
           read_words.at(low_address / 4)++;
           read_words.at(high_address / 4)++;
 
-          idx = data.data.at(low_address + 0x80) + data.data.at(high_address + 0x80) * 256;
+          idx = get_byte(words, low_address) + get_byte(words, high_address) * 256;
         } else {
           read_words.at((text_offset + j) / 4)++;
-          idx = data.data.at(text_offset + j + 0x80);
+          idx = get_byte(words, text_offset + j);
         }
 
         read_words.at(dic_index.offset / 4 + idx)++;
         auto d_idx = get_word<u32>(words.at(dic_index.offset / 4 + idx));
 
         read_words.at((dic_data.offset + d_idx) / 4)++;
-        auto sublen = data.data.at(dic_data.offset + d_idx + 0x80);
+        auto sublen = get_byte(words, dic_data.offset + d_idx);
 
         for (u32 x = 0; x < sublen; x++) {
           read_words.at((dic_data.offset + d_idx + x + 1) / 4)++;
-          text += data.data.at(dic_data.offset + d_idx + x + 1 + 0x80);
+          text += get_byte(words, dic_data.offset + d_idx + x + 1);
         }
 
         result.total_chars += sublen;
@@ -273,27 +278,26 @@ GameTextResult process_game_text(ObjectFileData& data, GameTextVersion version) 
     // reading more than once is ok, some text is duplicated.
     for (int i = 0; i < int(words.size()); i++) {
       if (read_words[i] < 1) {
-        if (i < dic_data.offset / 4) {
+        if (i >= dic_index.offset / 4 && i < dic_data.offset / 4) {
           std::string text;
           u32 d_idx = get_word<u32>(words.at(i));
 
-          auto sublen = data.data.at(dic_data.offset + d_idx + 0x80);
+          auto sublen = get_byte(words, dic_data.offset + d_idx);
 
           for (u32 x = 0; x < sublen; x++) {
             read_words.at((dic_data.offset + d_idx + x + 1) / 4)++;
-            text += data.data.at(dic_data.offset + d_idx + x + 1 + 0x80);
+            text += get_byte(words, dic_data.offset + d_idx + x + 1);
           }
 
-          lg::debug(fmt::format("Unused dictionary entry in {} [index {}] {} {:?}",
-                                data.name_in_dgo, i - (dic_index.offset / 4), int(read_words[i]),
-                                text.c_str()));
+          lg::debug("Unused dictionary entry in {} [index {}] {} {:?}", data.name_in_dgo,
+                    i - (dic_index.offset / 4), int(read_words[i]), text.c_str());
 
           unused_dictionary_indices++;
         } else {
           std::string debug;
           data.linked_data.append_word_to_string(debug, words.at(i));
-          lg::debug(fmt::format("Unused word in {} [{}] {} 0x{}", data.name_in_dgo, i,
-                                int(read_words[i]), debug.c_str()));
+          lg::debug("Unused word in {} [{}] {} 0x{}", data.name_in_dgo, i, int(read_words[i]),
+                    debug.c_str());
           unused_words++;
         }
       }
@@ -315,7 +319,8 @@ GameTextResult process_game_text(ObjectFileData& data, GameTextVersion version) 
 
 std::string write_game_text(
     GameTextVersion version,
-    const std::unordered_map<int, std::unordered_map<int, std::string>>& data) {
+    const std::unordered_map<int, std::unordered_map<int, std::string>>& data,
+    const std::string& group_name) {
   // first sort languages:
   std::vector<int> languages;
   for (const auto& lang : data) {
@@ -354,7 +359,7 @@ std::string write_game_text(
 
   // write!
   std::string result;  // = "\xEF\xBB\xBF";  // UTF-8 encode (don't need this anymore)
-  result += "(group-name \"common\")\n";
+  result += fmt::format("(group-name \"{}\")\n", group_name);
   result += "(language-id";
   for (auto lang : languages) {
     result += fmt::format(" {}", lang);
