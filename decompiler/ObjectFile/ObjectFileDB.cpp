@@ -789,6 +789,12 @@ std::string ObjectFileDB::process_tpages(TextureDB& tex_db,
     } else if (data.name_in_dgo == "dir-tpages") {
       result = process_dir_tpages(data).to_source();
       tpage_dir_count++;
+    } else if (m_version == GameVersion::JakX && data.record.name.ends_with("-ag")) {
+      auto statistics = process_embedded_tpages(data, tex_db, output_path, cfg.animated_textures,
+                                                cfg.save_texture_pngs);
+      total += statistics.total_textures;
+      success += statistics.successful_textures;
+      total_px += statistics.num_px;
     }
   });
 

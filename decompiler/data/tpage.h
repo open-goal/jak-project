@@ -17,5 +17,12 @@ TPageResultStats process_tpage(ObjectFileData& data,
                                TextureDB& texture_db,
                                const fs::path& output_path,
                                const std::unordered_set<std::string>& animated_textures,
-                               bool save_pngs);
+                               bool save_pngs,
+                               int start_word = 0);
+
+TPageResultStats process_embedded_tpages(ObjectFileData& data,
+                                         TextureDB& texture_db,
+                                         const fs::path& output_path,
+                                         const std::unordered_set<std::string>& animated_textures,
+                                         bool save_pngs);
 }  // namespace decompiler
