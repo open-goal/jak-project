@@ -81,7 +81,7 @@ class TFragment : public BucketRenderer {
   };
 
  private:
-  void handle_initialization(DmaFollower& dma);
+  void handle_initialization(DmaFollower& dma, GameVersion version);
   bool m_child_mode = false;
 
   // GS setup data

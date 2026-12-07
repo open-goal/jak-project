@@ -9,10 +9,18 @@ bool looks_like_tfragment_dma(const DmaFollower& follow) {
   return follow.current_tag_vifcode0().kind == VifCode::Kind::STCYCL;
 }
 
-bool looks_like_tfrag_init(const DmaFollower& follow) {
+// jak x also sets frame, zbuf and scissor in the init packet
+constexpr int INIT_GS_SET_QWC = 2;
+constexpr int INIT_GS_SET_QWC_JAKX = 5;
+
+int init_gs_set_qwc(GameVersion version) {
+  return version == GameVersion::JakX ? INIT_GS_SET_QWC_JAKX : INIT_GS_SET_QWC;
+}
+
+bool looks_like_tfrag_init(const DmaFollower& follow, GameVersion version) {
   return follow.current_tag_vifcode0().kind == VifCode::Kind::NOP &&
          follow.current_tag_vifcode1().kind == VifCode::Kind::DIRECT &&
-         follow.current_tag_vifcode1().immediate == 2;
+         follow.current_tag_vifcode1().immediate == init_gs_set_qwc(version);
 }
 }  // namespace
 
@@ -127,8 +135,8 @@ void TFragment::render(DmaFollower& dma,
   }
 
   std::string level_name;
-  while (looks_like_tfrag_init(dma)) {
-    handle_initialization(dma);
+  while (looks_like_tfrag_init(dma, render_state->version)) {
+    handle_initialization(dma, render_state->version);
     if (level_name.empty()) {
       level_name = m_pc_port_data.level_name;
     } else if (level_name != m_pc_port_data.level_name) {
@@ -199,13 +207,13 @@ void TFragment::init_shaders(ShaderLibrary& shaders) {
   m_uniforms.decal = glGetUniformLocation(shaders[ShaderId::TFRAG3].id(), "decal");
 }
 
-void TFragment::handle_initialization(DmaFollower& dma) {
+void TFragment::handle_initialization(DmaFollower& dma, GameVersion version) {
   // Set up test (different between different renderers)
   auto setup_test = dma.read_and_advance();
   ASSERT(setup_test.vif0() == 0);
   ASSERT(setup_test.vifcode1().kind == VifCode::Kind::DIRECT);
-  ASSERT(setup_test.vifcode1().immediate == 2);
-  ASSERT(setup_test.size_bytes == 32);
+  ASSERT(setup_test.vifcode1().immediate == init_gs_set_qwc(version));
+  ASSERT(setup_test.size_bytes == (u32)init_gs_set_qwc(version) * 16);
   memcpy(m_test_setup, setup_test.data, 32);
 
   // matrix 0
