@@ -842,7 +842,8 @@ PerGameVersion<std::unordered_map<std::string, std::vector<void (*)()>>> gMips2C
        jakx::shadow_add_verts::link, jakx::shadow_add_facing_single_tris::link,
        jakx::shadow_add_single_edges::link, jakx::shadow_add_double_edges::link,
        jakx::shadow_add_single_tris::link, jakx::shadow_add_double_tris::link}},
-     {"cloth", {jakx::method_21_cloth_system::link}}},
+     {"cloth", {jakx::method_21_cloth_system::link}},
+     {"credits-cloth", {jakx::method_21_cloth_system::link}}},
 };
 
 void LinkedFunctionTable::reg(const std::string& name, u64 (*exec)(void*), u32 stack_size) {
