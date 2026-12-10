@@ -301,6 +301,8 @@ include_directories(third-party/glad/include)
 include_directories(third-party/SDL/include)
 build_third_party_lib(imgui imgui)
 
+add_subdirectory(third-party/ffmpeg)
+
 # build the game code in C++
 add_subdirectory(game)
 
