@@ -628,12 +628,8 @@
   "$OUT/iso/VAGDIR.AYB"
   "$OUT/iso/TWEAKVAL.MUS"
   ;;  ,@(reverse *all-vis*)
-<<<<<<< HEAD
-  ;;  ,@(reverse *all-str*)
-=======
   ,@(reverse *all-str*)
   ,@(reverse *all-fmv*)
->>>>>>> master
   ,@(reverse *all-sbk*)
   ,@(reverse *all-vag*)
   ,@(reverse *all-cgos*)
