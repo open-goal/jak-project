@@ -3,5 +3,5 @@
   "tpage-1027.go"
   "collectoid-debris-ag.go"
   "collectoid-ag.go"
-  "desrev.o"
+  "desrev.go"
  ))

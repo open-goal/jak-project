@@ -22,6 +22,27 @@ void link() {
 
 }  // namespace set_sky_vf27
 
+namespace set_sky_vf23_value {
+u64 execute(void* ctxt) {
+  auto* c = (ExecutionContext*)ctxt;
+  u64 value = c->sgpr64(a0);
+  memcpy(&sky_regs_vfs.vfs[23].f[0], &value, 8);
+  return 0;
+}
+
+void link() {
+  gLinkedFunctionTable.reg("set-sky-vf23-value", execute, 64);
+}
+
+}  // namespace set_sky_vf23_value
+
+namespace clip_polygon_against_positive_hyperplane {
+u64 execute(void* ctxt);
+}
+namespace clip_polygon_against_negative_hyperplane {
+u64 execute(void* ctxt);
+}
+
 
 
 namespace draw_large_polygon {
@@ -43,7 +64,8 @@ u64 execute(void* ctxt) {
   c->mov64(t0, t6);                                 // or t0, t6, r0
   call_addr = c->gprs[t9].du32[0];                  // function call:
   c->daddu(t3, a3, r0);                             // daddu t3, a3, r0
-  c->jalr(call_addr);                               // jalr ra, t9
+  // c->jalr(call_addr);                               // jalr ra, t9
+  clip_polygon_against_positive_hyperplane::execute(ctxt);
   bc = c->sgpr64(t1) == 0;                          // beq t1, r0, L123
   // nop                                            // sll r0, r0, 0
   if (bc) {goto block_7;}                           // branch non-likely
@@ -52,7 +74,8 @@ u64 execute(void* ctxt) {
   c->mov64(t0, t5);                                 // or t0, t5, r0
   call_addr = c->gprs[t9].du32[0];                  // function call:
   c->daddiu(t3, a3, 4);                             // daddiu t3, a3, 4
-  c->jalr(call_addr);                               // jalr ra, t9
+  // c->jalr(call_addr);                               // jalr ra, t9
+  clip_polygon_against_positive_hyperplane::execute(ctxt);
   bc = c->sgpr64(t1) == 0;                          // beq t1, r0, L123
   c->load_symbol2(t9, cache.clip_polygon_against_negative_hyperplane);// lw t9, clip-polygon-against-negative-hyperplane(s7)
   if (bc) {goto block_7;}                           // branch non-likely
@@ -61,7 +84,8 @@ u64 execute(void* ctxt) {
   c->mov64(t0, t6);                                 // or t0, t6, r0
   call_addr = c->gprs[t9].du32[0];                  // function call:
   c->daddu(t3, a3, r0);                             // daddu t3, a3, r0
-  c->jalr(call_addr);                               // jalr ra, t9
+  // c->jalr(call_addr);                               // jalr ra, t9
+  clip_polygon_against_negative_hyperplane::execute(ctxt);
   bc = c->sgpr64(t1) == 0;                          // beq t1, r0, L123
   // nop                                            // sll r0, r0, 0
   if (bc) {goto block_7;}                           // branch non-likely
@@ -70,7 +94,8 @@ u64 execute(void* ctxt) {
   c->mov64(t0, t5);                                 // or t0, t5, r0
   call_addr = c->gprs[t9].du32[0];                  // function call:
   c->daddiu(t3, a3, 4);                             // daddiu t3, a3, 4
-  c->jalr(call_addr);                               // jalr ra, t9
+  // c->jalr(call_addr);                               // jalr ra, t9
+  clip_polygon_against_negative_hyperplane::execute(ctxt);
   bc = c->sgpr64(t1) == 0;                          // beq t1, r0, L123
   c->lw(t0, 4, a1);                                 // lw t0, 4(a1)
   if (bc) {goto block_7;}                           // branch non-likely
@@ -167,6 +192,7 @@ struct Cache {
 
 u64 execute(void* ctxt) {
   auto* c = (ExecutionContext*)ctxt;
+  c->copy_vfs_from_other(&sky_regs_vfs);
   bool bc = false;
   u32 call_addr = 0;
   c->daddiu(sp, sp, -48);                           // daddiu sp, sp, -48
@@ -352,6 +378,7 @@ block_13:
   // nop                                            // sll r0, r0, 0
   // nop                                            // sll r0, r0, 0
 end_of_function:
+  sky_regs_vfs.copy_vfs_from_other(c);
   return c->gprs[v0].du64[0];
 }
 
@@ -379,6 +406,7 @@ struct Cache {
 
 u64 execute(void* ctxt) {
   auto* c = (ExecutionContext*)ctxt;
+  c->copy_vfs_from_other(&sky_regs_vfs);
   bool bc = false;
   u32 call_addr = 0;
   bool cop1_bc = false;
@@ -602,6 +630,7 @@ block_17:
   // nop                                            // sll r0, r0, 0
   // nop                                            // sll r0, r0, 0
 end_of_function:
+  sky_regs_vfs.copy_vfs_from_other(c);
   return c->gprs[v0].du64[0];
 }
 
@@ -630,6 +659,7 @@ struct Cache {
 
 u64 execute(void* ctxt) {
   auto* c = (ExecutionContext*)ctxt;
+  c->copy_vfs_from_other(&sky_regs_vfs);
   bool bc = false;
   u32 call_addr = 0;
   bool cop1_bc = false;
@@ -795,6 +825,7 @@ block_14:
   // nop                                            // sll r0, r0, 0
   // nop                                            // sll r0, r0, 0
 end_of_function:
+  sky_regs_vfs.copy_vfs_from_other(c);
   return c->gprs[v0].du64[0];
 }
 
@@ -818,6 +849,7 @@ namespace Mips2C::jakx {
 namespace method_17_sky_work {
 u64 execute(void* ctxt) {
   auto* c = (ExecutionContext*)ctxt;
+  c->copy_vfs_from_other(&sky_regs_vfs);
   bool bc = false;
   u32 call_addr = 0;
   c->daddiu(sp, sp, -32);                           // daddiu sp, sp, -32
@@ -854,6 +886,7 @@ u64 execute(void* ctxt) {
   // nop                                            // sll r0, r0, 0
   // nop                                            // sll r0, r0, 0
 end_of_function:
+  sky_regs_vfs.copy_vfs_from_other(c);
   return c->gprs[v0].du64[0];
 }
 
@@ -880,6 +913,7 @@ struct Cache {
 
 u64 execute(void* ctxt) {
   auto* c = (ExecutionContext*)ctxt;
+  c->copy_vfs_from_other(&sky_regs_vfs);
   bool bc = false;
   u32 call_addr = 0;
   c->mov64(v1, a0);                                 // or v1, a0, r0
@@ -967,6 +1001,7 @@ struct Cache {
 
 u64 execute(void* ctxt) {
   auto* c = (ExecutionContext*)ctxt;
+  c->copy_vfs_from_other(&sky_regs_vfs);
   bool bc = false;
   u32 call_addr = 0;
   c->mov64(v1, a0);                                 // or v1, a0, r0
@@ -1678,6 +1713,7 @@ u64 execute(void* ctxt) {
   goto end_of_function;                             // return
 
 end_of_function:
+  memcpy(&sky_regs_vfs.vfs[vf24].f[0], c->gprs[v1].du32, 16);
   return c->gprs[v0].du64[0];
 }
 
@@ -1697,6 +1733,7 @@ namespace Mips2C::jakx {
 namespace method_16_sky_work {
 u64 execute(void* ctxt) {
   auto* c = (ExecutionContext*)ctxt;
+  c->copy_vfs_from_other(&sky_regs_vfs);
   bool bc = false;
   u32 call_addr = 0;
   bool cop1_bc = false;
@@ -1770,6 +1807,7 @@ block_3:
   // nop                                            // sll r0, r0, 0
   // nop                                            // sll r0, r0, 0
 end_of_function:
+  sky_regs_vfs.copy_vfs_from_other(c);
   return c->gprs[v0].du64[0];
 }
 
@@ -1797,6 +1835,7 @@ struct Cache {
 
 u64 execute(void* ctxt) {
   auto* c = (ExecutionContext*)ctxt;
+  c->copy_vfs_from_other(&sky_regs_vfs);
   bool bc = false;
   u32 call_addr = 0;
   bool cop1_bc = false;
@@ -1962,6 +2001,7 @@ block_14:
   // nop                                            // sll r0, r0, 0
   // nop                                            // sll r0, r0, 0
 end_of_function:
+  sky_regs_vfs.copy_vfs_from_other(c);
   return c->gprs[v0].du64[0];
 }
 
@@ -1991,6 +2031,7 @@ struct Cache {
 
 u64 execute(void* ctxt) {
   auto* c = (ExecutionContext*)ctxt;
+  c->copy_vfs_from_other(&sky_regs_vfs);
   bool bc = false;
   u32 call_addr = 0;
   c->daddiu(sp, sp, -64);                           // daddiu sp, sp, -64
@@ -2157,6 +2198,7 @@ block_14:
   // nop                                            // sll r0, r0, 0
   // nop                                            // sll r0, r0, 0
 end_of_function:
+  sky_regs_vfs.copy_vfs_from_other(c);
   return c->gprs[v0].du64[0];
 }
 

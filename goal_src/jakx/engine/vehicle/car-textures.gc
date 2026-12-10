@@ -8,6 +8,14 @@
 (define-extern lookup-level-texture-by-name (function string level (pointer texture-page) texture))
 (define-extern vu-lights<-light-group! (function vu-lights light-group none))
 
+(defun add-pc-car-level ((buf dma-buffer) (lev level))
+  "Tell the PC renderer which level the car layer textures are drawn to."
+  (dma-buffer-add-cnt-vif2 buf 2 (new 'static 'vif-tag :cmd (vif-cmd pc-port) :imm 13) (new 'static 'vif-tag))
+  (copyn-charp<-string (the (pointer uint8) (-> buf base)) (symbol->string (bsp-name lev)) 32)
+  (&+! (-> buf base) 32)
+  (none)
+  )
+
 ;; DECOMP BEGINS
 
 (deftype car-texture-work (structure)
@@ -465,6 +473,10 @@
   (with-dma-buffer-add-bucket ((s3-0 (-> *display* frames (-> *display* on-screen) global-buf))
                                arg0
                                )
+    ;; og:preserve-this
+    (if (-> this level)
+        (add-pc-car-level s3-0 (-> this level))
+        )
     (let ((sv-16 (-> this textures))
           (sv-20 (the-as texture #f))
           )

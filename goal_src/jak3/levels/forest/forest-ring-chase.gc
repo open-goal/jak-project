@@ -383,114 +383,104 @@
 
 (defmethod for-race-ring-finder-method-22 ((this for-race-ring-finder))
   (with-pp
-    (let ((a1-0 (new 'stack-no-clear 'event-message-block)))
-      (set! (-> a1-0 from) (process->ppointer pp))
-      (set! (-> a1-0 num-params) 0)
-      (set! (-> a1-0 message) 'get-path)
-      (let ((s5-0 (the-as path-control (send-event-function (ppointer->process (-> this parent)) a1-0))))
-        0.0
-        (let ((f30-0 90.0))
-          1.0
-          (when s5-0
-            (let* ((f0-4 (/ f30-0 (* 0.00024414062 (total-distance s5-0))))
-                   (f1-1 (* (-> this ring-finder-speed) f0-4))
-                   (f30-1 (fmax 0.0 (fmin 245760.0 f1-1)))
-                   )
-              (set! (-> this path-pos) (path-control-method-26 s5-0 (-> this path-pos) (* f30-1 (seconds-per-frame))))
-              (let ((s5-1 (get-point-at-percent-along-path! s5-0 (new 'stack-no-clear 'vector) (-> this path-pos) 'interp)))
-                (let ((f0-11 (vector-vector-distance-squared s5-1 (-> this root trans))))
-                  (when (and (= (-> this path-pos) 1.0) (< f0-11 (square 4096.0)))
-                    (send-event (ppointer->process (-> this parent)) 'found-ring)
-                    (let ((a1-5 (new 'stack-no-clear 'event-message-block)))
-                      (set! (-> a1-5 from) (process->ppointer pp))
-                      (set! (-> a1-5 num-params) 0)
-                      (set! (-> a1-5 message) 'get-current-ring-ent)
-                      (let ((s4-0 (the-as entity-actor (send-event-function (ppointer->process (-> this parent)) a1-5))))
-                        (cond
-                          ((send-event (ppointer->process (-> this parent)) 'last-ring?)
-                           (send-event
-                             (if s4-0
-                                 (-> s4-0 extra process)
-                                 )
-                             'trigger-final
+    (let ((s5-0 (the-as path-control (send-event (ppointer->process (-> this parent)) 'get-path))))
+      0.0
+      (let ((f30-0 90.0))
+        1.0
+        (when s5-0
+          (let* ((f0-4 (/ f30-0 (* 0.00024414062 (total-distance s5-0))))
+                 (f1-1 (* (-> this ring-finder-speed) f0-4))
+                 (f30-1 (fmax 0.0 (fmin 245760.0 f1-1)))
+                 )
+            (set! (-> this path-pos) (path-control-method-26 s5-0 (-> this path-pos) (* f30-1 (seconds-per-frame))))
+            (let ((s5-1 (get-point-at-percent-along-path! s5-0 (new 'stack-no-clear 'vector) (-> this path-pos) 'interp)))
+              (let ((f0-11 (vector-vector-distance-squared s5-1 (-> this root trans))))
+                (when (and (= (-> this path-pos) 1.0) (< f0-11 (square 4096.0)))
+                  (send-event (ppointer->process (-> this parent)) 'found-ring)
+                  (let ((s4-0 (the-as entity-actor (send-event (ppointer->process (-> this parent)) 'get-current-ring-ent))))
+                    (cond
+                      ((send-event (ppointer->process (-> this parent)) 'last-ring?)
+                       (send-event
+                         (if s4-0
+                             (-> s4-0 extra process)
                              )
-                           )
-                          (else
-                            (let ((a1-8 (new 'stack-no-clear 'event-message-block)))
-                              (set! (-> a1-8 from) (process->ppointer pp))
-                              (set! (-> a1-8 num-params) 0)
-                              (set! (-> a1-8 message) 'trigger)
-                              (let ((v1-41 s4-0))
-                                (send-event-function
-                                  (if v1-41
-                                      (-> v1-41 extra process)
-                                      )
-                                  a1-8
+                         'trigger-final
+                         )
+                       )
+                      (else
+                        (let ((a1-8 (new 'stack-no-clear 'event-message-block)))
+                          (set! (-> a1-8 from) (process->ppointer pp))
+                          (set! (-> a1-8 num-params) 0)
+                          (set! (-> a1-8 message) 'trigger)
+                          (let ((v1-41 s4-0))
+                            (send-event-function
+                              (if v1-41
+                                  (-> v1-41 extra process)
                                   )
-                                )
+                              a1-8
                               )
                             )
                           )
                         )
                       )
-                    (cond
-                      ((logtest? (-> group-for-ring-finder-explosion flags) (sp-group-flag sp13))
-                       (vector-copy! (-> *launch-matrix* trans) (-> this root trans))
-                       (part-tracker-spawn part-tracker-subsampler :to *entity-pool* :group group-for-ring-finder-explosion)
-                       )
-                      (else
-                        (vector-copy! (-> *launch-matrix* trans) (-> this root trans))
-                        (part-tracker-spawn part-tracker :to *entity-pool* :group group-for-ring-finder-explosion)
-                        )
-                      )
-                    (go (method-of-object this die))
                     )
+                  (cond
+                    ((logtest? (-> group-for-ring-finder-explosion flags) (sp-group-flag sp13))
+                     (vector-copy! (-> *launch-matrix* trans) (-> this root trans))
+                     (part-tracker-spawn part-tracker-subsampler :to *entity-pool* :group group-for-ring-finder-explosion)
+                     )
+                    (else
+                      (vector-copy! (-> *launch-matrix* trans) (-> this root trans))
+                      (part-tracker-spawn part-tracker :to *entity-pool* :group group-for-ring-finder-explosion)
+                      )
+                    )
+                  (go (method-of-object this die))
                   )
-                (spawn (-> this part) (-> this root trans))
-                (init-with-vec! (-> this part-subsampler) (-> this root trans))
-                (cond
-                  ((< (-> this path-pos) 0.8)
-                   (let ((s3-0 (new 'stack-no-clear 'vector))
-                         (s4-3 (vector-normalize-copy! (new 'stack-no-clear 'vector) (-> this root transv) 1.0))
-                         )
-                     0.0
-                     0.0
-                     (vector-! s3-0 s5-1 (-> this root trans))
-                     (vector-length s3-0)
-                     (vector-normalize! s3-0 1.0)
-                     (let ((f0-18 (vector-dot s3-0 s4-3)))
-                       (cond
-                         ((< 0.9999 f0-18)
-                          (vector-copy! s4-3 s3-0)
-                          )
-                         (else
-                           (let ((s5-2 (new 'stack-no-clear 'vector))
-                                 (f28-1 0.0)
-                                 (f26-0 (acos f0-18))
-                                 )
-                             (vector-cross! s5-2 s3-0 s4-3)
-                             (vector-normalize! s5-2 1.0)
-                             (let ((f0-21 (deg-seek f28-1 f26-0 (* 49152.0 (seconds-per-frame)))))
-                               (vector-rotate-around-axis! s4-3 s4-3 (* -1.0 f0-21) s5-2)
+                )
+              (spawn (-> this part) (-> this root trans))
+              (init-with-vec! (-> this part-subsampler) (-> this root trans))
+              (cond
+                ((< (-> this path-pos) 0.8)
+                 (let ((s3-0 (new 'stack-no-clear 'vector))
+                       (s4-3 (vector-normalize-copy! (new 'stack-no-clear 'vector) (-> this root transv) 1.0))
+                       )
+                   0.0
+                   0.0
+                   (vector-! s3-0 s5-1 (-> this root trans))
+                   (vector-length s3-0)
+                   (vector-normalize! s3-0 1.0)
+                   (let ((f0-18 (vector-dot s3-0 s4-3)))
+                     (cond
+                       ((< 0.9999 f0-18)
+                        (vector-copy! s4-3 s3-0)
+                        )
+                       (else
+                         (let ((s5-2 (new 'stack-no-clear 'vector))
+                               (f28-1 0.0)
+                               (f26-0 (acos f0-18))
                                )
+                           (vector-cross! s5-2 s3-0 s4-3)
+                           (vector-normalize! s5-2 1.0)
+                           (let ((f0-21 (deg-seek f28-1 f26-0 (* 49152.0 (seconds-per-frame)))))
+                             (vector-rotate-around-axis! s4-3 s4-3 (* -1.0 f0-21) s5-2)
                              )
                            )
                          )
                        )
-                     (add-debug-vector #t (bucket-id debug-no-zbuf1) (-> this root trans) s4-3 (meters 1) *color-yellow*)
-                     (add-debug-vector #t (bucket-id debug-no-zbuf1) (-> this root trans) s3-0 (meters 1) *color-dark-yellow*)
-                     (vector-copy! (-> this root transv) s4-3)
                      )
-                   (vector-normalize! (-> this root transv) f30-1)
+                   (add-debug-vector #t (bucket-id debug-no-zbuf1) (-> this root trans) s4-3 (meters 1) *color-yellow*)
+                   (add-debug-vector #t (bucket-id debug-no-zbuf1) (-> this root trans) s3-0 (meters 1) *color-dark-yellow*)
+                   (vector-copy! (-> this root transv) s4-3)
                    )
-                  (else
-                    (vector-normalize! (vector-normalize! (vector-! (-> this root transv) s5-1 (-> this root trans)) 1.0) f30-1)
-                    )
+                 (vector-normalize! (-> this root transv) f30-1)
+                 )
+                (else
+                  (vector-normalize! (vector-normalize! (vector-! (-> this root transv) s5-1 (-> this root trans)) 1.0) f30-1)
                   )
                 )
               )
-            (vector-v++! (-> this root trans) (-> this root transv))
             )
+          (vector-v++! (-> this root trans) (-> this root transv))
           )
         )
       )
@@ -551,15 +541,10 @@
   (logclear! (-> self mask) (process-mask actor-pause))
   (set! (-> self path-pos) 0.0)
   (set! (-> self ring-finder-speed) 163840.0)
-  (let ((a1-2 (new 'stack-no-clear 'event-message-block)))
-    (set! (-> a1-2 from) (process->ppointer self))
-    (set! (-> a1-2 num-params) 0)
-    (set! (-> a1-2 message) 'get-path)
-    (let ((a0-7 (the-as path-control (send-event-function (ppointer->process (-> self parent)) a1-2))))
-      (if a0-7
-          (displacement-between-points-at-percent-normalized! a0-7 (-> self root transv) (-> self path-pos))
-          )
-      )
+  (let ((a0-7 (the-as path-control (send-event (ppointer->process (-> self parent)) 'get-path))))
+    (if a0-7
+        (displacement-between-points-at-percent-normalized! a0-7 (-> self root transv) (-> self path-pos))
+        )
     )
   (set! (-> self part) (create-launch-control group-for-ring-finder self))
   self
@@ -1954,18 +1939,10 @@
               (logclear! (-> this info mask) (task-manager-mask time-limit))
               (send-event (handle->process (-> this hud-timer)) 'hide-and-die)
               )
-            (let ((s5-0 (-> this actor-group (+ (-> this current-statue) 2) data (+ (-> this current-ring) -1) actor))
-                  (s4-0 (get-process *default-dead-pool* for-race-ring-finder #x4000 1))
-                  )
+            (let ((s5-0 (-> this actor-group (+ (-> this current-statue) 2) data (+ (-> this current-ring) -1) actor)))
               (set! v0-1
                     (ppointer->handle
-                      (when s4-0
-                        (let ((t9-3 (method-of-type for-race-ring-finder activate)))
-                          (t9-3 (the-as for-race-ring-finder s4-0) this "for-race-ring-finder" (the-as pointer #x70004000))
-                          )
-                        (run-now-in-process s4-0 for-race-ring-finder-init-by-other (-> s5-0 extra trans) s5-0)
-                        (-> s4-0 ppointer)
-                        )
+                      (process-spawn for-race-ring-finder (-> s5-0 extra trans) s5-0 :name "for-race-ring-finder" :to this)
                       )
                     )
               )

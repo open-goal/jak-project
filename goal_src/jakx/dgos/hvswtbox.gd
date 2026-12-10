@@ -5,5 +5,5 @@
   "tpage-2842.go"
   "time-freeze-ag.go"
   "time-freeze-debris-ag.go"
-  "hvswtbox.o"
+  "hvswtbox.go"
  ))

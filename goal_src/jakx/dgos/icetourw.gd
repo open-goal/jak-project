@@ -5,5 +5,5 @@
   "peak-obs.o"
   "ice-obs.o"
   "tpage-2964.go"
-  "icetourw.o"
+  "icetourw.go"
  ))

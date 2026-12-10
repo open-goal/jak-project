@@ -17,5 +17,5 @@
   "snow-icebreak-a-ag.go"
   "cliffs-wood-fence-c-ag.go"
   "cliffs-wood-fence-b-ag.go"
-  "snow-vis.o"
+  "snow-vis.go"
  ))

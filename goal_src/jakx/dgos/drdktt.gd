@@ -1,4 +1,4 @@
 ("DRDKTT.DGO"
  ("net-time-trial.o"
-  "drdktt.o"
+  "drdktt.go"
  ))

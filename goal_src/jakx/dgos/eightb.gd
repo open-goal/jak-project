@@ -1,4 +1,4 @@
 ("EIGHTB.DGO"
- ("tpage-105.o"
-  "eightb.o"
+ ("tpage-105.go"
+  "eightb.go"
  ))

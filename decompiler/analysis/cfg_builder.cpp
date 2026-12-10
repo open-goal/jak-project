@@ -1653,7 +1653,10 @@ bool contains(const std::vector<T>& vec, const T& val) {
  * Will take of grouping the delay slots for likely asm branches into a single operation.
  */
 template <typename T>
-void push_back_form_regroup_asm_likely_branches(T* output, FormElement* x, Function& f) {
+void push_back_form_regroup_asm_likely_branches(T* output,
+                                                FormElement* x,
+                                                Function& f,
+                                                const AtomicOp* x_op = nullptr) {
   std::vector<FormElement*> hack_temp;
 
   if (output->size() > 0) {
@@ -1662,6 +1665,11 @@ void push_back_form_regroup_asm_likely_branches(T* output, FormElement* x, Funct
       auto back_as_branch = dynamic_cast<AsmBranchOp*>(back_as_asm->op());
       if (back_as_branch && back_as_branch->is_likely()) {
         auto& pool = *f.ir2.form_pool;
+        if (x_op) {
+          if (auto step = try_delay_slot_as_expr(x_op, pool, f.ir2.env)) {
+            x = step;
+          }
+        }
         auto elt = pool.alloc_element<AsmBranchElement>(back_as_branch,
                                                         pool.alloc_single_form(nullptr, x), true);
         output->pop_back();
@@ -1731,7 +1739,7 @@ void convert_and_inline(FormPool& pool, Function& f, const BlockVtx* as_block, T
     if (add) {
       add_map.push_back(output->size());
       // output->push_back(op);
-      push_back_form_regroup_asm_likely_branches(output, op, f);
+      push_back_form_regroup_asm_likely_branches(output, op, f, f.ir2.atomic_ops->ops.at(i).get());
     } else {
       add_map.push_back(-1);
     }

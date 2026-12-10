@@ -6,6 +6,8 @@
 
 #include "util.h"
 
+#include "common/log/log.h"
+
 #include "../common/voice.h"
 
 namespace snd {
@@ -22,7 +24,7 @@ void VoiceManager::StartTone(std::shared_ptr<VagVoice> voice) {
   voice->SetVolume(left >> 1, right >> 1);
 
   if ((voice->tone.Flags & 0x10) != 0x0) {
-    throw std::runtime_error("reverb only voice not handler");
+    lg::warn("[989snd] reverb tone not handled");
   }
 
   std::pair<s16, s16> note = PitchBend(voice->tone, voice->current_pb, voice->current_pm,

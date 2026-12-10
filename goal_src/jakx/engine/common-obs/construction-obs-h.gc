@@ -8,12 +8,14 @@
 (define-extern rigid-body-object-event-handler (function process int symbol event-message-block object :behavior rigid-body-object))
 (define-extern *simple-sprite-system* simple-sprite-system)
 
+;; +++cquery-with-pad
 (deftype cquery-with-pad (structure)
   "construction-object::71"
   ((cquery collide-query :inline)
    (pad   uint32        )
    )
   )
+;; ---cquery-with-pad
 
 ;; DECOMP BEGINS
 
@@ -99,7 +101,7 @@
   )
 
 ;; WARN: Return type mismatch object vs symbol.
-(defmethod rigid-body-object-method-80 ((this construction-object) (arg0 rigid-body-impact))
+(defmethod on-impact-impulse ((this construction-object) (arg0 rigid-body-impact))
   (the-as
     symbol
     (cond
@@ -125,7 +127,7 @@
          )
        )
       (else
-        ((method-of-type rigid-body-object rigid-body-object-method-80) this arg0)
+        ((method-of-type rigid-body-object on-impact-impulse) this arg0)
         )
       )
     )
@@ -163,7 +165,7 @@
   (none)
   )
 
-(defmethod rigid-body-object-method-71 ((this construction-object))
+(defmethod rbody-post ((this construction-object))
   (when (not (-> this splash))
     (let ((s5-0 (new 'stack-no-clear 'water-info)))
       (water-info-init! (-> this root) s5-0 (collide-action solid semi-solid))
@@ -203,22 +205,16 @@
             (new 'static 'pat-surface :noentity #x1 :nojak #x1 :probe #x1 :noendlessfall #x1 :board #x1)
             )
       (set! (-> a0-16 action-mask) (collide-action solid))
-      (set! (-> a0-16 nav-mesh) #f)
+      (set! (-> a0-16 best-other-prim) #f)
       )
     (fill-using-line-sphere *collide-cache* (-> v1-28 cquery))
     )
-  ((method-of-type rigid-body-object rigid-body-object-method-71) this)
+  ((method-of-type rigid-body-object rbody-post) this)
   (none)
   )
 
 (defmethod construction-object-method-92 ((this construction-object) (arg0 object))
-  (let ((gp-0 (entity-more-perm-hash-method-12
-                *entity-more-perm*
-                (-> this entity extra perm aid)
-                (the-as (pointer symbol) #f)
-                )
-              )
-        )
+  (let ((gp-0 (lookup-or-alloc *entity-more-perm* (-> this entity extra perm aid) (the-as (pointer symbol) #f))))
     (cond
       (arg0
         (logior! (-> gp-0 user-uint64) 1)
@@ -256,7 +252,7 @@
 (define *was-allocated* #f)
 
 (defmethod construction-object-method-91 ((this construction-object))
-  (let ((s5-0 (entity-more-perm-hash-method-11 *entity-more-perm* (-> this entity extra perm aid))))
+  (let ((s5-0 (lookup *entity-more-perm* (-> this entity extra perm aid))))
     (when s5-0
       (when (logtest? (-> s5-0 user-uint64) 1)
         (logior! (-> this entity extra perm status) (entity-perm-status dead))

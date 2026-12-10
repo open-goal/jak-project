@@ -20,5 +20,5 @@
   "jungle-tree-root-large-b-ag.go"
   "jungle-tree-root-large-a-ag.go"
   "jungle-flaming-arrow-ag.go"
-  "havjungx-vis.o"
+  "havjungx-vis.go"
  ))

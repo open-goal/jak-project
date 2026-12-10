@@ -4,5 +4,5 @@
   "drome-part.o"
   "drome-obs.o"
   "drome-ocean.o"
-  "dromew.o"
+  "dromew.go"
  ))

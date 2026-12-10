@@ -362,8 +362,9 @@
           )
         (dotimes (s2-1 arg3)
           (let ((s1-1 (-> arg2 s2-1)))
-            (set! (-> (the-as region-prim-area #x70000000) pos quad) (-> s1-1 quad))
-            (when (and (within-area? arg1 (the-as region-prim-area (-> (the-as region-prim-area #x70000000) region-prim-list)))
+            ;; og:preserve-this
+            (set! (-> (scratchpad-object region-prim-area) pos quad) (-> s1-1 quad))
+            (when (and (within-area? arg1 (the-as region-prim-area (-> (scratchpad-object region-prim-area) region-prim-list)))
                        (begin
                          (logior! (-> arg0 flags) (water-flag head-under-water))
                          (>= (-> arg0 trans y) (- (-> s1-1 y) (-> s1-1 r)))
@@ -387,9 +388,10 @@
   (set! (-> arg2 handle) (the-as handle #f))
   (set! (-> arg1 flags) (water-flag))
   (set! (-> arg1 handle) (the-as handle #f))
-  (set! (-> (the-as region-prim-area #x70000000) region-prim-list num-items) 0)
-  (set! (-> (the-as region-prim-area #x70000000) region-inside-count) 0)
-  (set! (-> (the-as region-prim-area #x70000000) pos quad) (-> arg0 quad))
+  ;; og:preserve-this
+  (set! (-> (scratchpad-object region-prim-area) region-prim-list num-items) 0)
+  (set! (-> (scratchpad-object region-prim-area) region-inside-count) 0)
+  (set! (-> (scratchpad-object region-prim-area) pos quad) (-> arg0 quad))
   (dotimes (gp-0 (-> *level* length))
     (let ((v1-7 (-> *level* level gp-0)))
       (when (= (-> v1-7 status) 'active)
@@ -403,9 +405,11 @@
                 (if (= (-> a0-6 name) 'water)
                     (collect-regions
                       a0-6
-                      (the-as sphere (-> (the-as region-prim-area #x70000000) pos))
+                      ;; og:preserve-this
+                      (the-as sphere (-> (scratchpad-object region-prim-area) pos))
                       0
-                      (-> (the-as region-prim-area #x70000000) region-prim-list)
+                      ;; og:preserve-this
+                      (-> (scratchpad-object region-prim-area) region-prim-list)
                       )
                     )
                 (+! s3-0 1)
@@ -417,15 +421,17 @@
         )
       )
     )
-  (return (nonzero? (-> (the-as region-prim-area #x70000000) region-prim-list num-items)))
+  ;; og:preserve-this
+  (return (nonzero? (-> (scratchpad-object region-prim-area) region-prim-list num-items)))
   v0-1
   )
 
 (defun find-water-2 ((arg0 (inline-array sphere)) (arg1 int) (arg2 water-info) (arg3 water-info) (arg4 process-drawable))
   (set! (-> arg2 prim) #f)
   (set! (-> arg3 prim) #f)
-  (countdown (s2-0 (-> (the-as region-prim-area #x70000000) region-prim-list num-items))
-    (water-info<-region arg3 (-> (the-as region-prim-area #x70000000) region-prim-list items s2-0) arg0 arg1)
+  ;; og:preserve-this
+  (countdown (s2-0 (-> (scratchpad-object region-prim-area) region-prim-list num-items))
+    (water-info<-region arg3 (-> (scratchpad-object region-prim-area) region-prim-list items s2-0) arg0 arg1)
     (when (and (logtest? (water-flag bouncing) (-> arg3 flags)) (logtest? (-> arg3 flags) (water-flag dark-eco)))
       (mem-copy! (the-as pointer arg2) (the-as pointer arg3) 60)
       (send-event (handle->process (-> arg2 handle)) 'touch-water)
@@ -451,11 +457,13 @@
     (set! (-> s4-0 prim) #f)
     (when (find-water-1 arg1 arg0 s4-0)
       (set! (-> gp-0 0 quad) (-> arg1 quad))
-      (let ((s3-1 (-> (the-as region-prim-area #x70000000) region-prim-list num-items)))
+      ;; og:preserve-this
+      (let ((s3-1 (-> (scratchpad-object region-prim-area) region-prim-list num-items)))
         (b! #t cfg-7 :delay (nop!))
         (label cfg-2)
         (+! s3-1 -1)
-        (water-info<-region s4-0 (-> (the-as region-prim-area #x70000000) region-prim-list items s3-1) gp-0 1)
+        ;; og:preserve-this
+        (water-info<-region s4-0 (-> (scratchpad-object region-prim-area) region-prim-list items s3-1) gp-0 1)
         (b!
           (not (and (logtest? (water-flag bouncing) (-> s4-0 flags)) (logtest? (-> s4-0 flags) (water-flag dark-eco))))
           cfg-7

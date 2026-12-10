@@ -69,7 +69,14 @@
 (defmethod speech-info-method-11 ((this speech-info) (arg0 gui-channel) (arg1 symbol))
   (let* ((gp-0 (-> this list))
          (s3-0 (-> gp-0 length))
-         (s5-0 (mod (the-as int (rand-uint31-gen *random-generator*)) s3-0))
+         ;; og:preserve-this added check
+         (s5-0 (let ((rnd (the-as int (rand-uint31-gen *random-generator*))))
+                 (if (> s3-0 0)
+                     (mod rnd s3-0)
+                     0
+                     )
+                 )
+               )
          (v0-1 0)
          )
     (when (> s3-0 0)
@@ -526,8 +533,8 @@
   (none)
   )
 
-(defmethod speech-control-method-16 ((this speech-control) (arg0 int) (arg1 int))
-  (speech-channel-method-16 (-> this channels (the-as uint arg0)) arg1)
+(defmethod speech-control-method-16 ((this speech-control) (arg0 uint) (arg1 speech-type))
+  (speech-channel-method-16 (-> this channels arg0) (the-as int arg1))
   )
 
 (defmethod speech-control-method-12 ((this speech-control) (arg0 symbol) (arg1 symbol))
@@ -547,8 +554,8 @@
   (none)
   )
 
-(defmethod get-channel-len ((this speech-control) (arg0 int) (arg1 int))
-  (get-len (-> this channels (the-as uint arg0)) arg1)
+(defmethod get-channel-len ((this speech-control) (arg0 int) (arg1 speech-type))
+  (get-len (-> this channels (the-as uint arg0)) (the-as int arg1))
   )
 
 (defmethod reset ((this speech-control) (arg0 kheap))

@@ -23,8 +23,8 @@ struct SoundBankInfo {
 
 void jakx_overlord_init_globals_sbank();
 void InitBanks();
-SoundBankInfo* LookupBank(const char* name);
-SoundBankInfo* AllocateBankName(const char* name, u32 mode);
+SoundBankInfo* LookupBank(u32 mode);
+SoundBankInfo* AllocateBank(u32 mode);
 void PrintBanks();
 extern SoundBankInfo* gBanks[8];
 }  // namespace jakx

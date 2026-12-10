@@ -5,5 +5,5 @@
   "tpage-2698.go"
   "tpage-2699.go"
   "tpage-3779.go"
-  "templex-vis.o"
+  "templex-vis.go"
  ))

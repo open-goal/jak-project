@@ -1,5 +1,5 @@
 ("SPC.DGO"
- ("tpage-1607.o"
+ ("tpage-1607.go"
   "tpage-1608.go"
-  "spargusc-vis.o"
+  "spargusc-vis.go"
  ))

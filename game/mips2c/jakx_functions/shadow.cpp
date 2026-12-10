@@ -243,6 +243,7 @@ u64 execute(void* ctxt) {
   auto* c = (ExecutionContext*)ctxt;
   bool bc = false;
   u32 call_addr = 0;
+  u32 sadr, tadr;
   bool cop1_bc = false;
   c->daddiu(sp, sp, -128);                          // daddiu sp, sp, -128
   c->sd(ra, 0, sp);                                 // sd ra, 0(sp)
@@ -275,6 +276,7 @@ block_1:
   c->addiu(a0, r0, 48);                             // addiu a0, r0, 48
   c->mov64(a1, v1);                                 // or a1, v1, r0
   
+/*
 block_2:
   c->lw(a2, 0, a1);                                 // lw a2, 0(a1)
   // nop                                            // sll r0, r0, 0
@@ -323,16 +325,19 @@ block_5:
   bc = c->sgpr64(t0) != 0;                          // bne t0, r0, L27
   c->sw(a3, 0, a2);                                 // sw a3, 0(a2)
   if (bc) {goto block_5;}                           // branch non-likely
+*/
 
   c->gprs[a1].du64[0] = 0;                          // or a1, r0, r0
-  c->sw(a0, 128, v1);                               // sw a0, 128(v1)
-  c->sw(s3, 48, v1);                                // sw s3, 48(v1)
-  c->sw(r0, 32, v1);                                // sw r0, 32(v1)
+  sadr = c->sgpr64(a0); // c->sw(a0, 128, v1);                               // sw a0, 128(v1)
+  tadr = c->sgpr64(s3); // c->sw(s3, 48, v1);                                // sw s3, 48(v1)
+  // c->sw(r0, 32, v1);                                // sw r0, 32(v1)
   // Unknown instr: sync.l
   c->addiu(a0, r0, 324);                            // addiu a0, r0, 324
-  c->sw(a0, 0, v1);                                 // sw a0, 0(v1)
+  // c->sw(a0, 0, v1);                                 // sw a0, 0(v1)
+  spad_to_dma_blerc_chain(cache.fake_scratchpad_data, sadr, tadr);
   // Unknown instr: sync.l
   c->mov64(a0, s4);                                 // or a0, s4, r0
+/*
   c->lw(a1, 0, v1);                                 // lw a1, 0(v1)
   c->andi(a1, a1, 256);                             // andi a1, a1, 256
   bc = c->sgpr64(a1) == 0;                          // beq a1, r0, L30
@@ -351,6 +356,7 @@ block_8:
   bc = c->sgpr64(a2) != 0;                          // bne a2, r0, L29
   c->sw(a1, 0, a0);                                 // sw a1, 0(a0)
   if (bc) {goto block_8;}                           // branch non-likely
+*/
 
   c->gprs[v1].du64[0] = 0;                          // or v1, r0, r0
   get_fake_spad_addr2(s3, cache.fake_scratchpad_data, 0, c);// lui s3, 28672

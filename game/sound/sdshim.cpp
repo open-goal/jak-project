@@ -10,7 +10,7 @@
 #include "fmt/format.h"
 
 std::shared_ptr<snd::Voice> voices[kNVoices];
-u8 spu_memory[0x15160 * 10];
+u8 spu_memory[0x200000];
 
 static sceSdTransIntrHandler trans_handler[2] = {nullptr, nullptr};
 static void* userdata[2] = {nullptr, nullptr};

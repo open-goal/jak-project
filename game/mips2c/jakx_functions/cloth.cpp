@@ -145,6 +145,7 @@ block_3:
   c->vmax_bc(DEST::xyz, BC::x, vf23, vf0, vf23);    // vmaxx.xyz vf23, vf0, vf23
   c->vwaitq();                                      // vwaitq
   // Unknown instr: vmulaq.xyzw acc, vf13, Q
+  c->vmula_q(DEST::xyzw, vf13);
   c->vmsuba(DEST::xyzw,  vf1, vf13);                // vmsuba.xyzw acc, vf1, vf13
   c->vmadd(DEST::xyzw, vf2, vf1, vf2);              // vmadd.xyzw vf2, vf1, vf2
   c->vmadd(DEST::xyzw, vf3, vf1, vf3);              // vmadd.xyzw vf3, vf1, vf3

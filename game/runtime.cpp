@@ -59,7 +59,9 @@
 #include "game/kernel/jak3/kscheme.h"
 #include "game/kernel/jakx/kboot.h"
 #include "game/kernel/jakx/kdgo.h"
+#include "game/kernel/jakx/kfmv.h"
 #include "game/kernel/jakx/klisten.h"
+#include "game/kernel/jakx/kmemcard.h"
 #include "game/kernel/jakx/kscheme.h"
 #include "game/overlord/common/fake_iso.h"
 #include "game/overlord/common/iso.h"
@@ -264,6 +266,8 @@ void ee_runner(SystemThreadInterface& iface) {
   jak2::init_globals_streamlist();
 
   kmemcard_init_globals();
+  jakx::kmemcard_init_globals();
+  jakx::kfmv_init_globals();
   kprint_init_globals_common();
 
   // Added for OpenGOAL's debugger

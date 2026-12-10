@@ -1,5 +1,5 @@
 ("MONGL.DGO"
- ("mongoose-chassis-ag.o"
+ ("mongoose-chassis-ag.go"
   "mongoose-door-a-ag.go"
   "mongoose-f-fender-a-ag.go"
   "mongoose-f-fender-b-ag.go"
@@ -33,5 +33,5 @@
   "wheel-t-ag.go"
   "wheel-u-ag.go"
   "wheel-v-ag.go"
-  "mongl.o"
+  "mongl.go"
  ))

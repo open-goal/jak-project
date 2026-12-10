@@ -537,7 +537,7 @@
   :trans (behavior ()
     (update-draw self)
     (if (nonzero? (-> self part))
-        (sparticle-launch-control-method-16 (-> self part) (-> self root trans))
+        (spawn (-> self part) (-> self root trans))
         )
     (if (< (-> self draw cur-lod) 1)
         (update-draw self)
@@ -646,8 +646,8 @@
 (defmethod on-pickup ((this net-powerup))
   (cond
     ((-> this entity)
-     (let* ((sv-16 0)
-            (f0-0 (res-lump-float (-> this entity) 'respawn-delay :tag-ptr (the-as (pointer res-tag) (& sv-16))))
+     (let* ((sv-16 (new 'static 'res-tag))
+            (f0-0 (res-lump-float (-> this entity) 'respawn-delay :tag-ptr (& sv-16)))
             )
        (cond
          ((nonzero? sv-16)
@@ -1323,52 +1323,56 @@
 
 ;; WARN: Return type mismatch basic vs net-powerup.
 (defun eject-powerup ((arg0 net-powerup-spawn-params) (arg1 vector) (arg2 float) (arg3 float))
-  (the-as net-powerup (cond
-                        ((and (!= arg2 0.0) (!= arg3 0.0))
-                         (let ((s4-0 (new 'stack-no-clear 'inline-array 'vector 3)))
-                           (set! (-> s4-0 2 x) (* arg2 (cos arg3)))
-                           (set! (-> s4-0 2 y) arg2)
-                           (set! (-> s4-0 2 z) (* arg2 (sin arg3)))
-                           (mine-compute-landing-point! (-> s4-0 0) (-> s4-0 1) arg1 #f (-> s4-0 2) 12288.0)
-                           (+! (-> s4-0 0 y) 28672.0)
-                           (setup-parabola! *tmp-powerup-motion-info* arg1 (-> s4-0 0) (seconds 1))
-                           )
-                         (set! (-> *tmp-powerup-motion-info* flight-end-time)
-                               (+ (- (- 300 (if *net-world*
-                                                (-> *net-world* net-state total-pause-time)
-                                                0
-                                                )
-                                        )
-                                     (if *net-world*
-                                         (-> *net-world* net-state game-start-time)
-                                         0
-                                         )
-                                     )
-                                  (if *net-mgr*
-                                      (-> *net-mgr* game-state time)
-                                      0
-                                      )
-                                  )
-                               )
-                         (set! (-> *tmp-powerup-motion-info* motion-hook) powerup-motion-parabola)
-                         (let ((v0-4 (the-as basic *tmp-powerup-motion-info*)))
-                           (set! (-> arg0 motion-info) (the-as net-powerup-motion-info v0-4))
-                           v0-4
-                           )
-                         )
-                        (else
-                          (set! (-> arg0 pos quad) (-> arg1 quad))
-                          (set! (-> arg0 motion-info) #f)
-                          (spawn-powerup arg0)
-                          )
-                        )
-          )
+  (the-as
+    net-powerup
+    (cond
+      ((and (!= arg2 0.0) (!= arg3 0.0))
+       (let ((s4-0 (new 'stack-no-clear 'inline-array 'vector 3)))
+         (set! (-> s4-0 2 x) (* arg2 (cos arg3)))
+         (set! (-> s4-0 2 y) arg2)
+         (set! (-> s4-0 2 z) (* arg2 (sin arg3)))
+         (mine-compute-landing-point! (-> s4-0 0) (-> s4-0 1) arg1 (the-as vector #f) (-> s4-0 2) 12288.0)
+         (+! (-> s4-0 0 y) 28672.0)
+         (setup-parabola! *tmp-powerup-motion-info* arg1 (-> s4-0 0) (seconds 1))
+         )
+       (set! (-> *tmp-powerup-motion-info* flight-end-time)
+             (+ (- (- 300 (if *net-world*
+                              (-> *net-world* net-state total-pause-time)
+                              0
+                              )
+                      )
+                   (if *net-world*
+                       (-> *net-world* net-state game-start-time)
+                       0
+                       )
+                   )
+                (if *net-mgr*
+                    (-> *net-mgr* game-state time)
+                    0
+                    )
+                )
+             )
+       (set! (-> *tmp-powerup-motion-info* motion-hook) powerup-motion-parabola)
+       (let ((v0-4 (the-as basic *tmp-powerup-motion-info*)))
+         (set! (-> arg0 motion-info) (the-as net-powerup-motion-info v0-4))
+         v0-4
+         )
+       )
+      (else
+        (set! (-> arg0 pos quad) (-> arg1 quad))
+        (set! (-> arg0 motion-info) #f)
+        (spawn-powerup arg0)
+        )
+      )
+    )
   )
 
 ;; WARN: Return type mismatch int vs object.
 (defun eject-test ()
   (let ((gp-0 (new 'stack-no-clear 'net-powerup-spawn-params-vec1)))
-    (set! (-> gp-0 params pos quad) (-> (the-as vector #f) quad))
+    ;; og:preserve-this
+    ; (set! (-> gp-0 params pos quad) (-> (the-as vector #f) quad))
+    (vector-reset! (-> gp-0 params pos))
     (set! (-> gp-0 params tp) eco-green)
     (set! (-> gp-0 params motion-info) #f)
     (set! (-> gp-0 params lifetime) 3000)

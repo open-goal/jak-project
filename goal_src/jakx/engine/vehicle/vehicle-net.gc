@@ -5,5 +5,617 @@
 ;; name in dgo: vehicle-net
 ;; dgos: ENGINE, GAME
 
+;; +++vehicle-remote-spawn-work
+(deftype vehicle-remote-spawn-work (structure)
+  ((params       vehicle-spawn-params :inline)
+   (pos          vector :inline :offset 112)
+   (rot          quaternion :inline :offset 128)
+   (vehicle-type vehicle-type-u8 :offset 144)
+   (player-id    int8 :offset 145)
+   )
+  )
+;; ---vehicle-remote-spawn-work
+
+
+(define-extern powerup-check-collision (function vector vector float vehicle none))
+
 ;; DECOMP BEGINS
 
+(define *vehicle-remote-spawn-data* (the-as mem-buffer #f))
+
+(define *last-latencies* (new 'static 'array int32 6 0 0 0 0 0 0))
+
+(deftype vehicle-net-state (structure)
+  ((hit-points  float)
+   (flags       uint8)
+   )
+  )
+
+
+(defun encode-vehicle-net-state ((arg0 vehicle-net-state) (arg1 mem-buffer))
+  (write-uint8 arg1 (the-as uint (the int (* 200.0 (-> arg0 hit-points)))))
+  (write-uint8 arg1 (-> arg0 flags))
+  (none)
+  )
+
+;; WARN: Return type mismatch uint vs none.
+(defun decode-vehicle-net-state ((arg0 vehicle-net-state) (arg1 mem-buffer))
+  (set! (-> arg0 hit-points) (* 0.005 (the float (read-uint8 arg1))))
+  (set! (-> arg0 flags) (read-uint8 arg1))
+  (none)
+  )
+
+(deftype vehicle-net-construction (structure)
+  ((vehicle-type  vehicle-type-u8)
+   (pos           vector      :inline)
+   (rot           quaternion  :inline)
+   (player-id     int8)
+   (behavior      vehicle-behavior)
+   )
+  )
+
+
+(defun encode-vehicle-net-construction ((arg0 vehicle-net-construction) (arg1 mem-buffer))
+  (write-uint8 arg1 (the-as uint (-> arg0 vehicle-type)))
+  (write-level-pos arg1 (-> arg0 pos))
+  (write-quaternion arg1 (-> arg0 rot))
+  (write-int8 arg1 (-> arg0 player-id))
+  (write-int8 arg1 (the-as int (-> arg0 behavior)))
+  (none)
+  )
+
+(defun decode-vehicle-net-construction ((arg0 vehicle-net-construction) (arg1 mem-buffer))
+  (set! (-> arg0 vehicle-type) (the-as vehicle-type-u8 (read-uint8 arg1)))
+  (read-level-pos arg1 (-> arg0 pos))
+  (read-quaternion arg1 (-> arg0 rot))
+  (set! (-> arg0 player-id) (read-int8 arg1))
+  (set! (-> arg0 behavior) (the-as vehicle-behavior (read-int8 arg1)))
+  (none)
+  )
+
+(defmethod enter-net-remote-control ((this vehicle))
+  (set! (-> this damage-factor) 0.0)
+  (logior! (-> this v-flags) (vehicle-flag remote-control))
+  (logior! (-> this rbody flags) (rigid-body-flag disable-queue))
+  (turn-on-ignition! this)
+  0
+  (none)
+  )
+
+(defmethod update-net-remote-control ((this vehicle))
+  (update! (-> this pred))
+  (let ((s5-0 (-> this rbody)))
+    (set! (-> s5-0 position quad) (-> this pred active pos quad))
+    (set! (-> s5-0 lin-velocity quad) (-> this pred active vel quad))
+    (quaternion-copy! (the-as quaternion (-> s5-0 rot)) (-> this pred active rot))
+    (vector-float*! (-> s5-0 lin-momentum) (-> s5-0 lin-velocity) (-> this info info mass))
+    (vector-reset! (-> s5-0 ang-momentum))
+    (update-matrix! s5-0)
+    (init-velocities! s5-0)
+    (update-rbody-transform! s5-0 (-> this root))
+    (matrix-copy! (-> this node-list data 0 bone transform) (-> s5-0 matrix))
+    )
+  (set! (-> this node-list data 0 bone transform trans quad) (-> this root trans quad))
+  (update-steering-and-turbo! this)
+  (post-physics-update! this)
+  (do-effects-and-ja-post this)
+  (update-transforms (-> this root))
+  (let ((a1-4 (new 'stack-no-clear 'overlaps-others-params)))
+    (set! (-> a1-4 options) (overlaps-others-options))
+    (set! (-> a1-4 collide-with-filter) (collide-spec civilian enemy obstacle hit-by-others-list))
+    (set! (-> a1-4 tlist) *touching-list*)
+    (find-overlapping-shapes (-> this root) a1-4)
+    )
+  0
+  (none)
+  )
+
+(defmethod exit-net-remote-control ((this vehicle))
+  (set! (-> this damage-factor) (-> this info damage inv-hit-points))
+  (logclear! (-> this v-flags) (vehicle-flag suppress-physics remote-control))
+  (logclear! (-> this rbody flags) (rigid-body-flag disable-queue))
+  0
+  (none)
+  )
+
+(defmethod needs-send-state? ((this vehicle) (arg0 int))
+  (or (needs-send? (-> this pred))
+      (and (< 21 (- (- (- (if *net-mgr*
+                              (-> *net-mgr* game-state time)
+                              0
+                              )
+                          (if *net-world*
+                              (-> *net-world* net-state game-start-time)
+                              0
+                              )
+                          )
+                       (if *net-world*
+                           (-> *net-world* net-state total-pause-time)
+                           0
+                           )
+                       )
+                    (-> this pred last-net time)
+                    )
+              )
+           (!= (logand (-> this last-sent-vehicle-control-flags) (vehicle-controls-flag fire-left fire-right))
+               (logand (-> this controls flags) (vehicle-controls-flag fire-left fire-right))
+               )
+           )
+      )
+  )
+
+(defmethod init-net! ((this vehicle) (arg0 vehicle-spawn-params))
+  (set! (-> this player-id) (-> arg0 player-id))
+  (set! (-> this next-reliable-send-time) (+ (- (- 900 (if *net-world*
+                                                           (-> *net-world* net-state total-pause-time)
+                                                           0
+                                                           )
+                                                   )
+                                                (if *net-world*
+                                                    (-> *net-world* net-state game-start-time)
+                                                    0
+                                                    )
+                                                )
+                                             (if *net-mgr*
+                                                 (-> *net-mgr* game-state time)
+                                                 0
+                                                 )
+                                             )
+        )
+  (cond
+    ((= *vehicle-remote-spawn-data* #f)
+     (register
+       this
+       (if *net-mgr*
+           (-> *net-mgr* game-state local-machine-idx)
+           0
+           )
+       #xffff
+       )
+     )
+    (else
+      (register this -1 #xffff)
+      (init-remote this *vehicle-remote-spawn-data*)
+      )
+    )
+  (let ((a0-13 (-> this pred)))
+    (set! (-> a0-13 last-net time) -1000)
+    (set! (-> a0-13 vel-scale quad) (-> (new 'static 'vector :x 64.0 :y 64.0 :z 64.0 :w 1.0) quad))
+    (set! (-> a0-13 angvel-scale quad) (-> (new 'static 'vector :x 0.001 :y 0.001 :z 0.001 :w 1.0) quad))
+    (set! (-> a0-13 min-delay) 22)
+    (set! (-> a0-13 max-delay) 225)
+    (set! (-> a0-13 pos-err-thresh) 15000000.0)
+    (set! (-> a0-13 rot-err-thresh) 0.02)
+    (set! (-> a0-13 pos-track-factor) 3.0)
+    (set! (-> a0-13 vel-track-factor) 22.0)
+    (set! (-> a0-13 max-extrapolation) 600)
+    (set! (-> a0-13 error-snap) 81920.0)
+    (init! a0-13 (-> this rbody position) (the-as quaternion (-> this rbody rot)))
+    )
+  (format 0 "spawning vehicle: player-id=~D~%" (-> this player-id))
+  (when (>= (-> this player-id) 0)
+    (let ((s5-0 (-> *net-players* (-> this player-id))))
+      (set! (-> this net-player) (process->handle s5-0))
+      (if (not (owner-is-local? this))
+          (on-vehicle-spawn s5-0 (the-as wvehicle this))
+          )
+      )
+    )
+  (set! (-> this killed-by) -1)
+  0
+  (none)
+  )
+
+(defmethod write-create-data ((this vehicle) (arg0 mem-buffer))
+  (write-uint8 arg0 (the-as uint (-> this info vehicle-type)))
+  (write-level-pos arg0 (-> this rbody position))
+  (write-quaternion arg0 (the-as quaternion (-> this rbody rot)))
+  (write-int8 arg0 (-> this player-id))
+  (write-int8 arg0 (the-as int (-> this behavior)))
+  0
+  (none)
+  )
+
+(defmethod handle-net-msg ((this vehicle) (arg0 symbol) (arg1 mem-buffer) (arg2 int))
+  (with-pp
+    (let ((gp-0 pp))
+      (set! pp this)
+      (receive-net-state this arg1 arg2)
+      (set! pp gp-0)
+      )
+    0
+    (none)
+    )
+  )
+
+(defmethod receive-net-state ((this vehicle) (arg0 mem-buffer) (arg1 int))
+  (let ((gp-1 (expand-game-time *net-process-mgr* (read-int16 arg0))))
+    (read-net-state this arg0 gp-1)
+    (let ((v1-7 (-> *net-players* (-> this player-id))))
+      (when v1-7
+        (let ((v1-8 (-> v1-7 player-num)))
+          (if (and (>= v1-8 0) (< v1-8 6))
+              (set! (-> *last-latencies* v1-8) (- (- (- (if *net-mgr*
+                                                            (-> *net-mgr* game-state time)
+                                                            0
+                                                            )
+                                                        (if *net-world*
+                                                            (-> *net-world* net-state game-start-time)
+                                                            0
+                                                            )
+                                                        )
+                                                     (if *net-world*
+                                                         (-> *net-world* net-state total-pause-time)
+                                                         0
+                                                         )
+                                                     )
+                                                  gp-1
+                                                  )
+                    )
+              )
+          )
+        )
+      )
+    )
+  0
+  (none)
+  )
+
+(defmethod on-owner-left ((this vehicle))
+  (cond
+    ((and (>= (-> this player-id) 0) (< (-> this player-id) 16))
+     (set! (-> this death-type) (the-as uint 1))
+     (set! (-> this killed-by) -1)
+     (set! (-> this killed-with) 0)
+     (set! (-> this killed-time) (- (- (if *net-mgr*
+                                           (-> *net-mgr* game-state time)
+                                           0
+                                           )
+                                       (if *net-world*
+                                           (-> *net-world* net-state game-start-time)
+                                           0
+                                           )
+                                       )
+                                    (if *net-world*
+                                        (-> *net-world* net-state total-pause-time)
+                                        0
+                                        )
+                                    )
+           )
+     (report-death! this)
+     (deactivate this)
+     )
+    (else
+      (set-desired-owner this 8 #t)
+      )
+    )
+  0
+  (none)
+  )
+
+(defmethod on-owner-change ((this vehicle))
+  ((method-of-type rigid-body-object on-owner-change) this)
+  0
+  (none)
+  )
+
+(defmethod report-death! ((this vehicle))
+  (when (registered? this)
+    (let ((s5-0 (alloc-msg-buffer)))
+      (write-destroy-data this s5-0)
+      (unregister this #t s5-0)
+      (send-event (handle->process (-> this hud-hand)) 'hide-and-die)
+      (free-msg-buffer s5-0)
+      )
+    (if (and (< (-> this killed-by) 0)
+             (and (>= (-> this player-id) 0) (< (-> this player-id) 16))
+             (owner-is-local? this)
+             )
+        (set! (-> this killed-by) (-> this player-id))
+        )
+    (let ((s5-1 (-> this killed-by))
+          (s4-1 (-> this killed-with))
+          )
+      (when (>= (-> this player-id) 0)
+        (send-event
+          (handle->process (-> this net-player))
+          'vehicle-died
+          s5-1
+          (logand s4-1 127)
+          (if (not (logtest? s4-1 128))
+              1
+              2
+              )
+          )
+        (if (>= (-> this killed-by) 0)
+            (send-event
+              (-> *net-players* (-> this killed-by))
+              'you-killed-vehicle
+              (-> this player-id)
+              (logand s4-1 127)
+              (if (not (logtest? s4-1 128))
+                  1
+                  2
+                  )
+              )
+            )
+        (send-event *net-game-mgr* 'stats-vehicle-death s5-1 (-> this player-id))
+        )
+      )
+    )
+  0
+  (none)
+  )
+
+(defmethod write-destroy-data ((this vehicle) (arg0 mem-buffer))
+  (write-int8 arg0 (the-as int (-> this death-type)))
+  (write-int8 arg0 (-> this killed-by))
+  (write-int8 arg0 (-> this killed-with))
+  0
+  (none)
+  )
+
+(defmethod on-destroy ((this vehicle) (arg0 mem-buffer))
+  (unregister-process *net-process-mgr* this #f (the-as mem-buffer #f))
+  (send-event (handle->process (-> this hud-hand)) 'hide-and-die)
+  (let ((s5-0 (read-int8 arg0)))
+    (let ((s3-0 (read-int8 arg0))
+          (s4-1 (read-int8 arg0))
+          )
+      (if (>= (-> this player-id) 0)
+          (send-event
+            (-> *net-players* (-> this player-id))
+            'vehicle-died
+            s3-0
+            (logand s4-1 127)
+            (if (not (logtest? s4-1 128))
+                1
+                2
+                )
+            )
+          )
+      (set! (-> this killed-by) s3-0)
+      (when (>= (-> this killed-by) 0)
+        (send-event
+          (-> *net-players* (-> this killed-by))
+          'you-killed-vehicle
+          (-> this player-id)
+          (logand s4-1 127)
+          (if (not (logtest? s4-1 128))
+              1
+              2
+              )
+          )
+        (send-event
+          (get-vehicle (-> *net-players* (-> this killed-by)))
+          'you-killed
+          this
+          (-> this info damage hit-points)
+          )
+        (send-event *net-game-mgr* 'stats-vehicle-death (-> this killed-by) (-> this player-id))
+        )
+      )
+    (if (zero? s5-0)
+        (go (method-of-object this explode))
+        (go (method-of-object this die))
+        )
+    )
+  0
+  (none)
+  )
+
+;; WARN: Return type mismatch vehicle vs process.
+(defmethod spawn-remote ((this vehicle) (arg0 mem-buffer))
+  (let ((s5-0 (new 'stack-no-clear 'vehicle-remote-spawn-work)))
+    (set! (-> s5-0 vehicle-type) (the-as vehicle-type-u8 (read-int8 arg0)))
+    (read-level-pos arg0 (-> s5-0 pos))
+    (read-quaternion arg0 (-> s5-0 rot))
+    (set! (-> s5-0 player-id) (read-int8 arg0))
+    (set! (-> s5-0 params behavior) (vehicle-behavior net-remote-control))
+    (set! (-> s5-0 params nav-mesh) #f)
+    (set! (-> s5-0 params proc) #f)
+    (set! (-> s5-0 params handle) (the-as handle #f))
+    (set! (-> s5-0 params user-data) (the-as uint 0))
+    (set! (-> s5-0 params flags) (the-as uint 3))
+    (set! (-> s5-0 params entity) #f)
+    (set! (-> s5-0 params player-id) (-> s5-0 player-id))
+    (vector-reset! (-> s5-0 params velocity))
+    (set! (-> s5-0 params position quad) (-> s5-0 pos quad))
+    (quaternion-copy! (-> s5-0 params rotation) (-> s5-0 rot))
+    (set! (-> s5-0 params level-slot) 6)
+    (set! (-> s5-0 params driver-slot) (the-as uint 12))
+    (set! (-> s5-0 params driver-type) (-> *net-drivers*
+                                           (if *net-world*
+                                               (-> *net-world* net-state assigned-drivers-s8 (-> s5-0 player-id))
+                                               -1
+                                               )
+                                           dt
+                                           )
+          )
+    (set! (-> s5-0 params impact-callback) #f)
+    (set! *vehicle-remote-spawn-data* arg0)
+    (let ((v0-5 (vehicle-spawn (the-as vehicle-type (-> s5-0 vehicle-type)) (-> s5-0 params))))
+      (set! *vehicle-remote-spawn-data* #f)
+      (the-as process v0-5)
+      )
+    )
+  )
+
+(defmethod init-remote ((this vehicle) (arg0 mem-buffer))
+  (set! (-> this behavior) (the-as vehicle-behavior (read-int8 arg0)))
+  (format 0 "received construction behavior type of ~D~%" (-> this behavior))
+  0
+  (none)
+  )
+
+;; WARN: Function (method 185 vehicle) has a return type of none, but the expression builder found a return statement.
+(defmethod update-net! ((this vehicle))
+  (if (and (-> this next-state) (= (-> this next-state name) 'idle))
+      (return #f)
+      )
+  (when (cpad-hold? 0 left)
+    (format *stdebug* "  net-game-time      : ~D~%" (- (- (if *net-mgr*
+                                                              (-> *net-mgr* game-state time)
+                                                              0
+                                                              )
+                                                          (if *net-world*
+                                                              (-> *net-world* net-state game-start-time)
+                                                              0
+                                                              )
+                                                          )
+                                                       (if *net-world*
+                                                           (-> *net-world* net-state total-pause-time)
+                                                           0
+                                                           )
+                                                       )
+            )
+    (format *stdebug* "  net-game-time-real : ~D~%" (-> *net-mgr* game-state time))
+    (format *stdebug* "   latencies: ~%")
+    (dotimes (s5-0 6)
+      (format *stdebug* "  ~D" (/ (* 10 (-> *last-latencies* s5-0)) 3))
+      )
+    (format *stdebug* "~%")
+    )
+  (when (and (owner-is-local? this) (not (logtest? (vehicle-flag ignore-powerups) (-> this v-flags))))
+    (let ((v1-26 (new 'stack-no-clear 'inline-array 'vector 1)))
+      (vector-! (-> v1-26 0) (-> this root trans) (-> this pred active pos))
+      (powerup-check-collision (-> this pred active pos) (-> v1-26 0) 20480.0 this)
+      )
+    )
+  (when (registered? this)
+    (when (not (and (>= (-> this player-id) 0) (< (-> this player-id) 16)))
+      (let* ((v1-36 (get-closest-human-player (-> this root trans)))
+             (a1-9 (/ v1-36 2))
+             )
+        (if (>= v1-36 0)
+            (set-desired-owner this a1-9 #f)
+            )
+        )
+      )
+    (when (owner-is-local? this)
+      (let ((s5-1 (-> this rbody)))
+        (set! (-> this pred active pos quad) (-> s5-1 position quad))
+        (quaternion-copy! (-> this pred active rot) (the-as quaternion (-> s5-1 rot)))
+        (set! (-> this pred active vel quad) (-> s5-1 lin-velocity quad))
+        (set! (-> this pred active angvel quad) (-> s5-1 ang-velocity quad))
+        )
+      (when (needs-send-state? this (- (- (- (if *net-mgr*
+                                                 (-> *net-mgr* game-state time)
+                                                 0
+                                                 )
+                                             (if *net-world*
+                                                 (-> *net-world* net-state game-start-time)
+                                                 0
+                                                 )
+                                             )
+                                          (if *net-world*
+                                              (-> *net-world* net-state total-pause-time)
+                                              0
+                                              )
+                                          )
+                                       (-> this pred last-net time)
+                                       )
+                               )
+        (let ((s5-2 128))
+          (when (and (!= (-> this next-reliable-send-time) -1) (>= (- (- (- (if *net-mgr*
+                                                                                (-> *net-mgr* game-state time)
+                                                                                0
+                                                                                )
+                                                                            (if *net-world*
+                                                                                (-> *net-world* net-state game-start-time)
+                                                                                0
+                                                                                )
+                                                                            )
+                                                                         (if *net-world*
+                                                                             (-> *net-world* net-state total-pause-time)
+                                                                             0
+                                                                             )
+                                                                         )
+                                                                      (-> this next-reliable-send-time)
+                                                                      )
+                                                                   0
+                                                                   )
+                     )
+            (set! s5-2 192)
+            (set! (-> this next-reliable-send-time) (+ (- (- 1500 (if *net-world*
+                                                                      (-> *net-world* net-state total-pause-time)
+                                                                      0
+                                                                      )
+                                                             )
+                                                          (if *net-world*
+                                                              (-> *net-world* net-state game-start-time)
+                                                              0
+                                                              )
+                                                          )
+                                                       (if *net-mgr*
+                                                           (-> *net-mgr* game-state time)
+                                                           0
+                                                           )
+                                                       )
+                  )
+            )
+          (let ((s4-0 (alloc-msg this 'state)))
+            (write-int16 s4-0 (get-game-time *net-process-mgr*))
+            (write-net-state this s4-0)
+            (send-msg this s4-0 -2 s5-2)
+            (free-msg this s4-0)
+            )
+          )
+        )
+      )
+    )
+  0
+  (none)
+  )
+
+(defmethod write-net-state ((this vehicle) (arg0 mem-buffer))
+  (write-state (-> this pred) arg0)
+  (let ((s5-0 0))
+    (set! (-> this last-sent-vehicle-control-flags) (-> this controls flags))
+    (if (logtest? (-> this controls flags) (vehicle-controls-flag fire-left))
+        (set! s5-0 (logior s5-0 1))
+        )
+    (if (logtest? (-> this controls flags) (vehicle-controls-flag fire-right))
+        (set! s5-0 (logior s5-0 2))
+        )
+    (if (logtest? (-> this v-flags) (vehicle-flag turbo-boost))
+        (set! s5-0 (logior s5-0 4))
+        )
+    (if (>= (-> this eco-level) 1.0)
+        (set! s5-0 (logior s5-0 16))
+        )
+    (write-uint8 arg0 (the-as uint (the int (* 200.0 (-> this health)))))
+    (write-uint8 arg0 (the-as uint s5-0))
+    )
+  0
+  (none)
+  )
+
+;; WARN: Function (method 197 vehicle) has a return type of none, but the expression builder found a return statement.
+(defmethod read-net-state ((this vehicle) (arg0 mem-buffer) (arg1 int))
+  (if (< (- arg1 (-> this pred last-net time)) 0)
+      (return #f)
+      )
+  (read-state (-> this pred) arg0 arg1)
+  (let ((s5-0 (new 'stack-no-clear 'array 'uint8 1)))
+    (set! (-> this health) (* 0.005 (the float (read-uint8 arg0))))
+    (set! (-> s5-0 0) (read-uint8 arg0))
+    (logclear! (-> this controls flags) (vehicle-controls-flag turbo fire-left fire-right))
+    (logclear! (-> this v-flags) (vehicle-flag turbo-boost))
+    (if (logtest? (-> s5-0 0) 1)
+        (logior! (-> this controls flags) (vehicle-controls-flag fire-left))
+        )
+    (if (logtest? (-> s5-0 0) 2)
+        (logior! (-> this controls flags) (vehicle-controls-flag fire-right))
+        )
+    (when (logtest? (-> s5-0 0) 4)
+      (logior! (-> this controls flags) (vehicle-controls-flag turbo))
+      (logior! (-> this v-flags) (vehicle-flag turbo-boost))
+      )
+    (if (logtest? (-> s5-0 0) 16)
+        (set! (-> this eco-level) 1.0)
+        )
+    )
+  0
+  (none)
+  )

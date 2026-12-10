@@ -16,5 +16,5 @@
   "kcro-staff-flag-ag.go"
   "kcro-fence-piece-b-ag.go"
   "kcro-bouncy-tire-a-ag.go"
-  "kcross-vis.o"
+  "kcross-vis.go"
  ))

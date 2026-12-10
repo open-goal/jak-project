@@ -5,5 +5,1465 @@
 ;; name in dgo: net-time-box
 ;; dgos: CANTBOX, CNSPTBOX, DKKRTBOX, DOCKTBOX, DRDKTBOX, DROMTBOX, HAVNTBOX, HAVTTBOX, HVJGTBOX, HVSWTBOX, ICEBTBOX, ICEPTBOX, ICETBOX, ICETTBOX, JUNGTBOX, KRASTBOX, KRATTBOX, PEAKTBOX, SEWTBOX, SNOWTBOX, SPATTBOX, SPRGSTBX, SPTMTBOX, TEMPTBOX
 
+(declare-type time-freeze-short net-powerup)
+(declare-type time-freeze-long time-freeze-short)
+(declare-type time-freeze-med time-freeze-short)
+
 ;; DECOMP BEGINS
 
+(defpartgroup group-time-freeze-part-2
+  :id 500
+  :duration (seconds 166.827)
+  :flags (sp0 sp2)
+  :bounds (static-bspherem 0 0 0 20)
+  :parts ((sp-item 1620 :flags (sp3))
+    (sp-item 1621 :flags (sp3))
+    (sp-item 1622 :flags (sp3))
+    (sp-item 1623 :flags (sp3))
+    )
+  )
+
+(defpart 1621
+  :init-specs ((:texture (frost level-default-sprite))
+    (:num 10.0)
+    (:x (meters -4) (meters 8))
+    (:y (meters -2.8))
+    (:scale-x (meters 0.1))
+    (:rot-x 4)
+    (:rot-z (degrees 90))
+    (:scale-y (meters 0.1))
+    (:r 128.0 128.0)
+    (:g :copy r)
+    (:b :copy r)
+    (:a 64.0)
+    (:omega (degrees -0.0005859375))
+    (:scalevel-x (meters 0.01) (meters 0.016666668))
+    (:scalevel-y (meters 0.01) (meters 0.01))
+    (:timer (seconds -0.005))
+    (:flags (sp-cpuinfo-flag-2))
+    (:next-time (seconds 0.25) (seconds 0.165))
+    (:next-launcher 1624)
+    (:rotate-y (degrees 0))
+    )
+  )
+
+(defpart 1620
+  :init-specs ((:texture (frost level-default-sprite))
+    (:num 10.0)
+    (:x (meters -4) (meters 8))
+    (:y (meters 2.8))
+    (:scale-x (meters 0.1))
+    (:rot-x 4)
+    (:rot-z (degrees -90))
+    (:scale-y (meters 0.1))
+    (:r 128.0 128.0)
+    (:g :copy r)
+    (:b :copy r)
+    (:a 64.0)
+    (:omega (degrees -0.0005859375))
+    (:scalevel-x (meters 0.01) (meters 0.016666668))
+    (:scalevel-y (meters 0.01) (meters 0.01))
+    (:timer (seconds -0.005))
+    (:flags (sp-cpuinfo-flag-2))
+    (:next-time (seconds 0.25) (seconds 0.165))
+    (:next-launcher 1624)
+    (:rotate-y (degrees 0))
+    )
+  )
+
+(defpart 1622
+  :init-specs ((:texture (frost level-default-sprite))
+    (:num 10.0)
+    (:x (meters 4))
+    (:y (meters -3) (meters 6))
+    (:scale-x (meters 0.1))
+    (:rot-x 4)
+    (:rot-z (degrees 180))
+    (:scale-y (meters 0.1))
+    (:r 128.0 128.0)
+    (:g :copy r)
+    (:b :copy r)
+    (:a 64.0)
+    (:omega (degrees -0.0005859375))
+    (:scalevel-x (meters 0.01) (meters 0.016666668))
+    (:scalevel-y (meters 0.01) (meters 0.01))
+    (:timer (seconds -0.005))
+    (:flags (sp-cpuinfo-flag-2))
+    (:next-time (seconds 0.25) (seconds 0.165))
+    (:next-launcher 1624)
+    (:rotate-y (degrees 0))
+    )
+  )
+
+(defpart 1623
+  :init-specs ((:texture (frost level-default-sprite))
+    (:num 10.0)
+    (:x (meters -4))
+    (:y (meters -3) (meters 6))
+    (:scale-x (meters 0.1))
+    (:rot-x 4)
+    (:rot-z (degrees 0))
+    (:scale-y (meters 0.1))
+    (:r 128.0 128.0)
+    (:g :copy r)
+    (:b :copy r)
+    (:a 64.0)
+    (:omega (degrees -0.0005859375))
+    (:scalevel-x (meters 0.01) (meters 0.016666668))
+    (:scalevel-y (meters 0.01) (meters 0.01))
+    (:timer (seconds -0.005))
+    (:flags (sp-cpuinfo-flag-2))
+    (:next-time (seconds 0.25) (seconds 0.165))
+    (:next-launcher 1624)
+    (:rotate-y (degrees 0))
+    )
+  )
+
+(defpart 1624
+  :init-specs ((:scalevel-x (meters 0)) (:scalevel-y (meters 0)) (:next-time (seconds 0.5)) (:next-launcher 1625))
+  )
+
+(defun freeze-fade-func ((arg0 sparticle-system) (arg1 sparticle-cpuinfo) (arg2 sparticle-launchinfo))
+  (set! (-> arg1 fade w) (-> arg1 omega))
+  (set! (-> arg1 sp-func) (the-as (function sparticle-system sparticle-cpuinfo sprite-vec-data-3d uint none) 0))
+  0
+  (none)
+  )
+
+(defpart 1625
+  :init-specs ((:func 'freeze-fade-func))
+  )
+
+(defmethod update-timer ((this net-player-time-box))
+  (let ((s5-0 (+ (-> this start-time) (-> this freeze-time-total))))
+    (when (not (finish-scheduled? this))
+      (cond
+        ((< (+ (- (- (- 570 (the-as int (-> this start-freeze-time)))
+                     (the-as uint (if *net-world*
+                                      (-> *net-world* net-state total-pause-time)
+                                      0
+                                      )
+                             )
+                     )
+                  (the-as uint (if *net-world*
+                                   (-> *net-world* net-state game-start-time)
+                                   0
+                                   )
+                          )
+                  )
+               (if *net-mgr*
+                   (-> *net-mgr* game-state time)
+                   0
+                   )
+               )
+            (-> this freeze-time-current)
+            )
+         (set! (-> *time-of-day-context* filter-color x) 0.8)
+         (set! (-> *time-of-day-context* filter-color y) 0.8)
+         (set! (-> *time-of-day-context* filter-color z) 1.4)
+         )
+        ((< (the-as uint (- (- (- (if *net-mgr*
+                                      (-> *net-mgr* game-state time)
+                                      0
+                                      )
+                                  (if *net-world*
+                                      (-> *net-world* net-state game-start-time)
+                                      0
+                                      )
+                                  )
+                               (if *net-world*
+                                   (-> *net-world* net-state total-pause-time)
+                                   0
+                                   )
+                               )
+                            (the-as int (-> this start-freeze-time))
+                            )
+                    )
+            (-> this freeze-time-current)
+            )
+         (seek! (-> *time-of-day-context* filter-color x) 1.0 (* 0.1 (seconds-per-frame)))
+         (seek! (-> *time-of-day-context* filter-color y) 1.0 (* 0.1 (seconds-per-frame)))
+         (seek! (-> *time-of-day-context* filter-color z) 1.0 (* 0.2 (seconds-per-frame)))
+         )
+        (else
+          (set! (-> *time-of-day-context* filter-color x) 1.0)
+          (set! (-> *time-of-day-context* filter-color y) 1.0)
+          (set! (-> *time-of-day-context* filter-color z) 1.0)
+          (when (not (finish-scheduled? this))
+            (set! (-> this freeze-time-current) (the-as uint 0))
+            (set! (-> this score) (- (- (- (if *net-mgr*
+                                               (-> *net-mgr* game-state time)
+                                               0
+                                               )
+                                           (if *net-world*
+                                               (-> *net-world* net-state game-start-time)
+                                               0
+                                               )
+                                           )
+                                        (if *net-world*
+                                            (-> *net-world* net-state total-pause-time)
+                                            0
+                                            )
+                                        )
+                                     (the-as int s5-0)
+                                     )
+                  )
+            (set! (-> this score) (- (-> this score) (-> this bonus-time)))
+            (set! (-> this player-timer) (* 0.0033333334 (the float (-> this score))))
+            )
+          )
+        )
+      )
+    )
+  0
+  (none)
+  )
+
+(defmethod net-game-mgr-method-72 ((this net-game-mgr-time-box) (arg0 vector) (arg1 int))
+  (let ((a0-2 (-> *net-players* (+ (view-get-active-index) (* (if *net-mgr*
+                                                                  (-> *net-mgr* game-state local-machine-idx)
+                                                                  0
+                                                                  )
+                                                              2
+                                                              )
+                                   )
+                  )
+              )
+        )
+    (when a0-2
+      (let ((s2-0 (get-vehicle a0-2)))
+        (when s2-0
+          (let ((s4-0 (new 'stack-no-clear 'vector)))
+            (let ((v1-11 arg1))
+              (cond
+                ((zero? v1-11)
+                 (vector+float*! s4-0 (-> s2-0 root trans) (-> s2-0 node-list data 0 bone transform fvec) 409600.0)
+                 )
+                ((= v1-11 1)
+                 (case (-> (get-open-task-node-info) level)
+                   (('dockkra)
+                    (vector+float*! s4-0 (-> s2-0 root trans) (-> s2-0 node-list data 0 bone transform fvec) 614400.0)
+                    )
+                   (else
+                     (vector+float*! s4-0 (-> s2-0 root trans) (-> s2-0 node-list data 0 bone transform fvec) 1228800.0)
+                     )
+                   )
+                 )
+                )
+              )
+            (get-nearest-race-point s4-0)
+            (find-grid-ground-pos this s4-0 s4-0)
+            (+! (-> s4-0 y) 20480.0)
+            (let ((v1-23 (new 'stack-no-clear 'inline-array 'net-powerup-spawn-params 1)))
+              (cond
+                ((zero? arg1)
+                 ;; og:preserve-this
+                 ; (set! (-> v1-23 0 pos quad) (-> (the-as vector #f) quad))
+                 (vector-reset! (-> v1-23 0 pos))
+                 (set! (-> v1-23 0 tp) time-freeze-short)
+                 (set! (-> v1-23 0 motion-info) #f)
+                 (set! (-> v1-23 0 lifetime) -1)
+                 (set! (-> v1-23 0 initial-owner) 8)
+                 (set! (-> v1-23 0 motion-info) #f)
+                 )
+                ((= arg1 1)
+                 ;; og:preserve-this
+                 ; (set! (-> v1-23 0 pos quad) (-> (the-as vector #f) quad))
+                 (vector-reset! (-> v1-23 0 pos))
+                 (set! (-> v1-23 0 tp) time-freeze-long)
+                 (set! (-> v1-23 0 motion-info) #f)
+                 (set! (-> v1-23 0 lifetime) -1)
+                 (set! (-> v1-23 0 initial-owner) 8)
+                 (set! (-> v1-23 0 motion-info) #f)
+                 )
+                )
+              (let ((v1-24 (eject-powerup (-> v1-23 0) s4-0 0.0 0.0)))
+                (set! (-> arg0 quad) (-> v1-24 pos quad))
+                (+! (-> arg0 y) 10240.0)
+                (set! (-> this intro-handle (view-get-active-index)) (process->handle v1-24))
+                )
+              )
+            )
+          (return #t)
+          )
+        )
+      )
+    )
+  #f
+  )
+
+;; WARN: Return type mismatch object vs none.
+(defmethod show-intro-text ((this net-game-mgr-time-box) (arg0 int))
+  (let ((v1-0 arg0))
+    (cond
+      ((zero? v1-0)
+       (print-intro-text (text-id text-id-3346))
+       )
+      ((= v1-0 1)
+       (print-intro-text (text-id text-id-3345))
+       )
+      )
+    )
+  (none)
+  )
+
+;; WARN: Return type mismatch object vs none.
+(defmethod end-intro ((this net-game-mgr-time-box))
+  (send-event (handle->process (-> this intro-handle (view-get-active-index))) 'go-die)
+  (none)
+  )
+
+(defmethod set-intro-camera ((this net-game-mgr-time-box))
+  (with-pp
+    (cam-reconnect *setting-control* (view-get-active-index) pp 'interp-time 'abs 0.0 0)
+    (cam-reconnect *setting-control* (view-get-active-index) pp 'mode-name 'cam-event-intro 0.0 0)
+    (none)
+    )
+  )
+
+(defmethod get-intro-duration ((this net-game-mgr-time-box))
+  3600.0
+  )
+
+(defstate running (net-player-time-box)
+  :virtual #t
+  :enter (behavior ()
+    (call-parent-state-handler enter)
+    )
+  :exit (behavior ()
+    (set! (-> *time-of-day-context* filter-color x) 1.0)
+    (set! (-> *time-of-day-context* filter-color y) 1.0)
+    (set! (-> *time-of-day-context* filter-color z) 1.0)
+    )
+  :trans (behavior ()
+    (update-timer self)
+    (let ((v1-2 (-> self freeze-time-remaining)))
+      (set! (-> self freeze-time-remaining)
+            (the-as
+              uint
+              (max
+                0
+                (the-as
+                  int
+                  (- (-> self freeze-time-current) (the-as uint (- (- (- (if *net-mgr*
+                                                                             (-> *net-mgr* game-state time)
+                                                                             0
+                                                                             )
+                                                                         (if *net-world*
+                                                                             (-> *net-world* net-state game-start-time)
+                                                                             0
+                                                                             )
+                                                                         )
+                                                                      (if *net-world*
+                                                                          (-> *net-world* net-state total-pause-time)
+                                                                          0
+                                                                          )
+                                                                      )
+                                                                   (the-as int (-> self start-freeze-time))
+                                                                   )
+                                                           )
+                     )
+                  )
+                )
+              )
+            )
+      (when (and (!= (/ (+ v1-2 299) (the-as uint 300)) (/ (+ (-> self freeze-time-remaining) 299) (the-as uint 300)))
+                 (< (-> self freeze-time-remaining) v1-2)
+                 )
+        (let ((v1-6 (make-sound-instance snd-frozen-seconds (new 'static 'sound-id) (the-as handle #f))))
+          (cond
+            (v1-6
+              (logior! (-> v1-6 flags) (sound-spec-flag needs-update non-positional))
+              (-> v1-6 id)
+              )
+            (else
+              0
+              )
+            )
+          )
+        )
+      )
+    (call-parent-state-handler trans)
+    (if (finish-scheduled? self)
+        (set! (-> self finish-time) (the int (* 300.0 (-> self player-timer))))
+        )
+    )
+  )
+
+;; WARN: Return type mismatch float vs none.
+(defmethod finish-game ((this net-game-mgr-time-box) (arg0 symbol))
+  (call-parent-method this arg0)
+  (set! (-> *time-of-day-context* filter-color x) 1.0)
+  (set! (-> *time-of-day-context* filter-color y) 1.0)
+  (set! (-> *time-of-day-context* filter-color z) 1.0)
+  (none)
+  )
+
+;; WARN: disable def twice: 36. This may happen when a cond (no else) is nested inside of another conditional, but it should be rare.
+;; WARN: disable def twice: 104. This may happen when a cond (no else) is nested inside of another conditional, but it should be rare.
+(defmethod init! ((this net-player-time-box) (arg0 int))
+  (set! (-> this player-timer) 0.0)
+  (set! (-> this freeze-time-total) (the-as uint 0))
+  (set! (-> this freeze-time-current) (the-as uint 0))
+  (set! (-> this start-freeze-time) (the-as uint 0))
+  (set! (-> this total-race-time) (the-as uint 0))
+  (set! (-> this lose-time) (the-as uint 0))
+  (set! (-> this bonus-time) 0)
+  (set! (-> this pickup-total) 0)
+  (let ((v1-0 (get-shared-level)))
+    (when v1-0
+      (let* ((s4-0 (-> v1-0 entity))
+             (s3-0 (-> s4-0 length))
+             )
+        (dotimes (s2-0 s3-0)
+          (let* ((s1-0 (-> s4-0 data s2-0))
+                 (v1-5 (and (logtest? (-> s1-0 kill-mask) (task-mask network))
+                            (let ((v1-6 (as-type (-> s1-0 entity) entity-actor)))
+                              (cond
+                                (v1-6
+                                  (let ((s0-1 (-> (the-as entity-actor v1-6) etype)))
+                                    (and (nonzero? s0-1)
+                                         (= (-> s0-1 type symbol) 'type)
+                                         (type-type? s0-1 process-nettable)
+                                         (nonzero? (-> s0-1 method-table 40))
+                                         )
+                                    )
+                                  )
+                                (else
+                                  #f
+                                  )
+                                )
+                              )
+                            )
+                       )
+                 )
+            (when v1-5
+              (if (or (= (-> (the-as entity-actor (-> s1-0 entity)) etype) time-freeze-short)
+                      (= (-> (the-as entity-actor (-> s1-0 entity)) etype) time-freeze-med)
+                      (= (-> (the-as entity-actor (-> s1-0 entity)) etype) time-freeze-long)
+                      )
+                  (+! (-> this pickup-total) 1)
+                  )
+              )
+            )
+          )
+        )
+      )
+    )
+  (let ((v1-22 (get-event-level)))
+    (when v1-22
+      (let* ((s4-1 (-> v1-22 entity))
+             (s3-1 (-> s4-1 length))
+             )
+        (dotimes (s2-1 s3-1)
+          (let* ((s1-1 (-> s4-1 data s2-1))
+                 (v1-27 (and (logtest? (-> s1-1 kill-mask) (task-mask network))
+                             (let ((v1-28 (as-type (-> s1-1 entity) entity-actor)))
+                               (cond
+                                 (v1-28
+                                   (let ((s0-3 (-> (the-as entity-actor v1-28) etype)))
+                                     (and (nonzero? s0-3)
+                                          (= (-> s0-3 type symbol) 'type)
+                                          (type-type? s0-3 process-nettable)
+                                          (nonzero? (-> s0-3 method-table 40))
+                                          )
+                                     )
+                                   )
+                                 (else
+                                   #f
+                                   )
+                                 )
+                               )
+                             )
+                        )
+                 )
+            (when v1-27
+              (if (or (= (-> (the-as entity-actor (-> s1-1 entity)) etype) time-freeze-short)
+                      (= (-> (the-as entity-actor (-> s1-1 entity)) etype) time-freeze-med)
+                      (= (-> (the-as entity-actor (-> s1-1 entity)) etype) time-freeze-long)
+                      )
+                  (+! (-> this pickup-total) 1)
+                  )
+              )
+            )
+          )
+        )
+      )
+    )
+  (format #t "total: ~D~%" (-> this pickup-total))
+  ((method-of-type net-player-race init!) this arg0)
+  (none)
+  )
+
+(defmethod write-player-state ((this net-player-time-box) (arg0 mem-buffer))
+  (let ((t9-0 (method-of-type net-player-race write-player-state)))
+    (t9-0 this arg0)
+    )
+  (write-uint32 arg0 (-> this freeze-time-total))
+  (write-uint32 arg0 (-> this lose-time))
+  (write-float arg0 (-> this player-timer))
+  (write-uint32 arg0 (-> this start-freeze-time))
+  (write-uint32 arg0 (-> this freeze-time-current))
+  0
+  (none)
+  )
+
+(defmethod read-player-state ((this net-player-time-box) (arg0 mem-buffer))
+  (let ((t9-0 (method-of-type net-player-race read-player-state)))
+    (t9-0 this arg0)
+    )
+  (set! (-> this freeze-time-total) (read-uint32 arg0))
+  (set! (-> this lose-time) (read-uint32 arg0))
+  (set! (-> this player-timer) (read-float arg0))
+  (set! (-> this start-freeze-time) (read-uint32 arg0))
+  (set! (-> this freeze-time-current) (read-uint32 arg0))
+  0
+  (none)
+  )
+
+(defmethod handle-events ((this net-player-time-box) (arg0 process) (arg1 int) (arg2 symbol) (arg3 event-message-block))
+  (case arg2
+    (('begin-race)
+     (set! (-> this start-time) (the-as uint (- (- (if *net-mgr*
+                                                       (-> *net-mgr* game-state time)
+                                                       0
+                                                       )
+                                                   (if *net-world*
+                                                       (-> *net-world* net-state game-start-time)
+                                                       0
+                                                       )
+                                                   )
+                                                (if *net-world*
+                                                    (-> *net-world* net-state total-pause-time)
+                                                    0
+                                                    )
+                                                )
+                                        )
+           )
+     (go (method-of-object this running))
+     )
+    (('time-freeze)
+     (when (not (finish-scheduled? this))
+       (cond
+         ((= (-> *setting-control* user-default aspect-ratio) 'aspect16x9)
+          (let ((a0-12 (new 'static 'vector :x 310.0 :y 150.0 :w 1.0)))
+            (create-points-icon-from-screen-pos
+              a0-12
+              (the int (* 0.0033333334 (the float (-> arg3 param 0))))
+              (new 'static 'vector :x 545.99677 :y 100.0 :w 1.0)
+              )
+            )
+          )
+         (else
+           (let ((a0-13 (new 'static 'vector :x 210.0 :y 150.0 :w 1.0)))
+             (create-points-icon-from-screen-pos
+               a0-13
+               (the int (* 0.0033333334 (the float (-> arg3 param 0))))
+               (new 'static 'vector :x 409.6 :y 83.200005 :w 1.0)
+               )
+             )
+           )
+         )
+       (when (if (= (/ (-> this player-id) 2) (if *net-mgr*
+                                                  (-> *net-mgr* game-state local-machine-idx)
+                                                  0
+                                                  )
+                    )
+                 #t
+                 #f
+                 )
+         )
+       (cond
+         ((< (the-as uint (- (- (- (if *net-mgr*
+                                       (-> *net-mgr* game-state time)
+                                       0
+                                       )
+                                   (if *net-world*
+                                       (-> *net-world* net-state game-start-time)
+                                       0
+                                       )
+                                   )
+                                (if *net-world*
+                                    (-> *net-world* net-state total-pause-time)
+                                    0
+                                    )
+                                )
+                             (the-as int (-> this start-freeze-time))
+                             )
+                     )
+             (-> this freeze-time-current)
+             )
+          (+! (-> this freeze-time-total) (-> arg3 param 0))
+          (+! (-> this freeze-time-current) (-> arg3 param 0))
+          )
+         (else
+           (+! (-> this freeze-time-total) (-> arg3 param 0))
+           (set! (-> this freeze-time-current) (-> arg3 param 0))
+           (set! (-> this start-freeze-time) (the-as uint (- (- (if *net-mgr*
+                                                                    (-> *net-mgr* game-state time)
+                                                                    0
+                                                                    )
+                                                                (if *net-world*
+                                                                    (-> *net-world* net-state game-start-time)
+                                                                    0
+                                                                    )
+                                                                )
+                                                             (if *net-world*
+                                                                 (-> *net-world* net-state total-pause-time)
+                                                                 0
+                                                                 )
+                                                             )
+                                                     )
+                 )
+           )
+         )
+       (when (or (owner-is-local? this) (and (not (and (>= (-> this player-id) 0) (< (-> this player-id) 16)))
+                                             (= (if *net-mgr*
+                                                    (-> *net-mgr* game-state local-machine-idx)
+                                                    0
+                                                    )
+                                                (-> *net-mgr* game-state session-master-idx)
+                                                )
+                                             )
+                 )
+         (let ((s4-0 (alloc-msg this 'time-freeze)))
+           (write-uint32 s4-0 (-> this freeze-time-current))
+           (write-uint32 s4-0 (-> this start-freeze-time))
+           (write-float s4-0 (-> this player-timer))
+           (send-msg this s4-0 -2 80)
+           (free-msg this s4-0)
+           )
+         )
+       (+! (-> this pickup-collected) 1)
+       (when (>= (-> this pickup-collected) (-> this pickup-total))
+         (+! (-> this player-timer) -10.0)
+         (set! (-> this bonus-time) 3000)
+         (set! (-> this score) (the int (* 300.0 (-> this player-timer))))
+         )
+       (let ((s4-1 (new-stack-vector0)))
+         (cond
+           ((= (-> arg3 param 0) 600)
+            (let ((v1-72 (make-sound-instance snd-freeze-screen (new 'static 'sound-id) (the-as handle #f))))
+              (cond
+                (v1-72
+                  (logior! (-> v1-72 flags) (sound-spec-flag needs-update non-positional))
+                  (-> v1-72 id)
+                  )
+                (else
+                  0
+                  )
+                )
+              )
+            )
+           ((= (-> arg3 param 0) 1500)
+            (let ((v1-77 (make-sound-instance snd-point-pickup (new 'static 'sound-id) (the-as handle #f))))
+              (cond
+                (v1-77
+                  (logior! (-> v1-77 flags) (sound-spec-flag needs-update non-positional))
+                  (-> v1-77 id)
+                  )
+                (else
+                  0
+                  )
+                )
+              )
+            )
+           ((= (-> arg3 param 0) 3000)
+            (let ((v1-82 (make-sound-instance snd-point-pickup (new 'static 'sound-id) (the-as handle #f))))
+              (cond
+                (v1-82
+                  (logior! (-> v1-82 flags) (sound-spec-flag needs-update non-positional))
+                  (-> v1-82 id)
+                  )
+                (else
+                  0
+                  )
+                )
+              )
+            )
+           (else
+             (let ((v1-86 (make-sound-instance snd-freeze-screen (new 'static 'sound-id) (the-as handle #f))))
+               (cond
+                 (v1-86
+                   (logior! (-> v1-86 flags) (sound-spec-flag needs-update non-positional))
+                   (-> v1-86 id)
+                   )
+                 (else
+                   0
+                   )
+                 )
+               )
+             )
+           )
+         (let* ((v1-90
+                  (- (-> this freeze-time-current) (the-as uint (- (- (- (if *net-mgr*
+                                                                             (-> *net-mgr* game-state time)
+                                                                             0
+                                                                             )
+                                                                         (if *net-world*
+                                                                             (-> *net-world* net-state game-start-time)
+                                                                             0
+                                                                             )
+                                                                         )
+                                                                      (if *net-world*
+                                                                          (-> *net-world* net-state total-pause-time)
+                                                                          0
+                                                                          )
+                                                                      )
+                                                                   (the-as int (-> this start-freeze-time))
+                                                                   )
+                                                           )
+                     )
+                  )
+                (v1-91 (the int (* 5.0000005 (* 0.2 (the float v1-90)))))
+                )
+           (set! (-> *part-id-table* 1620 init-specs 12 initial-valuef) (/ -64.0 (the float v1-91)))
+           (set! (-> *part-id-table* 1621 init-specs 12 initial-valuef) (/ -64.0 (the float v1-91)))
+           (set! (-> *part-id-table* 1622 init-specs 12 initial-valuef) (/ -64.0 (the float v1-91)))
+           (set! (-> *part-id-table* 1623 init-specs 12 initial-valuef) (/ -64.0 (the float v1-91)))
+           )
+         (set! (-> *launch-matrix* trans quad) (-> s4-1 quad))
+         )
+       (set! (-> *part-tracker-params-default* group) (-> *part-group-id-table* 500))
+       (vector-reset! (-> *part-tracker-params-default* local-offset))
+       (set! (-> *part-tracker-params-default* duration) (the-as uint 0))
+       (set! (-> *part-tracker-params-default* callback) #f)
+       (set! (-> *part-tracker-params-default* userdata) (the-as uint #f))
+       (set! (-> *part-tracker-params-default* target) #f)
+       (set! (-> *part-tracker-params-default* mat-joint) *launch-matrix*)
+       (set! (-> *part-tracker-params-default* local-space-param) 0)
+       (set! (-> *part-tracker-params-default* local-space-callback) #f)
+       (set! (-> *part-tracker-params-default* subsampler-num) 1.0)
+       *part-tracker-params-default*
+       (if (logtest? (-> *part-group-id-table* 500 flags) (sp-group-flag sp13))
+           (process-spawn
+             part-tracker-subsampler
+             :init part-tracker-subsampler-init
+             *part-tracker-params-default*
+             :name "part-tracker-subsampler"
+             :to *entity-pool*
+             :unk 0
+             )
+           (process-spawn
+             part-tracker
+             :init part-tracker-init
+             *part-tracker-params-default*
+             :name "part-tracker"
+             :to *entity-pool*
+             :unk 0
+             )
+           )
+       )
+     )
+    (else
+      ((method-of-type net-player-race handle-events) this arg0 arg1 arg2 arg3)
+      )
+    )
+  )
+
+(defstate racing (net-game-mgr-time-box)
+  :virtual #t
+  :code (behavior ()
+    (spawn-huds self)
+    (until (and (!= (-> self scheduled-finish-time) -1) (>= (- (- (- (if *net-mgr*
+                                                                         (-> *net-mgr* game-state time)
+                                                                         0
+                                                                         )
+                                                                     (if *net-world*
+                                                                         (-> *net-world* net-state game-start-time)
+                                                                         0
+                                                                         )
+                                                                     )
+                                                                  (if *net-world*
+                                                                      (-> *net-world* net-state total-pause-time)
+                                                                      0
+                                                                      )
+                                                                  )
+                                                               (-> self scheduled-finish-time)
+                                                               )
+                                                            0
+                                                            )
+                )
+      (update-race self)
+      (let* ((v1-10 (-> *net-players* (* (if *net-mgr*
+                                             (-> *net-mgr* game-state local-machine-idx)
+                                             0
+                                             )
+                                         2
+                                         )
+                        )
+                    )
+             (v1-12 (+ (the int (* 300.0 (-> (the-as net-player-time-box v1-10) player-timer)))
+                       (-> (the-as net-player-time-box v1-10) bonus-time)
+                       )
+                    )
+             )
+        (send-event (handle->process (-> self stats-hud 0)) 'set-clock-time v1-12 0)
+        )
+      (let ((v1-17 #f))
+        (dotimes (a0-12 2)
+          (let ((a1-8 (-> self net-players (+ a0-12 (* (if *net-mgr*
+                                                           (-> *net-mgr* game-state local-machine-idx)
+                                                           0
+                                                           )
+                                                       2
+                                                       )
+                                              )
+                          )
+                      )
+                )
+            (when a1-8
+              (when (> (-> (the-as net-player-time-box a1-8) freeze-time-remaining) 0)
+                (set! v1-17 #t)
+                (goto cfg-22)
+                )
+              )
+            )
+          )
+        (label cfg-22)
+        (cond
+          (v1-17
+            (when (zero? (-> self sound-id))
+              (set! (-> self sound-id) (new-sound-id))
+              (let ((v1-21 (make-sound-instance snd-frozen-timer (-> self sound-id) (the-as handle #f))))
+                (cond
+                  (v1-21
+                    (logior! (-> v1-21 flags) (sound-spec-flag needs-update non-positional))
+                    (-> v1-21 id)
+                    )
+                  (else
+                    0
+                    )
+                  )
+                )
+              )
+            )
+          (else
+            (when (nonzero? (-> self sound-id))
+              (sound-stop (-> self sound-id) #t)
+              (set! (-> self sound-id) (new 'static 'sound-id))
+              0
+              )
+            )
+          )
+        )
+      (suspend)
+      )
+    (kill-by-name "hud-net-race" *active-pool*)
+    (reset-game-now)
+    )
+  )
+
+(defmethod deactivate ((this net-game-mgr-time-box))
+  "Make a process dead, clean it up, remove it from the active pool, and return to dead pool."
+  (if (nonzero? (-> this sound-id))
+      (sound-stop (-> this sound-id) #t)
+      )
+  (call-parent-method this)
+  (none)
+  )
+
+(defmethod init-common ((this net-game-mgr-time-box))
+  (when *should-update-stats*
+    (stats-begin-event this)
+    (medius-start-account-stats-update #t #t)
+    )
+  (set! (-> this auto-end-time) -1)
+  (set! (-> this scheduled-finish-mode) #f)
+  (set! (-> this total-race-time) (the-as uint 3000))
+  (set! (-> this sound-id) (new 'static 'sound-id))
+  (set! (-> this stats-hud 0) (the-as handle #f))
+  (set! (-> this stats-hud 1) (the-as handle #f))
+  (set! (-> this intro-handle 0) (the-as handle #f))
+  (set! (-> this intro-handle 1) (the-as handle #f))
+  (set! *net-game-mgr* this)
+  (set! (-> this net-players) *net-players*)
+  (setup-viewports this)
+  (init-settings this)
+  (init-race-state this)
+  (set! (-> this lap-count) (the-as int (-> *net-world* net-state options advanced-options param1)))
+  (set! (-> this intro-end-time) -1)
+  (set! (-> this intro-end-time) -1)
+  (set! (-> this banner) (the-as handle #f))
+  (if (not (-> *net-world* is-late-join))
+      (spawn-local-players this)
+      )
+  0
+  (none)
+  )
+
+;; WARN: Return type mismatch (pointer process) vs net-player.
+(defmethod spawn-net-player ((this net-game-mgr-time-box) (arg0 int))
+  (the-as
+    net-player
+    (process-spawn net-player-time-box :init net-player-init-local arg0 :name "net-player-time-box")
+    )
+  )
+
+(defmethod player-score-higher? ((this net-player-time-box) (arg0 net-player))
+  (let ((v1-0 arg0))
+    (cond
+      ((not (-> this rstate))
+       #f
+       )
+      ((not (-> (the-as net-player-time-box v1-0) rstate))
+       #t
+       )
+      ((> (-> this lose-time) 0)
+       (if (> (-> (the-as net-player-time-box v1-0) lose-time) 0)
+           (< (-> (the-as net-player-time-box v1-0) lose-time) (-> this lose-time))
+           #f
+           )
+       )
+      ((< (-> (the-as net-player-time-box v1-0) player-timer) (-> this player-timer))
+       #t
+       )
+      ((< (-> this player-timer) (-> (the-as net-player-time-box v1-0) player-timer))
+       #f
+       )
+      (else
+        #f
+        )
+      )
+    )
+  )
+
+(defmethod handle-net-msg ((this net-player-time-box) (arg0 symbol) (arg1 mem-buffer) (arg2 int))
+  (case arg0
+    (('time-freeze)
+     (set! (-> this freeze-time-current) (read-uint32 arg1))
+     (set! (-> this start-freeze-time) (read-uint32 arg1))
+     (set! (-> this player-timer) (read-float arg1))
+     (+! (-> this freeze-time-total) (-> this freeze-time-current))
+     )
+    (else
+      (call-parent-method this arg0 arg1 arg2)
+      )
+    )
+  0
+  (none)
+  )
+
+(deftype hud-time-collected (hud-item-group)
+  ()
+  )
+
+
+(define *hud-time-collected-items* (new 'static 'boxed-array :type hud-item
+                                     (new 'static 'hud-item-string
+                                       :alpha #xff
+                                       :width 80
+                                       :height 30
+                                       :zval #xfff0
+                                       :scale #x73
+                                       :flags (hud-item-flag align-right)
+                                       :effect #f
+                                       :text-id (text-id text-id-105)
+                                       :font-effect #x8
+                                       :color (font-color yellow)
+                                       :font-flags (hud-string-flag right)
+                                       :has-outline #t
+                                       )
+                                     (new 'static 'hud-item-group
+                                       :scale #x100
+                                       :flags (hud-item-flag below-prev align-right)
+                                       :effect #f
+                                       :items (new 'static 'boxed-array :type hud-item
+                                         (new 'static 'hud-item-string
+                                           :alpha #xff
+                                           :position-y 5
+                                           :width 50
+                                           :height 30
+                                           :zval #xfff0
+                                           :scale #xe6
+                                           :effect #f
+                                           :font-effect #x8
+                                           :color (font-color green)
+                                           :font-flags (hud-string-flag right)
+                                           :has-outline #t
+                                           )
+                                         (new 'static 'hud-item-string
+                                           :alpha #xff
+                                           :position-y 5
+                                           :width 18
+                                           :height 30
+                                           :zval #xfff0
+                                           :scale #x80
+                                           :flags (hud-item-flag right-of-prev)
+                                           :effect #f
+                                           :font-effect #x8
+                                           :color (font-color green)
+                                           :font-flags (hud-string-flag right)
+                                           :has-outline #t
+                                           )
+                                         (new 'static 'hud-item-string
+                                           :alpha #xff
+                                           :position-y 5
+                                           :width 50
+                                           :height 30
+                                           :zval #xfff0
+                                           :scale #x99
+                                           :flags (hud-item-flag right-of-prev)
+                                           :effect #f
+                                           :font-effect #x8
+                                           :color (font-color green)
+                                           :font-flags (hud-string-flag right)
+                                           :has-outline #t
+                                           )
+                                         )
+                                       )
+                                     )
+        )
+
+(defmethod init ((this hud-time-collected))
+  (set! (-> this items) *hud-time-collected-items*)
+  (call-parent-method this)
+  )
+
+(defmethod update ((this hud-time-collected))
+  (let ((s5-0 (-> (the-as
+                    net-player-time-box
+                    (-> *net-players* (+ (view-get-active-index) (* (if *net-mgr*
+                                                                        (-> *net-mgr* game-state local-machine-idx)
+                                                                        0
+                                                                        )
+                                                                    2
+                                                                    )
+                                         )
+                        )
+                    )
+                  pickup-total
+                  )
+              )
+        (s3-0 (-> (the-as
+                    net-player-time-box
+                    (-> *net-players* (+ (view-get-active-index) (* (if *net-mgr*
+                                                                        (-> *net-mgr* game-state local-machine-idx)
+                                                                        0
+                                                                        )
+                                                                    2
+                                                                    )
+                                         )
+                        )
+                    )
+                  pickup-collected
+                  )
+              )
+        (s4-0 (the-as hud-item-group (-> this items 1)))
+        )
+    (let* ((s2-0 (the-as hud-item-string (-> s4-0 items 0)))
+           (s1-0 (method-of-object s2-0 set-string!))
+           )
+      (format (clear *temp-string*) "~D" s3-0)
+      (s1-0 s2-0 *temp-string*)
+      )
+    (let* ((s3-1 (the-as hud-item-string (-> s4-0 items 1)))
+           (s2-1 (method-of-object s3-1 set-string!))
+           )
+      (format (clear *temp-string*) "/")
+      (s2-1 s3-1 *temp-string*)
+      )
+    (let* ((s4-1 (the-as hud-item-string (-> s4-0 items 2)))
+           (s3-2 (method-of-object s4-1 set-string!))
+           )
+      (format (clear *temp-string*) "~D" s5-0)
+      (s3-2 s4-1 *temp-string*)
+      )
+    )
+  (call-parent-method this)
+  (none)
+  )
+
+(deftype time-freeze-clock (hud-clock)
+  ()
+  )
+
+
+(define *hud-time-box-stats*
+  (new 'static 'boxed-array :type hud-item
+    (new 'static 'hud-lap
+      :scale #x100
+      :flags (hud-item-flag align-right bit10 bit17)
+      :effect (new 'static 'hud-effect-slide :message 'enter :slide-time 150.0 :message-is-enter #f)
+      :items (new 'static 'boxed-array :type hud-item
+        (new 'static 'hud-item-string
+          :alpha #xff
+          :width 80
+          :height 30
+          :zval #xfff0
+          :scale #x73
+          :flags (hud-item-flag align-right)
+          :effect #f
+          :text-id (text-id text-id-1609)
+          :font-effect #x8
+          :color (font-color yellow)
+          :font-flags (hud-string-flag right)
+          :has-outline #t
+          )
+        (new 'static 'hud-item-group
+          :scale #x100
+          :flags (hud-item-flag below-prev align-right)
+          :effect #f
+          :items (new 'static 'boxed-array :type hud-item
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :position-y 5
+              :width 50
+              :height 30
+              :zval #xfff0
+              :scale #xe6
+              :effect #f
+              :font-effect #x8
+              :color (font-color green)
+              :font-flags (hud-string-flag right)
+              :has-outline #t
+              )
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :position-y 5
+              :width 18
+              :height 30
+              :zval #xfff0
+              :scale #x80
+              :flags (hud-item-flag right-of-prev)
+              :effect #f
+              :font-effect #x8
+              :color (font-color green)
+              :font-flags (hud-string-flag right)
+              :has-outline #t
+              )
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :position-y 5
+              :width 22
+              :height 30
+              :zval #xfff0
+              :scale #x99
+              :flags (hud-item-flag right-of-prev)
+              :effect #f
+              :font-effect #x8
+              :color (font-color green)
+              :font-flags (hud-string-flag right)
+              :has-outline #t
+              )
+            )
+          )
+        )
+      :show-total-laps #t
+      :is-net-player-race #t
+      )
+    (new 'static 'hud-medal
+      :scale #x100
+      :flags (hud-item-flag below-prev align-right bit17)
+      :effect (new 'static 'hud-effect-slide :message 'enter :slide-time 150.0 :message-is-enter #f)
+      :items (new 'static 'boxed-array :type hud-item
+        (new 'static 'hud-item-string
+          :alpha #xff
+          :width #x96
+          :height 30
+          :zval #xfff0
+          :scale #x73
+          :flags (hud-item-flag align-right)
+          :effect #f
+          :font-effect #x8
+          :color (font-color yellow)
+          :font-flags (hud-string-flag right)
+          :has-outline #t
+          )
+        (new 'static 'hud-item-string
+          :alpha #xff
+          :position-y 5
+          :width 50
+          :height 30
+          :zval #xfff0
+          :scale #x100
+          :flags (hud-item-flag below-prev align-right)
+          :effect #f
+          :font-effect #x8
+          :color (font-color white)
+          :font-flags (hud-string-flag right)
+          :has-outline #t
+          )
+        (new 'static 'hud-clock
+          :position-y 5
+          :scale #xcc
+          :flags (hud-item-flag below-prev align-right)
+          :effect #f
+          :items (new 'static 'boxed-array :type hud-item
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :width #xc8
+              :height 30
+              :zval #xfff0
+              :scale #x80
+              :flags (hud-item-flag align-right)
+              :effect #f
+              :font-effect #x8
+              :color (font-color yellow)
+              :font-flags (hud-string-flag right)
+              :has-outline #t
+              )
+            (new 'static 'hud-item-group
+              :position-y 5
+              :scale #x100
+              :flags (hud-item-flag below-prev align-right)
+              :effect #f
+              :items (new 'static 'boxed-array :type hud-item
+                (new 'static 'hud-item-string
+                  :alpha #xff
+                  :width 50
+                  :height 30
+                  :zval #xfff0
+                  :scale #xd9
+                  :effect #f
+                  :font-effect #x8
+                  :color (font-color white)
+                  :font-flags (hud-string-flag right)
+                  :has-outline #t
+                  )
+                (new 'static 'hud-item-string
+                  :alpha #xff
+                  :width 20
+                  :height 30
+                  :zval #xfff0
+                  :scale #xa6
+                  :flags (hud-item-flag right-of-prev)
+                  :effect #f
+                  :font-effect #x8
+                  :color (font-color white)
+                  :font-flags (hud-string-flag middle)
+                  :has-outline #t
+                  )
+                (new 'static 'hud-item-string
+                  :alpha #xff
+                  :width 50
+                  :height 30
+                  :zval #xfff0
+                  :scale #xa6
+                  :flags (hud-item-flag right-of-prev)
+                  :effect #f
+                  :font-effect #x8
+                  :color (font-color white)
+                  :font-flags (hud-string-flag middle)
+                  :has-outline #t
+                  )
+                (new 'static 'hud-item-string
+                  :alpha #xff
+                  :width 20
+                  :height 30
+                  :zval #xfff0
+                  :scale #x73
+                  :flags (hud-item-flag right-of-prev)
+                  :effect #f
+                  :font-effect #x8
+                  :color (font-color white)
+                  :font-flags (hud-string-flag middle)
+                  :has-outline #t
+                  )
+                (new 'static 'hud-item-string
+                  :alpha #xff
+                  :width 50
+                  :height 30
+                  :zval #xfff0
+                  :scale #x73
+                  :flags (hud-item-flag right-of-prev)
+                  :effect #f
+                  :font-effect #x8
+                  :color (font-color white)
+                  :font-flags (hud-string-flag middle)
+                  :has-outline #t
+                  )
+                )
+              )
+            )
+          :count-up #f
+          :fixed-time? #t
+          :show-before-red #t
+          )
+        )
+      :score-as-time #t
+      )
+    (new 'static 'hud-clock
+      :scale #xcc
+      :flags (hud-item-flag below-prev align-right)
+      :effect (new 'static 'hud-effect-slide :message 'enter :slide-time 150.0 :message-is-enter #f)
+      :items (new 'static 'boxed-array :type hud-item
+        (new 'static 'hud-item-string
+          :alpha #xff
+          :width #xc8
+          :height 30
+          :zval #xfff0
+          :scale #x80
+          :flags (hud-item-flag align-right)
+          :effect #f
+          :font-effect #x8
+          :color (font-color yellow)
+          :font-flags (hud-string-flag right)
+          :has-outline #t
+          )
+        (new 'static 'hud-item-group
+          :position-y 5
+          :scale #x100
+          :flags (hud-item-flag below-prev align-right)
+          :effect #f
+          :items (new 'static 'boxed-array :type hud-item
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :width 50
+              :height 30
+              :zval #xfff0
+              :scale #xd9
+              :effect #f
+              :font-effect #x8
+              :color (font-color white)
+              :font-flags (hud-string-flag right)
+              :has-outline #t
+              )
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :width 20
+              :height 30
+              :zval #xfff0
+              :scale #xa6
+              :flags (hud-item-flag right-of-prev)
+              :effect #f
+              :font-effect #x8
+              :color (font-color white)
+              :font-flags (hud-string-flag middle)
+              :has-outline #t
+              )
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :width 50
+              :height 30
+              :zval #xfff0
+              :scale #xa6
+              :flags (hud-item-flag right-of-prev)
+              :effect #f
+              :font-effect #x8
+              :color (font-color white)
+              :font-flags (hud-string-flag middle)
+              :has-outline #t
+              )
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :width 20
+              :height 30
+              :zval #xfff0
+              :scale #x73
+              :flags (hud-item-flag right-of-prev)
+              :effect #f
+              :font-effect #x8
+              :color (font-color white)
+              :font-flags (hud-string-flag middle)
+              :has-outline #t
+              )
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :width 50
+              :height 30
+              :zval #xfff0
+              :scale #x73
+              :flags (hud-item-flag right-of-prev)
+              :effect #f
+              :font-effect #x8
+              :color (font-color white)
+              :font-flags (hud-string-flag middle)
+              :has-outline #t
+              )
+            )
+          )
+        )
+      :count-up #f
+      :fixed-time? #t
+      :show-before-red #t
+      :text-id (text-id text-id-1614)
+      )
+    )
+  )
+
+(define *hud-time-box-stats-proc* (the-as hud-time-box-stats #f))
+
+(deftype hud-time-box-stats (in-game-hud)
+  ()
+  )
+
+
+;; WARN: Return type mismatch in-game-hud vs hud-time-box-stats.
+(defmethod relocate ((this hud-time-box-stats) (offset int))
+  (set! *hud-time-box-stats-proc* this)
+  (if (nonzero? *hud-time-box-stats-proc*)
+      (set! *hud-time-box-stats-proc* (&+ *hud-time-box-stats-proc* offset))
+      )
+  (the-as hud-time-box-stats ((method-of-type in-game-hud relocate) this offset))
+  )
+
+(defmethod init-callback ((this hud-time-box-stats))
+  (set! (-> this items) *hud-time-box-stats*)
+  (set! (-> this manager) (new 'static 'basic-manager))
+  (set! *hud-time-box-stats-proc* this)
+  ((method-of-type in-game-hud init-callback) this)
+  (none)
+  )
+
+(defmethod deactivate ((this hud-time-box-stats))
+  "Make a process dead, clean it up, remove it from the active pool, and return to dead pool."
+  (set! *hud-time-box-stats-proc* #f)
+  ((method-of-type in-game-hud deactivate) this)
+  (none)
+  )
+
+(defmethod draw ((this hud-time-box-stats))
+  (when *debug-hud*
+    (set! (-> this real-items) *hud-time-box-stats*)
+    (init-callback this)
+    )
+  ((method-of-type in-game-hud draw) this)
+  (none)
+  )
+
+;; WARN: Return type mismatch process vs hud-time-box-stats.
+(defun spawn-hud-time-box-stats ()
+  (the-as
+    hud-time-box-stats
+    (cond
+      (*hud-time-box-stats-proc*
+        *hud-time-box-stats-proc*
+        )
+      (*net-game-mgr*
+        (let ((v0-0
+                (ppointer->process
+                  (process-spawn hud-time-box-stats :init hud-init-by-other :name "hud-time-box-stats" :to *net-game-mgr*)
+                  )
+                )
+              )
+          (when v0-0
+            (set! (-> (the-as hud-time-box-stats v0-0) inited-strings-count) 0)
+            0
+            )
+          v0-0
+          )
+        )
+      (else
+        (the-as process #f)
+        )
+      )
+    )
+  )
+
+;; WARN: Return type mismatch symbol vs none.
+(defmethod spawn-huds ((this net-game-mgr-time-box))
+  (let ((t9-0 (method-of-type net-game-mgr spawn-huds)))
+    (t9-0 this)
+    )
+  (dotimes (s5-0 (if (= (-> *viewport-array* mode) (viewport-mode single))
+                     1
+                     2
+                     )
+                 )
+    (view-push-context s5-0)
+    (set! (-> this stats-hud s5-0) (process->handle (spawn-hud-time-box-stats)))
+    (view-pop-context)
+    )
+  (none)
+  )

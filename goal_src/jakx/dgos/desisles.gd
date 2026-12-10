@@ -1,4 +1,4 @@
 ("DESISLES.DGO"
- ("tpage-2750.o"
-  "desisles.o"
+ ("tpage-2750.go"
+  "desisles.go"
  ))

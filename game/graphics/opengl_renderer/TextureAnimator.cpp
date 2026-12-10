@@ -8,6 +8,7 @@
 
 #include "game/graphics/opengl_renderer/slime_lut.h"
 #include "game/graphics/texture/TexturePool.h"
+#include "game/graphics/video/VideoDecoder.h"
 
 #include "third-party/imgui/imgui.h"
 
@@ -478,8 +479,9 @@ const std::vector<std::string>& animated_texture_slots(GameVersion version) {
     case GameVersion::Jak2:
       return jak2_animated_texture_slots();
     case GameVersion::Jak3:
-    case GameVersion::JakX:
       return jak3_animated_texture_slots();
+    case GameVersion::JakX:
+      return jakx_animated_texture_slots();
     default:
       ASSERT_NOT_REACHED();
   }
@@ -547,6 +549,7 @@ TextureAnimator::TextureAnimator(ShaderLibrary& shaders,
   m_uniforms.channel_scramble = glGetUniformLocation(shader.id(), "channel_scramble");
   m_uniforms.tcc = glGetUniformLocation(shader.id(), "tcc");
   m_uniforms.alpha_multiply = glGetUniformLocation(shader.id(), "alpha_multiply");
+  m_uniforms.alpha_ref = glGetUniformLocation(shader.id(), "alpha_ref");
   m_uniforms.minimum = glGetUniformLocation(shader.id(), "minimum");
   m_uniforms.maximum = glGetUniformLocation(shader.id(), "maximum");
   m_uniforms.slime_scroll = glGetUniformLocation(shader.id(), "slime_scroll");
@@ -616,6 +619,18 @@ TextureAnimator::TextureAnimator(ShaderLibrary& shaders,
       setup_texture_anims_jak3();
       break;
     case GameVersion::JakX:
+      setup_texture_anims_jakx();
+      {
+        const u32 black = 0x80000000;
+        glGenTextures(1, &m_movie_texture);
+        glBindTexture(GL_TEXTURE_2D, m_movie_texture);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, 1, 1, 0, GL_RGBA, GL_UNSIGNED_INT_8_8_8_8_REV,
+                     &black);
+        glGenerateMipmap(GL_TEXTURE_2D);
+        glBindTexture(GL_TEXTURE_2D, 0);
+        m_private_output_slots.at(output_slot_by_idx(m_version, "iscreen-video-dest")) =
+            m_movie_texture;
+      }
       break;
     default:
       ASSERT_NOT_REACHED();
@@ -658,6 +673,18 @@ int TextureAnimator::create_fixed_anim_array(const std::vector<FixedAnimDef>& de
 
     // set up the destination texture.
     anim.dest_slot = output_slot_by_idx(m_version, anim.def.tex_name);
+    if (!def.layers.empty() && def.layers[0].kind == FixedLayerDef::Kind::ADD_CLUT) {
+      anim.clut_dest = itex_by_name(m_common_level, anim.def.tex_name, {});
+      anim.fbt.emplace(anim.clut_dest->w, anim.clut_dest->h, GL_UNSIGNED_INT_8_8_8_8_REV);
+      m_private_output_slots.at(anim.dest_slot) = anim.fbt->texture();
+      for (const auto& layer : def.layers) {
+        ASSERT(layer.kind == FixedLayerDef::Kind::ADD_CLUT);
+        anim.clut_sources.push_back(&itex_by_name(m_common_level, layer.tex_name, {})->color_table);
+      }
+      anim.dynamic_data.resize(def.layers.size());
+      run_clut_animation(anim, -1);
+      continue;
+    }
     auto* dtex = tex_by_name(m_common_level, anim.def.tex_name);
     if (anim.def.override_size) {
       anim.fbt.emplace(anim.def.override_size->x(), anim.def.override_size->y(),
@@ -676,6 +703,10 @@ int TextureAnimator::create_fixed_anim_array(const std::vector<FixedAnimDef>& de
 
     // set up the source textures
     for (const auto& layer : def.layers) {
+      if (layer.kind != FixedLayerDef::Kind::DEFAULT_ANIM_LAYER) {
+        anim.src_textures.emplace_back();
+        continue;
+      }
       auto* stex = tex_by_name(m_common_level, layer.tex_name);
       GLint gl_texture = m_opengl_texture_pool.allocate(stex->w, stex->h);
       FixedAnimSource src;
@@ -1227,6 +1258,7 @@ void TextureAnimator::handle_texture_anim_data(DmaFollower& dma,
   m_in_use_temp_textures.clear();  // reset temp texture allocator.
   m_force_to_gpu.clear();
   m_skip_tbps.clear();
+  m_touched_tbps.clear();
 
   // loop over DMA, and do the appropriate texture operations.
   // this will fill out m_textures, which is keyed on TBP.
@@ -1321,7 +1353,6 @@ void TextureAnimator::handle_texture_anim_data(DmaFollower& dma,
           }
           break;
         case GameVersion::Jak3:
-        case GameVersion::JakX:
           switch (static_cast<PcTextureAnimCodesJak3>(vif0.immediate)) {
             case PcTextureAnimCodesJak3::UPLOAD_CLUT_16_16: {
               auto p = scoped_prof("clut-16-16");
@@ -1423,6 +1454,50 @@ void TextureAnimator::handle_texture_anim_data(DmaFollower& dma,
               ASSERT_NOT_REACHED();
           }
           break;
+        case GameVersion::JakX:
+          switch (static_cast<PcTextureAnimCodesJakX>(vif0.immediate)) {
+            case PcTextureAnimCodesJakX::UPLOAD_CLUT_16_16: {
+              auto p = scoped_prof("clut-16-16");
+              handle_upload_clut_16_16(tf, ee_mem);
+            } break;
+            case PcTextureAnimCodesJakX::ERASE_DEST_TEXTURE: {
+              auto p = scoped_prof("erase");
+              handle_erase_dest(dma);
+            } break;
+            case PcTextureAnimCodesJakX::GENERIC_UPLOAD: {
+              auto p = scoped_prof("generic-upload");
+              handle_generic_upload(tf, ee_mem);
+            } break;
+            case PcTextureAnimCodesJakX::SET_SHADER: {
+              auto p = scoped_prof("set-shader");
+              handle_set_shader(dma);
+            } break;
+            case PcTextureAnimCodesJakX::DRAW: {
+              auto p = scoped_prof("draw");
+              handle_draw(dma, *texture_pool);
+            } break;
+            case PcTextureAnimCodesJakX::FINISH_ARRAY:
+              done = true;
+              break;
+            case PcTextureAnimCodesJakX::CLOUDS: {
+              auto p = scoped_prof("clouds");
+              handle_clouds_jakx(tf, texture_pool);
+            } break;
+            case PcTextureAnimCodesJakX::MOVIE: {
+              auto p = scoped_prof("movie");
+              handle_movie_jakx(tf, texture_pool);
+            } break;
+            default: {
+              const auto it = m_jakx_fixed_anim_array_idx.find(vif0.immediate);
+              if (it == m_jakx_fixed_anim_array_idx.end()) {
+                lg::print("bad imm: {}\n", vif0.immediate);
+                ASSERT_NOT_REACHED();
+              }
+              auto p = scoped_prof("fixed-anim");
+              run_fixed_animation_array(it->second, tf, texture_pool);
+            } break;
+          }
+          break;
         default:
           lg::print("unsupported game version {}\n", (int)this->m_version);
           ASSERT_NOT_REACHED();
@@ -1454,6 +1529,9 @@ void TextureAnimator::handle_texture_anim_data(DmaFollower& dma,
     }
 
     if (std::find(m_skip_tbps.begin(), m_skip_tbps.end(), tbp) != m_skip_tbps.end()) {
+      continue;
+    }
+    if (m_version == GameVersion::JakX && !m_touched_tbps.count(tbp)) {
       continue;
     }
     dprintf("end processing on %d\n", tbp);
@@ -1673,6 +1751,132 @@ void TextureAnimator::handle_clouds_and_fog(const DmaTransfer& tf,
     in.debug_name = hires ? "clouds-hires" : "clouds";
     in.id = get_id_for_tbp(texture_pool, input.cloud_dest, 777);
     gpu_tex = texture_pool->give_texture_and_load_to_vram(in, input.cloud_dest);
+  }
+}
+
+void TextureAnimator::handle_clouds_jakx(const DmaTransfer& tf, TexturePool* texture_pool) {
+  struct Input {
+    float cloud_min;
+    float cloud_max;
+    u32 dest;
+    u32 pad;
+  } input;
+  ASSERT(tf.size_bytes >= sizeof(Input));
+  memcpy(&input, tf.data, sizeof(Input));
+
+  if (!m_jakx_cloud_index_texture) {
+    const tfrag3::IndexTexture* itex = nullptr;
+    for (const auto& t : m_common_level->index_textures) {
+      if (t.name == "clouds" && t.tpage_name == "sky-textures") {
+        itex = &t;
+        break;
+      }
+    }
+    if (!itex || itex->w != kFinalSkyTextureSize || itex->h != kFinalSkyTextureSize) {
+      return;
+    }
+    glGenTextures(1, &m_jakx_cloud_index_texture);
+    glBindTexture(GL_TEXTURE_2D, m_jakx_cloud_index_texture);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_R8, itex->w, itex->h, 0, GL_RED, GL_UNSIGNED_BYTE,
+                 itex->index_data.data());
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+  }
+
+  {
+    FramebufferTexturePairContext ctxt(m_sky_final_texture);
+    glClearColor(0.0, 0.0, 0.0, 0.0);
+    glClear(GL_COLOR_BUFFER_BIT);
+    glColorMask(true, true, true, true);
+    glDisable(GL_DEPTH_TEST);
+    glDisable(GL_BLEND);
+    float positions[3 * 4] = {0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0};
+    glUniform3fv(m_uniforms.positions, 4, positions);
+    float uv[2 * 4] = {0, 0, 1, 0, 1, 1, 0, 1};
+    glUniform2fv(m_uniforms.uvs, 4, uv);
+    glUniform1i(m_uniforms.enable_tex, 2);
+    glUniform1f(m_uniforms.minimum, input.cloud_min);
+    glUniform1f(m_uniforms.maximum, input.cloud_max);
+    glBindTexture(GL_TEXTURE_2D, m_jakx_cloud_index_texture);
+    glDrawArrays(GL_TRIANGLE_FAN, 0, 4);
+  }
+  glBindTexture(GL_TEXTURE_2D, m_sky_final_texture.texture());
+  glGenerateMipmap(GL_TEXTURE_2D);
+  glBindTexture(GL_TEXTURE_2D, 0);
+
+  if (m_sky_pool_gpu_tex) {
+    texture_pool->move_existing_to_vram(m_sky_pool_gpu_tex, input.dest);
+  } else {
+    TextureInput in;
+    in.gpu_texture = m_sky_final_texture.texture();
+    in.w = kFinalSkyTextureSize;
+    in.h = kFinalSkyTextureSize;
+    in.debug_page_name = "PC-ANIM";
+    in.debug_name = "clouds";
+    in.id = get_id_for_tbp(texture_pool, input.dest, 777);
+    m_sky_pool_gpu_tex = texture_pool->give_texture_and_load_to_vram(in, input.dest);
+  }
+}
+
+void TextureAnimator::handle_movie_jakx(const DmaTransfer& tf, TexturePool* texture_pool) {
+  u32 dest;
+  u32 clear;
+  ASSERT(tf.size_bytes >= sizeof(dest) + sizeof(clear));
+  memcpy(&dest, tf.data, sizeof(dest));
+  memcpy(&clear, tf.data + sizeof(dest), sizeof(clear));
+
+  const auto frame = clear ? nullptr : get_movie_texture_frame();
+  if (!frame && !clear) {
+    return;
+  }
+
+  const int w = frame ? frame->width : 1;
+  const int h = frame ? frame->height : 1;
+  const int chroma_w = (w + 1) / 2;
+  m_movie_rgba.resize(w * h);
+  if (!frame) {
+    m_movie_rgba[0] = 0x80000000;
+  }
+  for (int row = 0; frame && row < h; row++) {
+    const u8* y_row = frame->y.data() + row * w;
+    const u8* u_row = frame->u.data() + (row / 2) * chroma_w;
+    const u8* v_row = frame->v.data() + (row / 2) * chroma_w;
+    u32* out = m_movie_rgba.data() + row * w;
+    for (int col = 0; col < w; col++) {
+      const int y = 298 * (y_row[col] - 16) + 128;
+      const int u = u_row[col / 2] - 128;
+      const int v = v_row[col / 2] - 128;
+      const u32 r = std::clamp((y + 409 * v) >> 8, 0, 255);
+      const u32 g = std::clamp((y - 100 * u - 208 * v) >> 8, 0, 255);
+      const u32 b = std::clamp((y + 516 * u) >> 8, 0, 255);
+      out[col] = r | (g << 8) | (b << 16) | (0x80u << 24);
+    }
+  }
+
+  glBindTexture(GL_TEXTURE_2D, m_movie_texture);
+  glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, w, h, 0, GL_RGBA, GL_UNSIGNED_INT_8_8_8_8_REV,
+               m_movie_rgba.data());
+  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+  glGenerateMipmap(GL_TEXTURE_2D);
+  glBindTexture(GL_TEXTURE_2D, 0);
+  m_private_output_slots.at(output_slot_by_idx(m_version, "iscreen-video-dest")) = m_movie_texture;
+
+  if (m_movie_pool_gpu_tex) {
+    texture_pool->move_existing_to_vram(m_movie_pool_gpu_tex, dest);
+  } else {
+    TextureInput in;
+    in.gpu_texture = m_movie_texture;
+    in.w = w;
+    in.h = h;
+    in.debug_page_name = "PC-ANIM";
+    in.debug_name = "movie";
+    in.id = get_id_for_tbp(texture_pool, dest, 778);
+    m_movie_pool_gpu_tex = texture_pool->give_texture_and_load_to_vram(in, dest);
   }
 }
 
@@ -2303,6 +2507,7 @@ bool TextureAnimator::set_up_opengl_for_shader(const ShaderContext& shader,
  */
 VramEntry* TextureAnimator::setup_vram_entry_for_gpu_texture(int w, int h, int tbp) {
   auto pp = scoped_prof("setup-vram-entry");
+  m_touched_tbps.insert(tbp);
   const auto& existing_dest = m_textures.find(tbp);
 
   // see if we have an existing OpenGL texture at all
@@ -2418,6 +2623,7 @@ void TextureAnimator::set_up_opengl_for_fixed(const FixedLayerDef& def,
     auto blend_c = def.blend_modes[2];
     auto blend_d = def.blend_modes[3];
     glEnable(GL_BLEND);
+    glBlendEquation(GL_FUNC_ADD);
 
     // 0 2 0 1
     if (blend_a == GsAlpha::BlendMode::SOURCE && blend_b == GsAlpha::BlendMode::ZERO_OR_FIXED &&
@@ -2443,6 +2649,13 @@ void TextureAnimator::set_up_opengl_for_fixed(const FixedLayerDef& def,
       float color = (float)def.blend_fix / 128.f;
       glBlendColor(color, color, color, color);
       glBlendFuncSeparate(GL_CONSTANT_COLOR, GL_ONE, GL_ONE, GL_ZERO);
+    } else if (blend_a == GsAlpha::BlendMode::ZERO_OR_FIXED &&
+               blend_b == GsAlpha::BlendMode::SOURCE && blend_c == GsAlpha::BlendMode::SOURCE &&
+               blend_d == GsAlpha::BlendMode::DEST) {
+      // 2, 0, 0, 1
+      // Cd - Cs * As
+      glBlendEquationSeparate(GL_FUNC_REVERSE_SUBTRACT, GL_FUNC_ADD);
+      glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE, GL_ONE, GL_ZERO);
     } else {
       lg::print("unhandled blend: {} {} {} {}\n", (int)blend_a, (int)blend_b, (int)blend_c,
                 (int)blend_d);
@@ -2502,32 +2715,9 @@ void TextureAnimator::run_fixed_animation_array(int idx,
                                                 TexturePool* texture_pool) {
   auto& array = m_fixed_anim_arrays.at(idx);
 
-  // sanity check size:
-  size_t expected_size_bytes = 0;
-  for (auto& a : array.anims) {
-    expected_size_bytes += 16;
-    expected_size_bytes += 16 * 10 * a.dynamic_data.size();
-  }
-  ASSERT(transfer.size_bytes == expected_size_bytes);
-
   const u8* data_in = transfer.data;
 
-  for (size_t i = 0; i < array.anims.size(); i++) {
-    auto& anim = array.anims[i];
-    float time = 0;
-    u32 tbp = UINT32_MAX;
-    memcpy(&time, data_in, sizeof(float));
-    memcpy(&tbp, data_in + 4, sizeof(u32));
-    data_in += 16;
-
-    // update parameters for layers:
-    for (auto& layer : anim.dynamic_data) {
-      memcpy(&layer.start_vals, data_in, sizeof(LayerVals));
-      data_in += sizeof(LayerVals);
-      memcpy(&layer.end_vals, data_in, sizeof(LayerVals));
-      data_in += sizeof(LayerVals);
-    }
-
+  const auto run_anim = [&](FixedAnim& anim, float time, u32 tbp) {
     // run layers
     run_fixed_animation(anim, time);
 
@@ -2557,6 +2747,68 @@ void TextureAnimator::run_fixed_animation_array(int idx,
         anim.pool_gpu_tex = texture_pool->give_texture_and_load_to_vram(in, tbp);
       }
     }
+  };
+
+  if (m_version == GameVersion::JakX) {
+    const u8* data_end = transfer.data + transfer.size_bytes;
+    while (data_in + 16 <= data_end) {
+      float time = 0;
+      u32 tbp = UINT32_MAX;
+      s32 array_idx = -1;
+      u32 num_layers = 0;
+      memcpy(&time, data_in, sizeof(float));
+      memcpy(&tbp, data_in + 4, sizeof(u32));
+      memcpy(&array_idx, data_in + 8, sizeof(s32));
+      memcpy(&num_layers, data_in + 12, sizeof(u32));
+      data_in += 16;
+      ASSERT(data_in + num_layers * 2 * sizeof(LayerVals) <= data_end);
+
+      FixedAnim* anim = nullptr;
+      for (auto& a : array.anims) {
+        if (a.def.array_idx == array_idx && a.dynamic_data.size() == num_layers) {
+          anim = &a;
+        }
+      }
+      if (!anim) {
+        data_in += num_layers * 2 * sizeof(LayerVals);
+        continue;
+      }
+      for (auto& layer : anim->dynamic_data) {
+        memcpy(&layer.start_vals, data_in, sizeof(LayerVals));
+        data_in += sizeof(LayerVals);
+        memcpy(&layer.end_vals, data_in, sizeof(LayerVals));
+        data_in += sizeof(LayerVals);
+      }
+      run_anim(*anim, time, tbp);
+    }
+    return;
+  }
+
+  // sanity check size:
+  size_t expected_size_bytes = 0;
+  for (auto& a : array.anims) {
+    expected_size_bytes += 16;
+    expected_size_bytes += 16 * 10 * a.dynamic_data.size();
+  }
+  ASSERT(transfer.size_bytes == expected_size_bytes);
+
+  for (size_t i = 0; i < array.anims.size(); i++) {
+    auto& anim = array.anims[i];
+    float time = 0;
+    u32 tbp = UINT32_MAX;
+    memcpy(&time, data_in, sizeof(float));
+    memcpy(&tbp, data_in + 4, sizeof(u32));
+    data_in += 16;
+
+    // update parameters for layers:
+    for (auto& layer : anim.dynamic_data) {
+      memcpy(&layer.start_vals, data_in, sizeof(LayerVals));
+      data_in += sizeof(LayerVals);
+      memcpy(&layer.end_vals, data_in, sizeof(LayerVals));
+      data_in += sizeof(LayerVals);
+    }
+
+    run_anim(anim, time, tbp);
   }
 }
 
@@ -2645,7 +2897,64 @@ void TextureAnimator::set_draw_data_from_interpolated(DrawData* result,
   result->pos3.y() = poss[3].y();
 }
 
+void TextureAnimator::run_clut_animation(FixedAnim& anim, float time) {
+  math::Vector4f sum[256];
+  for (auto& x : sum) {
+    x = anim.def.color.cast<float>();
+  }
+  for (size_t layer_idx = 0; layer_idx < anim.def.layers.size(); layer_idx++) {
+    const auto& layer_def = anim.def.layers[layer_idx];
+    const auto& layer_dyn = anim.dynamic_data[layer_idx];
+    if (time < layer_def.start_time || time > layer_def.end_time) {
+      continue;
+    }
+    LayerVals vals;
+    interpolate_layer_values(
+        (time - layer_def.start_time) / (layer_def.end_time - layer_def.start_time), &vals,
+        layer_dyn.start_vals, layer_dyn.end_vals);
+    if (vals.color.w() == 0) {
+      continue;
+    }
+    for (int i = 0; i < 256; i++) {
+      const auto& src = (*anim.clut_sources[layer_idx])[i];
+      for (int c = 0; c < 3; c++) {
+        sum[i][c] += src[c] * vals.color[c] * vals.color.w();
+      }
+      sum[i].w() = 128.f * vals.color.w();
+    }
+  }
+
+  std::array<math::Vector4<u8>, 256> clut;
+  for (int i = 0; i < 256; i++) {
+    for (int c = 0; c < 4; c++) {
+      clut[i][c] = std::clamp(sum[i][c], 0.f, 255.f);
+    }
+  }
+  if (anim.clut_valid && clut == anim.clut) {
+    return;
+  }
+  anim.clut = clut;
+  anim.clut_valid = true;
+
+  const auto& index_data = anim.clut_dest->index_data;
+  std::vector<u32> rgba(index_data.size());
+  for (size_t i = 0; i < rgba.size(); i++) {
+    memcpy(&rgba[i], clut[index_data[i]].data(), 4);
+  }
+  opengl_upload_texture(anim.fbt->texture(), rgba.data(), anim.clut_dest->w, anim.clut_dest->h);
+}
+
 void TextureAnimator::run_fixed_animation(FixedAnim& anim, float time) {
+  if (anim.clut_dest) {
+    run_clut_animation(anim, time);
+    return;
+  }
+  for (const auto& layer_def : anim.def.layers) {
+    if (layer_def.kind == FixedLayerDef::Kind::FRAMEBUFFER && m_render_fb_w > 0) {
+      m_fb_copier.copy_now(m_render_fb_w, m_render_fb_h, m_render_fb);
+      break;
+    }
+  }
   {
     FramebufferTexturePairContext ctxt(anim.fbt.value());
     // Clear
@@ -2686,9 +2995,30 @@ void TextureAnimator::run_fixed_animation(FixedAnim& anim, float time) {
           (time - layer_def.start_time) / (layer_def.end_time - layer_def.start_time),
           &interpolated_values, layer_dyn.start_vals, layer_dyn.end_vals);
 
+      if (layer_def.kind == FixedLayerDef::Kind::SET_ALPHA) {
+        float positions[3 * 4] = {0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0};
+        glUniform3fv(m_uniforms.positions, 4, positions);
+        glUniform1i(m_uniforms.enable_tex, 0);
+        glUniform1i(m_uniforms.set_alpha, 0);
+        glUniform4f(m_uniforms.rgba, 0, 0, 0, interpolated_values.color.w() * 64.f);
+        glUniform1f(m_uniforms.alpha_multiply, 1.f);
+        glBindTexture(GL_TEXTURE_2D, m_dummy_texture);
+        glDisable(GL_BLEND);
+        glDisable(GL_DEPTH_TEST);
+        glColorMask(false, false, false, true);
+        glDrawArrays(GL_TRIANGLE_FAN, 0, 4);
+        continue;
+      }
+
       // shader setup
       const auto& src = anim.src_textures.at(layer_idx);
-      if (src.is_anim_slot) {
+      if (layer_def.kind == FixedLayerDef::Kind::FRAMEBUFFER) {
+        // the game turns this layer off by zeroing its alpha.
+        if (interpolated_values.color.w() == 0 || m_render_fb_w <= 0) {
+          continue;
+        }
+        set_up_opengl_for_fixed(layer_def, m_fb_copier.texture());
+      } else if (src.is_anim_slot) {
         set_up_opengl_for_fixed(layer_def, m_private_output_slots.at(src.idx));
       } else {
         set_up_opengl_for_fixed(layer_def, src.idx);
@@ -2698,7 +3028,13 @@ void TextureAnimator::run_fixed_animation(FixedAnim& anim, float time) {
                                       anim.fbt->height());
       set_uniforms_from_draw_data(draw_data, anim.fbt->width(), anim.fbt->height());
 
-      if (true) {  // todo
+      if (m_version == GameVersion::JakX && !layer_def.channel_masks[3]) {
+        // rgb only
+        glColorMask(true, true, true, false);
+        glUniform1f(m_uniforms.alpha_multiply, 2.f);
+        glUniform1i(m_uniforms.set_alpha, 0);
+        glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+      } else if (true) {  // todo
         glColorMask(true, true, true, false);
         glUniform1f(m_uniforms.alpha_multiply, 2.f);
         glUniform1i(m_uniforms.set_alpha, 0);
@@ -2710,7 +3046,9 @@ void TextureAnimator::run_fixed_animation(FixedAnim& anim, float time) {
                       draw_data.color.x(), 128.f);
         }
         glUniform1f(m_uniforms.alpha_multiply, 1.f);
+        glUniform1f(m_uniforms.alpha_ref, layer_def.alpha_test_ref);
         glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+        glUniform1f(m_uniforms.alpha_ref, 0.f);
       } else {
         // we don't write alpha out. So apply alpha multiplier for blending.
         glUniform1f(m_uniforms.alpha_multiply, 2.f);

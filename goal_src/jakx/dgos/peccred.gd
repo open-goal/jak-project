@@ -1,5 +1,5 @@
 ("PECCRED.DGO"
- ("tpage-3967.o"
+ ("tpage-3967.go"
   "pec-hr-cred-ag.go"
-  "peccred.o"
+  "peccred.go"
  ))

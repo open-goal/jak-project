@@ -155,6 +155,7 @@ void parse_text_goal(const goos::Object& data,
         }
 
         font = get_font_bank(ver_name.as_symbol().name_ptr);
+        db.set_version(font->version());
       }
 
       else if (head.is_int()) {
@@ -245,6 +246,7 @@ void parse_text_json(const nlohmann::json& json,
     bank = db.bank_by_id(file_info.group_name.value(), file_info.language_id);
   }
   GameTextFontBank* font = get_font_bank(file_info.text_version);
+  db.set_version(font->version());
   // Parse the file
   for (const auto& [text_id, text_value] : json.items()) {
     auto line_id = std::stoi(text_id, nullptr, 16);

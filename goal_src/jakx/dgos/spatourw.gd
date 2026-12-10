@@ -8,5 +8,5 @@
   "temple-part.o"
   "temple-effects.o"
   "tpage-2786.go"
-  "spatourw.o"
+  "spatourw.go"
  ))

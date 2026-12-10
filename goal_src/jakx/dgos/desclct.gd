@@ -5,5 +5,5 @@
   "collectoid-debris-ag.go"
   "crate-ag.go"
   "collectoid-ag.go"
-  "desclct.o"
+  "desclct.go"
  ))

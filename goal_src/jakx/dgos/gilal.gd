@@ -1,5 +1,5 @@
 ("GILAL.DGO"
- ("gila-chassis-ag.o"
+ ("gila-chassis-ag.go"
   "gila-f-bumper-a-ag.go"
   "gila-f-bumper-b-ag.go"
   "gila-f-bumper-c-ag.go"
@@ -47,5 +47,5 @@
   "wheel-t-ag.go"
   "wheel-u-ag.go"
   "wheel-v-ag.go"
-  "gilal.o"
+  "gilal.go"
  ))

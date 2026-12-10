@@ -2,5 +2,5 @@
  ("temple-ocean.o"
   "temple-part.o"
   "temple-effects.o"
-  "templew.o"
+  "templew.go"
  ))

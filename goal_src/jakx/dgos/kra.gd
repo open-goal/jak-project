@@ -1,5 +1,5 @@
 ("KRA.DGO"
- ("tpage-296.o"
+ ("tpage-296.go"
   "tpage-582.go"
   "tpage-406.go"
   "tpage-583.go"
@@ -7,5 +7,5 @@
   "kras-windsock-ag.go"
   "kras-fishtank-lo-ag.go"
   "kras-fireworks-ship-a-ag.go"
-  "krasa-vis.o"
+  "krasa-vis.go"
  ))

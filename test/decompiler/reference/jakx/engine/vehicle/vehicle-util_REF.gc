@@ -1,0 +1,1526 @@
+;;-*-Lisp-*-
+(in-package goal)
+
+;; definition for method 9 of type vehicle-section
+;; WARN: Return type mismatch int vs none.
+(defmethod init-draw! ((this vehicle-section) (arg0 rigid-body-object) (arg1 art-group) (arg2 int))
+  (set! (-> this node-index) arg2)
+  (let ((v1-0 (skeleton-group->draw-control arg0 (the-as skeleton-group arg1) (&-> this node-list))))
+    (set! (-> this draw) v1-0)
+    (vector-reset! (-> v1-0 skeleton bones 0 transform trans))
+    )
+  0
+  (none)
+  )
+
+;; definition for method 10 of type vehicle-section
+;; INFO: Used lq/sq
+;; WARN: Return type mismatch int vs none.
+(defmethod init! ((this vehicle-section) (arg0 vehicle))
+  (logior! (-> this flags) (vehicle-section-flag blerc-dirty))
+  (set! (-> this car-info) (-> arg0 car-info))
+  (set! (-> this draw lights) (-> arg0 draw lights))
+  (set! (-> this draw lod-set lod 0 dist) (-> arg0 draw lod-set lod 0 dist))
+  (set! (-> this draw lod-set lod 1 dist) (-> arg0 draw lod-set lod 1 dist))
+  (set! (-> this draw lod-set lod 2 dist) (-> arg0 draw lod-set lod 2 dist))
+  (logior! (-> this draw status) (draw-control-status force-vu1))
+  (set! (-> this debris) (the-as handle #f))
+  (reset-damage! this)
+  (cond
+    ((>= 3 (-> this node-index))
+     (set! (-> this parent-node-index) 3)
+     (matrix-identity! (-> this info joint-local))
+     )
+    (else
+      (let ((s5-1 (-> arg0 node-list data (-> this node-index))))
+        (set! (-> this parent-node-index) (+ (-> s5-1 parent joint number) 1))
+        (let ((s4-0 (new 'stack-no-clear 'inline-array 'matrix 2)))
+          (matrix-4x4-inverse! (-> s4-0 1) (-> s5-1 parent bone transform))
+          (matrix*! (-> s4-0 0) (-> s5-1 bone transform) (-> s4-0 1))
+          (matrix-copy! (-> this info joint-local) (-> s4-0 0))
+          )
+        )
+      )
+    )
+  0
+  (none)
+  )
+
+;; definition for method 19 of type vehicle-section
+;; WARN: Return type mismatch int vs none.
+(defmethod update-draw-status! ((this vehicle-section))
+  (let ((v1-0 (-> this draw)))
+    (when (nonzero? v1-0)
+      (if (logtest? (-> this flags) (vehicle-section-flag detached hidden))
+          (logior! (-> v1-0 status) (draw-control-status no-draw))
+          (logclear! (-> v1-0 status) (draw-control-status no-draw))
+          )
+      )
+    )
+  0
+  (none)
+  )
+
+;; definition for method 16 of type vehicle-section
+;; WARN: Return type mismatch draw-control-status vs none.
+(defmethod modify-draw-status ((this vehicle-section) (arg0 draw-control-status) (arg1 draw-control-status))
+  (let ((v1-0 (-> this draw)))
+    (if (nonzero? v1-0)
+        (set! (-> v1-0 status) (logclear (logior (-> v1-0 status) arg0) arg1))
+        )
+    )
+  (none)
+  )
+
+;; definition for method 18 of type vehicle-section
+;; WARN: Return type mismatch int vs none.
+(defmethod hide! ((this vehicle-section))
+  (logior! (-> this flags) (vehicle-section-flag hidden))
+  (update-draw-status! this)
+  0
+  (none)
+  )
+
+;; definition for method 13 of type vehicle-section
+;; WARN: Return type mismatch float vs none.
+(defmethod apply-damage! ((this vehicle-section) (arg0 float))
+  (logior! (-> this flags) (vehicle-section-flag blerc-dirty))
+  (+! (-> this damage) (* arg0 (-> this info inv-hit-points)))
+  (if (< 0.25 (-> this damage))
+      (set-part-damaged! (-> this car-info) (the-as car-texture-part (-> this car-part)))
+      )
+  (-> this damage)
+  (none)
+  )
+
+;; definition for method 15 of type vehicle-section
+;; WARN: Return type mismatch int vs none.
+(defmethod reset-damage! ((this vehicle-section))
+  (logior! (-> this flags) (vehicle-section-flag blerc-dirty))
+  (set! (-> this damage) 0.0)
+  (set! (-> this angle) 0.0)
+  (when (nonzero? (-> this draw))
+    (clear-damage! (-> this car-info))
+    (logclear! (-> this flags) (vehicle-section-flag detached))
+    (update-draw-status! this)
+    )
+  0
+  (none)
+  )
+
+;; definition for method 14 of type vehicle-section
+;; WARN: Return type mismatch int vs none.
+(defmethod play-rattle-sound ((this vehicle-section))
+  (let ((f30-0 (fmin 1.0 (* 0.1 (fabs (-> this d-angle))))))
+    (when (< 0.2 f30-0)
+      (let ((v1-8
+              (make-sound-instance (-> *sound-info* (-> this info rattle-sound)) (new 'static 'sound-id) (the-as handle #f))
+              )
+            )
+        (cond
+          (v1-8
+            (set! (-> v1-8 volume) (the int (* 1024.0 f30-0)))
+            (logior! (-> v1-8 flags) (sound-spec-flag needs-update))
+            (-> v1-8 id)
+            )
+          (else
+            0
+            )
+          )
+        )
+      )
+    )
+  0
+  (none)
+  )
+
+;; definition for symbol *car-part-art-group-names*, type (array string)
+(define *car-part-art-group-names* (new 'static 'boxed-array :type string
+                                     "f-fender"
+                                     "f-fender"
+                                     "r-fender"
+                                     "r-fender"
+                                     "door"
+                                     "door"
+                                     "f-bumper"
+                                     "r-bumper"
+                                     "hood"
+                                     "trunk"
+                                     "roof"
+                                     )
+        )
+
+;; definition for symbol *v-tmp-str*, type string
+(define *v-tmp-str* "abcdefghskdfjsdfjsdfkjsdkfjsdf                        ")
+
+;; definition for method 12 of type vehicle-section
+;; INFO: Used lq/sq
+;; WARN: Return type mismatch int vs none.
+(defmethod spawn-debris! ((this vehicle-section) (arg0 vehicle))
+  (when (not (logtest? (-> this flags) (vehicle-section-flag detached)))
+    (logior! (-> this flags) (vehicle-section-flag detached))
+    (when (nonzero? (-> this draw))
+      (update-draw-status! this)
+      (let ((s4-0 (new 'stack-no-clear 'vehicle-section-debris-work)))
+        (let* ((v1-8 (-> s4-0 mat))
+               (a3-0 (-> this draw skeleton bones 3))
+               (a0-5 (-> a3-0 transform rvec quad))
+               (a1-1 (-> a3-0 transform uvec quad))
+               (a2-0 (-> a3-0 transform fvec quad))
+               (a3-1 (-> a3-0 transform trans quad))
+               )
+          (set! (-> v1-8 rvec quad) a0-5)
+          (set! (-> v1-8 uvec quad) a1-1)
+          (set! (-> v1-8 fvec quad) a2-0)
+          (set! (-> v1-8 trans quad) a3-1)
+          )
+        (let ((s3-0 (-> this info))
+              (s2-0 "123456789012345678901234567890")
+              )
+          (vector-matrix*! (-> s4-0 pos) (-> s3-0 rbody info cm-offset-joint) (-> s4-0 mat))
+          (get-velocity-at-point (-> arg0 rbody) (-> s4-0 pos) (-> s4-0 vel))
+          (vector-! (-> s4-0 offset) (-> s4-0 pos) (-> arg0 rbody position))
+          (vector+*! (-> s4-0 vel) (-> s4-0 vel) (-> s4-0 offset) 2.0)
+          (clear s2-0)
+          (format
+            s2-0
+            "~s-~s"
+            (-> *car-type-names* (-> arg0 info vehicle-type))
+            (-> *car-part-art-group-names* (-> this car-part))
+            )
+          (let* ((s1-0 get-car-skel-part)
+                 (s0-0 (-> arg0 level))
+                 (v1-21 (-> this car-part))
+                 (v1-26
+                   (s1-0 s0-0 s2-0 (cond
+                                     ((or (zero? v1-21) (= v1-21 2) (= v1-21 4))
+                                      (art-group-get-by-name *level* "skel-car-part2-temp-l" (the-as (pointer level) #f))
+                                      )
+                                     ((or (= v1-21 1) (= v1-21 3) (= v1-21 5))
+                                      (art-group-get-by-name *level* "skel-car-part2-temp-r" (the-as (pointer level) #f))
+                                      )
+                                     ((or (= v1-21 6) (= v1-21 7) (= v1-21 8) (= v1-21 10) (= v1-21 9))
+                                      (art-group-get-by-name *level* "skel-car-part-temp" (the-as (pointer level) #f))
+                                      )
+                                     (else
+                                       (the-as art-group #f)
+                                       )
+                                     )
+                         )
+                   )
+                 )
+            (when v1-26
+              (set! (-> s4-0 params has-particles) (logtest? (-> arg0 v-flags) (vehicle-flag dead)))
+              (let* ((a3-4 (-> s4-0 params))
+                     (t0-0 (-> s4-0 mat))
+                     (a0-30 (-> t0-0 rvec quad))
+                     (a1-24 (-> t0-0 uvec quad))
+                     (a2-10 (-> t0-0 fvec quad))
+                     (t0-1 (-> t0-0 trans quad))
+                     )
+                (set! (-> a3-4 mat rvec quad) a0-30)
+                (set! (-> a3-4 mat uvec quad) a1-24)
+                (set! (-> a3-4 mat fvec quad) a2-10)
+                (set! (-> a3-4 mat trans quad) t0-1)
+                )
+              (set! (-> s4-0 params velocity quad) (-> s4-0 vel quad))
+              (set! (-> s4-0 params ang-velocity quad) (-> arg0 rbody ang-velocity quad))
+              (set! (-> s4-0 params color quad) (-> (new 'static 'rgbaf :x 1.0 :y 1.0 :z 1.0 :w 1.0) quad))
+              (set! (-> s4-0 params skel) (the-as skeleton-group v1-26))
+              (set! (-> s4-0 params level) (-> arg0 level))
+              (set! (-> s4-0 params radius) 4096.0)
+              (set! (-> s4-0 params info) (-> this info rbody))
+              (set! (-> s4-0 params impact-sound) (-> s3-0 impact-sound))
+              (-> s4-0 params)
+              (set! (-> this debris) (process->handle (vehicle-debris-spawn arg0 (-> s4-0 params))))
+              )
+            )
+          )
+        )
+      )
+    )
+  0
+  (none)
+  )
+
+;; definition (debug) for function debug-draw-merc
+;; INFO: Used lq/sq
+;; WARN: Return type mismatch int vs none.
+(defun-debug debug-draw-merc ((arg0 draw-control) (arg1 cspace-array))
+  (when (logtest? (-> arg0 status) (draw-control-status on-screen))
+    (let ((s5-0 (new 'stack-no-clear 'inline-array 'vector 4)))
+      (vector-reset! (-> s5-0 0))
+      (let ((s4-0 (-> arg0 mgeo)))
+        (format *stdebug* "effect-count ~d~%" (-> s4-0 header effect-count))
+        (dotimes (s3-0 (the-as int (-> s4-0 header effect-count)))
+          (let ((s2-0 (-> s4-0 effect s3-0)))
+            (format *stdebug* "frag-count ~d~%" (-> s2-0 frag-count))
+            (let ((s1-0 (the-as object (-> s2-0 frag-geo)))
+                  (s0-0 (the-as object (-> s2-0 frag-ctrl)))
+                  (sv-80 0)
+                  )
+              (while (< sv-80 (the-as int (-> s2-0 frag-count)))
+                (let ((v0-2 (the-as structure (merc-fragment-fp-data (the-as merc-fragment s1-0)))))
+                  (set! (-> s5-0 0 quad) (-> (the-as vector v0-2) quad))
+                  )
+                (set! (-> s5-0 0 w) 1.0)
+                (dotimes (v1-9 3)
+                  (+! (-> (&-> s5-0 0 data v1-9) 0) 8454144.0)
+                  )
+                (vector-float*! (-> s5-0 0) (-> s5-0 0) 1.0)
+                (format *stdebug* "xyz-add ~M ~M ~M~%" (-> s5-0 0 x) (-> s5-0 0 y) (-> s5-0 0 z))
+                (let ((v1-14 (the-as merc-fragment s1-0)))
+                  (-> (the-as merc-fragment s1-0) header rgba-off)
+                  (- (-> (the-as merc-fragment s1-0) header lump-off) (-> (the-as merc-fragment s1-0) header rgba-off))
+                  (let ((sv-96 (/ (- (-> (the-as merc-fragment s1-0) header fp-off) (-> (the-as merc-fragment s1-0) header lump-off))
+                                  (the-as uint 3)
+                                  )
+                               )
+                        (sv-112 (the-as
+                                  merc-vtx
+                                  (+ (the-as uint v1-14) (* (shr (+ (-> (the-as merc-fragment s1-0) header lump-off) 3) 2) 16))
+                                  )
+                                )
+                        )
+                    (format *stdebug* "vtx count ~d~%" sv-96)
+                    (let ((sv-128 0))
+                      (while (< sv-128 (the-as int sv-96))
+                        (set! (-> s5-0 3 quad) (-> s5-0 2 quad))
+                        (set-vector!
+                          (-> s5-0 1)
+                          (the float (-> (the-as merc-vtx sv-112) pos-x))
+                          (the float (-> (the-as merc-vtx sv-112) pos-y))
+                          (the float (-> (the-as merc-vtx sv-112) pos-z))
+                          1.0
+                          )
+                        (vector-float*! (-> s5-0 1) (-> s5-0 1) (-> s4-0 header xyz-scale))
+                        (vector+! (-> s5-0 1) (-> s5-0 0) (-> s5-0 1))
+                        (vector-matrix*! (-> s5-0 2) (-> s5-0 1) (-> arg1 data 3 bone transform))
+                        (if (> sv-128 0)
+                            (add-debug-line #t (bucket-id debug-no-zbuf1) (-> s5-0 3) (-> s5-0 2) *color-red* #f (the-as rgba -1))
+                            )
+                        (format *stdebug* " v ~2d: ~4,,2M ~4,,2M ~4,,2M~%" sv-128 (-> s5-0 1 x) (-> s5-0 1 y) (-> s5-0 1 z))
+                        (&+! sv-112 12)
+                        (+! sv-128 1)
+                        )
+                      )
+                    )
+                  )
+                (set! s1-0 (&+ (the-as pointer s1-0) ((method-of-type merc-fragment asize-of) (the-as merc-fragment s1-0))))
+                (set! s0-0 (&+
+                             (the-as pointer s0-0)
+                             ((method-of-type merc-fragment-control asize-of) (the-as merc-fragment-control s0-0))
+                             )
+                      )
+                (+! sv-80 1)
+                )
+              )
+            )
+          )
+        )
+      )
+    )
+  0
+  (none)
+  )
+
+;; definition for method 11 of type vehicle-section
+;; INFO: Used lq/sq
+;; WARN: Return type mismatch int vs none.
+(defmethod update! ((this vehicle-section) (arg0 vehicle))
+  (when (nonzero? (-> this draw))
+    (let ((s4-0 (-> this info))
+          (s3-0 (new 'stack-no-clear 'vehicle-section-update-work))
+          )
+      (set! (-> s3-0 dt) (seconds-per-frame))
+      (matrix*!
+        (-> s3-0 mat)
+        (-> this info joint-local)
+        (-> arg0 node-list data (-> this parent-node-index) bone transform)
+        )
+      (when (logtest? (-> this flags) (vehicle-section-flag use-rbody-rot))
+        (let ((v1-11 (-> arg0 rbody matrix)))
+          (set! (-> s3-0 mat rvec quad) (-> v1-11 rvec quad))
+          (set! (-> s3-0 mat uvec quad) (-> v1-11 uvec quad))
+          (set! (-> s3-0 mat fvec quad) (-> v1-11 fvec quad))
+          )
+        )
+      (quaternion-vector-angle! (-> s3-0 quat) (-> s4-0 hinge-axis) (-> this angle))
+      (quaternion->matrix (-> s3-0 rot) (-> s3-0 quat))
+      (matrix*! (-> s3-0 mat) (-> s3-0 rot) (-> s3-0 mat))
+      (let ((s5-0 (-> this draw)))
+        (logclear! (-> s5-0 status) (draw-control-status no-draw-temp uninited))
+        (set! (-> s5-0 global-effect) (-> arg0 draw global-effect))
+        (let* ((a2-5 (-> s5-0 skeleton bones 3))
+               (a3-0 (-> s3-0 mat))
+               (v1-19 (-> a3-0 rvec quad))
+               (a0-9 (-> a3-0 uvec quad))
+               (a1-9 (-> a3-0 fvec quad))
+               (a3-1 (-> a3-0 trans quad))
+               )
+          (set! (-> a2-5 transform rvec quad) v1-19)
+          (set! (-> a2-5 transform uvec quad) a0-9)
+          (set! (-> a2-5 transform fvec quad) a1-9)
+          (set! (-> a2-5 transform trans quad) a3-1)
+          )
+        (set! (-> s3-0 vecs 3 quad) (-> s5-0 bounds quad))
+        (set! (-> s3-0 vecs 3 w) 1.0)
+        (vector-matrix*! (-> s5-0 origin) (-> s3-0 vecs 3) (-> s3-0 mat))
+        (set! (-> s5-0 origin w) (-> s5-0 bounds w))
+        (cond
+          ((>= 0.5 (-> this damage))
+           )
+          ((< (-> this damage) 1.0)
+           (vector-matrix*! (-> s3-0 vecs 0) (-> s4-0 rbody info cm-offset-joint) (-> s3-0 mat))
+           (vector-rotate*! (-> s3-0 vecs 5) (-> s4-0 hinge-axis) (-> s3-0 mat))
+           (vector-! (-> s3-0 vecs 6) (-> s3-0 vecs 0) (-> s3-0 mat trans))
+           (vector-normalize! (-> s3-0 vecs 6) 1.0)
+           (vector-cross! (-> s3-0 vecs 7) (-> s3-0 vecs 5) (-> s3-0 vecs 6))
+           (vector-normalize! (-> s3-0 vecs 7) 1.0)
+           (get-velocity-at-point (-> arg0 rbody) (-> s3-0 vecs 0) (-> s3-0 vecs 1))
+           (vector-! (-> s3-0 vecs 4) (-> s3-0 vecs 1) (-> this vel))
+           (vector-float*! (-> s3-0 vecs 2) (-> s3-0 vecs 4) (* -1.0 (/ -1.0 (-> s3-0 dt)) (-> s4-0 rbody info mass)))
+           (+! (-> s3-0 vecs 2 y) (* -245760.0 (-> s4-0 rbody info mass)))
+           (set! (-> this vel quad) (-> s3-0 vecs 1 quad))
+           (set! (-> s3-0 vecs 4 quad) (-> s4-0 rbody info cm-offset-joint quad))
+           (vector+*!
+             (-> s3-0 vecs 4)
+             (-> s3-0 vecs 4)
+             (-> s4-0 hinge-axis)
+             (- (vector-dot (-> s4-0 hinge-axis) (-> s3-0 vecs 4)))
+             )
+           (set! (-> s3-0 f1) (vector-length (-> s3-0 vecs 4)))
+           (set! (-> s3-0 f0)
+                 (/ (vector-dot (-> s3-0 vecs 7) (-> s3-0 vecs 2)) (* (-> s4-0 rbody info mass) (-> s3-0 f1)))
+                 )
+           (+! (-> this d-angle) (* (-> s3-0 f0) (-> s3-0 dt)))
+           (set! (-> this d-angle) (* 0.97 (-> this d-angle)))
+           (+! (-> this angle) (* 10430.379 (-> s3-0 dt) (-> this d-angle)))
+           (b! (>= (-> this angle) (-> s4-0 min-angle)) cfg-8)
+           (set! (-> this angle) (-> s4-0 min-angle))
+           (b! #t cfg-11 :delay (nop!))
+           (label cfg-8)
+           (b! (>= (-> s4-0 max-angle) (-> this angle)) cfg-10)
+           (set! (-> this angle) (-> s4-0 max-angle))
+           (b! #t cfg-11 :delay (nop!))
+           (label cfg-10)
+           (nop!)
+           (b! #t cfg-14 :delay (nop!))
+           (label cfg-11)
+           (let ((f0-31 (square (* 0.015625 (fmax 0.0 (+ -10.0 (fabs (-> this d-angle))))))))
+             (if (< 0.0 f0-31)
+                 (apply-damage! this f0-31)
+                 )
+             )
+           (play-rattle-sound this)
+           (set! (-> this d-angle) (* -0.7 (-> this d-angle)))
+           (label cfg-14)
+           0
+           )
+          (else
+            (if (not (logtest? (-> this flags) (vehicle-section-flag detached)))
+                (spawn-debris! this arg0)
+                )
+            )
+          )
+        (when (and (logtest? (-> this flags) (vehicle-section-flag blerc-dirty))
+                   (not (logtest? (-> s5-0 status) (draw-control-status no-draw)))
+                   )
+          (let ((v1-68 (-> s5-0 mgeo header blend-target-count))
+                (a1-29 (new 'stack-no-clear 'array 'int16 8))
+                )
+            (when (> v1-68 0)
+              (dotimes (v1-70 1)
+                (set! (-> a1-29 v1-70) 0)
+                )
+              (set! (-> a1-29 0) (the int (* 8192.0 (fmin 1.0 (-> this damage)))))
+              (setup-blerc-chains (-> s5-0 mgeo) a1-29 (-> *display* frames (-> *display* on-screen) global-buf))
+              (logclear! (-> this flags) (vehicle-section-flag blerc-dirty))
+              )
+            )
+          )
+        )
+      )
+    )
+  0
+  (none)
+  )
+
+;; definition for method 7 of type vehicle-section
+(defmethod relocate ((this vehicle-section) (offset int))
+  (when (nonzero? (-> this draw))
+    (if (nonzero? (-> this node-list))
+        (&+! (-> this node-list) offset)
+        )
+    (if (nonzero? (-> this draw))
+        (&+! (-> this draw) offset)
+        )
+    )
+  this
+  )
+
+;; definition for method 10 of type rigid-body-vehicle-constants
+;; WARN: Return type mismatch int vs none.
+(defmethod init ((this rigid-body-vehicle-constants))
+  (set! (-> this particle-common) *vehicle-particle-common-info*)
+  (init! (-> this particle-common))
+  0
+  (none)
+  )
+
+;; definition for method 7 of type vehicle
+(defmethod relocate ((this vehicle) (offset int))
+  (dotimes (s4-0 12)
+    (relocate (-> this sections s4-0) offset)
+    )
+  (call-parent-method this offset)
+  )
+
+;; definition for method 10 of type vehicle
+(defmethod deactivate ((this vehicle))
+  "Make a process dead, clean it up, remove it from the active pool, and return to dead pool."
+  (stop-sounds! this)
+  (call-parent-method this)
+  (none)
+  )
+
+;; definition for method 11 of type vehicle
+;; WARN: Return type mismatch entity-perm-status vs object.
+(defmethod init-from-entity! ((this vehicle) (arg0 entity-actor))
+  (process-entity-status! this (entity-perm-status dead) #t)
+  )
+
+;; definition for method 111 of type vehicle
+;; WARN: Return type mismatch int vs none.
+(defmethod place-at-transform! ((this vehicle) (arg0 vector) (arg1 quaternion))
+  (set-transform! (-> this rbody) arg0 arg1)
+  0
+  (none)
+  )
+
+;; definition for method 68 of type vehicle
+;; INFO: Used lq/sq
+;; WARN: Return type mismatch int vs none.
+(defmethod set-rbody-info! ((this vehicle) (arg0 rigid-body-info) (arg1 symbol))
+  (let ((s3-0 (-> this info)))
+    (call-parent-method this arg0 arg1)
+    (when arg1
+      (set! (-> (the-as rigid-body-vehicle-constants arg0) hardpoint local-pos-array)
+            (-> s3-0 hardpoint local-pos-array)
+            )
+      (set! (-> (the-as rigid-body-vehicle-constants arg0) rider attach-point-array)
+            (-> s3-0 rider attach-point-array)
+            )
+      (set! (-> (the-as rigid-body-vehicle-constants arg0) rider attach-node-array)
+            (-> s3-0 rider attach-node-array)
+            )
+      )
+    (dotimes (v1-4 12)
+      (let ((a0-5 (-> this sections v1-4))
+            (a1-6 (-> (the-as rigid-body-vehicle-constants arg0) damage section-array v1-4))
+            )
+        (let ((a3-0 (-> s3-0 damage section-array v1-4)))
+          (if arg1
+              (matrix-copy! (-> a1-6 joint-local) (-> a3-0 joint-local))
+              )
+          )
+        (set! (-> a0-5 info) a1-6)
+        )
+      )
+    )
+  (if arg1
+      (init (-> this info))
+      )
+  0
+  (none)
+  )
+
+;; definition for method 69 of type vehicle
+(defmethod reload-info-and-callbacks! ((this vehicle))
+  (call-parent-method this)
+  (calc-root-prim-sphere! this)
+  (none)
+  )
+
+;; definition for method 181 of type vehicle
+;; WARN: Return type mismatch int vs none.
+(defmethod break-section! ((this vehicle) (arg0 int))
+  (let ((s5-0 (-> this sections arg0)))
+    (when (nonzero? (-> s5-0 draw))
+      (apply-damage! s5-0 (* 1.1 (-> s5-0 info hit-points)))
+      (spawn-debris! s5-0 this)
+      )
+    )
+  0
+  (none)
+  )
+
+;; definition for method 144 of type vehicle
+;; WARN: Return type mismatch int vs none.
+(defmethod stop-sounds! ((this vehicle))
+  (sound-stop (-> this scrape-sound-id) #t)
+  (set! (-> this scrape-sound-envelope) 0.0)
+  0
+  (none)
+  )
+
+;; definition for method 150 of type vehicle
+;; WARN: Return type mismatch int vs none.
+(defmethod get-hardpoint-pos ((this vehicle) (arg0 vector) (arg1 int))
+  (vector-matrix*! arg0 (-> this info hardpoint local-pos-array arg1) (-> this node-list data 3 bone transform))
+  0
+  (none)
+  )
+
+;; definition for method 151 of type vehicle
+;; INFO: Used lq/sq
+;; WARN: Return type mismatch int vs none.
+(defmethod get-hardpoint-transform ((this vehicle) (arg0 transformq) (arg1 int))
+  (vector-matrix*!
+    (-> arg0 trans)
+    (-> this info hardpoint local-pos-array arg1)
+    (-> this node-list data 3 bone transform)
+    )
+  (quaternion-copy! (the-as quaternion (-> arg0 rot)) (-> this root rotation))
+  (set! (-> arg0 scale quad) (-> this root scale quad))
+  0
+  (none)
+  )
+
+;; definition for method 102 of type vehicle
+(defmethod get-seat-count ((this vehicle))
+  (-> this info rider seat-count)
+  )
+
+;; definition for method 103 of type vehicle
+;; INFO: Used lq/sq
+;; WARN: Return type mismatch int vs none.
+(defmethod compute-seat-position ((this vehicle) (arg0 vector) (arg1 int))
+  (let ((v1-0 (new 'stack-no-clear 'vector)))
+    (set! (-> v1-0 quad) (-> this info rider seat-array arg1 position quad))
+    (set! (-> v1-0 w) 1.0)
+    (vector-matrix*! arg0 v1-0 (-> this node-list data 0 bone transform))
+    )
+  0
+  (none)
+  )
+
+;; definition for method 104 of type vehicle
+(defmethod get-rider-in-seat ((this vehicle) (arg0 int))
+  (let ((v0-0 (the-as process #f)))
+    (if (< arg0 (-> this info rider seat-count))
+        (set! v0-0 (handle->process (-> this rider-array arg0)))
+        )
+    v0-0
+    )
+  )
+
+;; definition for method 105 of type vehicle
+(defmethod get-driver ((this vehicle))
+  (handle->process (-> this rider-array 0))
+  )
+
+;; definition for method 107 of type vehicle
+(defmethod get-best-seat ((this vehicle) (arg0 vector) (arg1 vehicle-seat-flag) (arg2 int))
+  (let ((gp-0 -1))
+    (let ((f30-0 (the-as float #x7f800000))
+          (s1-0 (new 'stack-no-clear 'vector))
+          )
+      (countdown (s0-0 (-> this info rider seat-count))
+        (when (logtest? arg1 (-> this info rider seat-array s0-0 flags))
+          (let ((v1-7 arg2))
+            (when (cond
+                    ((zero? v1-7)
+                     #t
+                     )
+                    ((= v1-7 1)
+                     (not (get-rider-in-seat this s0-0))
+                     )
+                    ((= v1-7 2)
+                     (get-rider-in-seat this s0-0)
+                     )
+                    (else
+                      #f
+                      )
+                    )
+              (compute-seat-position this s1-0 s0-0)
+              (let ((f0-0 (vector-vector-distance-squared arg0 s1-0)))
+                (when (< f0-0 f30-0)
+                  (set! f30-0 f0-0)
+                  (set! gp-0 s0-0)
+                  )
+                )
+              )
+            )
+          )
+        )
+      )
+    gp-0
+    )
+  )
+
+;; definition for method 108 of type vehicle
+;; WARN: Return type mismatch int vs none.
+(defmethod remove-rider ((this vehicle) (arg0 process))
+  (let ((v1-1 (-> this info rider seat-count)))
+    (dotimes (a2-0 v1-1)
+      (if (= arg0 (handle->process (-> this rider-array a2-0)))
+          (set! (-> this rider-array a2-0) (the-as handle #f))
+          )
+      )
+    )
+  0
+  (none)
+  )
+
+;; definition for method 106 of type vehicle
+;; WARN: Return type mismatch int vs none.
+(defmethod put-rider-in-seat ((this vehicle) (arg0 int) (arg1 process))
+  (if (< arg0 (-> this info rider seat-count))
+      (set! (-> this rider-array arg0) (process->handle arg1))
+      )
+  0
+  (none)
+  )
+
+;; definition for method 149 of type vehicle
+;; WARN: Return type mismatch int vs none.
+(defmethod get-rider-hand-pos ((this vehicle) (arg0 vector) (arg1 int))
+  (let ((v1-0 (new 'stack-no-clear 'vector)))
+    (vector+! v1-0 (-> this info rider seat-array 0 position) (-> this info rider rider-hand-offset arg1))
+    (vector-matrix*! arg0 v1-0 (-> this node-list data 0 bone transform))
+    )
+  0
+  (none)
+  )
+
+;; definition for method 109 of type vehicle
+(defmethod get-steering ((this vehicle))
+  (-> this controls steering)
+  )
+
+;; definition for method 147 of type vehicle
+;; INFO: Used lq/sq
+;; WARN: Return type mismatch int vs none.
+(defmethod get-linear-accel! ((this vehicle) (arg0 vector))
+  (set! (-> arg0 quad) (-> this lin-acceleration quad))
+  0
+  (none)
+  )
+
+;; definition for method 148 of type vehicle
+;; WARN: Return type mismatch int vs none.
+(defmethod copy-vehicle-controls! ((this vehicle) (arg0 vehicle-controls))
+  (mem-copy! (the-as pointer arg0) (the-as pointer (-> this controls)) 24)
+  0
+  (none)
+  )
+
+;; definition for method 182 of type vehicle
+;; WARN: Return type mismatch int vs none.
+(defmethod set-speed-factor! ((this vehicle) (arg0 float))
+  (set! (-> this speed-factor)
+        (* arg0 (-> *game-info* global-speed-factor) (+ 0.86 (* 0.032 (the float (-> this car-info tuning engine)))))
+        )
+  0
+  (none)
+  )
+
+;; definition for method 183 of type vehicle
+;; WARN: Return type mismatch int vs none.
+(defmethod set-damage-factor! ((this vehicle) (arg0 float))
+  (let ((f0-1 (* arg0 (+ 1.0 (* 0.089999996 (the float (-> this car-info tuning armor)))))))
+    (set! (-> this damage-factor) (/ 1.0 f0-1))
+    )
+  0
+  (none)
+  )
+
+;; definition for method 153 of type vehicle
+;; WARN: Return type mismatch int vs none.
+(defmethod update-tuning-factors! ((this vehicle))
+  (set-speed-factor! this 1.0)
+  (set-damage-factor! this (-> this info damage hit-points))
+  (set! (-> this turbo-tuning-factor)
+        (/ 1.0 (+ 4.0 (* 0.22500001 (the float (-> this car-info tuning turbo)))))
+        )
+  (set! (-> this turbo-boost-tuning-factor) (+ 1.0 (* 0.05 (the float (-> this car-info tuning gearbox)))))
+  0
+  (none)
+  )
+
+;; definition for method 178 of type vehicle
+(defmethod get-hit-points ((this vehicle))
+  (-> this health)
+  )
+
+;; definition for method 179 of type vehicle
+;; WARN: Return type mismatch int vs none.
+(defmethod set-hit-points ((this vehicle) (arg0 float))
+  (set! (-> this health) arg0)
+  0
+  (none)
+  )
+
+;; definition for method 58 of type vehicle
+(defmethod process-focusable-method-58 ((this vehicle))
+  (/ (-> this health) (-> this damage-factor))
+  )
+
+;; definition for method 78 of type vehicle
+;; WARN: Return type mismatch int vs none.
+(defmethod apply-damage ((this vehicle) (arg0 float) (arg1 rigid-body-impact))
+  (case (-> arg1 pat event)
+    (((pat-event deadly))
+     (set! (-> this health) -1.0)
+     0
+     )
+    (((pat-event nodamage))
+     (set! arg0 0.0)
+     0
+     )
+    )
+  (if *debug-unkillable*
+      (set! arg0 0.0)
+      )
+  (if (logtest? (vehicle-flag ignore-damage shield) (-> this v-flags))
+      (set! arg0 0.0)
+      )
+  (if (-> arg1 process)
+      (set! (-> this eco-level) (fmin 1.0 (+ (-> this eco-level) (* 0.8 (-> this damage-factor) arg0))))
+      )
+  (send-event (-> *net-players* (-> this player-id)) 'vehicle-damaged arg0 arg1)
+  (when (logtest? (-> this v-flags) (vehicle-flag player-owned))
+    (if *debug-player-vehicle-unkillable*
+        (set! arg0 0.0)
+        )
+    )
+  (set! (-> this health) (- (-> this health) (* arg0 (-> this damage-factor))))
+  (let ((s4-1 (logand (-> arg1 prim-id) (-> this info damage section-mask)))
+        (s3-0 0)
+        )
+    (while (nonzero? s4-1)
+      (when (logtest? s4-1 1)
+        (let ((a0-10 (-> this sections s3-0)))
+          (cond
+            ((nonzero? (-> a0-10 car-info))
+             (apply-damage! a0-10 arg0)
+             )
+            (else
+              (when *debug-segment*
+                )
+              )
+            )
+          )
+        )
+      (set! s4-1 (shr s4-1 1))
+      (+! s3-0 1)
+      )
+    )
+  0
+  (none)
+  )
+
+;; definition for method 202 of type vehicle
+;; WARN: Return type mismatch int vs none.
+(defmethod set-force-lod! ((this vehicle) (arg0 int))
+  (let ((v1-0 (-> this draw)))
+    (set! (-> v1-0 force-lod) arg0)
+    (set! (-> v1-0 lod-set lod (-> v1-0 lod-set max-lod) dist) (if (>= arg0 0)
+                                                                   4096000.0
+                                                                   819200.0
+                                                                   )
+          )
+    )
+  (dotimes (v1-3 12)
+    (when (logtest? (-> this info damage section-mask) (ash 1 v1-3))
+      (let ((a2-9 (-> this sections v1-3 draw)))
+        (when (nonzero? a2-9)
+          (set! (-> a2-9 force-lod) arg0)
+          (if (>= arg0 0)
+              (set! (-> a2-9 lod-set lod (-> a2-9 lod-set max-lod) dist) 4096000.0)
+              (set! (-> a2-9 lod-set lod (-> a2-9 lod-set max-lod) dist) 819200.0)
+              )
+          )
+        )
+      )
+    )
+  0
+  (none)
+  )
+
+;; definition for method 110 of type vehicle
+;; WARN: Return type mismatch int vs none.
+(defmethod reset-spawn-state! ((this vehicle))
+  (set! (-> this v-flags) (the-as vehicle-flag (logclear (-> this v-flags) (vehicle-flag
+                                                                             disturbed
+                                                                             damaged
+                                                                             dead
+                                                                             in-air
+                                                                             riding
+                                                                             player-driving
+                                                                             player-owned
+                                                                             remote-control
+                                                                             ai-driving
+                                                                             ignition
+                                                                             turbo-boost
+                                                                             reverse-gear
+                                                                             lights-on
+                                                                             lights-update
+                                                                             lights-dead
+                                                                             ghost
+                                                                             )
+                                                         )
+                                  )
+        )
+  (set! (-> this prev-v-flags) (-> this v-flags))
+  (logior! (-> this rbody flags) (rigid-body-flag debug-active))
+  (logclear! (-> this focus-status) (focus-status disable dead inactive))
+  (reload-info-and-callbacks! this)
+  (disable-physics this)
+  (set! (-> this health) 1.0)
+  (set! (-> this lights-factor) 0.0)
+  (if (< 1 *view-count*)
+      (logior! (-> this v-flags) (vehicle-flag lights-dead))
+      )
+  (update-tuning-factors! this)
+  (set-time! (-> this state-time))
+  (let ((v1-22 (-> this info damage section-mask)))
+    (dotimes (a0-9 12)
+      (when (logtest? v1-22 (ash 1 a0-9))
+        (let ((a1-6 (-> this sections a0-9)))
+          (set! (-> a1-6 damage) 0.0)
+          )
+        )
+      )
+    )
+  0
+  (none)
+  )
+
+;; definition for method 138 of type vehicle
+(defmethod calc-impact-damage ((this vehicle) (arg0 float))
+  (let* ((v1-0 (-> this info))
+         (f1-2 (* arg0 (-> v1-0 info inv-mass) (-> v1-0 damage inv-toughness-factor)))
+         (f0-2 0.0)
+         (f1-4 (* (- f1-2 (-> v1-0 damage hit-threshold)) (-> v1-0 damage impact-damage-factor)))
+         (f2-2 49152.0)
+         )
+    (square (fmax f0-2 (* f1-4 (/ 1.0 f2-2))))
+    )
+  )
+
+;; definition for method 139 of type vehicle
+;; WARN: Return type mismatch int vs none.
+(defmethod reset-health! ((this vehicle))
+  (set! (-> this health) 1.0)
+  0
+  (none)
+  )
+
+;; definition for method 140 of type vehicle
+;; WARN: Return type mismatch int vs none.
+(defmethod hide-all-sections! ((this vehicle))
+  (let ((s5-0 (-> this info damage section-mask)))
+    (dotimes (s4-0 12)
+      (when (logtest? s5-0 (ash 1 s4-0))
+        (let ((a0-2 (-> this sections s4-0)))
+          (set! (-> a0-2 damage) 1.0)
+          (logior! (-> a0-2 flags) (vehicle-section-flag detached))
+          (update-draw-status! a0-2)
+          )
+        )
+      )
+    )
+  0
+  (none)
+  )
+
+;; definition for method 163 of type vehicle
+;; WARN: Return type mismatch int vs none.
+(defmethod turn-on-lights! ((this vehicle))
+  (if (not (logtest? (vehicle-flag lights-dead) (-> this v-flags)))
+      (logior! (-> this v-flags) (vehicle-flag lights-on lights-update))
+      )
+  0
+  (none)
+  )
+
+;; definition for method 164 of type vehicle
+;; WARN: Return type mismatch int vs none.
+(defmethod turn-off-lights! ((this vehicle))
+  (logclear! (-> this v-flags) (vehicle-flag lights-on))
+  (logior! (-> this v-flags) (vehicle-flag lights-update))
+  0
+  (none)
+  )
+
+;; definition for method 169 of type vehicle
+;; WARN: Return type mismatch int vs none.
+(defmethod turn-on-ignition! ((this vehicle))
+  (if (not (logtest? (-> this v-flags) (vehicle-flag ignition)))
+      (logior! (-> this v-flags) (vehicle-flag ignition))
+      )
+  0
+  (none)
+  )
+
+;; definition for method 170 of type vehicle
+;; WARN: Return type mismatch int vs none.
+(defmethod turn-off-ignition! ((this vehicle))
+  (if (logtest? (-> this v-flags) (vehicle-flag ignition))
+      (logclear! (-> this v-flags) (vehicle-flag ignition))
+      )
+  0
+  (none)
+  )
+
+;; definition for method 173 of type vehicle
+(defmethod dead-or-driven? ((this vehicle))
+  (or (logtest? (-> this v-flags) (vehicle-flag dead))
+      (logtest? (-> this v-flags) (vehicle-flag player-driving remote-control ai-driving))
+      )
+  )
+
+;; definition for method 172 of type vehicle
+;; INFO: Used lq/sq
+;; WARN: Return type mismatch int vs none.
+(defmethod update-nav-mesh! ((this vehicle))
+  (local-vars (sp-0 int))
+  (cond
+    ((-> this nav)
+     (let ((f30-0 (if (-> this nav state mesh)
+                      (-> this nav state mesh nearest-y-threshold)
+                      81920.0
+                      )
+                  )
+           )
+       (when (or (not (nav-state-method-40 (-> this nav state) (-> this root trans)))
+                 (< f30-0 (fabs (- (-> this root trans y) (-> this nav state current-pos y))))
+                 )
+         (the-as none sp-0)
+         (set! sp-0 #x70000950)
+         (let ((s2-0 (new 'stack-no-clear 'inline-array 'vector 2))
+               (s3-0 (new 'stack-no-clear 'collide-query))
+               (s1-0 (new 'stack 'collide-cache 4 64))
+               (s4-0 (-> this nav))
+               )
+           (let ((f1-1 f30-0)
+                 (f0-4 (-> this root nav-radius))
+                 )
+             (set! (-> s3-0 start-pos quad) (-> this root trans quad))
+             (set! (-> s3-0 start-pos y) (+ 4096.0 f1-1 f0-4 (-> s3-0 start-pos y)))
+             (vector-reset! (-> s3-0 move-dist))
+             (set! (-> s3-0 move-dist y) (- (+ 4096.0 f0-4 f30-0 f1-1)))
+             (let ((v1-20 s3-0))
+               (set! (-> v1-20 radius) f0-4)
+               (set! (-> v1-20 collide-with) (collide-spec nav-mesh))
+               (set! (-> v1-20 ignore-process0) #f)
+               (set! (-> v1-20 ignore-process1) #f)
+               (set! (-> v1-20 ignore-pat)
+                     (new 'static 'pat-surface :noentity #x1 :nojak #x1 :probe #x1 :noendlessfall #x1 :board #x1)
+                     )
+               (set! (-> v1-20 action-mask) (collide-action solid))
+               (set! (-> v1-20 best-other-prim)
+                     (the-as collide-shape-prim (if (logtest? (-> s4-0 state flags) (nav-state-flag in-mesh))
+                                                    (-> s4-0 state mesh)
+                                                    (the-as nav-mesh #f)
+                                                    )
+                             )
+                     )
+               )
+             )
+           (fill-using-line-sphere s1-0 s3-0)
+           (let ((f0-5 (probe-using-line-sphere s1-0 s3-0)))
+             (cond
+               ((>= f0-5 0.0)
+                (vector+float*! (-> s2-0 0) (-> s3-0 start-pos) (-> s3-0 move-dist) f0-5)
+                (vector-! (-> s2-0 1) (-> s2-0 0) (-> s3-0 best-other-tri intersect))
+                (vector-normalize! (-> s2-0 1) 1.0)
+                (vector+float*! (-> s4-0 state current-pos) (-> s2-0 0) (-> s2-0 1) (- (-> s3-0 radius)))
+                (set! (-> s4-0 state virtual-current-pos-local quad) (-> s2-0 1 quad))
+                (set! (-> s4-0 state current-poly) (the-as nav-poly (-> s3-0 best-other-tri collide-ptr)))
+                (set! (-> s4-0 state mesh) (the-as nav-mesh (-> s3-0 best-other-prim local-sphere x)))
+                (debug-validate-nav-poly (the-as nav-mesh-link (-> s4-0 state mesh)) (-> s4-0 state current-poly))
+                (logior! (-> s4-0 state flags) (nav-state-flag in-mesh))
+                )
+               (else
+                 (set! (-> s4-0 state current-poly) #f)
+                 (logclear! (-> s4-0 state flags) (nav-state-flag in-mesh))
+                 )
+               )
+             )
+           )
+         )
+       )
+     )
+    (else
+      (process-drawable-method-46 this 73728.0 491520.0 (the-as float #f) #f)
+      (if (-> this nav)
+          (logclear! (-> this nav flags) (nav-control-flag output-sphere-hash))
+          )
+      )
+    )
+  (let ((v1-43 (-> this nav)))
+    (when v1-43
+      (let ((a0-27 (-> v1-43 state current-poly)))
+        (when (and a0-27 (logtest? (-> a0-27 pat) 4) (!= (-> a0-27 link) 255))
+          (let ((a0-30 (-> v1-43 state mesh link-array (-> a0-27 link) dest-mesh)))
+            (if a0-30
+                (change-to a0-30 this)
+                )
+            )
+          )
+        )
+      )
+    )
+  0
+  (none)
+  )
+
+;; definition for method 125 of type vehicle
+;; WARN: Return type mismatch int vs none.
+(defmethod enable-camera! ((this vehicle))
+  (when (not (logtest? (vehicle-flag camera) (-> this v-flags)))
+    (connect-camera-settings! this)
+    (logior! (-> this v-flags) (vehicle-flag camera))
+    )
+  0
+  (none)
+  )
+
+;; definition for method 126 of type vehicle
+;; WARN: Return type mismatch int vs none.
+(defmethod disable-camera! ((this vehicle))
+  (when (logtest? (vehicle-flag camera) (-> this v-flags))
+    (disconnect-camera-settings! this)
+    (logclear! (-> this v-flags) (vehicle-flag camera))
+    )
+  0
+  (none)
+  )
+
+;; definition for method 127 of type vehicle
+;; WARN: Return type mismatch int vs none.
+(defmethod connect-camera-settings! ((this vehicle))
+  (with-pp
+    (set! (-> this cam-speed-interp) 0.0)
+    (cam-reconnect
+      *setting-control*
+      (view-get-active-index)
+      pp
+      'string-min-height
+      'abs
+      (-> this info camera string-min-height)
+      0
+      )
+    (cam-reconnect
+      *setting-control*
+      (view-get-active-index)
+      pp
+      'string-max-height
+      'abs
+      (-> this info camera string-max-height)
+      0
+      )
+    (cam-reconnect
+      *setting-control*
+      (view-get-active-index)
+      pp
+      'head-offset
+      'abs
+      (-> this info camera head-offset)
+      0
+      )
+    (cam-reconnect
+      *setting-control*
+      (view-get-active-index)
+      pp
+      'foot-offset
+      'abs
+      (-> this info camera foot-offset)
+      0
+      )
+    (cam-reconnect *setting-control* (view-get-active-index) pp 'target-height 'abs 0.0 0)
+    (set! (-> *setting-control* cam-settings (view-get-active-index) default mode-name) 'cam-vehicle)
+    (cam-connect-pers
+      *setting-control*
+      (view-get-active-index)
+      'interp-time
+      (seconds 0.05)
+      'interp-time
+      'abs
+      0.0
+      0
+      )
+    0
+    (none)
+    )
+  )
+
+;; definition for method 128 of type vehicle
+;; WARN: Return type mismatch int vs none.
+(defmethod disconnect-camera-settings! ((this vehicle))
+  (with-pp
+    (cam-disconnect *setting-control* (view-get-active-index) pp 'bike-mode)
+    (cam-disconnect *setting-control* (view-get-active-index) pp 'fov)
+    (cam-disconnect *setting-control* (view-get-active-index) pp 'string-camera-ceiling)
+    (cam-disconnect *setting-control* (view-get-active-index) pp 'string-camera-floor)
+    (cam-disconnect *setting-control* (view-get-active-index) pp 'string-min-height)
+    (cam-disconnect *setting-control* (view-get-active-index) pp 'string-max-height)
+    (cam-disconnect *setting-control* (view-get-active-index) pp 'string-min-length)
+    (cam-disconnect *setting-control* (view-get-active-index) pp 'string-max-length)
+    (cam-disconnect *setting-control* (view-get-active-index) pp 'extra-follow-height)
+    (cam-disconnect *setting-control* (view-get-active-index) pp 'head-offset)
+    (cam-disconnect *setting-control* (view-get-active-index) pp 'foot-offset)
+    (cam-disconnect *setting-control* (view-get-active-index) pp 'target-height)
+    (cam-disconnect *setting-control* (view-get-active-index) pp 'slave-options)
+    (cam-disconnect *setting-control* (view-get-active-index) pp 'mode-name)
+    (cam-disconnect *setting-control* (view-get-active-index) pp 'butt-handle)
+    (cam-disconnect *setting-control* (view-get-active-index) pp 'lock-sound-camera-to-target)
+    (cam-disconnect *setting-control* (view-get-active-index) pp 'interp-time)
+    (show-in-viewport this (-> this view index))
+    0
+    (none)
+    )
+  )
+
+;; definition for method 74 of type vehicle
+;; WARN: Return type mismatch int vs none.
+(defmethod enable-collision ((this vehicle))
+  (logior! (-> this v-flags) (vehicle-flag enable-collision))
+  (let ((v1-3 (-> this root root-prim)))
+    (set! (-> v1-3 prim-core collide-as) (-> this root backup-collide-as))
+    (set! (-> v1-3 prim-core collide-with) (-> this root backup-collide-with))
+    )
+  0
+  (none)
+  )
+
+;; definition for method 75 of type vehicle
+;; WARN: Return type mismatch int vs none.
+(defmethod disable-collision ((this vehicle))
+  (logclear! (-> this v-flags) (vehicle-flag enable-collision))
+  (let ((v1-3 (-> this root root-prim)))
+    (set! (-> v1-3 prim-core collide-as) (collide-spec))
+    (set! (-> v1-3 prim-core collide-with) (collide-spec))
+    )
+  0
+  0
+  (none)
+  )
+
+;; definition for method 121 of type vehicle
+;; WARN: Return type mismatch int vs none.
+(defmethod shadow-enable ((this vehicle))
+  (let ((v1-1 (-> this draw shadow-ctrl)))
+    (logclear! (-> v1-1 settings flags) (shadow-flags disable-draw))
+    )
+  0
+  0
+  (none)
+  )
+
+;; definition for method 122 of type vehicle
+;; WARN: Return type mismatch int vs none.
+(defmethod shadow-disable ((this vehicle))
+  (let ((v1-1 (-> this draw shadow-ctrl)))
+    (logior! (-> v1-1 settings flags) (shadow-flags disable-draw))
+    )
+  0
+  0
+  (none)
+  )
+
+;; definition for method 116 of type vehicle
+;; WARN: Return type mismatch int vs none.
+(defmethod modify-draw-status ((this vehicle) (arg0 draw-control-status) (arg1 draw-control-status))
+  (set! (-> this draw status) (logclear (logior (-> this draw status) arg0) arg1))
+  (let ((s3-0 (-> this info damage section-mask)))
+    (dotimes (s2-0 12)
+      (if (logtest? s3-0 (ash 1 s2-0))
+          (modify-draw-status (-> this sections s2-0) arg0 arg1)
+          )
+      )
+    )
+  (let ((a0-6 (the-as driver (get-driver this))))
+    (if a0-6
+        (modify-draw-status a0-6 arg0 arg1)
+        )
+    )
+  0
+  (none)
+  )
+
+;; definition for method 117 of type vehicle
+;; WARN: Return type mismatch int vs none.
+(defmethod enable-draw ((this vehicle))
+  (modify-draw-status this (draw-control-status) (draw-control-status no-draw))
+  0
+  (none)
+  )
+
+;; definition for method 118 of type vehicle
+;; WARN: Return type mismatch int vs none.
+(defmethod disable-draw ((this vehicle))
+  (modify-draw-status this (draw-control-status no-draw) (draw-control-status))
+  0
+  (none)
+  )
+
+;; definition for method 119 of type vehicle
+;; WARN: Return type mismatch int vs none.
+(defmethod show-in-viewport ((this vehicle) (arg0 int))
+  (modify-draw-status this (draw-control-status) (the-as draw-control-status (ash #x10000 arg0)))
+  0
+  (none)
+  )
+
+;; definition for method 120 of type vehicle
+;; WARN: Return type mismatch int vs none.
+(defmethod hide-in-viewport ((this vehicle) (arg0 int))
+  (modify-draw-status this (the-as draw-control-status (ash #x10000 arg0)) (draw-control-status))
+  0
+  (none)
+  )
+
+;; definition for method 123 of type vehicle
+;; WARN: Return type mismatch int vs none.
+(defmethod setup-wheel-callbacks! ((this vehicle))
+  0
+  (none)
+  )
+
+;; definition for method 124 of type vehicle
+;; WARN: Return type mismatch int vs none.
+(defmethod remove-wheel-callbacks! ((this vehicle))
+  0
+  (none)
+  )
+
+;; definition for method 72 of type vehicle
+;; INFO: Used lq/sq
+;; WARN: Return type mismatch int vs none.
+(defmethod enable-physics ((this vehicle))
+  (let ((s5-0 (-> this rbody)))
+    (when (not (logtest? (-> s5-0 flags) (rigid-body-flag enable-physics)))
+      (logior! (-> s5-0 flags) (rigid-body-flag enable-physics))
+      (set-transform! s5-0 (-> this root trans) (-> this root rotation))
+      (set! (-> s5-0 lin-velocity quad) (-> this root transv quad))
+      (vector-float*! (-> s5-0 lin-momentum) (-> s5-0 lin-velocity) (-> this info info mass))
+      (vector-reset! (-> s5-0 ang-momentum))
+      (vector-reset! (-> this lin-acceleration))
+      )
+    )
+  0
+  (none)
+  )
+
+;; definition for method 73 of type vehicle
+;; WARN: Return type mismatch int vs none.
+(defmethod disable-physics ((this vehicle))
+  (logclear! (-> this rbody flags) (rigid-body-flag enable-physics))
+  (stop-sounds! this)
+  0
+  (none)
+  )
+
+;; definition for method 76 of type vehicle
+;; WARN: Return type mismatch int vs none.
+(defmethod on-impact ((this vehicle))
+  (if (not (logtest? (-> this v-flags) (vehicle-flag suppress-physics)))
+      ((method-of-type rigid-body-object on-impact) this)
+      )
+  0
+  (none)
+  )
+
+;; definition for method 145 of type vehicle
+;; WARN: Return type mismatch int vs none.
+(defmethod go-inactive ((this vehicle))
+  (on-go-inactive this)
+  (logior! (-> this focus-status) (focus-status inactive))
+  (set! (-> this event-hook) (-> (method-of-object this inactive) event))
+  (go (method-of-object this inactive))
+  0
+  (none)
+  )
+
+;; definition for method 146 of type vehicle
+;; WARN: Return type mismatch int vs none.
+(defmethod go-active-from-inactive ((this vehicle))
+  (if (focus-test? this inactive)
+      (on-leave-inactive this)
+      )
+  (go (method-of-object this active))
+  0
+  (none)
+  )
+
+;; definition for method 77 of type vehicle
+;; WARN: Return type mismatch int vs none.
+(defmethod go-active ((this vehicle))
+  (go (method-of-object this waiting))
+  0
+  (none)
+  )
+
+;; definition for method 168 of type vehicle
+;; WARN: Return type mismatch int vs none.
+(defmethod go-player-control ((this vehicle))
+  (go (method-of-object this player-control))
+  0
+  (none)
+  )
+
+;; definition for method 166 of type vehicle
+;; WARN: Return type mismatch int vs none.
+(defmethod go-to-behavior-state ((this vehicle))
+  (go (method-of-object this idle))
+  0
+  (none)
+  )
+
+;; definition for method 162 of type vehicle
+;; WARN: Return type mismatch int vs none.
+(defmethod on-dead ((this vehicle))
+  (if (= this *debug-actor*)
+      (format #t "hook-dead~%")
+      )
+  (if (not (focus-test? this dead))
+      (set! (-> this crash-time) (the-as uint (current-time)))
+      )
+  (logior! (-> this v-flags) (vehicle-flag dead))
+  (logior! (-> this focus-status) (focus-status dead))
+  (turn-off-ignition! this)
+  (set! (-> this controls throttle) 0.0)
+  (set! (-> this controls steering) 0.0)
+  0
+  (none)
+  )
+
+;; definition for method 167 of type vehicle
+;; WARN: Return type mismatch int vs none.
+(defmethod spawn-driver! ((this vehicle) (arg0 vehicle-spawn-params))
+  (let ((a2-1 (the-as
+                driver
+                (as-type (driver-spawn (-> arg0 driver-type) this (-> arg0 driver-slot-unsigned)) process-focusable)
+                )
+              )
+        )
+    (if a2-1
+        (put-rider-in-seat this 0 a2-1)
+        )
+    )
+  0
+  (none)
+  )
+
+;; definition for method 142 of type vehicle
+(defmethod needs-physics? ((this vehicle))
+  (logtest? (-> this v-flags) (vehicle-flag disturbed))
+  )
+
+;; definition for method 174 of type vehicle
+(defmethod clear-wheel-rev! ((this vehicle))
+  (reset-momentum! (-> this rbody))
+  (none)
+  )
+
+;; definition for method 143 of type vehicle
+;; WARN: Return type mismatch int vs none.
+(defmethod update-disturbed! ((this vehicle))
+  (when (>= (the-as uint (- (current-time) (the-as int (-> this disturbed-time)))) (the-as uint 600))
+    (let ((f0-3 (* (square (-> this camera-dist)) (square 0.000024414063))))
+      (when (and (< (vector-length-squared (-> this rbody ang-velocity)) f0-3)
+                 (< (vector-length-squared (-> this rbody lin-velocity)) (* f0-3 (square 614.4)))
+                 )
+        (logclear! (-> this v-flags) (vehicle-flag disturbed))
+        (clear-wheel-rev! this)
+        )
+      )
+    )
+  0
+  (none)
+  )
+
+;; definition for method 115 of type vehicle
+;; WARN: Return type mismatch int vs none.
+(defmethod update-joint-mods ((this vehicle))
+  0
+  (none)
+  )
+
+;; definition for method 152 of type vehicle
+;; INFO: Used lq/sq
+;; WARN: Return type mismatch int vs none.
+(defmethod update-rider-transform! ((this vehicle))
+  (let ((s5-0 (handle->process (-> this rider-array 0))))
+    (when (and s5-0 (focus-test? (the-as process-focusable s5-0) pilot-riding))
+      (let ((a0-6 (-> this sections 11 draw)))
+        (if (nonzero? a0-6)
+            (set! (-> (the-as process-focusable s5-0) root trans quad) (-> a0-6 skeleton bones 3 transform trans quad))
+            )
+        )
+      (set! (-> (the-as process-focusable s5-0) root transv quad) (-> this root transv quad))
+      (let ((s4-0 (new 'stack-no-clear 'inline-array 'quaternion 1)))
+        (let ((f0-1 (the float (-> this info rider seat-array 0 angle))))
+          (quaternion-axis-angle! (-> s4-0 0) 1.0 0.0 0.0 f0-1)
+          )
+        (quaternion*! (-> (the-as process-focusable s5-0) root rotation) (-> this root rotation) (-> s4-0 0))
+        )
+      )
+    )
+  0
+  (none)
+  )
+
+;; definition for method 176 of type vehicle
+;; WARN: Return type mismatch int vs none.
+(defmethod set-surface-velocity! ((this vehicle) (arg0 vector))
+  0
+  (none)
+  )
+
+;; definition for method 177 of type vehicle
+;; WARN: Return type mismatch int vs none.
+(defmethod snap-to-ground! ((this vehicle))
+  0
+  (none)
+  )
+
+;; definition for method 100 of type vehicle
+;; WARN: Return type mismatch int vs none.
+(defmethod calc-root-prim-sphere! ((this vehicle))
+  (let ((v1-1 (-> this root root-prim))
+        (f0-0 0.0)
+        )
+    (dotimes (a0-1 (the-as int (-> v1-1 specific 0)))
+      (let ((a1-3 (-> (the-as collide-shape-prim-group v1-1) child a0-1 local-sphere)))
+        (set! f0-0 (fmax f0-0 (+ (vector-length a1-3) (-> a1-3 w))))
+        )
+      )
+    (vector-reset! (-> v1-1 local-sphere))
+    (set! (-> v1-1 local-sphere w) f0-0)
+    )
+  0
+  (none)
+  )
+
+;; definition for method 154 of type vehicle
+;; WARN: Return type mismatch int vs none.
+(defmethod kill-riders ((this vehicle) (arg0 symbol))
+  0
+  (none)
+  )
+
+;; definition for method 203 of type vehicle
+(defmethod get-settle-forward-dir ((this vehicle) (arg0 vector))
+  (let ((f0-0 (-> this info setup settle-rot-x))
+        (s4-0 (new 'stack-no-clear 'vector))
+        )
+    (sincos! s4-0 f0-0)
+    (set-vector! arg0 0.0 (-> s4-0 x) (-> s4-0 y) 1.0)
+    )
+  (vector-rotate*! arg0 arg0 (-> this rbody matrix))
+  )

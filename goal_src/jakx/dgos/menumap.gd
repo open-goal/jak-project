@@ -46,5 +46,5 @@
   "wm-fireworks-ship-ag.go"
   "world-map-snowbowl-mesh-ag.go"
   "world-map-havenarena-mesh-ag.go"
-  "menumap.o"
+  "menumap.go"
  ))

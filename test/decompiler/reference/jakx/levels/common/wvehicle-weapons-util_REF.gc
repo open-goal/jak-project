@@ -1,0 +1,1491 @@
+;;-*-Lisp-*-
+(in-package goal)
+
+;; definition for function v-wpn-base-init-by-other
+;; INFO: Used lq/sq
+(defbehavior v-wpn-base-init-by-other vehicle-weapon-slot ((arg0 wvehicle) (arg1 v-wpn-type) (arg2 int))
+  (set! (-> self root) (new 'process 'trsqv))
+  (set! (-> self root trans quad) (-> arg0 root trans quad))
+  (set! (-> self owning-vehicle) (process->handle arg0))
+  (set! (-> self owner-idx) (-> arg0 owner-idx))
+  (set! (-> self powerup-level) (the-as uint 1))
+  (set! (-> self ammunition) -1)
+  (set! (-> self my-type) arg1)
+  (set! (-> self in-slot) (the-as v-wpn-slot arg2))
+  (reset-weapon self)
+  (go-virtual idle)
+  )
+
+;; definition for function warning-hud-draw
+;; INFO: Used lq/sq
+;; WARN: Return type mismatch int vs none.
+(defun warning-hud-draw ((arg0 warning-hud-icon) (arg1 vector) (arg2 level))
+  (local-vars (v1-10 symbol) (v1-31 symbol))
+  (with-pp
+    (rlet ((vf0 :class vf)
+           (vf4 :class vf)
+           (vf5 :class vf)
+           (vf6 :class vf)
+           )
+      (init-vf0-vector)
+      (let ((gp-0 (-> pp view)))
+        (set! (-> pp view) #f)
+        (let ((s2-0 (new 'stack-no-clear 'vector))
+              (s1-0 *viewport-array*)
+              )
+          (dotimes (s0-0 (the-as int (-> s1-0 num-viewports)))
+            (view-push-context s0-0)
+            (let ((v1-0 s1-0)
+                  (a0-2 s0-0)
+                  )
+              (-> v1-0 data (the-as uint a0-2))
+              (set! (-> v1-0 current-viewport-index) (the-as uint a0-2))
+              )
+            (let* ((f28-0 (vector-vector-distance arg1 (-> (view-get-active-math-camera) trans)))
+                   (f30-0 (lerp-scale-clamp 1.0 0.3 f28-0 122880.0 614400.0))
+                   (sv-80 (the int (lerp-scale-clamp 0.0 128.0 f28-0 143360.0 225280.0)))
+                   )
+              (camera-matrix)
+              (let ((sv-112 (new 'stack-no-clear 'vector)))
+                (let ((sv-96 arg1)
+                      (v1-4 (-> (view-get-active-math-camera) trans))
+                      )
+                  (.lvf vf4 (&-> sv-96 quad))
+                  (.lvf vf5 (&-> v1-4 quad))
+                  )
+                (.mov.vf.w vf6 vf0)
+                (.sub.vf.xyz vf6 vf4 vf5)
+                (.svf (&-> sv-112 quad) vf6)
+                )
+              (if (= *view-count* 2)
+                  (set! f30-0 (* 0.6666667 f30-0))
+                  )
+              (set! v1-31
+                    (when (sphere-in-view-frustum? (the-as sphere arg1))
+                      (let ((sv-160 (the-as pointer v1-10)))
+                        (transform-point-vector! (the-as vector (&-> s2-0 x)) arg1)
+                        (+! (-> s2-0 x) -1792.0)
+                        (+! (-> s2-0 y) -1840.0)
+                        (+! (-> s2-0 x) (the float (-> *viewport-array* data s0-0 minx-on-screen)))
+                        (+! (-> s2-0 y) (the float (-> *viewport-array* data s0-0 miny-on-screen)))
+                        (set! (-> arg0 hsprite pos x) (the int (-> s2-0 x)))
+                        (set! (-> arg0 hsprite pos y) (the int (-> s2-0 y)))
+                        (set! (-> arg0 hsprite pos z) (the int (-> s2-0 z)))
+                        (set! (-> arg0 hsprite scale-x) f30-0)
+                        (set! (-> arg0 hsprite scale-y) f30-0)
+                        (set! (-> arg0 hsprite color w) sv-80)
+                        (let* ((sv-128 (-> *display* frames (-> *display* on-screen) global-buf))
+                               (sv-144 (-> sv-128 base))
+                               )
+                          (draw (-> arg0 hsprite) sv-128 arg2)
+                          (let ((a3-2 (-> sv-128 base)))
+                            (when (!= sv-144 a3-2)
+                              (set! sv-160 (the-as pointer v1-31))
+                              (let ((v1-33 (the-as object (-> sv-128 base))))
+                                (set! (-> (the-as dma-packet v1-33) dma) (new 'static 'dma-tag :id (dma-tag-id next)))
+                                (set! (-> (the-as dma-packet v1-33) vif0) (new 'static 'vif-tag))
+                                (set! (-> (the-as dma-packet v1-33) vif1) (new 'static 'vif-tag))
+                                (set! (-> sv-128 base) (&+ (the-as pointer v1-33) 16))
+                                )
+                              (set! sv-160 (dma-bucket-insert-tag
+                                             (-> *display* frames (-> *display* on-screen) bucket-group)
+                                             (bucket-id hud-draw-hud-alpha)
+                                             sv-144
+                                             (the-as (pointer dma-tag) a3-2)
+                                             )
+                                    )
+                              v1-31
+                              )
+                            )
+                          )
+                        )
+                      )
+                    )
+              )
+            (view-pop-context)
+            )
+          )
+        (set! (-> pp view) gp-0)
+        )
+      0
+      (none)
+      )
+    )
+  )
+
+;; definition for function v-wpn-type->color
+(defun v-wpn-type->color ((arg0 v-wpn-type))
+  (case arg0
+    (((v-wpn-type yellow-chain-gun)
+      (v-wpn-type yellow-grenade)
+      (v-wpn-type yellow-guided-missile)
+      (v-wpn-type success-seeker)
+      (v-wpn-type yellow-seismic-blaster)
+      )
+     1
+     )
+    (((v-wpn-type red-mine-launcher)
+      (v-wpn-type purple-shield)
+      (v-wpn-type red-smoke)
+      (v-wpn-type red-oil)
+      (v-wpn-type red-sentry-gun)
+      (v-wpn-type red-drone-gun)
+      (v-wpn-type red-turbo-preventor)
+      (v-wpn-type chicken-drone)
+      (v-wpn-type red-tractor-beam)
+      )
+     2
+     )
+    (((v-wpn-type yellow-default-gun))
+     0
+     )
+    (else
+      (format #t "ERROR: v-wpn-type->color passed unknown type ~A~%" arg0)
+      0
+      )
+    )
+  )
+
+;; definition for function v-wpn-type->gunmount-config
+;; WARN: Return type mismatch int vs uint.
+(defun v-wpn-type->gunmount-config ((arg0 v-wpn-type))
+  (let ((v1-0 arg0))
+    (the-as uint (cond
+                   ((or (= v1-0 (v-wpn-type yellow-chain-gun))
+                        (= v1-0 (v-wpn-type yellow-default-gun))
+                        (= v1-0 (v-wpn-type yellow-seismic-blaster))
+                        )
+                    0
+                    )
+                   ((= v1-0 (v-wpn-type yellow-guided-missile))
+                    1
+                    )
+                   ((= v1-0 (v-wpn-type yellow-grenade))
+                    2
+                    )
+                   (else
+                     (format 0 "WARNING: v-wpn-type->gunmount-config called with non-gun ~A~%" arg0)
+                     0
+                     )
+                   )
+            )
+    )
+  )
+
+;; definition for function v-wpn-missile-init-by-other
+(defbehavior v-wpn-missile-init-by-other vehicle-weapon-slot ((arg0 wvehicle) (arg1 v-wpn-type) (arg2 int))
+  (stack-size-set! (-> self main-thread) 512)
+  (v-wpn-base-init-by-other arg0 arg1 arg2)
+  )
+
+;; definition for function make-vehicle-weapon-slot
+;; WARN: Return type mismatch process vs vehicle-weapon-slot.
+(defun make-vehicle-weapon-slot ((arg0 v-wpn-type) (arg1 wvehicle) (arg2 int))
+  (let ((v1-0 arg0))
+    (the-as
+      vehicle-weapon-slot
+      (ppointer->process
+        (cond
+          ((= v1-0 (v-wpn-type none))
+           (format #t "Player ~d gets empty weapon.~%" (-> arg1 player-id))
+           (the-as (pointer process) #f)
+           )
+          ((= v1-0 (v-wpn-type success-seeker))
+           (spawn-success-seeker-weapon arg1 arg0 arg2)
+           )
+          ((= v1-0 (v-wpn-type chicken-drone))
+           (spawn-chicken-drone-weapon arg1 arg0 arg2)
+           )
+          ((= v1-0 (v-wpn-type yellow-default-gun))
+           (process-spawn
+             v-wpn-yellow-default-gun
+             :init v-wpn-base-init-by-other
+             arg1
+             arg0
+             arg2
+             :name "v-wpn-yellow-default-gun"
+             :to *rigid-body-queue-manager*
+             )
+           )
+          ((= v1-0 (v-wpn-type yellow-chain-gun))
+           (process-spawn
+             v-wpn-yellow-chain-gun
+             :init v-wpn-base-init-by-other
+             arg1
+             arg0
+             arg2
+             :name "v-wpn-yellow-chain-gun"
+             :to *rigid-body-queue-manager*
+             )
+           )
+          ((= v1-0 (v-wpn-type yellow-grenade))
+           (process-spawn
+             v-wpn-yellow-grenade
+             :init v-wpn-base-init-by-other
+             arg1
+             arg0
+             arg2
+             :name "v-wpn-yellow-grenade"
+             :to *rigid-body-queue-manager*
+             )
+           )
+          ((= v1-0 (v-wpn-type yellow-guided-missile))
+           (process-spawn
+             v-wpn-yellow-guided-missile
+             :init v-wpn-missile-init-by-other
+             arg1
+             arg0
+             arg2
+             :name "v-wpn-yellow-guided-missile"
+             :to *rigid-body-queue-manager*
+             )
+           )
+          ((= v1-0 (v-wpn-type red-mine-launcher))
+           (process-spawn
+             v-wpn-red-mine-launcher
+             :init v-wpn-base-init-by-other
+             arg1
+             arg0
+             arg2
+             :name "v-wpn-red-mine-launcher"
+             :to *rigid-body-queue-manager*
+             )
+           )
+          ((= v1-0 (v-wpn-type purple-shield))
+           (process-spawn
+             v-wpn-purple-shield
+             :init v-wpn-base-init-by-other
+             arg1
+             arg0
+             arg2
+             :name "v-wpn-purple-shield"
+             :to *rigid-body-queue-manager*
+             )
+           )
+          ((= v1-0 (v-wpn-type red-smoke))
+           (process-spawn
+             v-wpn-red-smoke
+             :init v-wpn-base-init-by-other
+             arg1
+             arg0
+             arg2
+             :name "v-wpn-red-smoke"
+             :to *rigid-body-queue-manager*
+             )
+           )
+          ((= v1-0 (v-wpn-type red-oil))
+           (process-spawn
+             v-wpn-red-oil
+             :init v-wpn-base-init-by-other
+             arg1
+             arg0
+             arg2
+             :name "v-wpn-red-oil"
+             :to *rigid-body-queue-manager*
+             )
+           )
+          ((= v1-0 (v-wpn-type red-sentry-gun))
+           (process-spawn
+             v-wpn-red-sentry-gun
+             :init v-wpn-base-init-by-other
+             arg1
+             arg0
+             arg2
+             :name "v-wpn-red-sentry-gun"
+             :to *rigid-body-queue-manager*
+             )
+           )
+          ((= v1-0 (v-wpn-type red-drone-gun))
+           (process-spawn
+             v-wpn-red-drone-gun
+             :init v-wpn-base-init-by-other
+             arg1
+             arg0
+             arg2
+             :name "v-wpn-red-drone-gun"
+             :to *rigid-body-queue-manager*
+             )
+           )
+          ((= v1-0 (v-wpn-type red-turbo-preventor))
+           (process-spawn
+             v-wpn-red-turbo-preventor
+             :init v-wpn-base-init-by-other
+             arg1
+             arg0
+             arg2
+             :name "v-wpn-red-turbo-preventor"
+             :to *rigid-body-queue-manager*
+             )
+           )
+          ((= v1-0 (v-wpn-type yellow-seismic-blaster))
+           (process-spawn
+             v-wpn-yellow-seismic-blaster
+             :init v-wpn-base-init-by-other
+             arg1
+             arg0
+             arg2
+             :name "v-wpn-yellow-seismic-blaster"
+             :to *rigid-body-queue-manager*
+             )
+           )
+          ((= v1-0 (v-wpn-type red-tractor-beam))
+           (process-spawn
+             v-wpn-red-tractor-beam
+             :init v-wpn-base-init-by-other
+             arg1
+             arg0
+             arg2
+             :name "v-wpn-red-tractor-beam"
+             :to *rigid-body-queue-manager*
+             )
+           )
+          (else
+            (format #t "ERROR: factory-vehicle-weapon-slot called with invalid weapontype ~A~%" arg0)
+            (the-as (pointer process) #f)
+            )
+          )
+        )
+      )
+    )
+  )
+
+;; definition for function v-wpn-choose-increasing-lethality
+(defun v-wpn-choose-increasing-lethality ((arg0 int) (arg1 int))
+  (let* ((v1-0 arg0)
+         (v1-1 (cond
+                 ((= v1-0 1)
+                  *v-wpn-available-yellow*
+                  )
+                 ((= v1-0 2)
+                  *v-wpn-available-red*
+                  )
+                 (else
+                   (the-as (array uint8) #f)
+                   )
+                 )
+               )
+         (a0-3 (if v1-1
+                   (-> v1-1 length)
+                   0
+                   )
+               )
+         )
+    (dotimes (a2-0 a0-3)
+      (if (not (logtest? arg1 (ash 1 (-> v1-1 a2-0))))
+          (return (the-as int (-> v1-1 a2-0)))
+          )
+      )
+    )
+  0
+  )
+
+;; definition for function v-wpn-get-mask
+;; WARN: Return type mismatch uint vs int.
+(defun v-wpn-get-mask ((arg0 int))
+  (local-vars (v1-59 game-task-node-info))
+  (let ((gp-0 (-> *net-world* net-state options advanced-options weapons)))
+    (let ((s4-0 (if *net-world*
+                    (the-as int (-> *net-world* task-node-info net-play-mode))
+                    18
+                    )
+                )
+          )
+      (if (beta?)
+          (set! gp-0 (logior gp-0 64))
+          )
+      (if (demo?)
+          (set! gp-0 (logior gp-0 4160))
+          )
+      (if (net-play-mode-race? (the-as net-play-mode s4-0))
+          (empty)
+          (set! gp-0 (logior gp-0 #xc860))
+          )
+      (if (and (nonzero? s4-0) (!= s4-0 17))
+          (set! gp-0 (logior gp-0 #x8060))
+          )
+      )
+    (if (>= arg0 16)
+        (set! gp-0 (logior gp-0 #xc000))
+        )
+    (cond
+      ((< (+ (- (- -4500 (if *net-world*
+                             (-> *net-world* net-state total-pause-time)
+                             0
+                             )
+                   )
+                (if *net-world*
+                    (-> *net-world* net-state game-start-time)
+                    0
+                    )
+                )
+             (if *net-mgr*
+                 (-> *net-mgr* game-state time)
+                 0
+                 )
+             )
+          (-> *game-info* turbo-last-disabled)
+          )
+       (set! gp-0 (logior gp-0 #x4000))
+       )
+      (else
+        (dotimes (s4-1 *active-net-player-count*)
+          (when (!= (-> *active-net-players* s4-1 player-id) arg0)
+            (let ((v1-28 (get-vehicle (-> *active-net-players* s4-1))))
+              (when v1-28
+                (let ((v1-30 (the-as vehicle-weapon-slot (handle->process (-> v1-28 wpn-left)))))
+                  (when v1-30
+                    (when (= (-> v1-30 my-type) (v-wpn-type red-turbo-preventor))
+                      (set! gp-0 (logior gp-0 #x4000))
+                      (goto cfg-43)
+                      )
+                    )
+                  )
+                )
+              )
+            )
+          )
+        )
+      )
+    (label cfg-43)
+    (let ((v1-38 *net-game-mgr*))
+      (when v1-38
+        (let ((v1-40 (- (- (- (if *net-mgr*
+                                  (-> *net-mgr* game-state time)
+                                  0
+                                  )
+                              (if *net-world*
+                                  (-> *net-world* net-state game-start-time)
+                                  0
+                                  )
+                              )
+                           (if *net-world*
+                               (-> *net-world* net-state total-pause-time)
+                               0
+                               )
+                           )
+                        (-> v1-38 intro-end-time)
+                        )
+                     )
+              )
+          (if (< v1-40 9000)
+              (set! gp-0 (logior gp-0 32))
+              )
+          (if (< v1-40 9000)
+              (set! gp-0 (logior gp-0 #x8000))
+              )
+          )
+        )
+      )
+    (let ((v1-41 0))
+      (let ((a0-36 (-> *locker-pool* child)))
+        (while a0-36
+          (if (= (-> a0-36 0 type) success-seeker)
+              (+! v1-41 1)
+              )
+          (set! a0-36 (-> a0-36 0 brother))
+          )
+        )
+      (if (>= v1-41 2)
+          (set! gp-0 (logior gp-0 32))
+          )
+      )
+    (let ((v1-44 0))
+      (let ((a0-41 (-> *locker-pool* child)))
+        (while a0-41
+          (if (or (= (-> a0-41 0 type) chicken-drone) (= (-> a0-41 0 type) chicken-drone-2))
+              (+! v1-44 1)
+              )
+          (set! a0-41 (-> a0-41 0 brother))
+          )
+        )
+      (if (>= v1-44 5)
+          (set! gp-0 (logior gp-0 64))
+          )
+      )
+    (let* ((s5-1 (-> *net-players* arg0))
+           (gp-1 (logior gp-0 (the-as uint (send-event s5-1 'get-weapon-mask))))
+           )
+      (when (< 0.0 (-> s5-1 last-weapon-provision))
+        (let ((v1-54 (get-vehicle s5-1)))
+          (when v1-54
+            (when (and (-> v1-54 race line) (-> v1-54 race racer-state))
+              (if (< (* (-> v1-54 race line length) (-> v1-54 race racer-state lap)) (+ 100.0 (-> s5-1 last-weapon-provision)))
+                  (set! gp-1 (logior gp-1 #x8060))
+                  )
+              )
+            )
+          )
+        )
+      (if (and (= *game-mode* 'adventure)
+               (begin (set! v1-59 (get-open-task-node-info)) (= (-> v1-59 task) (game-task peak-race)))
+               (logtest? (-> v1-59 flags) (game-task-node-flag cup4))
+               (not (-> *game-info* playing-grand-prix?))
+               )
+          (set! gp-1 (logior gp-1 #x8000))
+          )
+      (the-as int gp-1)
+      )
+    )
+  )
+
+;; definition for function v-wpn-num-available
+(defun v-wpn-num-available ((arg0 int) (arg1 int))
+  (let ((gp-0 (v-wpn-get-mask arg1))
+        (v1-0 (v-wpn-get-selection-table arg0 arg1))
+        )
+    (set! v1-0 (cond
+                 ((zero? gp-0)
+                  (empty)
+                  v1-0
+                  )
+                 (else
+                   (let ((a0-3 (new 'stack-no-clear 'inline-array 'v-wpn-ptable-entry 17))
+                         (s5-1 (new 'stack-no-clear 'v-wpn-ptable))
+                         )
+                     (set! (-> s5-1 entries-count) 17)
+                     (set! (-> s5-1 entries-array) a0-3)
+                     (v-wpn-mask-selection-table! s5-1 v1-0 gp-0)
+                     s5-1
+                     )
+                   )
+                 )
+          )
+    (-> v1-0 entries-count)
+    )
+  )
+
+;; definition for function v-wpn-choose-random
+;; WARN: Return type mismatch int vs v-wpn-type.
+(defun v-wpn-choose-random ((arg0 int) (arg1 int) (arg2 v-wpn-ptable))
+  (let ((s4-0 (v-wpn-get-mask arg1))
+        (v1-0 (v-wpn-get-selection-table arg0 arg1))
+        )
+    (set! v1-0 (cond
+                 ((zero? s4-0)
+                  (empty)
+                  v1-0
+                  )
+                 (else
+                   (let ((a0-3 (new 'stack-no-clear 'inline-array 'v-wpn-ptable-entry 17))
+                         (s3-0 (new 'stack-no-clear 'v-wpn-ptable))
+                         )
+                     (set! (-> s3-0 entries-count) 17)
+                     (set! (-> s3-0 entries-array) a0-3)
+                     (v-wpn-mask-selection-table! s3-0 v1-0 s4-0)
+                     s3-0
+                     )
+                   )
+                 )
+          )
+    (if (<= (-> v1-0 total-chance) 0)
+        (return (the-as v-wpn-type (v-wpn-choose-increasing-lethality arg0 s4-0)))
+        )
+    (let* ((s4-1 (-> v1-0 entries-count))
+           (s3-1 (-> v1-0 total-chance))
+           (s5-1 (-> v1-0 entries-array))
+           (a0-9 (mod (rand-uint31-gen *random-generator*) s3-1))
+           (v1-1 0)
+           )
+      (while (and (>= a0-9 (-> s5-1 v1-1 chance)) (> a0-9 0))
+        (set! a0-9 (- a0-9 (-> s5-1 v1-1 chance)))
+        (+! v1-1 1)
+        (if (>= v1-1 s4-1)
+            (return (v-wpn-type none))
+            )
+        )
+      (let ((v0-4 (the-as int (-> s5-1 v1-1 weapon-type))))
+        (the-as v-wpn-type (cond
+                             ((or (< arg1 16) (!= (the-as v-wpn-type v0-4) 14))
+                              (empty)
+                              v0-4
+                              )
+                             (else
+                               8
+                               )
+                             )
+                )
+        )
+      )
+    )
+  )
+
+;; definition for function v-wpn-get-available-types
+;; WARN: Return type mismatch (array uint8) vs object.
+(defun v-wpn-get-available-types ((arg0 int))
+  (case arg0
+    ((1)
+     *v-wpn-available-yellow*
+     )
+    ((2)
+     *v-wpn-available-red*
+     )
+    ((3)
+     *v-wpn-available-purple*
+     )
+    (else
+      (the-as (array uint8) #f)
+      )
+    )
+  )
+
+;; definition for function race-player-behind-more-than
+;; WARN: Return type mismatch symbol vs float.
+(defun race-player-behind-more-than ((arg0 int) (arg1 float))
+  (local-vars (v1-1 int))
+  (the-as float (cond
+                  ((and (type? *net-game-mgr* net-game-mgr-race)
+                        (begin (set! v1-1 arg0) (>= v1-1 0))
+                        (< v1-1 24)
+                        (-> *net-players* v1-1)
+                        )
+                   (let ((a0-4 (-> *net-players* arg0)))
+                     (when a0-4
+                       (let ((v1-7 (get-vehicle a0-4)))
+                         (when v1-7
+                           (let* ((v1-8 (-> v1-7 race))
+                                  (a0-5 (-> v1-8 line))
+                                  )
+                             (when a0-5
+                               (let ((f0-0 (-> a0-5 length))
+                                     (f1-0 (-> v1-8 racer-state lap))
+                                     (f3-0 (-> v1-8 racer-state next-racer-lap))
+                                     )
+                                 (< arg1 (* 4096.0 (* (- f3-0 f1-0) f0-0)))
+                                 )
+                               )
+                             )
+                           )
+                         )
+                       )
+                     )
+                   )
+                  (else
+                    #f
+                    )
+                  )
+          )
+  )
+
+;; definition for function v-wpn-get-selection-table
+;; WARN: Return type mismatch object vs v-wpn-ptable.
+(defun v-wpn-get-selection-table ((arg0 int) (arg1 int))
+  (let ((v1-3 (if *net-world*
+                  (the-as int (-> *net-world* task-node-info net-play-mode))
+                  18
+                  )
+              )
+        )
+    (the-as
+      v-wpn-ptable
+      (cond
+        ((= v1-3 15)
+         (case arg0
+           ((1)
+            *weapon-select-table-yellow-training*
+            )
+           ((2)
+            *weapon-select-table-red-training*
+            )
+           (else
+             (break!)
+             0
+             )
+           )
+         )
+        ((= v1-3 16)
+         (case arg0
+           ((1)
+            *weapon-select-table-yellow-training*
+            )
+           ((2)
+            *weapon-select-table-red-training*
+            )
+           (else
+             (break!)
+             0
+             )
+           )
+         )
+        ((zero? v1-3)
+         (let ((a2-3 (-> *net-players* arg1 rank))
+               (a3-0 *active-net-player-count*)
+               (v1-16
+                 (= (+ (-> (the-as net-player-race (-> *net-players* (-> *net-game-mgr* sorted-ids-s8 0))) current-lap) 1)
+                    (-> *net-world* net-state options advanced-options param1)
+                    )
+                 )
+               )
+           (cond
+             ((zero? a2-3)
+              (cond
+                ((= arg0 1)
+                 (cond
+                   (v1-16
+                     (if (race-player-behind-more-than arg1 (-> *weapon-select-table-yellow-race-first* behind-threshold))
+                         (-> *weapon-select-table-yellow-race-first* last-lap-behind)
+                         (-> *weapon-select-table-yellow-race-first* last-lap)
+                         )
+                     )
+                   ((race-player-behind-more-than arg1 (-> *weapon-select-table-yellow-race-first* behind-threshold))
+                    (-> *weapon-select-table-yellow-race-first* base-behind)
+                    )
+                   (else
+                     (-> *weapon-select-table-yellow-race-first* base)
+                     )
+                   )
+                 )
+                ((= arg0 2)
+                 (cond
+                   (v1-16
+                     (if (race-player-behind-more-than arg1 (-> *weapon-select-table-red-race-first* behind-threshold))
+                         (-> *weapon-select-table-red-race-first* last-lap-behind)
+                         (-> *weapon-select-table-red-race-first* last-lap)
+                         )
+                     )
+                   ((race-player-behind-more-than arg1 (-> *weapon-select-table-red-race-first* behind-threshold))
+                    (-> *weapon-select-table-red-race-first* base-behind)
+                    )
+                   (else
+                     (-> *weapon-select-table-red-race-first* base)
+                     )
+                   )
+                 )
+                (else
+                  (break!)
+                  0
+                  )
+                )
+              )
+             ((>= a2-3 (+ a3-0 -1))
+              (cond
+                ((= arg0 1)
+                 (cond
+                   (v1-16
+                     (if (race-player-behind-more-than arg1 (-> *weapon-select-table-yellow-race-last* behind-threshold))
+                         (-> *weapon-select-table-yellow-race-last* last-lap-behind)
+                         (-> *weapon-select-table-yellow-race-last* last-lap)
+                         )
+                     )
+                   ((race-player-behind-more-than arg1 (-> *weapon-select-table-yellow-race-last* behind-threshold))
+                    (-> *weapon-select-table-yellow-race-last* base-behind)
+                    )
+                   (else
+                     (-> *weapon-select-table-yellow-race-last* base)
+                     )
+                   )
+                 )
+                ((= arg0 2)
+                 (cond
+                   (v1-16
+                     (if (race-player-behind-more-than arg1 (-> *weapon-select-table-red-race-last* behind-threshold))
+                         (-> *weapon-select-table-red-race-last* last-lap-behind)
+                         (-> *weapon-select-table-red-race-last* last-lap)
+                         )
+                     )
+                   ((race-player-behind-more-than arg1 (-> *weapon-select-table-red-race-last* behind-threshold))
+                    (-> *weapon-select-table-red-race-last* base-behind)
+                    )
+                   (else
+                     (-> *weapon-select-table-red-race-last* base)
+                     )
+                   )
+                 )
+                (else
+                  (break!)
+                  0
+                  )
+                )
+              )
+             ((>= a2-3 (+ a3-0 -2))
+              (cond
+                ((= arg0 1)
+                 (cond
+                   (v1-16
+                     (if (race-player-behind-more-than arg1 (-> *weapon-select-table-yellow-race-penultimate* behind-threshold))
+                         (-> *weapon-select-table-yellow-race-penultimate* last-lap-behind)
+                         (-> *weapon-select-table-yellow-race-penultimate* last-lap)
+                         )
+                     )
+                   ((race-player-behind-more-than arg1 (-> *weapon-select-table-yellow-race-penultimate* behind-threshold))
+                    (-> *weapon-select-table-yellow-race-penultimate* base-behind)
+                    )
+                   (else
+                     (-> *weapon-select-table-yellow-race-penultimate* base)
+                     )
+                   )
+                 )
+                ((= arg0 2)
+                 (cond
+                   (v1-16
+                     (if (race-player-behind-more-than arg1 (-> *weapon-select-table-red-race-penultimate* behind-threshold))
+                         (-> *weapon-select-table-red-race-penultimate* last-lap-behind)
+                         (-> *weapon-select-table-red-race-penultimate* last-lap)
+                         )
+                     )
+                   ((race-player-behind-more-than arg1 (-> *weapon-select-table-red-race-penultimate* behind-threshold))
+                    (-> *weapon-select-table-red-race-penultimate* base-behind)
+                    )
+                   (else
+                     (-> *weapon-select-table-red-race-penultimate* base)
+                     )
+                   )
+                 )
+                (else
+                  (break!)
+                  0
+                  )
+                )
+              )
+             ((= a2-3 1)
+              (cond
+                ((= arg0 1)
+                 (cond
+                   (v1-16
+                     (if (race-player-behind-more-than arg1 (-> *weapon-select-table-yellow-race-second* behind-threshold))
+                         (-> *weapon-select-table-yellow-race-second* last-lap-behind)
+                         (-> *weapon-select-table-yellow-race-second* last-lap)
+                         )
+                     )
+                   ((race-player-behind-more-than arg1 (-> *weapon-select-table-yellow-race-second* behind-threshold))
+                    (-> *weapon-select-table-yellow-race-second* base-behind)
+                    )
+                   (else
+                     (-> *weapon-select-table-yellow-race-second* base)
+                     )
+                   )
+                 )
+                ((= arg0 2)
+                 (cond
+                   (v1-16
+                     (if (race-player-behind-more-than arg1 (-> *weapon-select-table-red-race-second* behind-threshold))
+                         (-> *weapon-select-table-red-race-second* last-lap-behind)
+                         (-> *weapon-select-table-red-race-second* last-lap)
+                         )
+                     )
+                   ((race-player-behind-more-than arg1 (-> *weapon-select-table-red-race-second* behind-threshold))
+                    (-> *weapon-select-table-red-race-second* base-behind)
+                    )
+                   (else
+                     (-> *weapon-select-table-red-race-second* base)
+                     )
+                   )
+                 )
+                (else
+                  (break!)
+                  0
+                  )
+                )
+              )
+             ((= arg0 1)
+              (cond
+                (v1-16
+                  (if (race-player-behind-more-than arg1 (-> *weapon-select-table-yellow-race-middle* behind-threshold))
+                      (-> *weapon-select-table-yellow-race-middle* last-lap-behind)
+                      (-> *weapon-select-table-yellow-race-middle* last-lap)
+                      )
+                  )
+                ((race-player-behind-more-than arg1 (-> *weapon-select-table-yellow-race-middle* behind-threshold))
+                 (-> *weapon-select-table-yellow-race-middle* base-behind)
+                 )
+                (else
+                  (-> *weapon-select-table-yellow-race-middle* base)
+                  )
+                )
+              )
+             ((= arg0 2)
+              (cond
+                (v1-16
+                  (if (race-player-behind-more-than arg1 (-> *weapon-select-table-red-race-middle* behind-threshold))
+                      (-> *weapon-select-table-red-race-middle* last-lap-behind)
+                      (-> *weapon-select-table-red-race-middle* last-lap)
+                      )
+                  )
+                ((race-player-behind-more-than arg1 (-> *weapon-select-table-red-race-middle* behind-threshold))
+                 (-> *weapon-select-table-red-race-middle* base-behind)
+                 )
+                (else
+                  (-> *weapon-select-table-red-race-middle* base)
+                  )
+                )
+              )
+             (else
+               (break!)
+               0
+               )
+             )
+           )
+         )
+        ((or (= v1-3 1) (= v1-3 13) (= v1-3 3))
+         (case arg0
+           ((1)
+            *weapon-select-table-yellow-deathrace*
+            )
+           ((2)
+            *weapon-select-table-red-deathrace*
+            )
+           (else
+             (break!)
+             0
+             )
+           )
+         )
+        ((or (= v1-3 4) (= v1-3 9) (= v1-3 5) (= v1-3 6) (= v1-3 7) (= v1-3 8) (= v1-3 12) (= v1-3 11) (= v1-3 14))
+         (let ((a3-15 (-> *net-game-mgr* sorted-ids-s8 0))
+               (a2-27 (-> *net-game-mgr* sorted-ids-s8 (+ (-> *net-game-mgr* sorted-ct) -1)))
+               (v1-83 arg1)
+               )
+           (cond
+             ((= (-> *net-players* a3-15 score) (-> *net-players* a2-27 score))
+              (case arg0
+                ((1)
+                 *weapon-select-table-yellow-deathmatch-middle*
+                 )
+                ((2)
+                 *weapon-select-table-red-deathmatch-middle*
+                 )
+                (else
+                  (break!)
+                  0
+                  )
+                )
+              )
+             ((= (-> *net-players* v1-83 score) (-> *net-players* a3-15 score))
+              (case arg0
+                ((1)
+                 *weapon-select-table-yellow-deathmatch-leading*
+                 )
+                ((2)
+                 *weapon-select-table-red-deathmatch-leading*
+                 )
+                (else
+                  (break!)
+                  0
+                  )
+                )
+              )
+             ((= (-> *net-players* v1-83 score) (-> *net-players* a2-27 score))
+              (case arg0
+                ((1)
+                 *weapon-select-table-yellow-deathmatch-tailing*
+                 )
+                ((2)
+                 *weapon-select-table-red-deathmatch-tailing*
+                 )
+                (else
+                  (break!)
+                  0
+                  )
+                )
+              )
+             (else
+               (case arg0
+                 ((1)
+                  *weapon-select-table-yellow-deathmatch-middle*
+                  )
+                 ((2)
+                  *weapon-select-table-red-deathmatch-middle*
+                  )
+                 (else
+                   (break!)
+                   0
+                   )
+                 )
+               )
+             )
+           )
+         )
+        ((= v1-3 17)
+         (case arg0
+           ((1)
+            *weapon-select-table-yellow-boss-battle*
+            )
+           ((2)
+            *weapon-select-table-red-boss-battle*
+            )
+           (else
+             (break!)
+             0
+             )
+           )
+         )
+        (else
+          (case arg0
+            ((1)
+             *weapon-select-table-yellow-default*
+             )
+            ((2)
+             *weapon-select-table-red-default*
+             )
+            (else
+              #f
+              )
+            )
+          )
+        )
+      )
+    )
+  )
+
+;; definition for function v-wpn-mask-selection-table!
+(defun v-wpn-mask-selection-table! ((arg0 v-wpn-ptable) (arg1 v-wpn-ptable) (arg2 int))
+  (let ((gp-0 0))
+    (let ((s2-0 0)
+          (s1-0 (-> arg0 entries-count))
+          (s0-0 (-> arg1 entries-count))
+          )
+      (set! (-> arg0 total-chance) (the-as uint 0))
+      (while (and (< gp-0 s1-0) (< s2-0 s0-0))
+        (cond
+          ((logtest? arg2 (ash 1 (-> arg1 entries-array s2-0 weapon-type)))
+           )
+          (else
+            (mem-copy! (the-as pointer (-> arg0 entries-array gp-0)) (the-as pointer (-> arg1 entries-array s2-0)) 4)
+            (+! (-> arg0 total-chance) (-> arg1 entries-array s2-0 chance))
+            (+! gp-0 1)
+            )
+          )
+        (+! s2-0 1)
+        )
+      )
+    (set! (-> arg0 entries-count) gp-0)
+    )
+  arg0
+  )
+
+;; definition for function v-wpn-pack-msg
+(defun v-wpn-pack-msg ((arg0 wvehicle) (arg1 mem-buffer))
+  (let ((s5-0 (the-as vehicle-weapon-slot (handle->process (-> arg0 wpn-right))))
+        (s4-0 (the-as vehicle-weapon-slot (handle->process (-> arg0 wpn-left))))
+        )
+    (write-uint8 arg1 (the-as uint (if s4-0
+                                       (the-as int (-> s4-0 my-type))
+                                       0
+                                       )
+                              )
+                 )
+    (write-uint8 arg1 (the-as uint (if s5-0
+                                       (the-as int (-> s5-0 my-type))
+                                       0
+                                       )
+                              )
+                 )
+    (let ((a1-7 (logior (* (logand (the-as uint (if s4-0
+                                                    (-> s4-0 powerup-level)
+                                                    (the-as uint 0)
+                                                    )
+                                           )
+                                   15
+                                   )
+                           16
+                           )
+                        (logand (if s5-0
+                                    (the-as int (-> s5-0 powerup-level))
+                                    0
+                                    )
+                                15
+                                )
+                        )
+                )
+          )
+      (write-uint8 arg1 a1-7)
+      )
+    )
+  (none)
+  )
+
+;; definition for function v-wpn-unpack-msg!
+;; WARN: Return type mismatch uint vs none.
+(defun v-wpn-unpack-msg! ((arg0 v-wpn-net-info) (arg1 mem-buffer))
+  (set! (-> arg0 left-type) (the-as v-wpn-type (read-uint8 arg1)))
+  (set! (-> arg0 right-type) (the-as v-wpn-type (read-uint8 arg1)))
+  (let ((v1-5 (read-uint8 arg1)))
+    (set! (-> arg0 left-power) (shr v1-5 4))
+    (set! (-> arg0 right-power) (logand v1-5 15))
+    )
+  (none)
+  )
+
+;; definition for function vehicle-get-weapon-level
+(defun vehicle-get-weapon-level ((arg0 vehicle) (arg1 v-wpn-type))
+  (cond
+    ((= (if *net-world*
+            (the-as int (-> *net-world* task-node-info net-play-mode))
+            18
+            )
+        10
+        )
+     3
+     )
+    ((and (= (if *net-world*
+                 (the-as int (-> *net-world* task-node-info net-play-mode))
+                 18
+                 )
+             15
+             )
+          (= arg1 (v-wpn-type red-mine-launcher))
+          )
+     3
+     )
+    ((>= (-> arg0 eco-level) 1.0)
+     2
+     )
+    (else
+      1
+      )
+    )
+  )
+
+;; definition for function global-turbo-suppressor-set!
+;; WARN: Return type mismatch none vs object.
+(defun global-turbo-suppressor-set! ((arg0 int))
+  (when (and *net-game-mgr* (registered? *net-game-mgr*))
+    (let ((s5-0 (alloc-msg *net-game-mgr* 'disable-turbos)))
+      (write-int8 s5-0 arg0)
+      (send-msg *net-game-mgr* s5-0 -1 64)
+      (free-msg *net-game-mgr* s5-0)
+      )
+    )
+  )
+
+;; definition for function should-suppress-eco?
+(defun should-suppress-eco? ((arg0 symbol))
+  (case arg0
+    (('yellow)
+     (let ((gp-0 #x803c)
+           (s5-0 (-> *net-world* net-state options advanced-options weapons))
+           )
+       (let ((s4-0 (if *net-world*
+                       (the-as int (-> *net-world* task-node-info net-play-mode))
+                       18
+                       )
+                   )
+             )
+         (if (beta?)
+             (set! s5-0 (logior s5-0 64))
+             )
+         (if (demo?)
+             (set! s5-0 (logior s5-0 4160))
+             )
+         (if (net-play-mode-race? (the-as net-play-mode s4-0))
+             (empty)
+             (set! s5-0 (logior s5-0 #xc860))
+             )
+         (if (and (nonzero? s4-0) (!= s4-0 17))
+             (set! s5-0 (logior s5-0 #x8060))
+             )
+         )
+       (= gp-0 (logand gp-0 s5-0))
+       )
+     )
+    (('red)
+     (let ((gp-1 #x7f40)
+           (s5-1 (-> *net-world* net-state options advanced-options weapons))
+           )
+       (let ((s4-1 (if *net-world*
+                       (the-as int (-> *net-world* task-node-info net-play-mode))
+                       18
+                       )
+                   )
+             )
+         (if (beta?)
+             (set! s5-1 (logior s5-1 64))
+             )
+         (if (demo?)
+             (set! s5-1 (logior s5-1 4160))
+             )
+         (if (net-play-mode-race? (the-as net-play-mode s4-1))
+             (empty)
+             (set! s5-1 (logior s5-1 #xc860))
+             )
+         (if (and (nonzero? s4-1) (!= s4-1 17))
+             (set! s5-1 (logior s5-1 #x8060))
+             )
+         )
+       (= gp-1 (logand gp-1 s5-1))
+       )
+     )
+    (else
+      #f
+      )
+    )
+  )
+
+;; definition for method 0 of type rapid-fire-control
+(defmethod new rapid-fire-control ((allocation symbol) (type-to-make type) (arg0 rapid-fire-params) (arg1 int) (arg2 process))
+  (let ((gp-0 (object-new allocation type-to-make (the-as int (-> type-to-make size)))))
+    (set! (-> gp-0 params) arg0)
+    (set! (-> gp-0 emitters) ((method-of-type vector-array new) allocation vector-array arg1))
+    (set! (-> gp-0 owner) (process->handle arg2))
+    gp-0
+    )
+  )
+
+;; definition for method 7 of type rapid-fire-control
+(defmethod relocate ((this rapid-fire-control) (offset int))
+  (if (nonzero? (-> this emitters))
+      (&+! (-> this emitters) offset)
+      )
+  (call-parent-method this offset)
+  )
+
+;; definition for method 10 of type rapid-fire-control
+;; INFO: Used lq/sq
+;; WARN: Return type mismatch quaternion vs none.
+(defmethod reset-origin! ((this rapid-fire-control) (arg0 vector) (arg1 quaternion))
+  (set! (-> this old-origin quad) (-> arg0 quad))
+  (quaternion-copy! (-> this old-rot) arg1)
+  (none)
+  )
+
+;; definition for method 9 of type rapid-fire-control
+;; INFO: Used lq/sq
+;; WARN: Return type mismatch vector vs none.
+(defmethod set-emitter-local! ((this rapid-fire-control) (arg0 int) (arg1 vector))
+  (set! (-> this emitters data arg0 quad) (-> arg1 quad))
+  (none)
+  )
+
+;; definition for method 11 of type rapid-fire-control
+;; INFO: Used lq/sq
+(defmethod fire-shots ((this rapid-fire-control) (arg0 vector) (arg1 quaternion) (arg2 float) (arg3 wvehicle) (arg4 vector))
+  (with-pp
+    (let ((sv-16 arg0)
+          (sv-20 arg1)
+          (sv-24 arg2)
+          (sv-32 0)
+          )
+      (let* ((sv-40 arg3)
+             (sv-44 arg4)
+             (s5-0 (- (current-time) (- (current-time) (-> pp clock old-frame-counter))))
+             (s4-0 (+ (- s5-0 (the-as int (-> this shot-clock))) (the-as time-frame (-> this params rof))))
+             )
+        (cond
+          ((>= (the-as uint (current-time)) (the-as uint s4-0))
+           (while (>= (the-as uint (current-time)) (the-as uint s4-0))
+             (let ((s3-0 (new 'stack-no-clear 'inline-array 'vector 3)))
+               (let ((f30-0 (/ (the float (- s4-0 s5-0)) (the float (- (current-time) (-> pp clock old-frame-counter))))))
+                 (quaternion-pseudo-slerp! (the-as quaternion (-> s3-0 1)) (-> this old-rot) sv-20 f30-0)
+                 (vector-lerp! (-> s3-0 0) (-> this old-origin) sv-16 f30-0)
+                 )
+               (vector-orient-by-quat!
+                 (-> s3-0 2)
+                 (-> this emitters data (-> this next-shot-from))
+                 (the-as quaternion (-> s3-0 1))
+                 )
+               (vector+! (-> s3-0 0) (-> s3-0 2) (-> s3-0 0))
+               (rapid-fire-control-method-12 this (-> s3-0 0) (-> s3-0 1) sv-24 sv-40 sv-44)
+               )
+             (+! s4-0 (the-as time-frame (-> this params rof)))
+             (+! sv-32 1)
+             (+! (-> this next-shot-from) 1)
+             (when (>= (-> this next-shot-from) (-> this emitters length))
+               (set! (-> this next-shot-from) 0)
+               0
+               )
+             (set! (-> this shot-clock) (- (-> this params rof) (the-as uint (- s4-0 (current-time)))))
+             )
+           )
+          (else
+            (+! (-> this shot-clock) (- (current-time) (-> pp clock old-frame-counter)))
+            )
+          )
+        )
+      (set! (-> this old-origin quad) (-> sv-16 quad))
+      (quaternion-copy! (-> this old-rot) sv-20)
+      sv-32
+      )
+    )
+  )
+
+;; definition for method 12 of type rapid-fire-control
+;; INFO: Used lq/sq
+;; WARN: Return type mismatch object vs none.
+(defmethod rapid-fire-control-method-12 ((this rapid-fire-control) (arg0 vector) (arg1 vector) (arg2 float) (arg3 wvehicle) (arg4 vector))
+  (let ((s4-0 (vector-orient-by-quat! (new 'stack-no-clear 'vector) arg4 (the-as quaternion arg1))))
+    (vector-float*! s4-0 s4-0 (-> this params shot-range))
+    (let ((s5-0 (new 'stack-no-clear 'collide-query)))
+      (set! (-> s5-0 start-pos quad) (-> arg0 quad))
+      (set! (-> s5-0 move-dist quad) (-> s4-0 quad))
+      (let ((v1-4 s5-0))
+        (set! (-> v1-4 radius) (-> this params shot-radius))
+        (set! (-> v1-4 collide-with) (collide-spec backgnd enemy obstacle vehicle-sphere hit-by-others-list))
+        (set! (-> v1-4 ignore-process0) arg3)
+        (set! (-> v1-4 ignore-process1) #f)
+        (set! (-> v1-4 ignore-pat)
+              (new 'static 'pat-surface :noentity #x1 :nojak #x1 :probe #x1 :noendlessfall #x1 :board #x1)
+              )
+        (set! (-> v1-4 action-mask) (collide-action solid))
+        (set! (-> v1-4 best-other-prim) #f)
+        )
+      (let ((f0-2 (fill-and-probe-using-line-sphere *collide-cache* s5-0)))
+        (cond
+          ((!= f0-2 -100000000.0)
+           (vector-float*! s4-0 s4-0 f0-2)
+           (if (nonzero? (-> this params beam-effect))
+               (draw-beam (-> *part-id-table* (-> this params beam-effect)) arg0 s4-0 #t)
+               )
+           (let ((t9-3 (-> this params impact-callback)))
+             (if t9-3
+                 (t9-3 this s5-0 arg2 (-> this params impact-callback-params))
+                 )
+             )
+           (let ((v1-22 (as-type (-> s5-0 best-other-tri collide-ptr) collide-shape-prim)))
+             (when v1-22
+               (let ((s1-2 (-> (the-as collide-shape-prim v1-22) cshape process)))
+                 (when s1-2
+                   (when (not (is-friendly-fire-helper arg3 (the-as wvehicle s1-2)))
+                     (let ((s0-0 (new 'static 'attack-info :mask (attack-mask
+                                                                   intersection
+                                                                   attacker
+                                                                   mode
+                                                                   id
+                                                                   attacker-velocity
+                                                                   damage
+                                                                   vehicle-damage-factor
+                                                                   vehicle-impulse-factor
+                                                                   wpn-type
+                                                                   )
+                                                           )
+                                 )
+                           )
+                       (let* ((v1-24 *game-info*)
+                              (a0-19 (+ (-> v1-24 attack-id) 1))
+                              )
+                         (set! (-> v1-24 attack-id) a0-19)
+                         (set! (-> s0-0 id) a0-19)
+                         )
+                       (set! (-> s0-0 damage) arg2)
+                       (set! (-> s0-0 vehicle-damage-factor) 1.0)
+                       (set! (-> s0-0 vehicle-impulse-factor) 1.0)
+                       (set! (-> s0-0 mode) 'attack)
+                       (set! (-> s0-0 attacker-velocity quad) (-> s4-0 quad))
+                       (set! (-> s0-0 attacker) (process->handle arg3))
+                       (set! (-> s0-0 wpn-type) (the-as uint (logior (if (= (-> this params wpn-powerup-level) 2)
+                                                                         128
+                                                                         0
+                                                                         )
+                                                                     (-> this params wpn-type)
+                                                                     )
+                                                        )
+                             )
+                       (set! (-> s0-0 intersection quad) (-> s5-0 best-other-tri intersect quad))
+                       (send-event s1-2 'attack #f s0-0)
+                       (if (nonzero? (-> s0-0 attacker))
+                           (send-event (handle->process (-> s0-0 attacker)) 'you-attacked 'attack s1-2 s0-0)
+                           )
+                       )
+                     )
+                   )
+                 )
+               )
+             )
+           )
+          (else
+            (if (nonzero? (-> this params beam-effect))
+                (draw-beam (-> *part-id-table* (-> this params beam-effect)) arg0 s4-0 #t)
+                )
+            )
+          )
+        )
+      )
+    )
+  (none)
+  )
+
+;; definition for function rapid-fire-control-emitter-from-world
+;; WARN: Return type mismatch none vs object.
+(defun rapid-fire-control-emitter-from-world ((arg0 rapid-fire-control) (arg1 process-focusable) (arg2 vector) (arg3 int) (arg4 vector) (arg5 quaternion))
+  (let ((s4-0 (new 'stack-no-clear 'vector)))
+    (vector-! s4-0 arg2 (if arg4
+                            arg4
+                            (-> arg1 root trans)
+                            )
+              )
+    (vector-inv-orient-by-quat! s4-0 s4-0 (if arg5
+                                              arg5
+                                              (-> arg1 root rotation)
+                                              )
+                                )
+    (set-emitter-local! arg0 arg3 s4-0)
+    )
+  )
+
+;; definition for function rapid-fire-control-initialize-from-vehicle
+;; WARN: Return type mismatch symbol vs object.
+(defun rapid-fire-control-initialize-from-vehicle ((arg0 rapid-fire-control) (arg1 wvehicle))
+  (when (!= (-> arg0 emitters length) 2)
+    (format 0 "ERROR: rapid-fire-control-initialize-from-vehicle called on an rfc without two emitters!~%")
+    0
+    )
+  (let ((s4-0 (new 'stack-no-clear 'inline-array 'vector 6))
+        (s2-0 (the-as gunmount-drawable (handle->process (-> arg1 wpn-drawable-left))))
+        (s3-0 (the-as gunmount-drawable (handle->process (-> arg1 wpn-drawable-right))))
+        )
+    (quaternion-conjugate! (the-as quaternion (-> s4-0 5)) (-> arg1 root rotation))
+    (cond
+      ((and s2-0 s3-0)
+       (matrix-remove-scale!
+         (the-as matrix (-> s4-0 0))
+         (-> (get-launch-bone s2-0) transform)
+         (new 'static 'vector :x 1.0 :y 1.0 :z 1.0)
+         )
+       (vector-! (-> s4-0 4) (-> s4-0 3) (-> arg1 root trans))
+       (vector-orient-by-quat! (-> s4-0 4) (-> s4-0 4) (the-as quaternion (-> s4-0 5)))
+       (set-emitter-local! arg0 0 (-> s4-0 4))
+       (matrix-remove-scale!
+         (the-as matrix (-> s4-0 0))
+         (-> (get-launch-bone s3-0) transform)
+         (new 'static 'vector :x 1.0 :y 1.0 :z 1.0)
+         )
+       (vector-! (-> s4-0 4) (-> s4-0 3) (-> arg1 root trans))
+       (vector-orient-by-quat! (-> s4-0 4) (-> s4-0 4) (the-as quaternion (-> s4-0 5)))
+       (set-emitter-local! arg0 1 (-> s4-0 4))
+       #t
+       )
+      (else
+        (format #t "Failed to instance rapid fire control ~A~%~ton ~A~%" arg0 arg1)
+        #f
+        )
+      )
+    )
+  )
+
+;; definition for function is-friendly-fire-helper
+;; WARN: Return type mismatch object vs symbol.
+(defun is-friendly-fire-helper ((arg0 wvehicle) (arg1 wvehicle))
+  (local-vars (v1-7 net-player) (a0-8 net-player))
+  (the-as
+    symbol
+    (and (!= arg0 arg1) (or (and (not (logtest? (-> *net-world* net-state options advanced-options flags)
+                                                (game-task-advanced-options-flag friendly-fire)
+                                                )
+                                      )
+                                 arg1
+                                 (type? arg1 vehicle)
+                                 arg0
+                                 (type? arg0 vehicle)
+                                 (begin
+                                   (set! v1-7 (-> *net-players* (-> arg1 player-id)))
+                                   (set! a0-8 (-> *net-players* (-> arg0 player-id)))
+                                   v1-7
+                                   )
+                                 a0-8
+                                 (= (-> v1-7 team) (-> a0-8 team))
+                                 )
+                            (and (= (if *net-world*
+                                        (the-as int (-> *net-world* task-node-info net-play-mode))
+                                        18
+                                        )
+                                    1
+                                    )
+                                 arg0
+                                 arg1
+                                 (type? arg0 vehicle)
+                                 (type? arg1 vehicle)
+                                 (< (-> arg0 player-id) 16)
+                                 (< (-> arg1 player-id) 16)
+                                 )
+                            )
+         )
+    )
+  )

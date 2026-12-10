@@ -1,5 +1,5 @@
 ("KLECRED.DGO"
- ("tpage-3948.o"
+ ("tpage-3948.go"
   "kle-hr-cred-ag.go"
-  "klecred.o"
+  "klecred.go"
  ))

@@ -2,5 +2,5 @@
  ("speech-ur86.o"
   "tpage-3710.go"
   "ur-86-low-ag.go"
-  "ur8lev.o"
+  "ur8lev.go"
  ))

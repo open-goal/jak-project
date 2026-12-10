@@ -6,5 +6,5 @@
   "pre-artifact-b-ag.go"
   "pre-artifact-c-ag.go"
   "com-rod-of-god-ag.go"
-  "desart.o"
+  "desart.go"
  ))

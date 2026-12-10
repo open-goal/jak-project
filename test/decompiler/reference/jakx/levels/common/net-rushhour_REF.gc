@@ -1,0 +1,1889 @@
+;;-*-Lisp-*-
+(in-package goal)
+
+;; definition for symbol *rushhour-drone-colors*, type (array rgba)
+(define *rushhour-drone-colors* (new 'static 'boxed-array :type rgba
+                                  (new 'static 'rgba :r #x40 :g #xff :b #x40 :a #xff)
+                                  (new 'static 'rgba :r #x40 :g #x40 :b #xff :a #xff)
+                                  (new 'static 'rgba :r #xff :g #x40 :b #x40 :a #xff)
+                                  )
+        )
+
+;; failed to figure out what this is:
+(defpart 1546
+  :init-specs ((:texture (flame02 level-default-sprite))
+    (:birth-func 'birth-func-add-vel)
+    (:num 8.0)
+    (:x (meters -0.8) (meters 1.6))
+    (:y (meters -0.2) (meters 0.9))
+    (:scale-x (meters 0.6) (meters 0.3))
+    (:rot-z (degrees 0) (degrees 360))
+    (:scale-y (meters 0.6) (meters 0.3))
+    (:r 200.0)
+    (:g 100.0)
+    (:b 64.0)
+    (:a 32.0)
+    (:vel-y (meters 0))
+    (:scalevel-x (meters -0.0033333334))
+    (:rotvel-z (degrees -0.2) (degrees 0.4))
+    (:scalevel-y (meters -0.0033333334))
+    (:fade-a -0.128 -0.128)
+    (:accel-y (meters 0.00033333333) (meters 0.00066666666))
+    (:timer (seconds 0.835))
+    (:flags (sp-cpuinfo-flag-0 sp-cpuinfo-flag-2 sp-cpuinfo-flag-3 left-multiply-quat right-multiply-quat))
+    (:rotate-x (degrees 0) (degrees 3600))
+    (:rotate-y (degrees 0))
+    )
+  )
+
+;; definition for method 52 of type net-game-mgr-rushhour
+;; WARN: Return type mismatch process vs net-player.
+(defmethod spawn-net-player ((this net-game-mgr-rushhour) (arg0 int))
+  (the-as
+    net-player
+    (ppointer->process
+      (process-spawn net-player-rushhour :init net-player-init-local arg0 :name "net-player-rushhour")
+      )
+    )
+  )
+
+;; definition for method 61 of type net-player-rushhour
+(defmethod player-score-higher? ((this net-player-rushhour) (arg0 net-player))
+  ((method-of-type net-player player-score-higher?) this arg0)
+  )
+
+;; definition for method 55 of type net-game-mgr-rushhour
+(defmethod get-intro-duration ((this net-game-mgr-rushhour))
+  (the float (+ (* 1050 (min 3 (-> this human-ct))) 450))
+  )
+
+;; definition for method 65 of type net-game-mgr-rushhour
+(defmethod get-rules-string ((this net-game-mgr-rushhour) (arg0 int))
+  (cond
+    ((zero? arg0)
+     (cond
+       ((logtest? (-> *net-world* net-state options advanced-options flags)
+                  (game-task-advanced-options-flag time-limit)
+                  )
+        (let ((s1-0 (-> *net-world* net-state options advanced-options param1)))
+          (format
+            (clear *temp-string*)
+            "~s:  ~d ~s"
+            (lookup-text! *common-text* (text-id text-id-2491) #f)
+            s1-0
+            (if (= s1-0 1)
+                (lookup-text! *common-text* (text-id text-id-4915) #f)
+                (lookup-text! *common-text* (text-id text-id-3889) #f)
+                )
+            )
+          )
+        *temp-string*
+        )
+       (else
+         (format (clear *temp-string*) "")
+         *temp-string*
+         )
+       )
+     )
+    (else
+      (format (clear *temp-string*) "")
+      *temp-string*
+      )
+    )
+  )
+
+;; definition for method 94 of type net-player-rushhour
+;; WARN: Return type mismatch int vs none.
+(defmethod setup-car-colors ((this net-player-rushhour))
+  (cond
+    ((and (>= (-> this player-id) 0) (< (-> this player-id) 16))
+     ((method-of-type net-player-race setup-car-colors) this)
+     )
+    (else
+      (set! (-> this color) (-> *rushhour-drone-colors* (-> this drone-type)))
+      (set! (-> this font-color) (font-color font-color-46))
+      )
+    )
+  0
+  (none)
+  )
+
+;; definition for method 91 of type net-player-rushhour
+;; INFO: this function exists in multiple non-identical object files
+;; WARN: Return type mismatch symbol vs object.
+(defmethod use-target-cam? ((this net-player-rushhour) (arg0 wvehicle))
+  #f
+  )
+
+;; definition for symbol *hud-rushhour-stats-view-0*, type (array hud-item)
+(define *hud-rushhour-stats-view-0*
+  (new 'static 'boxed-array :type hud-item
+    (new 'static 'hud-score-single
+      :scale #x100
+      :flags (hud-item-flag align-right bit10)
+      :effect (new 'static 'hud-effect-group
+        :items (new 'static 'boxed-array :type hud-effect
+          (new 'static 'hud-effect-trigger-sound :message 'update-score-sound2 :soundname #x268)
+          (new 'static 'hud-effect-trigger-score-sound :message 'update-score-sound1 :soundname #x143)
+          (new 'static 'hud-effect-slide :message 'enter :slide-time 150.0 :message-is-enter #f)
+          )
+        )
+      :items (new 'static 'boxed-array :type hud-item
+        (new 'static 'hud-item-string
+          :alpha #xff
+          :width #xc8
+          :height 32
+          :zval #xfff0
+          :scale #x73
+          :flags (hud-item-flag align-right)
+          :effect #f
+          :text-id (text-id text-id-1726)
+          :font-effect #x8
+          :color (font-color yellow)
+          :font-flags (hud-string-flag right)
+          :has-outline #t
+          )
+        (new 'static 'hud-item-group
+          :position-y 5
+          :scale #x100
+          :flags (hud-item-flag below-prev align-right)
+          :effect #f
+          :items (new 'static 'boxed-array :type hud-item (new 'static 'hud-item-string
+                                                     :alpha #xff
+                                                     :width #x80
+                                                     :height 32
+                                                     :zval #xfff0
+                                                     :scale #x14c
+                                                     :effect (new 'static 'hud-effect-throb
+                                                       :message 'update-score
+                                                       :throb-time 37
+                                                       :scale 0.6
+                                                       :throb-alpha 1.0
+                                                       :max-alpha 1.0
+                                                       )
+                                                     :font-effect #x8
+                                                     :color (font-color orange)
+                                                     :font-flags (hud-string-flag right)
+                                                     :has-outline #t
+                                                     )
+                                                   )
+          )
+        )
+      :need-event-before-update #t
+      :other-human #f
+      )
+    (new 'static 'hud-lap
+      :scale #x100
+      :flags (hud-item-flag below-prev align-right bit17)
+      :effect (new 'static 'hud-effect-slide :message 'enter :slide-time 150.0 :message-is-enter #f)
+      :items (new 'static 'boxed-array :type hud-item
+        (new 'static 'hud-item-string
+          :alpha #xff
+          :width 80
+          :height 30
+          :zval #xfff0
+          :scale #x73
+          :flags (hud-item-flag align-right)
+          :effect #f
+          :text-id (text-id text-id-1609)
+          :font-effect #x8
+          :color (font-color yellow)
+          :font-flags (hud-string-flag right)
+          :has-outline #t
+          )
+        (new 'static 'hud-item-group
+          :scale #x100
+          :flags (hud-item-flag below-prev align-right)
+          :effect #f
+          :items (new 'static 'boxed-array :type hud-item
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :position-y 5
+              :width 50
+              :height 30
+              :zval #xfff0
+              :scale #xe6
+              :effect #f
+              :font-effect #x8
+              :color (font-color green)
+              :font-flags (hud-string-flag right)
+              :has-outline #t
+              )
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :position-y 5
+              :width 18
+              :height 30
+              :zval #xfff0
+              :scale #x80
+              :flags (hud-item-flag right-of-prev)
+              :effect #f
+              :font-effect #x8
+              :color (font-color green)
+              :font-flags (hud-string-flag right)
+              :has-outline #t
+              )
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :position-y 5
+              :width 22
+              :height 30
+              :zval #xfff0
+              :scale #x99
+              :flags (hud-item-flag right-of-prev)
+              :effect #f
+              :font-effect #x8
+              :color (font-color green)
+              :font-flags (hud-string-flag right)
+              :has-outline #t
+              )
+            )
+          )
+        )
+      :show-total-laps #f
+      :is-net-player-race #t
+      )
+    (new 'static 'hud-clock
+      :scale #xcc
+      :flags (hud-item-flag below-prev align-right)
+      :effect (new 'static 'hud-effect-slide :message 'enter :slide-time 150.0 :message-is-enter #f)
+      :items (new 'static 'boxed-array :type hud-item
+        (new 'static 'hud-item-string
+          :alpha #xff
+          :width #xc8
+          :height 30
+          :zval #xfff0
+          :scale #x80
+          :flags (hud-item-flag align-right)
+          :effect #f
+          :font-effect #x8
+          :color (font-color yellow)
+          :font-flags (hud-string-flag right)
+          :has-outline #t
+          )
+        (new 'static 'hud-item-group
+          :position-y 5
+          :scale #x100
+          :flags (hud-item-flag below-prev align-right)
+          :effect #f
+          :items (new 'static 'boxed-array :type hud-item
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :width 50
+              :height 30
+              :zval #xfff0
+              :scale #xd9
+              :effect #f
+              :font-effect #x8
+              :color (font-color white)
+              :font-flags (hud-string-flag right)
+              :has-outline #t
+              )
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :width 20
+              :height 30
+              :zval #xfff0
+              :scale #xa6
+              :flags (hud-item-flag right-of-prev)
+              :effect #f
+              :font-effect #x8
+              :color (font-color white)
+              :font-flags (hud-string-flag middle)
+              :has-outline #t
+              )
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :width 50
+              :height 30
+              :zval #xfff0
+              :scale #xa6
+              :flags (hud-item-flag right-of-prev)
+              :effect #f
+              :font-effect #x8
+              :color (font-color white)
+              :font-flags (hud-string-flag middle)
+              :has-outline #t
+              )
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :width 20
+              :height 30
+              :zval #xfff0
+              :scale #x73
+              :flags (hud-item-flag right-of-prev)
+              :effect #f
+              :font-effect #x8
+              :color (font-color white)
+              :font-flags (hud-string-flag middle)
+              :has-outline #t
+              )
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :width 50
+              :height 30
+              :zval #xfff0
+              :scale #x73
+              :flags (hud-item-flag right-of-prev)
+              :effect #f
+              :font-effect #x8
+              :color (font-color white)
+              :font-flags (hud-string-flag middle)
+              :has-outline #t
+              )
+            )
+          )
+        )
+      :count-up #f
+      :fixed-time? #f
+      :show-before-red #t
+      :red-time #x5dc
+      :text-id (text-id text-id-1614)
+      )
+    (new 'static 'hud-medal
+      :scale #x100
+      :flags (hud-item-flag below-prev align-right)
+      :effect (new 'static 'hud-effect-slide :message 'enter :slide-time 150.0 :message-is-enter #f)
+      :items (new 'static 'boxed-array :type hud-item
+        (new 'static 'hud-item-string
+          :alpha #xff
+          :width #x96
+          :height 30
+          :zval #xfff0
+          :scale #x73
+          :flags (hud-item-flag align-right)
+          :effect #f
+          :font-effect #x8
+          :color (font-color yellow)
+          :font-flags (hud-string-flag right)
+          :has-outline #t
+          )
+        (new 'static 'hud-item-string
+          :alpha #xff
+          :position-y 5
+          :width 50
+          :height 30
+          :zval #xfff0
+          :scale #x100
+          :flags (hud-item-flag below-prev align-right)
+          :effect #f
+          :font-effect #x8
+          :color (font-color white)
+          :font-flags (hud-string-flag right)
+          :has-outline #t
+          )
+        (new 'static 'hud-clock
+          :position-y 5
+          :scale #xcc
+          :flags (hud-item-flag below-prev align-right)
+          :effect #f
+          :items (new 'static 'boxed-array :type hud-item
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :width #xc8
+              :height 30
+              :zval #xfff0
+              :scale #x80
+              :flags (hud-item-flag align-right)
+              :effect #f
+              :font-effect #x8
+              :color (font-color yellow)
+              :font-flags (hud-string-flag right)
+              :has-outline #t
+              )
+            (new 'static 'hud-item-group
+              :position-y 5
+              :scale #x100
+              :flags (hud-item-flag below-prev align-right)
+              :effect #f
+              :items (new 'static 'boxed-array :type hud-item
+                (new 'static 'hud-item-string
+                  :alpha #xff
+                  :width 50
+                  :height 30
+                  :zval #xfff0
+                  :scale #xd9
+                  :effect #f
+                  :font-effect #x8
+                  :color (font-color white)
+                  :font-flags (hud-string-flag right)
+                  :has-outline #t
+                  )
+                (new 'static 'hud-item-string
+                  :alpha #xff
+                  :width 20
+                  :height 30
+                  :zval #xfff0
+                  :scale #xa6
+                  :flags (hud-item-flag right-of-prev)
+                  :effect #f
+                  :font-effect #x8
+                  :color (font-color white)
+                  :font-flags (hud-string-flag middle)
+                  :has-outline #t
+                  )
+                (new 'static 'hud-item-string
+                  :alpha #xff
+                  :width 50
+                  :height 30
+                  :zval #xfff0
+                  :scale #xa6
+                  :flags (hud-item-flag right-of-prev)
+                  :effect #f
+                  :font-effect #x8
+                  :color (font-color white)
+                  :font-flags (hud-string-flag middle)
+                  :has-outline #t
+                  )
+                (new 'static 'hud-item-string
+                  :alpha #xff
+                  :width 20
+                  :height 30
+                  :zval #xfff0
+                  :scale #x73
+                  :flags (hud-item-flag right-of-prev)
+                  :effect #f
+                  :font-effect #x8
+                  :color (font-color white)
+                  :font-flags (hud-string-flag middle)
+                  :has-outline #t
+                  )
+                (new 'static 'hud-item-string
+                  :alpha #xff
+                  :width 50
+                  :height 30
+                  :zval #xfff0
+                  :scale #x73
+                  :flags (hud-item-flag right-of-prev)
+                  :effect #f
+                  :font-effect #x8
+                  :color (font-color white)
+                  :font-flags (hud-string-flag middle)
+                  :has-outline #t
+                  )
+                )
+              )
+            )
+          :count-up #f
+          :fixed-time? #t
+          :show-before-red #t
+          )
+        )
+      :score-as-time #f
+      )
+    )
+  )
+
+;; definition for symbol *hud-rushhour-stats-view-0-proc*, type hud-rushhour-stats-view-0
+(define *hud-rushhour-stats-view-0-proc* (the-as hud-rushhour-stats-view-0 #f))
+
+;; definition of type hud-rushhour-stats-view-0
+(deftype hud-rushhour-stats-view-0 (in-game-hud)
+  ()
+  )
+
+;; definition for method 3 of type hud-rushhour-stats-view-0
+(defmethod inspect ((this hud-rushhour-stats-view-0))
+  (when (not this)
+    (set! this this)
+    (goto cfg-4)
+    )
+  (let ((t9-0 (method-of-type in-game-hud inspect)))
+    (t9-0 this)
+    )
+  (label cfg-4)
+  this
+  )
+
+;; definition for method 7 of type hud-rushhour-stats-view-0
+;; WARN: Return type mismatch in-game-hud vs hud-rushhour-stats-view-0.
+(defmethod relocate ((this hud-rushhour-stats-view-0) (offset int))
+  (set! *hud-rushhour-stats-view-0-proc* this)
+  (if (nonzero? *hud-rushhour-stats-view-0-proc*)
+      (set! *hud-rushhour-stats-view-0-proc* (&+ *hud-rushhour-stats-view-0-proc* offset))
+      )
+  (the-as hud-rushhour-stats-view-0 ((method-of-type in-game-hud relocate) this offset))
+  )
+
+;; definition for method 26 of type hud-rushhour-stats-view-0
+(defmethod init-callback ((this hud-rushhour-stats-view-0))
+  (set! (-> this items) *hud-rushhour-stats-view-0*)
+  (set! (-> this manager) (new 'static 'basic-manager))
+  (set! *hud-rushhour-stats-view-0-proc* this)
+  ((method-of-type in-game-hud init-callback) this)
+  (none)
+  )
+
+;; definition for method 10 of type hud-rushhour-stats-view-0
+(defmethod deactivate ((this hud-rushhour-stats-view-0))
+  "Make a process dead, clean it up, remove it from the active pool, and return to dead pool."
+  (set! *hud-rushhour-stats-view-0-proc* #f)
+  ((method-of-type in-game-hud deactivate) this)
+  (none)
+  )
+
+;; definition for method 24 of type hud-rushhour-stats-view-0
+(defmethod draw ((this hud-rushhour-stats-view-0))
+  (when *debug-hud*
+    (set! (-> this real-items) *hud-rushhour-stats-view-0*)
+    (init-callback this)
+    )
+  ((method-of-type in-game-hud draw) this)
+  (none)
+  )
+
+;; definition for function spawn-hud-rushhour-stats-view-0
+;; WARN: Return type mismatch process vs hud-rushhour-stats-view-0.
+(defun spawn-hud-rushhour-stats-view-0 ()
+  (the-as
+    hud-rushhour-stats-view-0
+    (cond
+      (*hud-rushhour-stats-view-0-proc*
+        *hud-rushhour-stats-view-0-proc*
+        )
+      (*net-game-mgr*
+        (let ((v0-0 (ppointer->process (process-spawn
+                                         hud-rushhour-stats-view-0
+                                         :init hud-init-by-other
+                                         :name "hud-rushhour-stats-view-0"
+                                         :to *net-game-mgr*
+                                         )
+                                       )
+                    )
+              )
+          (when v0-0
+            (set! (-> (the-as hud-rushhour-stats-view-0 v0-0) inited-strings-count) 0)
+            0
+            )
+          v0-0
+          )
+        )
+      (else
+        (the-as process #f)
+        )
+      )
+    )
+  )
+
+;; definition for symbol *hud-rushhour-stats-view-1*, type (array hud-item)
+(define *hud-rushhour-stats-view-1*
+  (new 'static 'boxed-array :type hud-item
+    (new 'static 'hud-score-single
+      :scale #x100
+      :flags (hud-item-flag align-right bit10)
+      :effect (new 'static 'hud-effect-group
+        :items (new 'static 'boxed-array :type hud-effect
+          (new 'static 'hud-effect-trigger-sound :message 'update-score-sound2 :soundname #x268)
+          (new 'static 'hud-effect-trigger-score-sound :message 'update-score-sound1 :soundname #x143)
+          (new 'static 'hud-effect-slide :message 'enter :slide-time 150.0 :message-is-enter #f)
+          )
+        )
+      :items (new 'static 'boxed-array :type hud-item
+        (new 'static 'hud-item-string
+          :alpha #xff
+          :width #xc8
+          :height 32
+          :zval #xfff0
+          :scale #x73
+          :flags (hud-item-flag align-right)
+          :effect #f
+          :text-id (text-id text-id-1726)
+          :font-effect #x8
+          :color (font-color yellow)
+          :font-flags (hud-string-flag right)
+          :has-outline #t
+          )
+        (new 'static 'hud-item-group
+          :position-y 5
+          :scale #x100
+          :flags (hud-item-flag below-prev align-right)
+          :effect #f
+          :items (new 'static 'boxed-array :type hud-item (new 'static 'hud-item-string
+                                                     :alpha #xff
+                                                     :width #x80
+                                                     :height 32
+                                                     :zval #xfff0
+                                                     :scale #x14c
+                                                     :effect (new 'static 'hud-effect-throb
+                                                       :message 'update-score
+                                                       :throb-time 37
+                                                       :scale 0.6
+                                                       :throb-alpha 1.0
+                                                       :max-alpha 1.0
+                                                       )
+                                                     :font-effect #x8
+                                                     :color (font-color orange)
+                                                     :font-flags (hud-string-flag right)
+                                                     :has-outline #t
+                                                     )
+                                                   )
+          )
+        )
+      :need-event-before-update #t
+      :other-human #f
+      )
+    (new 'static 'hud-lap
+      :scale #x100
+      :flags (hud-item-flag below-prev align-right bit17)
+      :effect (new 'static 'hud-effect-slide :message 'enter :slide-time 150.0 :message-is-enter #f)
+      :items (new 'static 'boxed-array :type hud-item
+        (new 'static 'hud-item-string
+          :alpha #xff
+          :width 80
+          :height 30
+          :zval #xfff0
+          :scale #x73
+          :flags (hud-item-flag align-right)
+          :effect #f
+          :text-id (text-id text-id-1609)
+          :font-effect #x8
+          :color (font-color yellow)
+          :font-flags (hud-string-flag right)
+          :has-outline #t
+          )
+        (new 'static 'hud-item-group
+          :scale #x100
+          :flags (hud-item-flag below-prev align-right)
+          :effect #f
+          :items (new 'static 'boxed-array :type hud-item
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :position-y 5
+              :width 50
+              :height 30
+              :zval #xfff0
+              :scale #xe6
+              :effect #f
+              :font-effect #x8
+              :color (font-color green)
+              :font-flags (hud-string-flag right)
+              :has-outline #t
+              )
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :position-y 5
+              :width 18
+              :height 30
+              :zval #xfff0
+              :scale #x80
+              :flags (hud-item-flag right-of-prev)
+              :effect #f
+              :font-effect #x8
+              :color (font-color green)
+              :font-flags (hud-string-flag right)
+              :has-outline #t
+              )
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :position-y 5
+              :width 22
+              :height 30
+              :zval #xfff0
+              :scale #x99
+              :flags (hud-item-flag right-of-prev)
+              :effect #f
+              :font-effect #x8
+              :color (font-color green)
+              :font-flags (hud-string-flag right)
+              :has-outline #t
+              )
+            )
+          )
+        )
+      :show-total-laps #f
+      :is-net-player-race #t
+      )
+    (new 'static 'hud-clock
+      :scale #xcc
+      :flags (hud-item-flag below-prev align-right)
+      :effect (new 'static 'hud-effect-slide :message 'enter :slide-time 150.0 :message-is-enter #f)
+      :items (new 'static 'boxed-array :type hud-item
+        (new 'static 'hud-item-string
+          :alpha #xff
+          :width #xc8
+          :height 30
+          :zval #xfff0
+          :scale #x80
+          :flags (hud-item-flag align-right)
+          :effect #f
+          :font-effect #x8
+          :color (font-color yellow)
+          :font-flags (hud-string-flag right)
+          :has-outline #t
+          )
+        (new 'static 'hud-item-group
+          :position-y 5
+          :scale #x100
+          :flags (hud-item-flag below-prev align-right)
+          :effect #f
+          :items (new 'static 'boxed-array :type hud-item
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :width 50
+              :height 30
+              :zval #xfff0
+              :scale #xd9
+              :effect #f
+              :font-effect #x8
+              :color (font-color white)
+              :font-flags (hud-string-flag right)
+              :has-outline #t
+              )
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :width 20
+              :height 30
+              :zval #xfff0
+              :scale #xa6
+              :flags (hud-item-flag right-of-prev)
+              :effect #f
+              :font-effect #x8
+              :color (font-color white)
+              :font-flags (hud-string-flag middle)
+              :has-outline #t
+              )
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :width 50
+              :height 30
+              :zval #xfff0
+              :scale #xa6
+              :flags (hud-item-flag right-of-prev)
+              :effect #f
+              :font-effect #x8
+              :color (font-color white)
+              :font-flags (hud-string-flag middle)
+              :has-outline #t
+              )
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :width 20
+              :height 30
+              :zval #xfff0
+              :scale #x73
+              :flags (hud-item-flag right-of-prev)
+              :effect #f
+              :font-effect #x8
+              :color (font-color white)
+              :font-flags (hud-string-flag middle)
+              :has-outline #t
+              )
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :width 50
+              :height 30
+              :zval #xfff0
+              :scale #x73
+              :flags (hud-item-flag right-of-prev)
+              :effect #f
+              :font-effect #x8
+              :color (font-color white)
+              :font-flags (hud-string-flag middle)
+              :has-outline #t
+              )
+            )
+          )
+        )
+      :count-up #f
+      :fixed-time? #f
+      :show-before-red #t
+      :red-time #x5dc
+      :text-id (text-id text-id-1614)
+      )
+    (new 'static 'hud-medal
+      :scale #x100
+      :flags (hud-item-flag below-prev align-right)
+      :effect (new 'static 'hud-effect-slide :message 'enter :slide-time 150.0 :message-is-enter #f)
+      :items (new 'static 'boxed-array :type hud-item
+        (new 'static 'hud-item-string
+          :alpha #xff
+          :width #x96
+          :height 30
+          :zval #xfff0
+          :scale #x73
+          :flags (hud-item-flag align-right)
+          :effect #f
+          :font-effect #x8
+          :color (font-color yellow)
+          :font-flags (hud-string-flag right)
+          :has-outline #t
+          )
+        (new 'static 'hud-item-string
+          :alpha #xff
+          :position-y 5
+          :width 50
+          :height 30
+          :zval #xfff0
+          :scale #x100
+          :flags (hud-item-flag below-prev align-right)
+          :effect #f
+          :font-effect #x8
+          :color (font-color white)
+          :font-flags (hud-string-flag right)
+          :has-outline #t
+          )
+        (new 'static 'hud-clock
+          :position-y 5
+          :scale #xcc
+          :flags (hud-item-flag below-prev align-right)
+          :effect #f
+          :items (new 'static 'boxed-array :type hud-item
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :width #xc8
+              :height 30
+              :zval #xfff0
+              :scale #x80
+              :flags (hud-item-flag align-right)
+              :effect #f
+              :font-effect #x8
+              :color (font-color yellow)
+              :font-flags (hud-string-flag right)
+              :has-outline #t
+              )
+            (new 'static 'hud-item-group
+              :position-y 5
+              :scale #x100
+              :flags (hud-item-flag below-prev align-right)
+              :effect #f
+              :items (new 'static 'boxed-array :type hud-item
+                (new 'static 'hud-item-string
+                  :alpha #xff
+                  :width 50
+                  :height 30
+                  :zval #xfff0
+                  :scale #xd9
+                  :effect #f
+                  :font-effect #x8
+                  :color (font-color white)
+                  :font-flags (hud-string-flag right)
+                  :has-outline #t
+                  )
+                (new 'static 'hud-item-string
+                  :alpha #xff
+                  :width 20
+                  :height 30
+                  :zval #xfff0
+                  :scale #xa6
+                  :flags (hud-item-flag right-of-prev)
+                  :effect #f
+                  :font-effect #x8
+                  :color (font-color white)
+                  :font-flags (hud-string-flag middle)
+                  :has-outline #t
+                  )
+                (new 'static 'hud-item-string
+                  :alpha #xff
+                  :width 50
+                  :height 30
+                  :zval #xfff0
+                  :scale #xa6
+                  :flags (hud-item-flag right-of-prev)
+                  :effect #f
+                  :font-effect #x8
+                  :color (font-color white)
+                  :font-flags (hud-string-flag middle)
+                  :has-outline #t
+                  )
+                (new 'static 'hud-item-string
+                  :alpha #xff
+                  :width 20
+                  :height 30
+                  :zval #xfff0
+                  :scale #x73
+                  :flags (hud-item-flag right-of-prev)
+                  :effect #f
+                  :font-effect #x8
+                  :color (font-color white)
+                  :font-flags (hud-string-flag middle)
+                  :has-outline #t
+                  )
+                (new 'static 'hud-item-string
+                  :alpha #xff
+                  :width 50
+                  :height 30
+                  :zval #xfff0
+                  :scale #x73
+                  :flags (hud-item-flag right-of-prev)
+                  :effect #f
+                  :font-effect #x8
+                  :color (font-color white)
+                  :font-flags (hud-string-flag middle)
+                  :has-outline #t
+                  )
+                )
+              )
+            )
+          :count-up #f
+          :fixed-time? #t
+          :show-before-red #t
+          )
+        )
+      :score-as-time #f
+      )
+    )
+  )
+
+;; definition for symbol *hud-rushhour-stats-view-1-proc*, type hud-rushhour-stats-view-1
+(define *hud-rushhour-stats-view-1-proc* (the-as hud-rushhour-stats-view-1 #f))
+
+;; definition of type hud-rushhour-stats-view-1
+(deftype hud-rushhour-stats-view-1 (in-game-hud)
+  ()
+  )
+
+;; definition for method 3 of type hud-rushhour-stats-view-1
+(defmethod inspect ((this hud-rushhour-stats-view-1))
+  (when (not this)
+    (set! this this)
+    (goto cfg-4)
+    )
+  (let ((t9-0 (method-of-type in-game-hud inspect)))
+    (t9-0 this)
+    )
+  (label cfg-4)
+  this
+  )
+
+;; definition for method 7 of type hud-rushhour-stats-view-1
+;; WARN: Return type mismatch in-game-hud vs hud-rushhour-stats-view-1.
+(defmethod relocate ((this hud-rushhour-stats-view-1) (offset int))
+  (set! *hud-rushhour-stats-view-1-proc* this)
+  (if (nonzero? *hud-rushhour-stats-view-1-proc*)
+      (set! *hud-rushhour-stats-view-1-proc* (&+ *hud-rushhour-stats-view-1-proc* offset))
+      )
+  (the-as hud-rushhour-stats-view-1 ((method-of-type in-game-hud relocate) this offset))
+  )
+
+;; definition for method 26 of type hud-rushhour-stats-view-1
+(defmethod init-callback ((this hud-rushhour-stats-view-1))
+  (set! (-> this items) *hud-rushhour-stats-view-1*)
+  (set! (-> this manager) (new 'static 'basic-manager))
+  (set! *hud-rushhour-stats-view-1-proc* this)
+  ((method-of-type in-game-hud init-callback) this)
+  (none)
+  )
+
+;; definition for method 10 of type hud-rushhour-stats-view-1
+(defmethod deactivate ((this hud-rushhour-stats-view-1))
+  "Make a process dead, clean it up, remove it from the active pool, and return to dead pool."
+  (set! *hud-rushhour-stats-view-1-proc* #f)
+  ((method-of-type in-game-hud deactivate) this)
+  (none)
+  )
+
+;; definition for method 24 of type hud-rushhour-stats-view-1
+(defmethod draw ((this hud-rushhour-stats-view-1))
+  (when *debug-hud*
+    (set! (-> this real-items) *hud-rushhour-stats-view-1*)
+    (init-callback this)
+    )
+  ((method-of-type in-game-hud draw) this)
+  (none)
+  )
+
+;; definition for function spawn-hud-rushhour-stats-view-1
+;; WARN: Return type mismatch process vs hud-rushhour-stats-view-1.
+(defun spawn-hud-rushhour-stats-view-1 ()
+  (the-as
+    hud-rushhour-stats-view-1
+    (cond
+      (*hud-rushhour-stats-view-1-proc*
+        *hud-rushhour-stats-view-1-proc*
+        )
+      (*net-game-mgr*
+        (let ((v0-0 (ppointer->process (process-spawn
+                                         hud-rushhour-stats-view-1
+                                         :init hud-init-by-other
+                                         :name "hud-rushhour-stats-view-1"
+                                         :to *net-game-mgr*
+                                         )
+                                       )
+                    )
+              )
+          (when v0-0
+            (set! (-> (the-as hud-rushhour-stats-view-1 v0-0) inited-strings-count) 0)
+            0
+            )
+          v0-0
+          )
+        )
+      (else
+        (the-as process #f)
+        )
+      )
+    )
+  )
+
+;; definition for function spawn-hud-rushhour-stats
+(defun spawn-hud-rushhour-stats ()
+  (if (zero? (view-get-active-index))
+      (spawn-hud-rushhour-stats-view-0)
+      (spawn-hud-rushhour-stats-view-1)
+      )
+  )
+
+;; definition for method 58 of type net-game-mgr-rushhour
+;; WARN: Return type mismatch symbol vs none.
+(defmethod spawn-huds ((this net-game-mgr-rushhour))
+  (let ((t9-0 (method-of-type net-game-mgr spawn-huds)))
+    (t9-0 this)
+    )
+  (dotimes (s5-0 (if (= (-> *viewport-array* mode) (viewport-mode single))
+                     1
+                     2
+                     )
+                 )
+    (view-push-context s5-0)
+    (set! (-> this stats-hud s5-0) (process->handle (spawn-hud-rushhour-stats)))
+    (view-pop-context)
+    )
+  (none)
+  )
+
+;; failed to figure out what this is:
+(defstate startup (net-game-mgr-rushhour)
+  :virtual #t
+  :code (behavior ()
+    (net-game-mgr-race-startup)
+    (want-sound-bank! *load-state* 5 'bobc #f)
+    (until (= (level-status? *level* 'drone #f) 'active)
+      (suspend)
+      )
+    (go-virtual waiting-race-start)
+    )
+  )
+
+;; failed to figure out what this is:
+(defstate racing (net-game-mgr-rushhour)
+  :virtual #t
+  :enter (behavior ()
+    (let ((t9-0 (-> (method-of-type net-game-mgr-race racing) enter)))
+      (if t9-0
+          (t9-0)
+          )
+      )
+    (set! (-> self drone-type-counter) 0)
+    (dotimes (v1-4 2)
+      (set! (-> self hud-player-indicators v1-4) (the-as handle #f))
+      )
+    (spawn-huds self)
+    (set! (-> self next-drone-spawn-time) (+ (current-time) (seconds 2)))
+    )
+  )
+
+;; definition for method 54 of type net-game-mgr-rushhour
+(defmethod game-mgr-event-handler ((this net-game-mgr-rushhour) (arg0 process) (arg1 int) (arg2 symbol) (arg3 event-message-block))
+  (case arg2
+    (('respawn-time?)
+     (when (< (-> this next-drone-spawn-time) (current-time))
+       (let ((v1-7
+               (the-as
+                 wvehicle
+                 (handle->process (-> (the-as racer-state (send-event (-> *active-net-players* 0) 'get-racer-state)) racer))
+                 )
+               )
+             )
+         (when v1-7
+           (let ((f0-0 0.25)
+                 (f1-0 1.0)
+                 (f30-0 (vector-length (-> v1-7 root transv)))
+                 )
+             (set! (-> this next-drone-spawn-time)
+                   (+ (current-time) (the int (* 300.0 (lerp-scale f0-0 f1-0 (/ f30-0 METER_LENGTH) 140.0 100.0))))
+                   )
+             (if (< 409600.0 f30-0)
+                 #t
+                 #f
+                 )
+             )
+           )
+         )
+       )
+     )
+    (('get-drone-type)
+     (let* ((v1-18 (-> this drone-type-counter))
+            (a0-14 v1-18)
+            (v0-0 (cond
+                    ((or (zero? a0-14) (= a0-14 1) (= a0-14 2) (= a0-14 3))
+                     0
+                     )
+                    ((or (= a0-14 4) (= a0-14 5))
+                     1
+                     )
+                    ((or (= a0-14 6) (= a0-14 7) (= a0-14 8))
+                     0
+                     )
+                    ((= a0-14 9)
+                     2
+                     )
+                    )
+                  )
+            )
+       (set! (-> this drone-type-counter) (mod (+ v1-18 1) 10))
+       v0-0
+       )
+     )
+    (else
+      ((method-of-type net-game-mgr-race game-mgr-event-handler) this arg0 arg1 arg2 arg3)
+      )
+    )
+  )
+
+;; definition for method 87 of type net-game-mgr-rushhour
+(defmethod get-racer-count ((this net-game-mgr-rushhour))
+  (-> this human-ct)
+  )
+
+;; definition for method 78 of type net-player-rushhour
+;; INFO: Used lq/sq
+;; WARN: Return type mismatch vehicle vs symbol.
+(defmethod net-player-method-78 ((this net-player-rushhour) (arg0 net-player-respawn-info))
+  (let ((s4-0 (new 'stack-no-clear 'vehicle-spawn-params)))
+    (setup-spawn-params this arg0 s4-0)
+    (the-as
+      symbol
+      (cond
+        ((and (>= (-> this player-id) 0) (< (-> this player-id) 16))
+         (let* ((v1-7 (-> *net-world* net-state players (-> this player-id) vehicle-selection))
+                (s5-1 (vehicle-spawn (the-as vehicle-type (-> *net-vehicles* v1-7 vt)) s4-0))
+                )
+           (when s5-1
+             (on-vehicle-spawn this (the-as wvehicle s5-1))
+             s5-1
+             )
+           )
+         )
+        (else
+          (logand! (-> s4-0 flags) -2)
+          (set! (-> s4-0 driver-type) (driver-type none))
+          (set! (-> this drone-type) (the-as rushhour-drone-type (send-event (-> this mgr) 'get-drone-type)))
+          (setup-car-colors this)
+          (let ((s4-1 (vehicle-spawn (vehicle-type drone) s4-0)))
+            (when s4-1
+              (set! (-> *launch-matrix* trans quad) (-> *null-vector* quad))
+              (set! (-> *part-tracker-params-default* group) (-> *part-group-id-table* 482))
+              (vector-reset! (-> *part-tracker-params-default* local-offset))
+              (set! (-> *part-tracker-params-default* duration) (the-as uint -1))
+              (set! (-> *part-tracker-params-default* callback) #f)
+              (set! (-> *part-tracker-params-default* userdata) (the-as uint #f))
+              (set! (-> *part-tracker-params-default* target) s4-1)
+              (set! (-> *part-tracker-params-default* mat-joint) (the-as object 0))
+              (set! (-> *part-tracker-params-default* local-space-param) 0)
+              (set! (-> *part-tracker-params-default* local-space-callback) #f)
+              (set! (-> *part-tracker-params-default* subsampler-num) 1.0)
+              *part-tracker-params-default*
+              (if (logtest? (-> *part-group-id-table* 482 flags) (sp-group-flag sp13))
+                  (process-spawn
+                    part-tracker-subsampler
+                    :init part-tracker-subsampler-init
+                    *part-tracker-params-default*
+                    :name "part-tracker-subsampler"
+                    :to s4-1
+                    :unk 0
+                    )
+                  (process-spawn
+                    part-tracker
+                    :init part-tracker-init
+                    *part-tracker-params-default*
+                    :name "part-tracker"
+                    :to s4-1
+                    :unk 0
+                    )
+                  )
+              (let ((v1-50 (make-sound-instance snd-drone-spawn (new 'static 'sound-id) (the-as handle #f))))
+                (cond
+                  (v1-50
+                    (set! (-> v1-50 trans quad) (-> arg0 position quad))
+                    (logior! (-> v1-50 flags) (sound-spec-flag no-track needs-update))
+                    (-> v1-50 id)
+                    )
+                  (else
+                    0
+                    )
+                  )
+                )
+              (logior! (-> (the-as wvehicle s4-1) ai flags) (wvehicle-ai-state-flag force-physics race-finished))
+              (on-vehicle-spawn this (the-as wvehicle s4-1))
+              s4-1
+              )
+            )
+          )
+        )
+      )
+    )
+  )
+
+;; definition for method 92 of type net-player-rushhour
+(defmethod get-minimap-class ((this net-player-rushhour))
+  (if (and (>= (-> this player-id) 0) (< (-> this player-id) 16))
+      ((method-of-type net-player-race get-minimap-class) this)
+      (the-as minimap-class #f)
+      )
+  )
+
+;; definition for method 93 of type net-player-rushhour
+;; WARN: Return type mismatch int vs none.
+(defmethod net-player-method-93 ((this net-player-rushhour))
+  (if (and (>= (-> this player-id) 0) (< (-> this player-id) 16))
+      ((method-of-type net-player-race net-player-method-93) this)
+      )
+  0
+  (none)
+  )
+
+;; definition for method 60 of type net-player-rushhour
+;; WARN: Return type mismatch wvehicle-ai-state-flag vs none.
+(defmethod on-vehicle-spawn ((this net-player-rushhour) (arg0 wvehicle))
+  (let ((t9-0 (method-of-type net-player-race on-vehicle-spawn)))
+    (t9-0 this arg0)
+    )
+  (when (not (and (>= (-> this player-id) 0) (< (-> this player-id) 16)))
+    (let ((a0-4 (-> *rushhour-drone-colors* (-> this drone-type)))
+          (v1-7 (-> arg0 draw))
+          )
+      (set! (-> arg0 v-flags) (the-as vehicle-flag (logior (vehicle-flag no-color-mod) (-> arg0 v-flags))))
+      (set! (-> v1-7 color-mult x) (* 0.0047058826 (the float (-> a0-4 r))))
+      (set! (-> v1-7 color-mult y) (* 0.0047058826 (the float (-> a0-4 g))))
+      (set! (-> v1-7 color-mult z) (* 0.0047058826 (the float (-> a0-4 b))))
+      (set! (-> v1-7 color-emissive x) (* 0.0047058826 (the float (-> a0-4 r))))
+      (set! (-> v1-7 color-emissive y) (* 0.0047058826 (the float (-> a0-4 g))))
+      (set! (-> v1-7 color-emissive z) (* 0.0047058826 (the float (-> a0-4 b))))
+      )
+    (let ((v1-12 (the-as racer-state (send-event (-> *active-net-players* 0) 'get-racer-state))))
+      (set! (-> this rstate last-slice) (-> v1-12 last-slice))
+      (set! (-> this rstate last-race-line) (-> v1-12 last-race-line))
+      (set! (-> arg0 race line) (-> v1-12 last-race-line))
+      )
+    (case (-> this drone-type)
+      (((rushhour-drone-type unk0) (rushhour-drone-type unk1))
+       (logior! (-> arg0 ai flags) (wvehicle-ai-state-flag pursue-target))
+       )
+      )
+    )
+  (none)
+  )
+
+;; definition for method 56 of type net-player-rushhour
+;; INFO: Used lq/sq
+(defmethod vehicle-update ((this net-player-rushhour) (arg0 wvehicle))
+  (cond
+    ((and (>= (-> this player-id) 0) (< (-> this player-id) 16))
+     0
+     )
+    (else
+      (case (-> this drone-type)
+        (((rushhour-drone-type unk2))
+         (let ((s4-0 (-> this vehicle-part)))
+           (new 'stack-no-clear 'vector)
+           (let ((s2-0 (new 'stack-no-clear 'vector))
+                 (s3-0 (new 'stack-no-clear 'vector))
+                 )
+             (vector+float*! s2-0 (-> arg0 root trans) (-> arg0 rbody matrix fvec) 6144.0)
+             (vector+float*! s2-0 s2-0 (-> arg0 rbody matrix uvec) 4096.0)
+             (vector+float*! s3-0 s2-0 (-> arg0 rbody matrix rvec) 6144.0)
+             (set! (-> s4-0 launcher birthaccum) (-> s4-0 birth-accum 0))
+             (let ((t9-0 sp-launch-particles-var)
+                   (a0-7 (-> arg0 info particle-common sp-system2d))
+                   (a1-7 (-> s4-0 launcher))
+                   (a2-3 *launch-matrix*)
+                   )
+               (set! (-> a2-3 trans quad) (-> s3-0 quad))
+               (t9-0 a0-7 a1-7 a2-3 (the-as sparticle-launch-state #f) (the-as sparticle-launch-control #f) 1.0)
+               )
+             (set! (-> s4-0 birth-accum 0) (-> s4-0 launcher birthaccum))
+             (vector+float*! s3-0 s2-0 (-> arg0 rbody matrix rvec) -6144.0)
+             (set! (-> s4-0 launcher birthaccum) (-> s4-0 birth-accum 0))
+             (let ((t9-1 sp-launch-particles-var)
+                   (a0-10 (-> arg0 info particle-common sp-system2d))
+                   (a1-9 (-> s4-0 launcher))
+                   (a2-4 *launch-matrix*)
+                   )
+               (set! (-> a2-4 trans quad) (-> s3-0 quad))
+               (t9-1 a0-10 a1-9 a2-4 (the-as sparticle-launch-state #f) (the-as sparticle-launch-control #f) 1.0)
+               )
+             )
+           (set! (-> s4-0 birth-accum 0) (-> s4-0 launcher birthaccum))
+           )
+         )
+        )
+      )
+    )
+  ((method-of-type net-player-race vehicle-update) this arg0)
+  (none)
+  )
+
+;; definition for method 52 of type net-player-rushhour
+;; WARN: Return type mismatch object vs symbol.
+(defmethod can-spawn-vehicle? ((this net-player-rushhour))
+  (let ((t9-0 (method-of-type net-player-race can-spawn-vehicle?)))
+    (the-as
+      symbol
+      (and (t9-0 this)
+           (and (or (and (>= (-> this player-id) 0) (< (-> this player-id) 16))
+                    (let ((a0-7 (the-as
+                                  wvehicle
+                                  (as-type (the-as wvehicle (handle->process (-> *race-state* racer-array 0 racer))) process-focusable)
+                                  )
+                                )
+                          )
+                      (if a0-7
+                          (not (logtest? (-> a0-7 focus-status) (focus-status dead)))
+                          )
+                      )
+                    )
+                (or (and (>= (-> this player-id) 0) (< (-> this player-id) 16)) (send-event (-> this mgr) 'respawn-time?))
+                )
+           )
+      )
+    )
+  )
+
+;; definition for method 49 of type net-game-mgr-rushhour
+;; WARN: Return type mismatch object vs none.
+;; WARN: Function (method 49 net-game-mgr-rushhour) has a return type of none, but the expression builder found a return statement.
+(defmethod running-post ((this net-game-mgr-rushhour))
+  (local-vars (v1-28 symbol))
+  (let ((v1-1 (-> *net-world* net-state options)))
+    (when (logtest? (-> v1-1 advanced-options flags) (game-task-advanced-options-flag time-limit))
+      (let* ((v1-2 (-> v1-1 advanced-options param1))
+             (v1-3 (* #x4650 (the-as int v1-2)))
+             )
+        (when (and (nonzero? (+ (-> this intro-end-time) v1-3 1))
+                   (>= (- (- (- (if *net-mgr*
+                                    (-> *net-mgr* game-state time)
+                                    0
+                                    )
+                                (if *net-world*
+                                    (-> *net-world* net-state game-start-time)
+                                    0
+                                    )
+                                )
+                             (if *net-world*
+                                 (-> *net-world* net-state total-pause-time)
+                                 0
+                                 )
+                             )
+                          (+ (-> this intro-end-time) v1-3)
+                          )
+                       0
+                       )
+                   )
+          (if (demo?)
+              (send-event this 'finish-game 3000)
+              (send-event this 'finish-game (get-finish-delay this))
+              )
+          (return #f)
+          )
+        )
+      )
+    )
+  (dotimes (s5-1 *active-net-non-spectator-count*)
+    (let ((a0-20 (-> *active-net-non-spectators* s5-1)))
+      (when (and (and (>= (-> a0-20 player-id) 0) (< (-> a0-20 player-id) 16)) (not (finish-scheduled? a0-20)))
+        (set! v1-28 #f)
+        (goto cfg-37)
+        )
+      )
+    )
+  (set! v1-28 #t)
+  (label cfg-37)
+  (when v1-28
+    (if (demo?)
+        (send-event this 'finish-game 1200)
+        (send-event this 'finish-game (get-finish-delay this))
+        )
+    )
+  (none)
+  )
+
+;; definition for method 69 of type net-player-rushhour
+(defmethod respawn-vehicle-hud ((this net-player-rushhour))
+  (if (and (>= (-> this player-id) 0) (< (-> this player-id) 16))
+      (call-parent-method this)
+      )
+  (none)
+  )
+
+;; definition for method 108 of type net-player-rushhour
+;; INFO: Used lq/sq
+(defmethod find-best-drone-respawn-position ((this net-player-rushhour) (arg0 float) (arg1 net-player-respawn-info))
+  (let ((sv-144 (new 'stack 'race-line-query-info)))
+    (let ((sv-148 (new 'stack-no-clear 'inline-array 'vector 1)))
+      )
+    (let ((sv-152 (-> this rstate)))
+      )
+    (let ((sv-156 (-> *race-state* racer-array)))
+      (quaternion-copy! (-> arg1 quat) (-> this last-on-track-rot))
+      (set! (-> sv-144 query-position quad) (-> sv-156 0 last-race-mesh-position quad))
+      (set! (-> sv-144 angle-sum-distance) 0.0)
+      (set! (-> sv-144 look-ahead-distance) (lerp-scale 1024000.0 1310720.0 arg0 40960.0 327680.0))
+      (set! (-> sv-144 current-slice) (-> sv-156 0 last-slice))
+      (let ((a0-8 (-> sv-156 0 last-race-line)))
+        (when (not (and a0-8 (query-line-info a0-8 sv-144)))
+          (format 0 "ERROR: <DL> Failed to find race-line in net-player-rushhour::find-best-drone-respawn-position~%")
+          (return #f)
+          )
+        )
+      (let ((sv-224 (new 'stack-no-clear 'vector))
+            (sv-228 (new 'stack-no-clear 'vector))
+            (sv-232 (new 'stack-no-clear 'vector))
+            (sv-236 (new 'stack-no-clear 'vector))
+            )
+        (let ((sv-240 0.0))
+          )
+        (vector-! sv-224 (-> sv-156 0 position) (-> sv-144 nearest-position))
+        (set! (-> sv-224 y) 0.0)
+        (let* ((s2-0 (new 'stack-no-clear 'collide-query))
+               (s4-1 (find-nav-mesh s2-0 (-> sv-144 ahead-position) 81920.0 163840.0 8192.0 *collide-cache*))
+               (s3-0 (new 'stack-no-clear 'vector))
+               )
+          (when s4-1
+            (let ((a0-13 (the-as structure (-> s2-0 best-other-tri collide-ptr))))
+              (when (and (the-as basic a0-13) (not (logtest? (-> (the-as nav-poly a0-13) pat) 19)))
+                (vector-! s3-0 (-> s2-0 rlength) (-> s2-0 best-other-tri intersect))
+                (vector-normalize! s3-0 1.0)
+                (vector-negate! sv-232 (-> sv-144 ahead-direction))
+                (vector-cross! sv-228 s3-0 sv-232)
+                (let ((f0-4 (lerp 20.0 60.0 (current-level-difficulty))))
+                  (vector+float*! sv-236 (-> sv-144 ahead-position) sv-228 (* 4096.0 (rand-vu-float-range (- f0-4) f0-4)))
+                  )
+                (vector+float*! sv-236 sv-236 sv-224 1.0)
+                (set! (-> sv-236 y) (fmax (-> sv-236 y) (-> sv-156 0 position y)))
+                (let ((a0-25 *collide-cache*)
+                      (s3-4 (new 'stack-no-clear 'collide-query))
+                      )
+                  (set! (-> s3-4 start-pos quad) (-> sv-236 quad))
+                  (+! (-> s3-4 start-pos y) 163840.0)
+                  (vector-reset! (-> s3-4 move-dist))
+                  (set! (-> s3-4 move-dist y) -327680.0)
+                  (let ((v1-42 s3-4))
+                    (set! (-> v1-42 radius) 4096.0)
+                    (set! (-> v1-42 collide-with) (collide-spec nav-mesh))
+                    (set! (-> v1-42 ignore-process0) #f)
+                    (set! (-> v1-42 ignore-process1) #f)
+                    (set! (-> v1-42 ignore-pat)
+                          (new 'static 'pat-surface :noentity #x1 :nojak #x1 :probe #x1 :noendlessfall #x1 :board #x1)
+                          )
+                    (set! (-> v1-42 action-mask) (collide-action solid))
+                    (set! (-> v1-42 best-other-prim) (the-as collide-shape-prim s4-1))
+                    )
+                  (let ((f0-14 (fill-and-probe-using-line-sphere a0-25 s3-4)))
+                    (if (>= f0-14 0.0)
+                        (vector+float*! sv-236 (-> s3-4 start-pos) (-> s3-4 move-dist) f0-14)
+                        )
+                    )
+                  )
+                (if (not (adjust-spawn-position this (-> arg1 position) (-> arg1 quat vec) sv-232 sv-236 (-> sv-144 ahead-position))
+                         )
+                    (return #f)
+                    )
+                )
+              )
+            )
+          )
+        )
+      )
+    )
+  #t
+  )
+
+;; definition for method 54 of type net-player-rushhour
+;; INFO: Used lq/sq
+(defmethod get-respawn-info ((this net-player-rushhour) (arg0 net-player-respawn-info))
+  (set! (-> arg0 want-count) 0)
+  (cond
+    ((and (-> this next-state) (= (-> this next-state name) 'running))
+     (cond
+       ((and (>= (-> this player-id) 0) (< (-> this player-id) 16))
+        (when (find-best-respawn-position this (-> arg0 position) (-> arg0 quat))
+          (vector-z-quaternion! (-> arg0 velocity) (-> arg0 quat))
+          (vector-normalize! (-> arg0 velocity) 409600.0)
+          #t
+          )
+        )
+       (else
+         (let ((f30-0 163840.0))
+           (let ((v1-15
+                   (the-as
+                     wvehicle
+                     (as-type (the-as wvehicle (handle->process (-> *race-state* racer-array 0 racer))) process-focusable)
+                     )
+                   )
+                 )
+             (if v1-15
+                 (set! f30-0 (lerp-scale 163840.0 327680.0 (vector-length (-> v1-15 root transv)) 163840.0 409600.0))
+                 )
+             )
+           (when (and arg0 (find-best-drone-respawn-position this f30-0 arg0))
+             (vector-z-quaternion! (-> arg0 velocity) (-> arg0 quat))
+             (vector-normalize! (-> arg0 velocity) f30-0)
+             #t
+             )
+           )
+         )
+       )
+     )
+    ((and (-> this next-state) (= (-> this next-state name) 'waiting))
+     (set! (-> arg0 position quad) (-> this rstate start-position quad))
+     (forward-up-nopitch->quaternion (-> arg0 quat) (-> *race-state* start-dir) *y-vector*)
+     (vector-reset! (-> arg0 velocity))
+     #t
+     )
+    )
+  )
+
+;; definition for method 59 of type net-player-rushhour
+;; WARN: Return type mismatch int vs none.
+(defmethod init-spawn-params ((this net-player-rushhour) (arg0 vehicle-spawn-params))
+  (set! (-> arg0 behavior) (vehicle-behavior race-no-powerups))
+  0
+  (none)
+  )
+
+;; definition for method 91 of type net-player-rushhour
+;; INFO: this function exists in multiple non-identical object files
+;; WARN: Return type mismatch symbol vs object.
+(defmethod use-target-cam? ((this net-player-rushhour) (arg0 wvehicle))
+  #f
+  )
+
+;; definition for method 45 of type net-player-rushhour
+;; WARN: Return type mismatch int vs object.
+(defmethod spawn-death-indicator ((this net-player-rushhour) (arg0 int) (arg1 int) (arg2 int) (arg3 int))
+  0
+  )
+
+;; definition for method 96 of type net-player-rushhour
+;; WARN: Return type mismatch int vs none.
+(defmethod score-kill ((this net-player-rushhour) (arg0 int))
+  (local-vars (s3-0 int))
+  (with-pp
+    (set! s3-0
+          (when (and (or (owner-is-local? this) (and (not (and (>= (-> this player-id) 0) (< (-> this player-id) 16)))
+                                                     (= (if *net-mgr*
+                                                            (-> *net-mgr* game-state local-machine-idx)
+                                                            0
+                                                            )
+                                                        (-> *net-mgr* game-state session-master-idx)
+                                                        )
+                                                     )
+                         )
+                     (not (finish-scheduled? this))
+                     )
+            (when (!= arg0 (-> this player-id))
+              (let ((s5-0 (-> this mgr net-players arg0)))
+                (when s5-0
+                  (when (!= (-> s5-0 team) (-> this team))
+                    (let* ((v1-19 (-> (the-as net-player-rushhour (-> this mgr net-players arg0)) drone-type))
+                           (v1-20 (cond
+                                    ((= v1-19 (rushhour-drone-type unk0))
+                                     1
+                                     )
+                                    ((= v1-19 (rushhour-drone-type unk1))
+                                     2
+                                     )
+                                    ((= v1-19 (rushhour-drone-type unk2))
+                                     0
+                                     )
+                                    )
+                                  )
+                           (s4-1 (* v1-20 (+ (-> this current-lap) 1)))
+                           )
+                      (when (> s4-1 0)
+                        (cond
+                          ((not (time-elapsed? (the-as time-frame (-> this last-score-time)) (seconds 2)))
+                           (+! (-> this combo-count) 1)
+                           0
+                           )
+                          (else
+                            (set! (-> this combo-count) 1)
+                            (set! (-> this combo-score) 0)
+                            0
+                            )
+                          )
+                        (+! (-> this combo-score) s4-1)
+                        (set! (-> this last-score-time) (the-as int (current-time)))
+                        (when (= (-> this combo-count) 2)
+                          (let ((t9-2 view-push-context)
+                                (v1-35 (-> this view))
+                                )
+                            (t9-2 (if v1-35
+                                      (-> v1-35 index)
+                                      -1
+                                      )
+                                  )
+                            )
+                          (set! (-> this combo-hud) (process->handle (spawn-unused-hud-points-combo-display)))
+                          (view-pop-context)
+                          (+! (-> this score) (-> this combo-score))
+                          )
+                        (when (>= (-> this combo-count) 2)
+                          (let ((t9-5 view-push-context)
+                                (v1-42 (-> this view))
+                                )
+                            (t9-5 (if v1-42
+                                      (-> v1-42 index)
+                                      -1
+                                      )
+                                  )
+                            )
+                          (let ((a1-1 (new 'stack-no-clear 'event-message-block)))
+                            (set! (-> a1-1 from) (process->ppointer pp))
+                            (set! (-> a1-1 num-params) 3)
+                            (set! (-> a1-1 message) 'update-score)
+                            (let ((v1-46 (-> this view)))
+                              (set! (-> a1-1 param 0) (the-as uint (if v1-46
+                                                                       (-> v1-46 index)
+                                                                       -1
+                                                                       )
+                                                              )
+                                    )
+                              )
+                            (set! (-> a1-1 param 1) (the-as uint (-> this combo-score)))
+                            (set! (-> a1-1 param 2) (the-as uint (-> this combo-count)))
+                            (send-event-function (handle->process (-> this combo-hud)) a1-1)
+                            )
+                          (view-pop-context)
+                          )
+                        (if (< 2 (-> this combo-count))
+                            (+! (-> this score) s4-1)
+                            )
+                        (let ((t9-8 view-push-context)
+                              (v1-57 (-> this view))
+                              )
+                          (t9-8 (if v1-57
+                                    (-> v1-57 index)
+                                    -1
+                                    )
+                                )
+                          )
+                        (create-points-icon (get-vehicle s5-0) s4-1 (the-as vector #f))
+                        (set! s3-0 (+ (-> this score) s4-1))
+                        (set! (-> this score) s3-0)
+                        (view-pop-context)
+                        s3-0
+                        )
+                      )
+                    )
+                  )
+                )
+              )
+            )
+          )
+    (none)
+    )
+  )
+
+;; definition for method 66 of type net-game-mgr-rushhour
+;; WARN: Return type mismatch int vs none.
+(defmethod set-ai-player-name ((this net-game-mgr-rushhour) (arg0 int))
+  (let ((s5-0 format)
+        (a0-2 (clear *temp-string*))
+        (a1-1 "")
+        )
+    (+ arg0 -15)
+    (s5-0 a0-2 a1-1)
+    )
+  (charp<-string (-> *net-player-names* arg0 name) *temp-string*)
+  (charp<-string (-> *net-player-names* arg0 format-name) *temp-string*)
+  0
+  (none)
+  )
+
+;; definition for method 48 of type net-player-rushhour
+(defmethod handle-events ((this net-player-rushhour) (arg0 process) (arg1 int) (arg2 symbol) (arg3 event-message-block))
+  (case arg2
+    (('game-finished)
+     (on-game-finished this (-> arg3 param 0))
+     )
+    (else
+      ((method-of-type net-player-race handle-events) this arg0 arg1 arg2 arg3)
+      )
+    )
+  )
+
+;; definition for method 109 of type net-player-rushhour
+(defmethod pos-ahead-of-focus-player? ((this net-player-rushhour) (arg0 vector))
+  (let ((s1-0 (the-as
+                wvehicle
+                (as-type (the-as wvehicle (handle->process (-> *race-state* racer-array 0 racer))) process-focusable)
+                )
+              )
+        )
+    (when s1-0
+      (let ((s4-1 (vector-z-quaternion! (new 'stack-no-clear 'vector) (get-quat s1-0 0)))
+            (s3-0 (new 'stack-no-clear 'vector))
+            (s5-2 (new 'stack-no-clear 'vector))
+            )
+        (vector+float*! s5-2 (get-trans s1-0 0) s4-1 -81920.0)
+        (vector-! s3-0 arg0 s5-2)
+        (vector-normalize! s3-0 1.0)
+        (and (< (cos 18204.445) (vector-dot s3-0 s4-1)) (< (vector-vector-distance s5-2 arg0) 2048000.0))
+        )
+      )
+    )
+  )
+
+;; definition for method 110 of type net-player-rushhour
+;; INFO: Used lq/sq
+;; WARN: Return type mismatch int vs none.
+(defmethod kill-drone-if-behind ((this net-player-rushhour))
+  (let ((gp-0 (get-vehicle this)))
+    (when (and (not (and (>= (-> this player-id) 0) (< (-> this player-id) 16)))
+               (and gp-0 (< 60 (- (the-as time-frame (- (- (if *net-mgr*
+                                                               (-> *net-mgr* game-state time)
+                                                               0
+                                                               )
+                                                           (if *net-world*
+                                                               (-> *net-world* net-state game-start-time)
+                                                               0
+                                                               )
+                                                           )
+                                                        (if *net-world*
+                                                            (-> *net-world* net-state total-pause-time)
+                                                            0
+                                                            )
+                                                        )
+                                          )
+                                  (-> this last-spawn-time)
+                                  )
+                            )
+                    )
+               )
+      (let ((s4-0 (method-of-object this pos-ahead-of-focus-player?))
+            (s3-0 (new 'stack-no-clear 'vector))
+            )
+        (set! (-> s3-0 quad) (-> (get-trans gp-0 0) quad))
+        (if (not (s4-0 this s3-0))
+            (send-event gp-0 'go 'die)
+            )
+        )
+      )
+    )
+  0
+  (none)
+  )
+
+;; failed to figure out what this is:
+(defstate waiting (net-player-rushhour)
+  :virtual #t
+  :trans (behavior ()
+    (let ((a0-1 (get-vehicle self)))
+      (if a0-1
+          (send-event a0-1 'set 'player-wait)
+          )
+      )
+    (if (can-spawn-vehicle? self)
+        (respawn self)
+        )
+    )
+  )
+
+;; failed to figure out what this is:
+(defstate running (net-player-rushhour)
+  :virtual #t
+  :event net-player-default-handler
+  :enter (behavior ()
+    (set! (-> self wrong-way-bot) (the-as handle #f))
+    (set! (-> self vehicle-part launcher) (-> *part-id-table* 1546))
+    (set! (-> self powerup-timer) 0)
+    (cond
+      ((and (>= (-> self player-id) 0) (< (-> self player-id) 16))
+       (when (= (/ (-> self player-id) 2) (if *net-mgr*
+                                              (-> *net-mgr* game-state local-machine-idx)
+                                              0
+                                              )
+                )
+         (let ((v1-9 (-> self vehicle)))
+           (send-event (the-as wvehicle (handle->process v1-9)) 'begin-race)
+           )
+         )
+       )
+      (else
+        (logior! (-> self rstate flags) (racer-state-flag reverse))
+        )
+      )
+    (let ((t9-1 (-> (method-of-type net-player running) enter)))
+      (if t9-1
+          (t9-1)
+          )
+      )
+    )
+  :trans (behavior ()
+    (let ((t9-0 (-> (method-of-type net-player-race running) trans)))
+      (if t9-0
+          (t9-0)
+          )
+      )
+    (kill-drone-if-behind self)
+    )
+  :post (behavior ()
+    (let ((t9-0 (-> (method-of-type net-player-race running) post)))
+      (if t9-0
+          ((the-as (function none) t9-0))
+          )
+      )
+    (when (not (and (>= (-> self player-id) 0) (< (-> self player-id) 16)))
+      (let ((v1-11
+              (the-as
+                wvehicle
+                (as-type (the-as wvehicle (handle->process (-> *race-state* racer-array 0 racer))) process-focusable)
+                )
+              )
+            )
+        (if v1-11
+            (send-event (the-as wvehicle (handle->process (-> self vehicle))) 'set 'ai-target-process v1-11)
+            )
+        )
+      )
+    )
+  )
+
+;; definition for method 100 of type net-player-rushhour
+;; WARN: Return type mismatch int vs none.
+(defmethod finish-race ((this net-player-rushhour))
+  0
+  (none)
+  )
+
+;; definition for method 103 of type net-player-rushhour
+;; WARN: Return type mismatch int vs none.
+(defmethod play-lap-speech ((this net-player-rushhour))
+  0
+  (none)
+  )
+
+;; definition for method 76 of type net-player-rushhour
+(defmethod play-crash-speech ((this net-player-rushhour))
+  (if (and (and (>= (-> this player-id) 0) (< (-> this player-id) 16)) (not (finish-scheduled? this)))
+      (call-parent-method this)
+      )
+  (none)
+  )
+
+;; definition for method 79 of type net-player-rushhour
+;; WARN: Return type mismatch level vs none.
+(defmethod set-vehicle-level ((this net-player-rushhour) (arg0 vehicle))
+  (set! (-> arg0 level) (level-get *level* 'drone))
+  (none)
+  )
+
+;; definition for method 51 of type net-player-rushhour
+;; WARN: Return type mismatch (function process rigid-body-impact object) vs none.
+(defmethod init! ((this net-player-rushhour) (arg0 int))
+  (call-parent-method this arg0)
+  (set! (-> this vehicle-impact-callback)
+        (lambda ((arg0 process) (arg1 rigid-body-impact)) (when (as-type (-> arg1 process) vehicle)
+                                                            (set! (-> arg1 impulse) 0.0)
+                                                            (send-event arg0 'set 'padshock)
+                                                            )
+                )
+        )
+  (none)
+  )
+
+;; definition for method 70 of type net-player-rushhour
+(defmethod finish-scheduled? ((this net-player-rushhour))
+  ((method-of-type net-player finish-scheduled?) this)
+  )

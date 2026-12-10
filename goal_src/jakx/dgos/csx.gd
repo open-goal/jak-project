@@ -5,5 +5,5 @@
   "canyon-effects.o"
   "tpage-2444.go"
   "tpage-3012.go"
-  "cansparx-vis.o"
+  "cansparx-vis.go"
  ))

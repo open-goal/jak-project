@@ -1,5 +1,7 @@
 #include "DirectRenderer.h"
 
+#include <algorithm>
+
 #include "common/dma/gs.h"
 #include "common/log/log.h"
 #include "common/util/Assert.h"
@@ -212,7 +214,7 @@ void DirectRenderer::flush_pending(SharedRenderState* render_state, ScopedProfil
   }
 
   if (m_test_state_needs_gl_update) {
-    update_gl_test();
+    update_gl_test(render_state->version);
     m_test_state_needs_gl_update = false;
   }
 
@@ -507,7 +509,7 @@ void DirectRenderer::update_gl_blend() {
   }
 }
 
-void DirectRenderer::update_gl_test() {
+void DirectRenderer::update_gl_test(GameVersion version) {
   const auto& state = m_test_state;
 
   if (state.zte) {
@@ -541,8 +543,17 @@ void DirectRenderer::update_gl_test() {
                                 m_test_state.alpha_test == GsTest::AlphaTest::NEVER &&
                                 m_test_state.afail == GsTest::AlphaFail::FB_ONLY;
 
-  if (m_test_state.afail == GsTest::AlphaFail::FB_ONLY ||
-      m_test_state.afail == GsTest::AlphaFail::RGB_ONLY) {
+  bool jakx_rgb_only_trick = version == GameVersion::JakX && m_test_state.alpha_test_enable &&
+                             m_test_state.alpha_test == GsTest::AlphaTest::NEVER &&
+                             m_test_state.afail == GsTest::AlphaFail::RGB_ONLY;
+  alpha_trick_to_disable = alpha_trick_to_disable || jakx_rgb_only_trick;
+
+  bool jakx_no_alpha_test = version == GameVersion::JakX && !m_test_state.alpha_test_enable;
+
+  if (jakx_rgb_only_trick || jakx_no_alpha_test) {
+    m_test_state_needs_double_draw = false;
+  } else if (m_test_state.afail == GsTest::AlphaFail::FB_ONLY ||
+             m_test_state.afail == GsTest::AlphaFail::RGB_ONLY) {
     m_test_state_needs_double_draw = true;
   } else {
     m_test_state_needs_double_draw = false;
@@ -721,6 +732,12 @@ void DirectRenderer::render_gif(const u8* data,
               break;
             case GifTag::RegisterDescriptor::XYZF2:
               handle_xyzf2(register_data, render_state, prof);
+              break;
+            case GifTag::RegisterDescriptor::ST:
+              handle_st(register_data);
+              break;
+            case GifTag::RegisterDescriptor::XYZ2:
+              handle_xyz2(register_data, render_state, prof);
               break;
             default:
               ASSERT_MSG(false, fmt::format("Register {} is not supported in reglist mode yet\n",
@@ -1044,12 +1061,16 @@ void DirectRenderer::handle_xyz2_packed(const u8* data,
   u64 upper;
   memcpy(&upper, data + 8, 8);
   u32 z = upper;
+  if (render_state->version == GameVersion::JakX) {
+    z = std::min<u32>(z, 0xffffff);
+  }
 
   bool adc = upper & (1ull << 47);
   handle_xyzf2_common(x << 16, y << 16, z, 0, render_state, prof, !adc);
 }
 
 PerGameVersion<u32> normal_zbp = {448, 304, 304, 304};
+constexpr u32 JAKX_VIEWPORT_ZBP[] = {302, 306, 350};
 void DirectRenderer::handle_zbuf1(u64 val,
                                   SharedRenderState* render_state,
                                   ScopedProfilerNode& prof) {
@@ -1057,7 +1078,12 @@ void DirectRenderer::handle_zbuf1(u64 val,
   // way - 24-bit, at offset 448.
   GsZbuf x(val);
   ASSERT(x.psm() == TextureFormat::PSMZ24);
-  ASSERT(x.zbp() == normal_zbp[render_state->version]);
+  if (render_state->version == GameVersion::JakX) {
+    ASSERT(std::find(std::begin(JAKX_VIEWPORT_ZBP), std::end(JAKX_VIEWPORT_ZBP), x.zbp()) !=
+           std::end(JAKX_VIEWPORT_ZBP));
+  } else {
+    ASSERT(x.zbp() == normal_zbp[render_state->version]);
+  }
 
   bool write = !x.zmsk();
   //  ASSERT(write);
@@ -1171,8 +1197,18 @@ void DirectRenderer::handle_prim(u64 val,
 }
 
 void DirectRenderer::handle_rgbaq(u64 val) {
-  ASSERT((val >> 32) == 0);  // q = 0
   memcpy(m_prim_building.rgba_reg.data(), &val, 4);
+  u32 q = val >> 32;
+  if (q != 0) {
+    memcpy(&m_prim_building.Q, &q, 4);
+  }
+}
+
+void DirectRenderer::handle_st(u64 val) {
+  u32 s = val;
+  u32 t = val >> 32;
+  memcpy(&m_prim_building.st_reg.x(), &s, 4);
+  memcpy(&m_prim_building.st_reg.y(), &t, 4);
 }
 
 int DirectRenderer::get_texture_unit_for_current_reg(SharedRenderState* render_state,
@@ -1410,6 +1446,19 @@ void DirectRenderer::handle_xyzf2(u64 val,
   u32 f = (val >> 56) & 0xff;
 
   handle_xyzf2_common(x << 16, y << 16, z, f, render_state, prof, true);
+}
+
+void DirectRenderer::handle_xyz2(u64 val,
+                                 SharedRenderState* render_state,
+                                 ScopedProfilerNode& prof) {
+  u32 x = val & 0xffff;
+  u32 y = (val >> 16) & 0xffff;
+  u32 z = val >> 32;
+  if (render_state->version == GameVersion::JakX) {
+    z = std::min<u32>(z, 0xffffff);
+  }
+
+  handle_xyzf2_common(x << 16, y << 16, z, 0, render_state, prof, true);
 }
 
 void DirectRenderer::TestState::from_register(GsTest reg) {

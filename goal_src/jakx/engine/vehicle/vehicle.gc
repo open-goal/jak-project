@@ -5,5 +5,1288 @@
 ;; name in dgo: vehicle
 ;; dgos: ENGINE, GAME
 
+;; +++vehicle-impact-scrape-work
+(deftype vehicle-impact-scrape-work (structure)
+  ((tangent-vel  vector :inline :offset 0)
+   (scrape-level float          :offset 16)
+   )
+  )
+;; ---vehicle-impact-scrape-work
+
 ;; DECOMP BEGINS
 
+(define *debug-vehicle-work* (new 'static 'debug-vehicle-work))
+
+(define *tmp-vehicle-info* (the-as structure #f))
+
+(define *tmp-rigid-body-control* (the-as rigid-body-control #f))
+
+(define *vehicle-shadow-control*
+  (new 'static 'shadow-control :settings (new 'static 'shadow-settings
+                                           :center (new 'static 'vector :w (the-as float #xa))
+                                           :shadow-dir (new 'static 'vector :y -1.0 :w 163840.0)
+                                           :bot-plane (new 'static 'plane :y 1.0 :w 40960.0)
+                                           :top-plane (new 'static 'plane :y 1.0 :w 2048.0)
+                                           )
+                               )
+  )
+
+(define *vehicle-shadow-control-disabled*
+  (new 'static 'shadow-control :settings (new 'static 'shadow-settings
+                                           :center (new 'static 'vector :w (the-as float #x2a))
+                                           :shadow-dir (new 'static 'vector :y -1.0 :w 163840.0)
+                                           :bot-plane (new 'static 'plane :y 1.0 :w 40960.0)
+                                           :top-plane (new 'static 'plane :y 1.0 :w 2048.0)
+                                           )
+                               )
+  )
+
+(defbehavior vehicle-event-handler vehicle ((arg0 process) (arg1 int) (arg2 symbol) (arg3 event-message-block))
+  (rbody-event-handler self arg0 arg1 arg2 arg3)
+  )
+
+(defun get-player-id ((arg0 vehicle))
+  (-> arg0 player-id)
+  )
+
+;; WARN: Return type mismatch int vs symbol.
+(defmethod on-impact-impulse ((this vehicle) (arg0 rigid-body-impact))
+  (let ((t9-0 (-> this impact-callback)))
+    (if t9-0
+        (t9-0 this arg0)
+        )
+    )
+  (logior! (-> this rbody flags) (rigid-body-flag impact))
+  (mem-copy! (the-as pointer (-> this impact)) (the-as pointer arg0) 68)
+  (set! (-> this impact process) #f)
+  (let ((s4-0 (new 'stack-no-clear 'matrix)))
+    (matrix-inverse-of-rot-trans! (the-as matrix (-> s4-0 rvec)) (-> this rbody matrix))
+    (vector-matrix*! (-> this impact-local-pos) (-> arg0 point) (the-as matrix (-> s4-0 rvec)))
+    )
+  (set! (-> this prev-impact-time) (-> this impact-time))
+  (set! (-> this impact-time) (the-as uint (current-time)))
+  (-> this info)
+  (let ((f0-0 1.0))
+    (set! (-> this impact-proc) (the-as handle #f))
+    (let ((a0-6 (-> arg0 process)))
+      (if a0-6
+          (set! (-> this impact-proc) (process->handle a0-6))
+          )
+      )
+    (let ((v1-16 (-> arg0 prim-id)))
+      (if (logtest? #x40000000 v1-16)
+          (set! f0-0 (* 1.5 f0-0))
+          )
+      (if (logtest? #x20000000 v1-16)
+          (set! f0-0 (* 2.0 f0-0))
+          )
+      (if (logtest? #x10000000 v1-16)
+          (set! f0-0 (* 4.0 f0-0))
+          )
+      (if (logtest? (shl #x8000 16) v1-16)
+          (set! f0-0 (/ 1.0 f0-0))
+          )
+      )
+    (when (not (logtest? (-> this v-flags) (vehicle-flag dead)))
+      (cond
+        ((< (-> this impact-local-pos y) (-> this underside-y))
+         (set! f0-0 (/ f0-0 4))
+         )
+        ((< (-> this side-x) (fabs (-> this impact-local-pos x)))
+         (set! f0-0 (/ f0-0 2))
+         )
+        )
+      )
+    (let ((f0-1 (* (-> arg0 impulse) f0-0)))
+      (set! (-> this max-impact-impulse) (fmax (-> this max-impact-impulse) f0-1))
+      (+! (-> this sum-impact-impulse) f0-1)
+      )
+    )
+  0
+  (let ((v1-31 (new 'stack-no-clear 'vehicle-impact-scrape-work)))
+    (when (and (!= (-> arg0 pat material) 30) (< 20480.0 (-> arg0 impulse)))
+      (vector+float*!
+        (-> v1-31 tangent-vel)
+        (-> arg0 velocity)
+        (-> arg0 normal)
+        (- (vector-dot (-> arg0 normal) (-> arg0 velocity)))
+        )
+      (set! (-> v1-31 scrape-level) (fmin 1.0 (* 0.000024414063 (vector-length (-> v1-31 tangent-vel)))))
+      (set! (-> this scrape-sound-envelope) (fmax (-> this scrape-sound-envelope) (-> v1-31 scrape-level)))
+      )
+    )
+  (the-as symbol 0)
+  )
+
+(defmethod clear-impact-impulses! ((this vehicle))
+  (set! (-> this sum-impact-impulse) 0.0)
+  (set! (-> this max-impact-impulse) 0.0)
+  0
+  (none)
+  )
+
+(defmethod apply-impact-damage ((this vehicle))
+  0
+  (none)
+  )
+
+(defmethod update-camera-settings! ((this vehicle))
+  (with-pp
+    (let ((s5-0 (new 'stack-no-clear 'vehicle-camera-work)))
+      (cam-reconnect
+        *setting-control*
+        (view-get-active-index)
+        pp
+        'string-camera-floor
+        'abs
+        (+ 12288.0 (-> this water-height))
+        0
+        )
+      (set! (-> s5-0 time) (the-as uint (current-time)))
+      (set! (-> s5-0 view) (-> this view index))
+      (cond
+        ((logtest? (-> this v-flags) (vehicle-flag in-air))
+         (if (or (< 55296.0 (-> this rbody lin-velocity y)) (>= (- (-> s5-0 time) (-> this air-time)) (the-as uint 225)))
+             (cam-reconnect *setting-control* (view-get-active-index) pp 'extra-follow-height 'abs -16384.0 0)
+             )
+         )
+        (else
+          (cam-disconnect *setting-control* (view-get-active-index) pp 'extra-follow-height)
+          )
+        )
+      (let ((f0-3 0.0))
+        (let ((f1-3 (vector-dot (-> this rbody lin-velocity) (-> this rbody matrix fvec))))
+          (set! f0-3 (cond
+                       ((logtest? (-> this v-flags) (vehicle-flag turbo-boost))
+                        (if (< 204800.0 f1-3)
+                            (set! f0-3 1.0)
+                            )
+                        f0-3
+                        )
+                       (else
+                         (* 0.9 (fmax 0.0 (fmin 1.0 (* 0.0000048828124 (+ -204800.0 f1-3)))))
+                         )
+                       )
+                )
+          )
+        (seek! (-> this cam-speed-interp) f0-3 (* 2.0 (seconds-per-frame)))
+        )
+      (let ((f0-8 (-> this cam-speed-interp)))
+        (set! (-> *viewport-array* data (-> s5-0 view) blur-scale) f0-8)
+        (set! (-> s5-0 value) (lerp (-> this info camera min-fov) (-> this info camera max-fov) f0-8))
+        )
+      (cam-reconnect *setting-control* (view-get-active-index) pp 'fov 'abs (-> s5-0 value) 0)
+      (let ((f30-0 (/ (-> this info camera min-fov) (-> s5-0 value))))
+        (if (< (- (- (if *net-mgr*
+                         (-> *net-mgr* game-state time)
+                         0
+                         )
+                     (if *net-world*
+                         (-> *net-world* net-state game-start-time)
+                         0
+                         )
+                     )
+                  (if *net-world*
+                      (-> *net-world* net-state total-pause-time)
+                      0
+                      )
+                  )
+               (-> this camera-override-time)
+               )
+            (seek!
+              (-> this camera-override-factor)
+              (-> this camera-override-target)
+              (* (-> this camera-override-speed) (seconds-per-frame))
+              )
+            (seek! (-> this camera-override-factor) 1.0 (seconds-per-frame))
+            )
+        (cam-reconnect
+          *setting-control*
+          (view-get-active-index)
+          pp
+          'string-max-height
+          'abs
+          (* f30-0 (-> this camera-override-factor) (-> this info camera string-max-height))
+          0
+          )
+        (cam-reconnect
+          *setting-control*
+          (view-get-active-index)
+          pp
+          'string-max-length
+          'abs
+          (* f30-0 (-> this camera-override-factor) (-> this info camera string-max-length))
+          0
+          )
+        )
+      (let ((s4-6 (new 'stack-no-clear 'vehicle-camera-probe-work)))
+        (matrix-copy! (-> s4-6 mat) (-> this rbody matrix))
+        (cond
+          ((logtest? (vehicle-flag camera-look-mode) (-> this v-flags))
+           (let ((a0-25 (view-get-active-camera)))
+             (when a0-25
+               (let ((s3-6 (-> (the-as camera-master a0-25) slave)))
+                 (when s3-6
+                   (set! (-> s3-6 0 fov) (-> s5-0 value))
+                   (let ((v1-69 (-> this cam-view)))
+                     (cond
+                       ((zero? v1-69)
+                        (vector-matrix*! (-> s4-6 cam-pos) (-> this info camera look-pos-array 0) (-> s4-6 mat))
+                        )
+                       ((= v1-69 1)
+                        (vector-matrix*! (-> s4-6 cam-pos) (-> this info camera look-rear) (-> s4-6 mat))
+                        (matrix-rotate-yx! (-> s4-6 rot) 32768.0 3640.889)
+                        (matrix*! (-> s4-6 mat) (-> s4-6 rot) (-> s4-6 mat))
+                        )
+                       ((= v1-69 2)
+                        (vector-matrix*! (-> s4-6 cam-pos) (-> this info camera look-left) (-> s4-6 mat))
+                        (matrix-rotate-yx! (-> s4-6 rot) 16384.0 3640.889)
+                        (matrix*! (-> s4-6 mat) (-> s4-6 rot) (-> s4-6 mat))
+                        )
+                       ((= v1-69 3)
+                        (vector-matrix*! (-> s4-6 cam-pos) (-> this info camera look-right) (-> s4-6 mat))
+                        (matrix-rotate-yx! (-> s4-6 rot) -16384.0 3640.889)
+                        (matrix*! (-> s4-6 mat) (-> s4-6 rot) (-> s4-6 mat))
+                        )
+                       (else
+                         (vector-matrix*! (-> s4-6 cam-pos) (-> this info camera look-pos-array 0) (-> s4-6 mat))
+                         )
+                       )
+                     )
+                   (let ((v1-80 (-> s4-6 cquery)))
+                     (set! (-> v1-80 radius) 2048.0)
+                     (set! (-> v1-80 collide-with)
+                           (collide-spec
+                             backgnd
+                             bot
+                             crate
+                             civilian
+                             enemy
+                             obstacle
+                             vehicle-sphere
+                             hit-by-player-list
+                             hit-by-others-list
+                             collectable
+                             pusher
+                             shield
+                             vehicle-sphere-no-probe
+                             )
+                           )
+                     (set! (-> v1-80 ignore-process0) this)
+                     (set! (-> v1-80 ignore-process1) #f)
+                     (set! (-> v1-80 ignore-pat)
+                           (new 'static 'pat-surface :noentity #x1 :nojak #x1 :probe #x1 :noendlessfall #x1 :board #x1)
+                           )
+                     (set! (-> v1-80 action-mask) (collide-action solid))
+                     (set! (-> v1-80 best-other-prim) #f)
+                     )
+                   (set! (-> s4-6 cquery start-pos quad) (-> this rbody position quad))
+                   (vector-! (-> s4-6 cquery move-dist) (-> s4-6 cam-pos) (-> s4-6 cquery start-pos))
+                   (let ((f0-28 (fill-and-probe-using-line-sphere *collide-cache* (-> s4-6 cquery))))
+                     (if (>= f0-28 0.0)
+                         (vector+float*! (-> s4-6 cam-pos) (-> s4-6 cquery start-pos) (-> s4-6 cquery move-dist) f0-28)
+                         )
+                     )
+                   (set! (-> s3-6 0 saved-pt quad) (-> s4-6 cam-pos quad))
+                   (let ((v1-91 (-> s3-6 0 tracking)))
+                     (set! (-> v1-91 inv-mat rvec quad) (-> s4-6 mat rvec quad))
+                     (set! (-> v1-91 inv-mat uvec quad) (-> s4-6 mat uvec quad))
+                     (set! (-> v1-91 inv-mat fvec quad) (-> s4-6 mat fvec quad))
+                     )
+                   )
+                 )
+               )
+             )
+           (if (zero? (-> this cam-view))
+               (hide-in-viewport this (-> s5-0 view))
+               (show-in-viewport this (-> s5-0 view))
+               )
+           (when (not (logtest? (vehicle-flag camera-look-mode) (-> this prev-v-flags)))
+             (if (zero? (-> this cam-view))
+                 (hide-in-viewport this (-> s5-0 view))
+                 )
+             (cam-reconnect *setting-control* (view-get-active-index) pp 'interp-time 'abs 3.0 0)
+             (cam-reconnect *setting-control* (view-get-active-index) pp 'mode-name 'cam-fixed 0.0 0)
+             )
+           )
+          (else
+            (when (logtest? (vehicle-flag camera-look-mode) (-> this prev-v-flags))
+              (show-in-viewport this (-> s5-0 view))
+              (let ((v1-115 (view-get-active-camera)))
+                (when v1-115
+                  (when (-> (the-as camera-master v1-115) slave)
+                    (let ((s5-3 (new 'static 'vector)))
+                      (let ((v1-117 (new 'stack-no-clear 'vehicle-warp-work)))
+                        (set-vector! (-> v1-117 local-dir) 0.0 0.0 -1.0 1.0)
+                        (matrix-copy! (-> v1-117 mat) (-> this rbody matrix))
+                        (vector-rotate*! s5-3 (-> v1-117 local-dir) (-> v1-117 mat))
+                        )
+                      (cam-connect-pers
+                        *setting-control*
+                        (view-get-active-index)
+                        'string-startup-vector
+                        (seconds 0.05)
+                        'string-startup-vector
+                        'abs
+                        (the-as float s5-3)
+                        0
+                        )
+                      )
+                    )
+                  )
+                )
+              (cam-connect-pers
+                *setting-control*
+                (view-get-active-index)
+                'interp-time
+                (seconds 0.05)
+                'interp-time
+                'abs
+                0.0
+                0
+                )
+              (cam-disconnect *setting-control* (view-get-active-index) pp 'interp-time)
+              (cam-disconnect *setting-control* (view-get-active-index) pp 'mode-name)
+              (cam-disconnect *setting-control* (view-get-active-index) pp 'lock-sound-camera-to-target)
+              )
+            )
+          )
+        )
+      )
+    0
+    (none)
+    )
+  )
+
+(defmethod vehicle-method-141 ((this vehicle))
+  0
+  (none)
+  )
+
+(defmethod do-effects-and-ja-post ((this vehicle))
+  (update-net! this)
+  (cond
+    ((logtest? (vehicle-flag sounds) (-> this v-flags))
+     (do-engine-sounds this)
+     )
+    (else
+      (if (logtest? (vehicle-flag sounds) (-> this prev-v-flags))
+          (stop-sounds! this)
+          )
+      )
+    )
+  (cond
+    ((logtest? (vehicle-flag particles) (-> this v-flags))
+     (spawn-particles this)
+     )
+    (else
+      (if (logtest? (vehicle-flag particles) (-> this prev-v-flags))
+          (stop-particles this)
+          )
+      )
+    )
+  (cond
+    ((logtest? (vehicle-flag joints) (-> this v-flags))
+     (if (not (logtest? (vehicle-flag joints) (-> this prev-v-flags)))
+         (setup-wheel-callbacks! this)
+         )
+     (update-joint-mods this)
+     )
+    (else
+      (if (logtest? (vehicle-flag joints) (-> this prev-v-flags))
+          (remove-wheel-callbacks! this)
+          )
+      )
+    )
+  (set! (-> this prev-v-flags) (-> this v-flags))
+  (cond
+    ((logtest? (-> this draw status) (draw-control-status no-draw))
+     (draw-control-method-14 (-> this draw) (-> this node-list) (-> this skel))
+     0
+     )
+    (else
+      (ja-post)
+      )
+    )
+  (dotimes (s5-0 12)
+    (update! (-> this sections s5-0) this)
+    )
+  (update-rider-transform! this)
+  0
+  (none)
+  )
+
+(defun twiddle-collision-cache-verts ((arg0 collide-cache))
+  (local-vars (v1-0 int) (v1-13 int))
+  (let ((gp-0 (new 'stack-no-clear 'twiddle-work)))
+    (.mfc0 v1-0 Count)
+    (set! (-> gp-0 start-time) (the-as uint v1-0))
+    (dotimes (s4-0 (-> arg0 num-tris))
+      (let ((s3-0 (-> arg0 tris s4-0)))
+        (vector-! (-> gp-0 edge0) (-> s3-0 vertex 1) (-> s3-0 vertex 0))
+        (vector-! (-> gp-0 edge1) (-> s3-0 vertex 2) (-> s3-0 vertex 0))
+        (vector-cross! (-> gp-0 normal) (-> gp-0 edge0) (-> gp-0 edge1))
+        (vector-normalize! (-> gp-0 normal) 1.0)
+        (when (< (fabs (-> gp-0 normal y)) 0.4226)
+          (dotimes (v1-7 3)
+            (let ((a0-8 (-> s3-0 vertex v1-7)))
+              (+! (-> a0-8 y) -409.6)
+              )
+            )
+          )
+        )
+      )
+    (.mfc0 v1-13 Count)
+    (set! (-> gp-0 end-time) (the-as uint v1-13))
+    )
+  0
+  0
+  (none)
+  )
+
+(defmethod fill-collide-cache ((this vehicle))
+  (let ((s5-0 (new 'stack-no-clear 'vehicle-collide-work)))
+    (set! (-> s5-0 dt) (seconds-per-frame))
+    (set! (-> s5-0 water-height) -4096000.0)
+    (find-water-simple (-> s5-0 water-info) (the-as sphere (-> this root root-prim prim-core)))
+    (set! (-> this water-flags) (the-as uint (-> s5-0 water-info flags)))
+    (if (and (logtest? (water-flag bouncing) (-> s5-0 water-info flags))
+             (logtest? (water-flag head-under-water) (-> s5-0 water-info flags))
+             )
+        (set! (-> s5-0 water-height) (-> s5-0 water-info base-height))
+        )
+    (set! (-> this water-height) (-> s5-0 water-height))
+    (set! (-> s5-0 pos quad) (-> this rbody position quad))
+    (vector-float*! (-> s5-0 vel) (-> this rbody lin-velocity) (-> s5-0 dt))
+    (set! (-> s5-0 radius) (+ 4096.0 (-> this root root-prim local-sphere w)))
+    (when (logtest? (-> this v-flags) (vehicle-flag remote-control))
+      (set! (-> s5-0 pred-pos quad) (-> this pred extrapolated pos quad))
+      (vector-float*! (-> s5-0 pred-vel) (-> this pred extrapolated vel) (-> s5-0 dt))
+      (vector-average! (-> s5-0 pos) (-> s5-0 pos) (-> s5-0 pred-pos))
+      (vector-average! (-> s5-0 vel) (-> s5-0 vel) (-> s5-0 pred-vel))
+      (set! (-> s5-0 radius)
+            (+ 4096.0 (vector-vector-distance (-> s5-0 pos) (-> s5-0 pred-pos)) (-> this root root-prim local-sphere w))
+            )
+      )
+    (set! (-> s5-0 cquery start-pos quad) (-> s5-0 pos quad))
+    (set! (-> s5-0 cquery move-dist quad) (-> s5-0 vel quad))
+    (cond
+      ((logtest? (-> this v-flags) (vehicle-flag dead))
+       (set! (-> s5-0 ignore-pat)
+             (new 'static 'pat-surface :noentity #x1 :nogrind #x1 :nojak #x1 :nopilot #x1 :board #x1)
+             )
+       )
+      ((< (square 327680.0) (vector-length-squared (-> this rbody lin-velocity)))
+       (set! (-> s5-0 ignore-pat) (new 'static 'pat-surface :noentity #x1 :noedge #x1 :noboard #x1 :nopilot #x1))
+       )
+      (else
+        (set! (-> s5-0 ignore-pat) (new 'static 'pat-surface :noentity #x1 :nogrind #x1 :noboard #x1 :nopilot #x1))
+        )
+      )
+    (set! (-> s5-0 cquery start-pos quad) (-> s5-0 pos quad))
+    (set! (-> s5-0 cquery move-dist quad) (-> s5-0 vel quad))
+    (let ((v1-42 (-> s5-0 cquery)))
+      (set! (-> v1-42 radius) (-> s5-0 radius))
+      (set! (-> v1-42 collide-with) (collide-spec
+                                      backgnd
+                                      jak
+                                      bot
+                                      crate
+                                      civilian
+                                      enemy
+                                      obstacle
+                                      vehicle-sphere
+                                      hit-by-player-list
+                                      hit-by-others-list
+                                      player-list
+                                      collectable
+                                      blocking-plane
+                                      pusher
+                                      shield
+                                      vehicle-sphere-no-probe
+                                      )
+            )
+      (set! (-> v1-42 ignore-process0) this)
+      (set! (-> v1-42 ignore-process1) #f)
+      (set! (-> v1-42 ignore-pat) (-> s5-0 ignore-pat))
+      (set! (-> v1-42 action-mask) (collide-action solid))
+      (set! (-> v1-42 best-other-prim) #f)
+      )
+    (fill-using-line-sphere *collide-cache* (-> s5-0 cquery))
+    )
+  (if (logtest? (-> this v-flags) (vehicle-flag player-owned))
+      (twiddle-collision-cache-verts *collide-cache*)
+      )
+  0
+  (none)
+  )
+
+(defmethod simulate-remaining-time! ((this vehicle))
+  (set! *tmp-rigid-body-control* (-> this rbody))
+  ;; og:preserve-this
+  (let ((s5-0 (scratchpad-object int)))
+    (let ((a1-0 (&-> this rbody type)))
+      (quad-copy! (the-as pointer s5-0) a1-0 19)
+      )
+    (set! (-> this rbody) (the-as rigid-body-control (+ s5-0 4)))
+    )
+  (set! *tmp-vehicle-info* (-> this info))
+  ;; og:preserve-this
+  (let ((s5-1 (scratchpad-object int :offset #x130)))
+    (quad-copy! (the-as pointer s5-1) (the-as pointer (-> this info)) 204)
+    (set-rbody-info! this (the-as rigid-body-info s5-1) #f)
+    )
+  ;; og:preserve-this
+  ; (breakpoint-range-set! (the-as uint #x20200000) (the-as uint #x70000800) (the-as uint #xfffff800))
+  (simulate! (-> this rbody) this (-> this rbody time-remaining) (-> this max-time-step))
+  0
+  (none)
+  )
+
+(defmethod post-physics-update! ((this vehicle))
+  (if (logtest? (-> this rbody flags) (rigid-body-flag impact))
+      (apply-impact-damage this)
+      )
+  (when (< (-> this health) 0.0)
+    (logior! (-> this v-flags) (vehicle-flag dead))
+    (if (not (focus-test? this dead))
+        (go (method-of-object this explode))
+        )
+    )
+  (let ((v1-15 (-> this rbody)))
+    (cond
+      ((logtest? (-> this v-flags) (vehicle-flag dead))
+       (set! (-> v1-15 max-ang-momentum) (-> v1-15 info info max-ang-momentum))
+       (logclear! (-> v1-15 flags) (rigid-body-flag wall-normal-hack))
+       )
+      (else
+        (set! (-> v1-15 max-ang-momentum) (* 500000000.0 (-> this info info mass)))
+        )
+      )
+    )
+  (if (and (logtest? (-> this draw status) (draw-control-status on-screen)) (< (-> this camera-dist) 819200.0))
+      (calc-vu1-lights (-> this car-info lights) (-> this draw) #f)
+      )
+  0
+  (none)
+  )
+
+(defmethod finish-simulate! ((this vehicle))
+  (with-pp
+    (let ((v1-0 (new 'stack-no-clear 'inline-array 'vector 2)))
+      (set! (-> v1-0 0 quad) (-> this root transv quad))
+      (vector-! (-> v1-0 1) (-> this rbody lin-velocity) (-> v1-0 0))
+      (vector-float*! (-> this lin-acceleration) (-> v1-0 1) (-> pp clock frames-per-second))
+      )
+    (update-rbody-transform! (-> this rbody) (-> this root))
+    (matrix-copy! (-> this node-list data 0 bone transform) (-> this rbody matrix))
+    (set! (-> this node-list data 0 bone transform trans quad) (-> this root trans quad))
+    (post-physics-update! this)
+    (set! (-> this rbody) *tmp-rigid-body-control*)
+    ;; og:preserve-this
+    (let ((a1-8 (scratchpad-object int))
+          (a0-13 (&-> this rbody type))
+          )
+      (quad-copy! a0-13 (the-as pointer a1-8) 19)
+      )
+    ;; og:preserve-this
+    ; (breakpoint-range-set! (the-as uint #x20200000) (the-as uint 0) (the-as uint #xffffffff))
+    (set-rbody-info! this (the-as rigid-body-info *tmp-vehicle-info*) #f)
+    (if (logtest? (vehicle-flag camera) (-> this v-flags))
+        (update-camera-settings! this)
+        )
+    (do-effects-and-ja-post this)
+    (update-transforms (-> this root))
+    (let ((f2-0 (seconds-per-frame)))
+      (set! (-> this scrape-sound-envelope) (fmax 0.0 (+ (-> this scrape-sound-envelope) (* -2.0 f2-0))))
+      )
+    (mem-copy! (the-as pointer (-> this prev-controls)) (the-as pointer (-> this controls)) 24)
+    0
+    (none)
+    )
+  )
+
+(defmethod update-driving! ((this vehicle))
+  (update-steering-and-turbo! this)
+  0
+  (none)
+  )
+
+(defmethod rbody-post ((this vehicle))
+  (cond
+    ((logtest? (-> this rbody flags) (rigid-body-flag enable-physics))
+     (if (not (needs-physics? this))
+         (disable-physics this)
+         )
+     )
+    (else
+      (if (needs-physics? this)
+          (enable-physics this)
+          )
+      )
+    )
+  (cond
+    ((logtest? (-> this rbody flags) (rigid-body-flag enable-physics))
+     (update-driving! this)
+     (update-disturbed! this)
+     )
+    (else
+      (do-effects-and-ja-post this)
+      )
+    )
+  0
+  (none)
+  )
+
+(defmethod crash-post ((this vehicle))
+  (let ((a0-1 (new 'stack-no-clear 'array 'uint32 1)))
+    (set! (-> a0-1 0) (the-as uint (current-time)))
+    (if (< (-> this crash-duration) (- (-> a0-1 0) (-> this crash-time)))
+        (go (method-of-object this die))
+        )
+    )
+  (cond
+    ((logtest? (-> this rbody flags) (rigid-body-flag enable-physics))
+     (update-driving! this)
+     (when (and (logtest? (-> this v-flags) (vehicle-flag disturbed))
+                (logtest? (-> this rbody flags) (rigid-body-flag impact))
+                )
+       (let ((f0-5 (* (square (* 0.0033333334 (the float (- (current-time) (the-as int (-> this disturbed-time))))))
+                      (square (-> this camera-dist))
+                      (square 0.000016276043)
+                      )
+                   )
+             )
+         (if (and (< (vector-length-squared (-> this rbody ang-velocity)) f0-5)
+                  (< (vector-length-squared (-> this rbody lin-velocity)) (* f0-5 (square 614.4)))
+                  )
+             (logclear! (-> this v-flags) (vehicle-flag disturbed))
+             )
+         )
+       )
+     )
+    (else
+      )
+    )
+  0
+  (none)
+  )
+
+(defmethod apply-control-inputs! ((this vehicle) (arg0 vehicle-controls))
+  (seek! (-> this controls steering) (-> arg0 steering) (* 8.0 (seconds-per-frame)))
+  (seek! (-> this controls lean-z) (-> arg0 lean-z) (* 8.0 (seconds-per-frame)))
+  (let ((f0-10 (-> arg0 throttle))
+        (f30-0 (-> arg0 brake))
+        )
+    (seek! (-> this controls throttle) f0-10 (* 4.0 (seconds-per-frame)))
+    (+! (-> this controls brake) (* (- f30-0 (-> this controls brake)) (fmin 1.0 (* 8.0 (seconds-per-frame)))))
+    )
+  (set! (-> this controls prev-flags) (-> this controls flags))
+  (set! (-> this controls flags) (-> arg0 flags))
+  0
+  (none)
+  )
+
+(defmethod read-player-controls ((this vehicle) (arg0 vehicle-controls))
+  0
+  (none)
+  )
+
+(defmethod init-reverse ((this vehicle) (arg0 vehicle-controls))
+  (set! (-> arg0 steering) 0.0)
+  (set! (-> arg0 lean-z) 0.0)
+  (set! (-> arg0 throttle) 0.0)
+  (set! (-> arg0 brake) 1.0)
+  (set! (-> arg0 handbrake) 1.0)
+  (logclear! (-> this v-flags) (vehicle-flag reverse-gear))
+  0
+  (none)
+  )
+
+(defmethod control-hook-player ((this vehicle))
+  (let ((gp-0 (new 'stack-no-clear 'inline-array 'vehicle-controls 1)))
+    (mem-set32! (the-as pointer (-> gp-0 0)) 6 0)
+    (read-player-controls this (-> gp-0 0))
+    (when (logtest? (vehicle-flag start-boost-latch) (-> this v-flags))
+      (set! (-> this v-flags) (the-as vehicle-flag (logclear (-> this v-flags) (vehicle-flag start-boost-latch))))
+      (if (and (= (-> gp-0 0 throttle) 1.0) (= (-> this controls throttle) 0.0))
+          (set! (-> this v-flags) (the-as vehicle-flag (logior (vehicle-flag start-boost) (-> this v-flags))))
+          )
+      )
+    (if (< (-> gp-0 0 throttle) 1.0)
+        (set! (-> this v-flags) (the-as vehicle-flag (logclear (-> this v-flags) (vehicle-flag start-boost))))
+        )
+    (let ((v1-19 (-> this control-mask)))
+      (when v1-19
+        (dotimes (a0-8 5)
+          ;; og:preserve-this
+          (let ((a1-4 (-> v1-19 dataw a0-8)))
+            (if (!= a1-4 #xffffffff)
+              (set! (-> gp-0 0 dataw a0-8) a1-4)
+              )
+            )
+          )
+        (logand! (-> gp-0 0 flags) (-> v1-19 flags))
+        )
+      )
+    (when (logtest? (-> this v-flags) (vehicle-flag player-grabbed))
+      (set! (-> gp-0 0 steering) 0.0)
+      (set! (-> gp-0 0 brake) 1.0)
+      (set! (-> gp-0 0 handbrake) 0.0)
+      (logclear! (-> this v-flags) (vehicle-flag reverse-gear camera-look-mode))
+      (set! (-> gp-0 0 flags) (vehicle-controls-flag))
+      0
+      )
+    (apply-control-inputs! this (-> gp-0 0))
+    )
+  0
+  (none)
+  )
+
+(defmethod player-control-post ((this vehicle))
+  (if (and (nonzero? (-> this control-hook)) (-> this control-hook))
+      ((-> this control-hook) this)
+      )
+  (if (logtest? (-> this rbody flags) (rigid-body-flag enable-physics))
+      (update-driving! this)
+      (do-effects-and-ja-post this)
+      )
+  0
+  (none)
+  )
+
+(defun vehicle-damage-local-space-0 ((arg0 particle-local-space-info))
+  (let ((a1-0 (handle->process (-> arg0 hand))))
+    (when a1-0
+      (let ((s4-0 (-> (the-as vehicle a1-0) damage-matrix))
+            (gp-0 (-> arg0 mat-new))
+            )
+        (when (not (paused?))
+          (logior! (-> arg0 flags) (part-local-space-flags pls2))
+          (cond
+            ((logtest? (-> arg0 flags) (part-local-space-flags pls0))
+             (matrix-identity! gp-0)
+             (set! (-> gp-0 trans quad) (-> s4-0 0 trans quad))
+             )
+            ((logtest? (-> arg0 flags) (part-local-space-flags pls1))
+             (let ((a2-0 gp-0)
+                   (v1-12 (-> s4-0 0 rvec quad))
+                   (a0-7 (-> s4-0 0 uvec quad))
+                   (a1-2 (-> s4-0 0 fvec quad))
+                   (a3-0 (-> s4-0 0 trans quad))
+                   )
+               (set! (-> a2-0 rvec quad) v1-12)
+               (set! (-> a2-0 uvec quad) a0-7)
+               (set! (-> a2-0 fvec quad) a1-2)
+               (set! (-> a2-0 trans quad) a3-0)
+               )
+             (set! (-> gp-0 rvec y) 0.0)
+             (set! (-> gp-0 fvec y) 0.0)
+             (vector-normalize! (-> gp-0 rvec) 1.0)
+             (vector-normalize! (-> gp-0 fvec) 1.0)
+             (vector-cross! (-> gp-0 uvec) (-> gp-0 fvec) (-> gp-0 rvec))
+             )
+            (else
+              (let* ((a2-1 s4-0)
+                     (v1-15 (-> a2-1 0 rvec quad))
+                     (a0-11 (-> a2-1 0 uvec quad))
+                     (a1-6 (-> a2-1 0 fvec quad))
+                     (a2-2 (-> a2-1 0 trans quad))
+                     )
+                (set! (-> gp-0 rvec quad) v1-15)
+                (set! (-> gp-0 uvec quad) a0-11)
+                (set! (-> gp-0 fvec quad) a1-6)
+                (set! (-> gp-0 trans quad) a2-2)
+                )
+              )
+            )
+          )
+        )
+      )
+    )
+  0
+  (none)
+  )
+
+(defun vehicle-damage-local-space-1 ((arg0 particle-local-space-info))
+  (let ((a1-0 (handle->process (-> arg0 hand))))
+    (when a1-0
+      (let ((s4-0 (-> (the-as vehicle a1-0) damage-matrix 1))
+            (gp-0 (-> arg0 mat-new))
+            )
+        (when (not (paused?))
+          (logior! (-> arg0 flags) (part-local-space-flags pls2))
+          (cond
+            ((logtest? (-> arg0 flags) (part-local-space-flags pls0))
+             (matrix-identity! gp-0)
+             (set! (-> gp-0 trans quad) (-> s4-0 trans quad))
+             )
+            ((logtest? (-> arg0 flags) (part-local-space-flags pls1))
+             (matrix-copy! gp-0 s4-0)
+             (set! (-> gp-0 rvec y) 0.0)
+             (set! (-> gp-0 fvec y) 0.0)
+             (vector-normalize! (-> gp-0 rvec) 1.0)
+             (vector-normalize! (-> gp-0 fvec) 1.0)
+             (vector-cross! (-> gp-0 uvec) (-> gp-0 fvec) (-> gp-0 rvec))
+             )
+            (else
+              (matrix-copy! gp-0 s4-0)
+              )
+            )
+          )
+        )
+      )
+    )
+  0
+  (none)
+  )
+
+(defmethod init-part-accums! ((this vehicle))
+  (dotimes (v1-0 2)
+    (set! (-> this part-accums 0 birth-accum v1-0) 0.0)
+    (set! (-> this part-accums 1 birth-accum v1-0) 0.0)
+    (set! (-> this part-accums 2 birth-accum v1-0) 0.0)
+    (set! (-> this part-accums 3 birth-accum v1-0) 0.0)
+    (set! (-> this part-accums 4 birth-accum v1-0) 0.0)
+    (set! (-> this part-accums 5 birth-accum v1-0) 0.0)
+    )
+  (set! (-> this part-accums 0 launcher) (-> *part-id-table* 264))
+  (set! (-> this part-accums 1 launcher) (-> *part-id-table* 266))
+  (set! (-> this part-accums 2 launcher) (-> *part-id-table* 268))
+  (set! (-> this part-accums 3 launcher) (-> *part-id-table* 265))
+  (set! (-> this part-accums 4 launcher) (-> *part-id-table* 267))
+  (set! (-> this part-accums 5 launcher) (-> *part-id-table* 269))
+  0
+  (none)
+  )
+
+(defmethod alloc-rbody-control! ((this vehicle) (arg0 rigid-body-object-constants))
+  (init-part-accums! this)
+  (iterate-prims
+    (-> this root)
+    (lambda ((arg0 collide-shape-prim))
+      (set! (-> arg0 prim-core collide-with)
+            (collide-spec
+              backgnd
+              bot
+              crate
+              civilian
+              enemy
+              obstacle
+              vehicle-sphere
+              hit-by-player-list
+              hit-by-others-list
+              collectable
+              pusher
+              shield
+              vehicle-sphere-no-probe
+              )
+            )
+      (set! (-> arg0 prim-core collide-as) (collide-spec vehicle-sphere))
+      (none)
+      )
+    )
+  (set! (-> this draw shadow-ctrl)
+        (new 'process 'shadow-control -61440.0 -2048.0 69632.0 (-> this root trans) (shadow-flags shdf03) 245760.0)
+        )
+  (set! (-> this root pat-ignore-mask) (new 'static 'pat-surface :noentity #x1 :nopilot #x1 :probe #x1))
+  (set! (-> this root event-self) 'touched)
+  (set! (-> this info) (the-as rigid-body-vehicle-constants arg0))
+  (set! (-> this rbody) (new 'process 'rigid-body-control this))
+  (init!
+    (-> this rbody)
+    (-> arg0 info)
+    (-> this root trans)
+    (-> this root rotation)
+    (method-of-object this apply-gravity!)
+    )
+  (set-rbody-info! this (-> arg0 info) #t)
+  (reload-info-and-callbacks! this)
+  (set! (-> this max-time-step) (-> arg0 info max-time-step))
+  (set! (-> this root max-iteration-count) (the-as uint 4))
+  (logior! (-> this rbody flags) (rigid-body-flag enable-penetrate-mode))
+  (set! (-> this root max-iteration-count) (the-as uint 8))
+  (set! (-> this max-time-step) 0.05)
+  (set! (-> this control-mask) #f)
+  (set! (-> this camera-override-factor) 1.0)
+  (set! (-> this camera-override-target) 1.0)
+  (set! (-> this camera-override-speed) 1.0)
+  (set! (-> this camera-override-time) (- (- (if *net-mgr*
+                                                 (-> *net-mgr* game-state time)
+                                                 0
+                                                 )
+                                             (if *net-world*
+                                                 (-> *net-world* net-state game-start-time)
+                                                 0
+                                                 )
+                                             )
+                                          (if *net-world*
+                                              (-> *net-world* net-state total-pause-time)
+                                              0
+                                              )
+                                          )
+        )
+  (logior! (-> this mask) (process-mask vehicle))
+  (logclear! (-> this mask) (process-mask actor-pause movie))
+  (process-entity-status! this (entity-perm-status no-kill) #t)
+  (set! (-> this nav) #f)
+  (let ((v1-38 (-> this root root-prim)))
+    (set! (-> this root backup-collide-as) (-> v1-38 prim-core collide-as))
+    (set! (-> this root backup-collide-with) (-> v1-38 prim-core collide-with))
+    )
+  (enable-collision this)
+  (reset-spawn-state! this)
+  (cond
+    ((>= (-> *attackable-hash* len1) (-> *attackable-hash* len0))
+     (format 0 "Attackable hash has been overfilled. Tell Elan.~%")
+     (break!)
+     0
+     )
+    (else
+      (let ((s4-0 (-> *attackable-hash* len1)))
+        (+! (-> *attackable-hash* len1) 1)
+        (set! (-> *attackable-hash* procs s4-0) (process->handle this))
+        (set! (-> *attackable-hash* trans s4-0 quad) (-> (get-trans this 3) quad))
+        (set! (-> *attackable-hash* masks s4-0) (the-as uint (get-search-info-flag this)))
+        )
+      )
+    )
+  (set! (-> this lights-factor) 0.0)
+  (set! (-> this draw lights) (-> this car-info lights))
+  (set! (-> this draw lod-set lod 0 dist) 122880.0)
+  (set! (-> this draw lod-set lod 1 dist) 204800.0)
+  (set! (-> this draw lod-set lod 2 dist) 819200.0)
+  (set! (-> this draw light-index) (the-as uint 30))
+  (logior! (-> this skel status) (joint-control-status sync-math force-math))
+  (ja-post)
+  (logclear! (-> this skel status) (joint-control-status force-math))
+  (update-transforms (-> this root))
+  (dotimes (s4-1 12)
+    (let ((s3-1 (-> this sections s4-1)))
+      (when (nonzero? (-> s3-1 draw))
+        (set! (-> s3-1 car-part) s4-1)
+        (init! s3-1 this)
+        (set! (-> s3-1 draw light-index) (the-as uint 30))
+        )
+      )
+    )
+  (let ((s4-2 (new 'stack-no-clear 'inline-array 'matrix 2)))
+    (matrix-copy! (-> s4-2 0) (-> this node-list data 3 bone transform))
+    (matrix-4x4-inverse! (-> s4-2 1) (-> s4-2 0))
+    (dotimes (s3-2 (-> this info rider attach-point-count))
+      (let ((v1-92 (-> this node-list data (-> (the-as rigid-body-vehicle-constants arg0) rider attach-node-array s3-2)))
+            )
+        (matrix*! (-> s4-2 0) (-> v1-92 bone transform) (-> s4-2 1))
+        )
+      (matrix-copy! (-> (the-as rigid-body-vehicle-constants arg0) rider attach-point-array s3-2) (-> s4-2 0))
+      )
+    (dotimes (s3-3 7)
+      (let ((v1-104 (-> this node-list data (-> (the-as rigid-body-vehicle-constants arg0) hardpoint nodes s3-3))))
+        (vector-matrix*!
+          (-> (the-as rigid-body-vehicle-constants arg0) hardpoint local-pos-array s3-3)
+          (-> v1-104 bone transform trans)
+          (-> s4-2 1)
+          )
+        )
+      )
+    )
+  (set! (-> this draw lod-set lod 0 geo length)
+        (+ (- -3 (-> (the-as rigid-body-vehicle-constants arg0) setup rp-node-count)) (-> this node-list length))
+        )
+  (calc-vu1-lights (-> this car-info lights) (-> this draw) #f)
+  (dotimes (v1-113 2)
+    (set! (-> this rider-array v1-113) (the-as handle #f))
+    )
+  (set! (-> this net-player) (the-as handle #f))
+  (set! (-> this scrape-sound-id) (new 'static 'sound-id))
+  (set! (-> this extra-sound-id) (new-sound-id))
+  (set! (-> this debris-sound-id) (new 'static 'sound-id))
+  (set! (-> this impact-spark-accum) 0.0)
+  (set! (-> this air-time) (the-as uint (current-time)))
+  (set! (-> this crash-duration) (the-as uint 750))
+  (set! (-> this event-hook) vehicle-event-handler)
+  (set! (-> this hud-hand) (the-as handle #f))
+  0
+  (none)
+  )
+
+;; WARN: Return type mismatch symbol vs object.
+(defmethod attack-handler ((this vehicle) (arg0 process-focusable) (arg1 attack-info) (arg2 touching-shapes-entry) (arg3 penetrate))
+  (local-vars (f0-5 float) (f30-0 float))
+  (let ((s5-0 (new 'stack-no-clear 'vehicle-attack-work)))
+    (init-rbody-impact-from-tshape! this (-> s5-0 impact) arg2)
+    (cond
+      ((logtest? (attack-mask attacker-velocity) (-> arg1 mask))
+       (set! (-> s5-0 impact velocity quad) (-> arg1 attacker-velocity quad))
+       )
+      ((as-type arg0 process-focusable)
+       (set! (-> s5-0 pos quad) (-> (get-trans arg0 3) quad))
+       (vector-! (-> s5-0 impact velocity) (-> s5-0 impact point) (-> s5-0 pos))
+       )
+      (else
+        (vector-! (-> s5-0 impact velocity) (-> s5-0 impact point) (-> arg0 root trans))
+        )
+      )
+    0.0
+    0.0
+    (cond
+      ((logtest? (attack-mask vehicle-damage-factor) (-> arg1 mask))
+       (set! f30-0 (* (-> arg1 damage) (-> arg1 vehicle-damage-factor)))
+       (set! f0-5 (* 49152.0 (-> arg1 vehicle-impulse-factor) (-> arg1 damage)))
+       (if (logtest? (vehicle-flag shield) (-> this v-flags))
+           (set! f0-5 (/ f0-5 2))
+           )
+       (when (logtest? (vehicle-flag respawn-invul) (-> this v-flags))
+         (set! f0-5 0.0)
+         (set! f30-0 0.0)
+         )
+       0
+       )
+      (else
+        (set! f0-5 8192.0)
+        (set! f30-0 2.0)
+        )
+      )
+    (set! (-> s5-0 impact impulse) f0-5)
+    (when (logtest? (-> this v-flags) (vehicle-flag player-driving))
+      (let ((s2-1 105)
+            (f28-0 (fmin 0.7 (/ f30-0 5)))
+            )
+        (if (< 0.0 f28-0)
+            (cpad-set-buzz!
+              (-> *cpad-list* cpads (view-get-active-index))
+              1
+              (the int (* 255.0 f28-0))
+              (the-as time-frame s2-1)
+              )
+            )
+        )
+      )
+    (if (and (not (-> s5-0 impact process)) (nonzero? (-> arg1 attacker)))
+        (set! (-> s5-0 impact process) (handle->process (-> arg1 attacker)))
+        )
+    (apply-damage this f30-0 (-> s5-0 impact))
+    (let ((s2-2 (the-as vehicle #f))
+          (f30-1 0.0)
+          )
+      (if (logtest? (-> arg1 mask) (attack-mask attacker))
+          (set! s2-2 (as-type (handle->process (-> arg1 attacker)) vehicle))
+          )
+      (cond
+        (s2-2
+          (set! (-> this killed-by) (-> s2-2 player-id))
+          (set! (-> this killed-with) (the-as int (-> arg1 wpn-type)))
+          (set! (-> this killed-time) (- (- (if *net-mgr*
+                                                (-> *net-mgr* game-state time)
+                                                0
+                                                )
+                                            (if *net-world*
+                                                (-> *net-world* net-state game-start-time)
+                                                0
+                                                )
+                                            )
+                                         (if *net-world*
+                                             (-> *net-world* net-state total-pause-time)
+                                             0
+                                             )
+                                         )
+                )
+          0
+          )
+        (else
+          (set! (-> this killed-by) -1)
+          )
+        )
+      (when (and (-> *game-info* playing-grand-prix?) s2-2)
+        (let ((v1-70 (-> *game-info* playing-grand-prix? drivers)))
+          (when v1-70
+            (let ((s3-1 (the-as (array uint8) (-> v1-70 value))))
+              (if (or (= (-> s3-1 0) (get-driver-type (-> *net-players* (-> s2-2 player-id))))
+                      (= (-> s3-1 0) (get-driver-type (-> *net-players* (-> this player-id))))
+                      )
+                  (set! f30-1 0.25)
+                  )
+              )
+            )
+          )
+        )
+      (b! (>= (-> this health) 0.0) cfg-82 :delay #f)
+      (when s2-2
+        (send-event s2-2 'you-killed this (-> this info damage hit-points))
+        (if (and (if (= (/ (-> s2-2 player-id) 2) (if *net-mgr*
+                                                      (-> *net-mgr* game-state local-machine-idx)
+                                                      0
+                                                      )
+                        )
+                     #t
+                     #f
+                     )
+                 (not (if (= (/ (-> this player-id) 2) (if *net-mgr*
+                                                           (-> *net-mgr* game-state local-machine-idx)
+                                                           0
+                                                           )
+                             )
+                          #t
+                          #f
+                          )
+                      )
+                 (rand-vu-percent? (+ 0.6 f30-1))
+                 )
+            (play-crash-speech (-> *net-players* (-> this player-id)))
+            )
+        )
+      (b! #t cfg-121 :delay (nop!))
+      (label cfg-82)
+      (when (and s2-2 (or (and (if (= (/ (-> s2-2 player-id) 2) (if *net-mgr*
+                                                                    (-> *net-mgr* game-state local-machine-idx)
+                                                                    0
+                                                                    )
+                                      )
+                                   #t
+                                   #f
+                                   )
+                               (not (if (= (/ (-> this player-id) 2) (if *net-mgr*
+                                                                         (-> *net-mgr* game-state local-machine-idx)
+                                                                         0
+                                                                         )
+                                           )
+                                        #t
+                                        #f
+                                        )
+                                    )
+                               )
+                          (and (not (if (= (/ (-> s2-2 player-id) 2) (if *net-mgr*
+                                                                         (-> *net-mgr* game-state local-machine-idx)
+                                                                         0
+                                                                         )
+                                           )
+                                        #t
+                                        #f
+                                        )
+                                    )
+                               (if (= (/ (-> this player-id) 2) (if *net-mgr*
+                                                                    (-> *net-mgr* game-state local-machine-idx)
+                                                                    0
+                                                                    )
+                                      )
+                                   #t
+                                   #f
+                                   )
+                               )
+                          )
+                 )
+        (cond
+          ((rand-vu-percent? (+ 0.5 f30-1))
+           (play-shooting-speech (-> *net-players* (-> s2-2 player-id)))
+           )
+          ((>= (-> this health) 0.7)
+           (play-taking-hits-speech (-> *net-players* (-> this player-id)))
+           )
+          )
+        )
+      )
+    (label cfg-121)
+    (when (not (logtest? (vehicle-flag ignore-impulse) (-> this v-flags)))
+      (on-impact this)
+      (let ((s3-3 (new 'stack-no-clear 'vector)))
+        (set! (-> s3-3 quad) (-> s5-0 impact velocity quad))
+        (vector-normalize! s3-3 1.0)
+        (vector-float*! s3-3 s3-3 (-> s5-0 impact impulse))
+        (add-force! (-> this rbody) s3-3)
+        (integrate-momentum! (-> this rbody) 1.0)
+        (init-velocities! (-> this rbody))
+        (when #f
+          (set-time! (-> *debug-vehicle-work* impact-time))
+          (mem-copy! (the-as pointer (-> *debug-vehicle-work* impact)) (the-as pointer (-> s5-0 impact)) 68)
+          (let ((v1-157 (-> arg2 head)))
+            (set! (-> *debug-vehicle-work* prim-sphere1 quad) (-> v1-157 prim1 cprim prim-core world-sphere quad))
+            (set! (-> *debug-vehicle-work* prim-sphere2 quad) (-> v1-157 prim2 cprim prim-core world-sphere quad))
+            )
+          (add-debug-x #t (bucket-id debug-no-zbuf1) (-> s5-0 impact point) *color-blue*)
+          (add-debug-vector
+            #t
+            (bucket-id debug-no-zbuf1)
+            (-> s5-0 impact point)
+            s3-3
+            (meters 0.00024414062)
+            *color-blue*
+            )
+          )
+        )
+      )
+    )
+  (if (and (-> this next-state) (= (-> this next-state name) 'idle))
+      (go (method-of-object this waiting))
+      )
+  #t
+  )
+
+;; WARN: Return type mismatch symbol vs object.
+(defmethod touch-handler ((this vehicle) (arg0 process-focusable) (arg1 touching-shapes-entry))
+  #t
+  )
+
+(defmethod rbody-event-handler ((this vehicle) (arg0 process) (arg1 int) (arg2 symbol) (arg3 event-message-block))
+  ((method-of-type rigid-body-object rbody-event-handler) this arg0 arg1 arg2 arg3)
+  )
+
+(defmethod vehicle-method-165 ((this vehicle))
+  0
+  (none)
+  )
+
+(defmethod go-hostile ((this vehicle))
+  0
+  (none)
+  )
+
+(defmethod warp-to! ((this vehicle) (arg0 vector) (arg1 quaternion))
+  (with-pp
+    (set! (-> this root trans quad) (-> arg0 quad))
+    (set! (-> this rbody position quad) (-> arg0 quad))
+    (vector-reset! (-> this root transv))
+    (vector-reset! (-> this rbody lin-velocity))
+    (vector-reset! (-> this rbody lin-momentum))
+    (vector-reset! (-> this rbody ang-velocity))
+    (quaternion-copy! (the-as quaternion (-> this rbody rot)) arg1)
+    (quaternion-copy! (-> this root rotation) arg1)
+    (update-matrix! (-> this rbody))
+    (if (view-get-active-target)
+        (set! (-> (view-get-active-target) root trans quad) (-> this root trans quad))
+        )
+    (let ((s5-1 pp))
+      (set! pp this)
+      (when (>= (view-get-active-index) 0)
+        (let ((s4-0 (new 'stack-no-clear 'vehicle-warp-work)))
+          (set-vector! (-> s4-0 local-dir) 0.0 0.0 1.0 1.0)
+          (matrix-copy! (-> s4-0 mat) (-> this rbody matrix))
+          (vector-rotate*! (-> s4-0 dir) (-> s4-0 local-dir) (-> s4-0 mat))
+          (send-event (view-get-active-camera) 'change-target this)
+          (send-event (view-get-active-camera) 'teleport-to-vector-start-string (-> s4-0 dir))
+          )
+        (send-event (view-get-active-camera) 'change-target #f)
+        )
+      (set! pp s5-1)
+      )
+    (set! (-> this last-warp-time) (- (- (if *net-mgr*
+                                             (-> *net-mgr* game-state time)
+                                             0
+                                             )
+                                         (if *net-world*
+                                             (-> *net-world* net-state game-start-time)
+                                             0
+                                             )
+                                         )
+                                      (if *net-world*
+                                          (-> *net-world* net-state total-pause-time)
+                                          0
+                                          )
+                                      )
+          )
+    (none)
+    )
+  )
+
+(defun get-vehicle-player-id ((arg0 vehicle))
+  (-> arg0 player-id)
+  )

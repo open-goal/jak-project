@@ -1,3 +1,3 @@
 ("CARS.DGO"
- ("cars.o"
+ ("cars.go"
  ))

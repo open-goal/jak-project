@@ -12,5 +12,5 @@
   "cliffs-wood-fence-a-ag.go"
   "cliffs-wood-fence-c-ag.go"
   "cliffs-wood-fence-b-ag.go"
-  "cliffsx-vis.o"
+  "cliffsx-vis.go"
  ))

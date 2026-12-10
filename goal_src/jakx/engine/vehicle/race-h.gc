@@ -5,13 +5,39 @@
 ;; name in dgo: race-h
 ;; dgos: ENGINE, GAME
 
+;; +++racer-state-flag
+(defenum racer-state-flag
+  :type uint16
+  :bitfield #t
+  (racing 0)
+  (finished 1)
+  (bit2 2)
+  (pre-start 3)
+  (on-track 4)
+  (bit5 5)
+  (reverse 6)
+  (no-finish-time 7)
+  (bit8 8)
+  (bit9 9)
+  )
+;; ---racer-state-flag
+
+;; +++race-state-enum
+(defenum race-state-enum
+  :type uint8
+  (pre-race 0)
+  (racing 1)
+  (finished 2)
+  )
+;; ---race-state-enum
+
 ;; DECOMP BEGINS
 
 (deftype racer-state (structure)
   ((position                 vector  :inline)
    (start-position           vector  :inline)
    (last-race-mesh-position  vector  :inline)
-   (racer                    uint64)
+   (racer                    handle)
    (lap-distance             float)
    (lap                      float)
    (prev-racer-lap           float)
@@ -20,16 +46,16 @@
    (max-speed                float)
    (last-race-line           race-line)
    (last-slice               int16)
-   (flags                    uint16)
+   (flags                    racer-state-flag)
    (rank                     int8)
    (ai-rank                  int8)
    (lap-count                int8)
    (lap-quadrant             int8)
    )
   (:methods
-    (racer-state-method-9 () none)
-    (racer-state-method-10 () none)
-    (racer-state-method-11 () none)
+    (racer-state-method-9 (_type_) none)
+    (racer-state-method-10 (_type_) none)
+    (init-racer! (_type_ process-drawable) none)
     )
   )
 
@@ -39,24 +65,24 @@
    (start-dir               vector       :inline)
    (finish-sphere           sphere       :inline)
    (finish-dir              vector       :inline)
-   (race-state              uint8)
+   (race-state              race-state-enum)
    (racer-count             int8)
    (lap-count               int8)
    (start-time              int32)
    (min-player-lap          float)
    (max-player-lap          float)
-   (ai-tuning-indices       basic)
+   (ai-tuning-indices       (array int32))
    (first-place-human-id    int32)
    (rubberband-ref-lap      float)
-   (mesh                    basic)
-   (race-ai-tuning          basic)
-   (race-ai-tuning-indices  basic)
+   (mesh                    race-mesh)
+   (race-ai-tuning          (array race-ai-tuning-info))
+   (race-ai-tuning-indices  pair)
    (longest-race-line-dist  float)
    (racer-array             racer-state  10 :inline)
    )
   (:methods
-    (race-state-method-9 () none)
-    (race-state-method-10 () none)
-    (race-state-method-11 () none)
+    (race-state-method-9 (_type_ process-drawable int) none)
+    (deactivate-racers (_type_) symbol)
+    (race-state-method-11 (_type_) none)
     )
   )

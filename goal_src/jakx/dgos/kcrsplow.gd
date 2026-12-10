@@ -4,5 +4,5 @@
   "tpage-2363.go"
   "plow-ag.go"
   "plow-debris-ag.go"
-  "kcrsplow.o"
+  "kcrsplow.go"
  ))

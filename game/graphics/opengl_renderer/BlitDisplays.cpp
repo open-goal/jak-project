@@ -83,6 +83,10 @@ void BlitDisplays::render(DmaFollower& dma,
           m_slow_time_pending = true;
           memcpy(&m_slow_time_amount, data.data, sizeof(float));
         } break;
+        case 0x16: {
+          ASSERT(data.size_bytes == sizeof(PcMotionBlur));
+          memcpy(&m_motion_blurs.emplace_back(), data.data, sizeof(PcMotionBlur));
+        } break;
       }
     }
   }
@@ -208,6 +212,44 @@ void BlitDisplays::draw_debug_window() {
   glGetTexLevelParameteriv(GL_TEXTURE_2D, 0, GL_TEXTURE_WIDTH, &w);
   glGetTexLevelParameteriv(GL_TEXTURE_2D, 0, GL_TEXTURE_HEIGHT, &h);
   ImGui::Image((ImTextureID)(intptr_t)m_copier->texture(), ImVec2(w, h));
+}
+
+void BlitDisplays::apply_motion_blur(SharedRenderState* render_state, ScopedProfilerNode& prof) {
+  if (m_motion_blurs.empty()) {
+    return;
+  }
+  const int fb_w = render_state->render_fb_w;
+  const int fb_h = render_state->render_fb_h;
+  auto& shader = render_state->shaders[ShaderId::MOTION_BLUR];
+
+  glDisable(GL_DEPTH_TEST);
+  glEnable(GL_BLEND);
+  glBlendEquation(GL_FUNC_ADD);
+  glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ZERO, GL_ONE);
+
+  for (const auto& blur : m_motion_blurs) {
+    m_blur_new_copier.copy_now(fb_w, fb_h, render_state->render_fb);
+    glBindFramebuffer(GL_FRAMEBUFFER, render_state->render_fb);
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, m_blur_new_copier.texture());
+
+    const float x = (float)blur.min_x / blur.full_sx;
+    const float w = (float)blur.sx / blur.full_sx;
+    const float h = (float)blur.sy / blur.full_sy;
+    const float y = 1.f - (float)blur.min_y / blur.full_sy - h;
+    glViewport(std::lround(x * fb_w), std::lround(y * fb_h), std::lround(w * fb_w),
+               std::lround(h * fb_h));
+
+    shader.activate();
+    glUniform4f(glGetUniformLocation(shader.id(), "rect"), x, y, w, h);
+    glUniform2f(glGetUniformLocation(shader.id(), "pixel"), blur.direction / blur.blur_sx,
+                blur.direction / blur.blur_sy);
+    glUniform2f(glGetUniformLocation(shader.id(), "blur_size"), blur.blur_sx, blur.blur_sy);
+    glUniform1f(glGetUniformLocation(shader.id(), "amount"), blur.amount);
+    m_fullscreen_tex_draw.draw_bound_shader(prof);
+  }
+  m_motion_blurs.clear();
+  glViewport(0, 0, fb_w, fb_h);
 }
 
 void BlitDisplays::apply_color_filter(SharedRenderState* render_state, ScopedProfilerNode& prof) {

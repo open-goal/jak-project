@@ -8,8 +8,8 @@
   (update-rbody-transform! (-> self rbody) (-> self root))
   (matrix-copy! (-> self node-list data 0 bone transform) (-> self rbody matrix))
   (set! (-> self node-list data 0 bone transform trans quad) (-> self root trans quad))
-  (vehicle-method-112 self)
-  (rigid-body-object-method-61 self)
+  (post-physics-update! self)
+  (do-effects-and-ja-post self)
   (update-transforms (-> self root))
   (none)
   )
@@ -33,7 +33,7 @@
   :event (behavior ((proc process) (argc int) (message symbol) (block event-message-block))
     (case message
       (('nav-mesh-kill 'traffic-activate 'traffic-off-force 'traffic-off 'rider-on 'rider-off)
-       (rigid-body-object-method-81 self proc argc message block)
+       (rbody-event-handler self proc argc message block)
        )
       )
     )
@@ -41,7 +41,7 @@
     (logior! (-> self focus-status) (focus-status disable inactive))
     (disable-physics self)
     (disable-collision self)
-    (vehicle-method-126 self)
+    (disable-camera! self)
     (logior! (-> self draw status) (draw-control-status no-draw))
     )
   :exit (behavior ()
@@ -58,27 +58,27 @@
   :event vehicle-event-handler
   :enter (behavior ()
     (set-time! (-> self state-time))
-    (vehicle-method-170 self)
+    (turn-off-ignition! self)
     (logclear! (-> self v-flags) (vehicle-flag riding player-driving player-owned))
     (update-transforms (-> self root))
-    (vehicle-method-172 self)
+    (update-nav-mesh! self)
     )
   :trans #f
   :code sleep-code
   :post (behavior ()
-    (rigid-body-object-method-61 self)
+    (do-effects-and-ja-post self)
     )
   )
 
 ;; definition for function player-wait-control-hook
 ;; WARN: Return type mismatch int vs none.
 (defun player-wait-control-hook ((arg0 vehicle))
-  (let ((gp-0 (new 'stack-no-clear 'vehicle-controls)))
-    (mem-set32! (-> gp-0 dataf) 6 0)
-    (vehicle-method-129 arg0 (the-as vehicle-controls (-> gp-0 dataf)))
-    (set! (-> gp-0 handbrake) 1.0)
-    (logand! (-> gp-0 flags) -16)
-    (vehicle-method-133 arg0 (the-as vehicle-controls (-> gp-0 dataf)))
+  (let ((gp-0 (new 'stack-no-clear 'inline-array 'vehicle-controls 1)))
+    (mem-set32! (the-as pointer (-> gp-0 0)) 6 0)
+    (read-player-controls arg0 (-> gp-0 0))
+    (set! (-> gp-0 0 handbrake) 1.0)
+    (logclear! (-> gp-0 0 flags) (vehicle-controls-flag jump turbo fire-left fire-right))
+    (apply-control-inputs! arg0 (-> gp-0 0))
     )
   0
   (none)
@@ -91,23 +91,20 @@
   :enter (behavior ()
     (set! (-> self focus-status) (the-as focus-status (logior (focus-status fs35) (-> self focus-status))))
     (set! (-> self control-hook)
-          (the-as (function vehicle vehicle-controls) (method-of-object self vehicle-method-132))
+          (the-as (function vehicle vehicle-controls) (method-of-object self control-hook-player))
           )
     (set-time! (-> self state-time))
-    (vehicle-method-169 self)
+    (turn-on-ignition! self)
     (logior! (-> self v-flags) (vehicle-flag riding player-driving player-owned nav-spheres))
     (logclear! (-> self v-flags) (vehicle-flag reverse-gear camera-look-mode))
-    (logand!
-      (-> self vehicle-unk-handle)
-      (new 'static 'handle :process #xfffbffff :pid #xffffffff :u64 #xfffffffffffbffff)
-      )
-    (set! (-> self controls flags) (the-as uint 0))
-    (set! (-> self controls prev-flags) (the-as uint 0))
+    (logclear! (-> self prev-v-flags) (vehicle-flag camera-inside-view))
+    (set! (-> self controls flags) (vehicle-controls-flag))
+    (set! (-> self controls prev-flags) (vehicle-controls-flag))
     (set! (-> self max-time-step) 0.02631579)
     (enable-physics self)
-    (vehicle-method-121 self)
+    (shadow-enable self)
     (let ((gp-1 (logtest? (vehicle-flag camera) (-> self v-flags))))
-      (vehicle-method-125 self)
+      (enable-camera! self)
       (set-setting! 'blur-enabled? #t 0.0 0)
       (when (not gp-1)
         (send-event (view-get-active-camera) 'change-target self)
@@ -119,16 +116,16 @@
   :exit (behavior ()
     (set! (-> self max-time-step) 0.05)
     (remove-setting! 'blur-enabled?)
-    (vehicle-method-126 self)
+    (disable-camera! self)
     (on-impact self)
     (logclear! (-> self v-flags) (vehicle-flag player-driving reverse-gear camera-look-mode))
-    (set! (-> self controls flags) (the-as uint 0))
-    (set! (-> self controls prev-flags) (the-as uint 0))
+    (set! (-> self controls flags) (vehicle-controls-flag))
+    (set! (-> self controls prev-flags) (vehicle-controls-flag))
     0
     )
   :code sleep-code
   :post (behavior ()
-    (vehicle-method-157 self)
+    (player-control-post self)
     )
   )
 
@@ -147,20 +144,20 @@
   :virtual #t
   :event vehicle-event-handler
   :enter (behavior ()
-    (set! (-> self stack 1984) (the-as uint 0))
-    (vehicle-method-199 self)
+    (set! (-> self death-type) (the-as uint 0))
+    (report-death! self)
     (logclear! (-> self v-flags) (vehicle-flag riding remote-control))
     (set-time! (-> self state-time))
-    (vehicle-method-162 self)
-    (vehicle-method-126 self)
-    (vehicle-method-154 self 'big-explosion)
+    (on-dead self)
+    (disable-camera! self)
+    (kill-riders self 'big-explosion)
     (logior! (-> self v-flags) (vehicle-flag dead lights-dead))
-    (vehicle-method-164 self)
-    (vehicle-method-144 self)
+    (turn-off-lights! self)
+    (stop-sounds! self)
     )
   :code sleep-code
   :post (behavior ()
-    (vehicle-method-156 self)
+    (crash-post self)
     )
   )
 
@@ -170,31 +167,31 @@
   :event vehicle-event-handler
   :enter (behavior ()
     (set-time! (-> self state-time))
-    (vehicle-method-162 self)
-    (set! (-> self stack 1984) (the-as uint 1))
+    (on-dead self)
+    (set! (-> self death-type) (the-as uint 1))
     (set! (-> self killed-by) -1)
     (set! (-> self killed-with) 0)
-    (set! (-> self vehicle-int32-1) (- (- (if *net-mgr*
-                                              (-> *net-mgr* game-state time)
-                                              0
-                                              )
-                                          (if *net-world*
-                                              (-> *net-world* net-state game-start-time)
-                                              0
-                                              )
+    (set! (-> self killed-time) (- (- (if *net-mgr*
+                                          (-> *net-mgr* game-state time)
+                                          0
                                           )
-                                       (if *net-world*
-                                           (-> *net-world* net-state total-pause-time)
-                                           0
-                                           )
+                                      (if *net-world*
+                                          (-> *net-world* net-state game-start-time)
+                                          0
+                                          )
+                                      )
+                                   (if *net-world*
+                                       (-> *net-world* net-state total-pause-time)
+                                       0
                                        )
+                                   )
           )
-    (vehicle-method-199 self)
+    (report-death! self)
     (disable-physics self)
     (disable-collision self)
-    (vehicle-method-126 self)
-    (vehicle-method-118 self)
-    (vehicle-method-144 self)
+    (disable-camera! self)
+    (disable-draw self)
+    (stop-sounds! self)
     (if (and (logtest? (-> self v-flags) (vehicle-flag player-owned))
              (if (= (/ (-> self player-id) 2) (if *net-mgr*
                                                   (-> *net-mgr* game-state local-machine-idx)
@@ -229,8 +226,8 @@
 (defstate die (vehicle)
   :virtual #t
   :enter (behavior ()
-    (set! (-> self stack 1984) (the-as uint 1))
-    (vehicle-method-199 self)
+    (set! (-> self death-type) (the-as uint 1))
+    (report-death! self)
     )
   :code (behavior ()
     '()
@@ -242,14 +239,14 @@
   :virtual #t
   :event vehicle-event-handler
   :enter (behavior ()
-    (vehicle-method-186 self)
+    (enter-net-remote-control self)
     )
   :exit (behavior ()
-    (vehicle-method-188 self)
+    (exit-net-remote-control self)
     )
   :code sleep-code
   :post (behavior ()
-    (vehicle-method-187 self)
+    (update-net-remote-control self)
     )
   )
 
@@ -258,13 +255,13 @@
   :virtual #t
   :event vehicle-event-handler
   :enter (behavior ()
-    (vehicle-method-189 self)
+    (enter-ghost self)
     )
   :exit (behavior ()
-    (vehicle-method-192 self)
+    (exit-ghost self)
     )
   :code sleep-code
   :post (behavior ()
-    (vehicle-method-191 self)
+    (update-ghost self)
     )
   )

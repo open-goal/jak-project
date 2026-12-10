@@ -931,25 +931,11 @@
   :enter (behavior ()
     (sound-play "door-crack")
     (logior! (-> self draw status) (draw-control-status no-draw))
-    (let ((gp-1 (get-process *default-dead-pool* mhcity-dark-eco-door-broken #x4000 1)))
-      (set! (-> self broken-door)
-            (process->handle (-> (when gp-1
-                                   (let ((t9-3 (method-of-type mhcity-dark-eco-door-broken activate)))
-                                     (t9-3
-                                       (the-as mhcity-dark-eco-door-broken gp-1)
-                                       self
-                                       "mhcity-dark-eco-door-broken"
-                                       (the-as pointer #x70004000)
-                                       )
-                                     )
-                                   (run-now-in-process gp-1 mhcity-dark-eco-door-broken-init-by-other self)
-                                   (-> gp-1 ppointer)
-                                   )
-                                 0
-                                 )
-                             )
+    (set! (-> self broken-door)
+          (process->handle
+            (-> (process-spawn mhcity-dark-eco-door-broken self :name "mhcity-dark-eco-door-broken" :to self) 0)
             )
-      )
+          )
     (go-virtual cracked-idle)
     )
   :code sleep-code

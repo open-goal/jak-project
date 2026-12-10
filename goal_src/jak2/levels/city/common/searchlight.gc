@@ -47,16 +47,11 @@
         (quaternion-normalize! (quaternion*! (-> self root quat) s5-2 gp-1))
         )
       (when (rand-vu-percent? 0.05)
-        (let ((a1-4 (new 'stack-no-clear 'event-message-block)))
-          (set! (-> a1-4 from) (process->ppointer self))
-          (set! (-> a1-4 num-params) 0)
-          (set! (-> a1-4 message) 'hour)
-          (let ((v1-13 (send-event-function (ppointer->process *time-of-day*) a1-4)))
-            (if (and v1-13 (>= (the-as int v1-13) 7) (>= 18 (the-as int v1-13)))
-                (logior! (-> self draw status) (draw-control-status no-draw))
-                (logclear! (-> self draw status) (draw-control-status no-draw))
-                )
-            )
+        (let ((v1-13 (send-event (ppointer->process *time-of-day*) 'hour)))
+          (if (and v1-13 (>= (the-as int v1-13) 7) (>= 18 (the-as int v1-13)))
+              (logior! (-> self draw status) (draw-control-status no-draw))
+              (logclear! (-> self draw status) (draw-control-status no-draw))
+              )
           )
         )
       (suspend)
@@ -69,11 +64,11 @@
 ;; WARN: Return type mismatch object vs none.
 (defmethod init-from-entity! ((this searchlight) (arg0 entity-actor))
   "Typically the method that does the initial setup on the process, potentially using the [[entity-actor]] provided as part of that.
-This commonly includes things such as:
-- stack size
-- collision information
-- loading the skeleton group / bones
-- sounds"
+   This commonly includes things such as:
+   - stack size
+   - collision information
+   - loading the skeleton group / bones
+   - sounds"
   (set! (-> this root) (new 'process 'trsqv))
   (process-drawable-from-entity! this arg0)
   (logclear! (-> this mask) (process-mask actor-pause))

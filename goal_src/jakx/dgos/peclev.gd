@@ -1,5 +1,5 @@
 ("PECLEV.DGO"
- ("tpage-3780.o"
+ ("tpage-3780.go"
   "pecker-driver-ag.go"
-  "peclev.o"
+  "peclev.go"
  ))

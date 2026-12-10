@@ -133,6 +133,18 @@ u32 sync_path() {
   return 0;
 }
 
+void send_movie_frame(std::shared_ptr<const VideoFrame> frame, u32 caption_chain) {
+  if (GetCurrentRenderer()) {
+    GetCurrentRenderer()->send_movie_frame(std::move(frame), caption_chain);
+  }
+}
+
+void discard_next_chain() {
+  if (GetCurrentRenderer()) {
+    GetCurrentRenderer()->discard_next_chain();
+  }
+}
+
 bool CollisionRendererGetMask(GfxGlobalSettings::CollisionRendererMode mode, s64 mask_id) {
   int arr_idx = mask_id / 32;
   int arr_ofs = mask_id % 32;

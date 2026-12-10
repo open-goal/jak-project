@@ -103,7 +103,7 @@
                                           )
         )
 
-(defmethod net-simple-destruct-method-66 ((this haven-gen-light))
+(defmethod spawn-pickups ((this haven-gen-light))
   (let ((v1-1 (make-sound-instance snd-post-impact (new 'static 'sound-id) (the-as handle #f))))
     (if v1-1
         (-> v1-1 id)
@@ -145,7 +145,7 @@
     (set-vector! (-> s5-2 fountain-rand-transv-hi) 40960.0 61440.0 40960.0 1.0)
     (vector+! (-> s5-2 fountain-rand-transv-hi) (-> s5-2 fountain-rand-transv-hi) (-> this impact-velocity))
     (set! (-> s5-2 fountain-rand-transv-hi w) 16384.0)
-    (set! (-> s5-2 duration) (the-as uint 600))
+    (set! (-> s5-2 duration) (seconds 2))
     (set! (-> s5-2 scale-rand-lo) 1.0)
     (set! (-> s5-2 scale-rand-hi) 1.0)
     (when (type? (-> this root) collide-shape)
@@ -161,7 +161,7 @@
         )
     (debris-spawn this s5-2 *haven-gen-light-debris-params* (the-as process-drawable #f))
     )
-  ((method-of-type net-simple-destruct net-simple-destruct-method-66) this)
+  ((method-of-type net-simple-destruct spawn-pickups) this)
   (none)
   )
 
@@ -234,7 +234,7 @@
                                      )
         )
 
-(defmethod rigid-body-object-method-80 ((this haven-trashcan) (arg0 rigid-body-impact))
+(defmethod on-impact-impulse ((this haven-trashcan) (arg0 rigid-body-impact))
   (let ((f30-0 (* (lerp-scale 0.5 1.0 (vector-length (-> this root transv)) 0.0 40960.0)
                   (fmin 1.0 (+ 0.25 (* 0.012207031 (-> arg0 impulse))))
                   )
@@ -287,7 +287,7 @@
         )
       )
     )
-  ((method-of-type construction-object rigid-body-object-method-80) this arg0)
+  ((method-of-type construction-object on-impact-impulse) this arg0)
   )
 
 (defmethod construction-object-method-90 ((this haven-trashcan))
@@ -401,10 +401,10 @@
   (none)
   )
 
-(defmethod rigid-body-object-method-66 ((this haven-trashcan))
+(defmethod init-rbody-control! ((this haven-trashcan))
   (construction-object-method-91 this)
   (initialize-skeleton this (art-group-get-by-name *level* "skel-haven-trashcan" (the-as (pointer level) #f)) 0)
-  (rigid-body-object-method-64 this *haven-trashcan-constants*)
+  (alloc-rbody-control! this *haven-trashcan-constants*)
   (logior! (-> this rbody flags) (rigid-body-flag debug-active))
   (set! (-> this draw light-index) (the-as uint 10))
   (set! (-> this rolling) #f)

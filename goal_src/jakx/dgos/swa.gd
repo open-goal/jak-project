@@ -1,4 +1,4 @@
 ("SWA.DGO"
- ("tpage-1933.o"
-  "sewera-vis.o"
+ ("tpage-1933.go"
+  "sewera-vis.go"
  ))

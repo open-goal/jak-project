@@ -5,5 +5,5 @@
   "tpage-3834.go"
   "tpage-3913.go"
   "finish-banner-ag.go"
-  "icetrn.o"
+  "icetrn.go"
  ))

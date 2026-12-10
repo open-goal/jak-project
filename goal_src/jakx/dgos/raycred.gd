@@ -1,5 +1,5 @@
 ("RAYCRED.DGO"
- ("tpage-3947.o"
+ ("tpage-3947.go"
   "ray-hr-cred-ag.go"
-  "raycred.o"
+  "raycred.go"
  ))

@@ -157,8 +157,10 @@ OpenGLRenderer::OpenGLRenderer(std::shared_ptr<TexturePool> texture_pool,
       init_bucket_renderers_jak2();
       break;
     case GameVersion::Jak3:
-    case GameVersion::JakX:
       init_bucket_renderers_jak3();
+      break;
+    case GameVersion::JakX:
+      init_bucket_renderers_jakx();
       break;
     default:
       ASSERT(false);
@@ -439,6 +441,350 @@ void OpenGLRenderer::init_bucket_renderers_jak3() {
     }
     m_jak3_eye_renderer->init_shaders(m_render_state.shaders);
     m_jak3_eye_renderer->init_textures(*m_render_state.texture_pool, GameVersion::Jak3);
+  }
+}
+
+void OpenGLRenderer::init_bucket_renderers_jakx() {
+  using namespace jakx;
+  m_bucket_renderers.resize((int)BucketId::MAX_BUCKETS);
+  m_bucket_categories.resize((int)BucketId::MAX_BUCKETS, BucketCategory::OTHER);
+  {
+    auto p = scoped_prof("render-inits");
+
+#define GET_BUCKET_ID_FOR_LIST(bkt1, bkt2, idx) ((int)(bkt1) + ((int)(bkt2) - (int)(bkt1)) * (idx))
+
+    m_blit_displays =
+        init_bucket_renderer<BlitDisplays>("blit", BucketCategory::OTHER, BucketId::BLIT);
+    auto* vis_data_handler =
+        init_bucket_renderer<VisDataHandler>("vis", BucketCategory::OTHER, BucketId::BUCKET2);
+    m_render_state.select_viewport = [this, vis_data_handler](int viewport) {
+      vis_data_handler->select_viewport(&m_render_state, viewport);
+    };
+
+    init_bucket_renderer<TextureUploadHandler>("tex-lcom-sky-pre", BucketCategory::TEX,
+                                               BucketId::TEX_LCOM_SKY_PRE, m_texture_animator);
+    init_bucket_renderer<DirectRenderer>("sky", BucketCategory::OTHER, BucketId::SKY, 1024 * 8);
+    init_bucket_renderer<OceanMidAndFar>("ocean-mid-far", BucketCategory::OCEAN,
+                                         BucketId::OCEAN_MID_FAR);
+    m_init_viewport = 0;
+    init_bucket_renderer<OceanNear>("ocean-near-vp0", BucketCategory::OCEAN,
+                                    BucketId::OCEAN_NEAR_VP0);
+    m_init_viewport = 1;
+    init_bucket_renderer<OceanNear>("ocean-near-vp1", BucketCategory::OCEAN,
+                                    BucketId::OCEAN_NEAR_VP1);
+    m_init_viewport = -1;
+
+#define VP_BUCKET(name) (vp == 0 ? BucketId::name##_VP0 : BucketId::name##_VP1)
+    for (int vp = 0; vp < 2; vp++) {
+      m_init_viewport = vp;
+      for (int i = 0; i < BACKGROUND_LEVEL_MAX; i++) {
+        // tfrag
+        if (vp == 0) {
+          init_bucket_renderer<TextureUploadHandler>(
+              fmt::format("tex-l{}-tfrag", i), BucketCategory::TEX,
+              GET_BUCKET_ID_FOR_LIST(BucketId::TEX_L0_TFRAG, BucketId::TEX_L1_TFRAG, i),
+              m_texture_animator);
+        }
+        init_bucket_renderer<TFragment>(
+            fmt::format("tfrag-l{}-tfrag-vp{}", i, vp), BucketCategory::TFRAG,
+            GET_BUCKET_ID_FOR_LIST(VP_BUCKET(TFRAG_L0_TFRAG), VP_BUCKET(TFRAG_L1_TFRAG), i),
+            std::vector{tfrag3::TFragmentTreeKind::NORMAL}, false, i, anim_slot_array());
+        Tie3* tie = init_bucket_renderer<Tie3>(
+            fmt::format("tie-l{}-tfrag-vp{}", i, vp), BucketCategory::TIE,
+            GET_BUCKET_ID_FOR_LIST(VP_BUCKET(TIE_L0_TFRAG), VP_BUCKET(TIE_L1_TFRAG), i), i,
+            anim_slot_array());
+        init_bucket_renderer<Tie3AnotherCategory>(
+            fmt::format("etie-l{}-tfrag-vp{}", i, vp), BucketCategory::TIE,
+            GET_BUCKET_ID_FOR_LIST(VP_BUCKET(ETIE_L0_TFRAG), VP_BUCKET(ETIE_L1_TFRAG), i), tie,
+            tfrag3::TieCategory::NORMAL_ENVMAP);
+        init_bucket_renderer<Merc2BucketRenderer>(
+            fmt::format("merc-l{}-tfrag-vp{}", i, vp), BucketCategory::MERC,
+            GET_BUCKET_ID_FOR_LIST(VP_BUCKET(MERC_L0_TFRAG), VP_BUCKET(MERC_L1_TFRAG), i), m_merc2);
+        init_bucket_renderer<Generic2BucketRenderer>(
+            fmt::format("gmerc-l{}-tfrag-vp{}", i, vp), BucketCategory::GENERIC,
+            GET_BUCKET_ID_FOR_LIST(VP_BUCKET(GMERC_L0_TFRAG), VP_BUCKET(GMERC_L1_TFRAG), i),
+            m_generic2, Generic2::Mode::NORMAL);
+        init_bucket_renderer<Generic2BucketRenderer>(
+            fmt::format("gmerc2-l{}-tfrag-vp{}", i, vp), BucketCategory::GENERIC,
+            GET_BUCKET_ID_FOR_LIST(VP_BUCKET(GMERC2_L0_TFRAG), VP_BUCKET(GMERC2_L1_TFRAG), i),
+            m_generic2, Generic2::Mode::PRIM);
+
+        // shrub
+        if (vp == 0) {
+          init_bucket_renderer<TextureUploadHandler>(
+              fmt::format("tex-l{}-shrub", i), BucketCategory::TEX,
+              GET_BUCKET_ID_FOR_LIST(BucketId::TEX_L0_SHRUB, BucketId::TEX_L1_SHRUB, i),
+              m_texture_animator);
+        }
+        init_bucket_renderer<Shrub>(
+            fmt::format("shrub-l{}-shrub-vp{}", i, vp), BucketCategory::SHRUB,
+            GET_BUCKET_ID_FOR_LIST(VP_BUCKET(SHRUB_L0_SHRUB), VP_BUCKET(SHRUB_L1_SHRUB), i));
+        init_bucket_renderer<Merc2BucketRenderer>(
+            fmt::format("merc-l{}-shrub-vp{}", i, vp), BucketCategory::MERC,
+            GET_BUCKET_ID_FOR_LIST(VP_BUCKET(MERC_L0_SHRUB), VP_BUCKET(MERC_L1_SHRUB), i), m_merc2);
+        init_bucket_renderer<Generic2BucketRenderer>(
+            fmt::format("gmerc-l{}-shrub-vp{}", i, vp), BucketCategory::GENERIC,
+            GET_BUCKET_ID_FOR_LIST(VP_BUCKET(GMERC_L0_SHRUB), VP_BUCKET(GMERC_L1_SHRUB), i),
+            m_generic2, Generic2::Mode::NORMAL);
+        init_bucket_renderer<Generic2BucketRenderer>(
+            fmt::format("gmerc2-l{}-shrub-vp{}", i, vp), BucketCategory::GENERIC,
+            GET_BUCKET_ID_FOR_LIST(VP_BUCKET(GMERC2_L0_SHRUB), VP_BUCKET(GMERC2_L1_SHRUB), i),
+            m_generic2, Generic2::Mode::PRIM);
+
+        // alpha
+        if (vp == 0) {
+          init_bucket_renderer<TextureUploadHandler>(
+              fmt::format("tex-l{}-alpha", i), BucketCategory::TEX,
+              GET_BUCKET_ID_FOR_LIST(BucketId::TEX_L0_ALPHA, BucketId::TEX_L1_ALPHA, i),
+              m_texture_animator);
+        }
+        init_bucket_renderer<TFragment>(
+            fmt::format("tfrag-l{}-alpha-vp{}", i, vp), BucketCategory::TFRAG,
+            GET_BUCKET_ID_FOR_LIST(VP_BUCKET(TFRAG_L0_ALPHA), VP_BUCKET(TFRAG_L1_ALPHA), i),
+            std::vector{tfrag3::TFragmentTreeKind::TRANS}, false, i, anim_slot_array());
+        init_bucket_renderer<Tie3AnotherCategory>(
+            fmt::format("tie-l{}-alpha-vp{}", i, vp), BucketCategory::TIE,
+            GET_BUCKET_ID_FOR_LIST(VP_BUCKET(TIE_L0_ALPHA), VP_BUCKET(TIE_L1_ALPHA), i), tie,
+            tfrag3::TieCategory::TRANS);
+        init_bucket_renderer<Tie3AnotherCategory>(
+            fmt::format("etie-l{}-alpha-vp{}", i, vp), BucketCategory::TIE,
+            GET_BUCKET_ID_FOR_LIST(VP_BUCKET(ETIE_L0_ALPHA), VP_BUCKET(ETIE_L1_ALPHA), i), tie,
+            tfrag3::TieCategory::TRANS_ENVMAP);
+        init_bucket_renderer<Merc2BucketRenderer>(
+            fmt::format("merc-l{}-alpha-vp{}", i, vp), BucketCategory::MERC,
+            GET_BUCKET_ID_FOR_LIST(VP_BUCKET(MERC_L0_ALPHA), VP_BUCKET(MERC_L1_ALPHA), i), m_merc2);
+        init_bucket_renderer<Generic2BucketRenderer>(
+            fmt::format("gmerc-l{}-alpha-vp{}", i, vp), BucketCategory::GENERIC,
+            GET_BUCKET_ID_FOR_LIST(VP_BUCKET(GMERC_L0_ALPHA), VP_BUCKET(GMERC_L1_ALPHA), i),
+            m_generic2, Generic2::Mode::NORMAL);
+        init_bucket_renderer<Generic2BucketRenderer>(
+            fmt::format("gmerc2-l{}-alpha-vp{}", i, vp), BucketCategory::GENERIC,
+            GET_BUCKET_ID_FOR_LIST(VP_BUCKET(GMERC2_L0_ALPHA), VP_BUCKET(GMERC2_L1_ALPHA), i),
+            m_generic2, Generic2::Mode::PRIM);
+
+        // pris2
+        if (vp == 0) {
+          init_bucket_renderer<TextureUploadHandler>(
+              fmt::format("tex-l{}-pris2", i), BucketCategory::TEX,
+              GET_BUCKET_ID_FOR_LIST(BucketId::TEX_L0_PRIS2, BucketId::TEX_L1_PRIS2, i),
+              m_texture_animator);
+        }
+        init_bucket_renderer<Merc2BucketRenderer>(
+            fmt::format("merc-l{}-pris2-vp{}", i, vp), BucketCategory::MERC,
+            GET_BUCKET_ID_FOR_LIST(VP_BUCKET(MERC_L0_PRIS2), VP_BUCKET(MERC_L1_PRIS2), i), m_merc2);
+        init_bucket_renderer<Generic2BucketRenderer>(
+            fmt::format("gmerc-l{}-pris2-vp{}", i, vp), BucketCategory::GENERIC,
+            GET_BUCKET_ID_FOR_LIST(VP_BUCKET(GMERC_L0_PRIS2), VP_BUCKET(GMERC_L1_PRIS2), i),
+            m_generic2, Generic2::Mode::NORMAL);
+        init_bucket_renderer<Generic2BucketRenderer>(
+            fmt::format("gmerc2-l{}-pris2-vp{}", i, vp), BucketCategory::GENERIC,
+            GET_BUCKET_ID_FOR_LIST(VP_BUCKET(GMERC2_L0_PRIS2), VP_BUCKET(GMERC2_L1_PRIS2), i),
+            m_generic2, Generic2::Mode::PRIM);
+
+        // water
+        if (vp == 0) {
+          init_bucket_renderer<TextureUploadHandler>(
+              fmt::format("tex-l{}-water", i), BucketCategory::TEX,
+              GET_BUCKET_ID_FOR_LIST(BucketId::TEX_L0_WATER, BucketId::TEX_L1_WATER, i),
+              m_texture_animator);
+        }
+        init_bucket_renderer<Merc2BucketRenderer>(
+            fmt::format("merc-l{}-water-vp{}", i, vp), BucketCategory::MERC,
+            GET_BUCKET_ID_FOR_LIST(VP_BUCKET(MERC_L0_WATER), VP_BUCKET(MERC_L1_WATER), i), m_merc2);
+        init_bucket_renderer<Generic2BucketRenderer>(
+            fmt::format("gmerc-l{}-water-vp{}", i, vp), BucketCategory::GENERIC,
+            GET_BUCKET_ID_FOR_LIST(VP_BUCKET(GMERC_L0_WATER), VP_BUCKET(GMERC_L1_WATER), i),
+            m_generic2, Generic2::Mode::NORMAL);
+        init_bucket_renderer<Generic2BucketRenderer>(
+            fmt::format("gmerc2-l{}-water-vp{}", i, vp), BucketCategory::GENERIC,
+            GET_BUCKET_ID_FOR_LIST(VP_BUCKET(GMERC2_L0_WATER), VP_BUCKET(GMERC2_L1_WATER), i),
+            m_generic2, Generic2::Mode::PRIM);
+        init_bucket_renderer<TFragment>(
+            fmt::format("tfrag-l{}-water-vp{}", i, vp), BucketCategory::TFRAG,
+            GET_BUCKET_ID_FOR_LIST(VP_BUCKET(TFRAG_L0_WATER), VP_BUCKET(TFRAG_L1_WATER), i),
+            std::vector{tfrag3::TFragmentTreeKind::WATER}, false, i, anim_slot_array());
+        init_bucket_renderer<Tie3AnotherCategory>(
+            fmt::format("tie-l{}-water-vp{}", i, vp), BucketCategory::TIE,
+            GET_BUCKET_ID_FOR_LIST(VP_BUCKET(TIE_L0_WATER), VP_BUCKET(TIE_L1_WATER), i), tie,
+            tfrag3::TieCategory::WATER);
+        init_bucket_renderer<Tie3AnotherCategory>(
+            fmt::format("etie-l{}-water-vp{}", i, vp), BucketCategory::TIE,
+            GET_BUCKET_ID_FOR_LIST(VP_BUCKET(ETIE_L0_WATER), VP_BUCKET(ETIE_L1_WATER), i), tie,
+            tfrag3::TieCategory::WATER_ENVMAP);
+      }
+
+      for (int i = 0; i < BACKGROUND_LEVEL_MAX; i++) {
+        if (vp == 0) {
+          init_bucket_renderer<TextureUploadHandler>(
+              fmt::format("tex-l{}-pris", i), BucketCategory::TEX,
+              GET_BUCKET_ID_FOR_LIST(BucketId::TEX_L0_PRIS, BucketId::TEX_L1_PRIS, i),
+              m_texture_animator);
+        }
+        init_bucket_renderer<Merc2BucketRenderer>(
+            fmt::format("merc-l{}-pris-vp{}", i, vp), BucketCategory::MERC,
+            GET_BUCKET_ID_FOR_LIST(VP_BUCKET(MERC_L0_PRIS), VP_BUCKET(MERC_L1_PRIS), i), m_merc2);
+        init_bucket_renderer<Generic2BucketRenderer>(
+            fmt::format("gmerc-l{}-pris-vp{}", i, vp), BucketCategory::GENERIC,
+            GET_BUCKET_ID_FOR_LIST(VP_BUCKET(GMERC_L0_PRIS), VP_BUCKET(GMERC_L1_PRIS), i),
+            m_generic2, Generic2::Mode::NORMAL);
+        init_bucket_renderer<Generic2BucketRenderer>(
+            fmt::format("gmerc2-l{}-pris-vp{}", i, vp), BucketCategory::GENERIC,
+            GET_BUCKET_ID_FOR_LIST(VP_BUCKET(GMERC2_L0_PRIS), VP_BUCKET(GMERC2_L1_PRIS), i),
+            m_generic2, Generic2::Mode::PRIM);
+      }
+      for (int i = BACKGROUND_LEVEL_MAX; i < PRIS_LEVEL_MAX; i++) {
+        if (vp == 0) {
+          init_bucket_renderer<TextureUploadHandler>(
+              fmt::format("tex-l{}-pris", i), BucketCategory::TEX,
+              GET_BUCKET_ID_FOR_LIST(BucketId::TEX_L6_PRIS, BucketId::TEX_L7_PRIS,
+                                     i - BACKGROUND_LEVEL_MAX),
+              m_texture_animator, false, true);
+        }
+        init_bucket_renderer<Merc2BucketRenderer>(
+            fmt::format("merc-l{}-pris-vp{}", i, vp), BucketCategory::MERC,
+            GET_BUCKET_ID_FOR_LIST(VP_BUCKET(MERC_L6_PRIS), VP_BUCKET(MERC_L7_PRIS),
+                                   i - BACKGROUND_LEVEL_MAX),
+            m_merc2);
+        init_bucket_renderer<Generic2BucketRenderer>(
+            fmt::format("gmerc-l{}-pris-vp{}", i, vp), BucketCategory::GENERIC,
+            GET_BUCKET_ID_FOR_LIST(VP_BUCKET(GMERC_L6_PRIS), VP_BUCKET(GMERC_L7_PRIS),
+                                   i - BACKGROUND_LEVEL_MAX),
+            m_generic2, Generic2::Mode::NORMAL);
+        init_bucket_renderer<Generic2BucketRenderer>(
+            fmt::format("gmerc2-l{}-pris-vp{}", i, vp), BucketCategory::GENERIC,
+            GET_BUCKET_ID_FOR_LIST(VP_BUCKET(GMERC2_L6_PRIS), VP_BUCKET(GMERC2_L7_PRIS),
+                                   i - BACKGROUND_LEVEL_MAX),
+            m_generic2, Generic2::Mode::PRIM);
+      }
+
+      if (vp == 0) {
+        init_bucket_renderer<TextureUploadHandler>("tex-lcom-tfrag", BucketCategory::TEX,
+                                                   BucketId::TEX_LCOM_TFRAG, m_texture_animator);
+      }
+      init_bucket_renderer<Merc2BucketRenderer>(fmt::format("merc-lcom-tfrag-vp{}", vp),
+                                                BucketCategory::MERC, VP_BUCKET(MERC_LCOM_TFRAG),
+                                                m_merc2);
+      init_bucket_renderer<Generic2BucketRenderer>(
+          fmt::format("gmerc-lcom-tfrag-vp{}", vp), BucketCategory::GENERIC,
+          VP_BUCKET(GMERC_LCOM_TFRAG), m_generic2, Generic2::Mode::NORMAL);
+      init_bucket_renderer<Generic2BucketRenderer>(
+          fmt::format("gmerc2-lcom-tfrag-vp{}", vp), BucketCategory::GENERIC,
+          VP_BUCKET(GMERC2_LCOM_TFRAG), m_generic2, Generic2::Mode::PRIM);
+      if (vp == 0) {
+        init_bucket_renderer<TextureUploadHandler>("tex-lcom-shrub", BucketCategory::TEX,
+                                                   BucketId::TEX_LCOM_SHRUB, m_texture_animator);
+      }
+      init_bucket_renderer<Merc2BucketRenderer>(fmt::format("merc-lcom-shrub-vp{}", vp),
+                                                BucketCategory::MERC, VP_BUCKET(MERC_LCOM_SHRUB),
+                                                m_merc2);
+      init_bucket_renderer<Generic2BucketRenderer>(
+          fmt::format("gmerc-lcom-shrub-vp{}", vp), BucketCategory::GENERIC,
+          VP_BUCKET(GMERC_LCOM_SHRUB), m_generic2, Generic2::Mode::NORMAL);
+      init_bucket_renderer<Generic2BucketRenderer>(
+          fmt::format("gmerc2-lcom-shrub-vp{}", vp), BucketCategory::GENERIC,
+          VP_BUCKET(GMERC2_LCOM_SHRUB), m_generic2, Generic2::Mode::PRIM);
+      init_bucket_renderer<Shadow2>(fmt::format("shadow-vp{}", vp), BucketCategory::OTHER,
+                                    VP_BUCKET(SHADOW));
+      if (vp == 0) {
+        init_bucket_renderer<TextureUploadHandler>("tex-lcom-pris", BucketCategory::TEX,
+                                                   BucketId::TEX_LCOM_PRIS, m_texture_animator);
+      }
+      init_bucket_renderer<Merc2BucketRenderer>(fmt::format("merc-lcom-pris-vp{}", vp),
+                                                BucketCategory::MERC, VP_BUCKET(MERC_LCOM_PRIS),
+                                                m_merc2);
+      init_bucket_renderer<Generic2BucketRenderer>(
+          fmt::format("gmerc-lcom-pris-vp{}", vp), BucketCategory::GENERIC,
+          VP_BUCKET(GMERC_LCOM_PRIS), m_generic2, Generic2::Mode::NORMAL);
+      init_bucket_renderer<Generic2BucketRenderer>(
+          fmt::format("gmerc2-lcom-pris-vp{}", vp), BucketCategory::GENERIC,
+          VP_BUCKET(GMERC2_LCOM_PRIS), m_generic2, Generic2::Mode::PRIM);
+      if (vp == 0) {
+        init_bucket_renderer<TextureUploadHandler>("tex-lcom-sky-post", BucketCategory::TEX,
+                                                   BucketId::TEX_LCOM_SKY_POST, m_texture_animator);
+      }
+      if (vp == 0) {
+        init_bucket_renderer<TextureUploadHandler>("tex-lcom-water", BucketCategory::TEX,
+                                                   BucketId::TEX_LCOM_WATER, m_texture_animator);
+      }
+      init_bucket_renderer<Merc2BucketRenderer>(fmt::format("merc-lcom-water-vp{}", vp),
+                                                BucketCategory::MERC, VP_BUCKET(MERC_LCOM_WATER),
+                                                m_merc2);
+      init_bucket_renderer<Generic2BucketRenderer>(
+          fmt::format("gmerc-lcom-water-vp{}", vp), BucketCategory::GENERIC,
+          VP_BUCKET(GMERC_LCOM_WATER), m_generic2, Generic2::Mode::NORMAL);
+      init_bucket_renderer<Generic2BucketRenderer>(
+          fmt::format("gmerc2-lcom-water-vp{}", vp), BucketCategory::GENERIC,
+          VP_BUCKET(GMERC2_LCOM_WATER), m_generic2, Generic2::Mode::PRIM);
+
+      if (vp == 0) {
+        init_bucket_renderer<TextureUploadHandler>("tex-sprite", BucketCategory::TEX,
+                                                   BucketId::TEX_SPRITE, m_texture_animator);
+      }
+      init_bucket_renderer<Generic2BucketRenderer>(
+          fmt::format("generic-sprite-1-vp{}", vp), BucketCategory::GENERIC,
+          VP_BUCKET(GENERIC_SPRITE_1), m_generic2, Generic2::Mode::PRIM);
+      init_bucket_renderer<Sprite3>(fmt::format("particles-vp{}", vp), BucketCategory::SPRITE,
+                                    VP_BUCKET(PARTICLES));
+      init_bucket_renderer<Generic2BucketRenderer>(
+          fmt::format("generic-sprite-2-vp{}", vp), BucketCategory::GENERIC,
+          VP_BUCKET(GENERIC_SPRITE_2), m_generic2, Generic2::Mode::PRIM);
+      init_bucket_renderer<Shadow2>(fmt::format("shadow2-vp{}", vp), BucketCategory::OTHER,
+                                    VP_BUCKET(SHADOW2));
+      init_bucket_renderer<Shadow2>(fmt::format("shadow3-vp{}", vp), BucketCategory::OTHER,
+                                    VP_BUCKET(SHADOW3));
+      init_bucket_renderer<Generic2BucketRenderer>(
+          fmt::format("generic-sprite-3-vp{}", vp), BucketCategory::GENERIC,
+          VP_BUCKET(GENERIC_SPRITE_3), m_generic2, Generic2::Mode::PRIM);
+      if (vp == 0) {
+        init_bucket_renderer<TextureUploadHandler>("tex-warp", BucketCategory::TEX,
+                                                   BucketId::TEX_WARP, m_texture_animator);
+      }
+    }
+#undef VP_BUCKET
+    m_init_viewport = -1;
+
+    init_bucket_renderer<TextureUploadHandler>("debug-no-zbuf1", BucketCategory::OTHER,
+                                               BucketId::DEBUG_NO_ZBUF1, m_texture_animator, true);
+    init_bucket_renderer<TextureUploadHandler>("tex-hud-hud-alpha", BucketCategory::TEX,
+                                               BucketId::TEX_HUD_HUD_ALPHA, m_texture_animator,
+                                               true);
+    init_bucket_renderer<DirectRenderer>("hud-draw-hud-alpha", BucketCategory::OTHER,
+                                         BucketId::HUD_DRAW_HUD_ALPHA, 0x8000);
+    init_bucket_renderer<Generic2BucketRenderer>("bucket788", BucketCategory::GENERIC,
+                                                 BucketId::BUCKET788, m_generic2,
+                                                 Generic2::Mode::PRIM);
+    init_bucket_renderer<TextureUploadHandler>("tex-hud-pris2", BucketCategory::TEX,
+                                               BucketId::TEX_HUD_PRIS2, m_texture_animator, true);
+    init_bucket_renderer<DirectRenderer>("hud-draw-pris2", BucketCategory::OTHER,
+                                         BucketId::HUD_DRAW_PRIS2, 0x8000);
+
+    init_bucket_renderer<DirectRenderer>("bucket791", BucketCategory::OTHER, BucketId::BUCKET791,
+                                         0x8000);
+    init_bucket_renderer<DirectRenderer>("bucket792", BucketCategory::OTHER, BucketId::BUCKET792,
+                                         0x8000);
+    init_bucket_renderer<DirectRenderer>("debug", BucketCategory::OTHER, BucketId::DEBUG, 0x8000);
+    init_bucket_renderer<DirectRenderer>("debug-no-zbuf2", BucketCategory::OTHER,
+                                         BucketId::DEBUG_NO_ZBUF2, 0x8000);
+    init_bucket_renderer<DirectRenderer>("debug-menu", BucketCategory::OTHER, BucketId::DEBUG_MENU,
+                                         0x8000);
+
+    auto eye_renderer = std::make_unique<EyeRenderer>("eyes", 0);
+    m_render_state.eye_renderer = eye_renderer.get();
+    m_jak3_eye_renderer = std::move(eye_renderer);
+
+    for (size_t i = 0; i < m_bucket_renderers.size(); i++) {
+      if (!m_bucket_renderers[i]) {
+        init_bucket_renderer<SkipRenderer>(fmt::format("bucket-{}", i), BucketCategory::OTHER, i);
+      }
+      if (m_bucket_categories[i] == BucketCategory::TEX) {
+        m_bucket_viewports[i] = -1;
+      }
+
+      m_bucket_renderers[i]->init_shaders(m_render_state.shaders);
+      m_bucket_renderers[i]->init_textures(*m_render_state.texture_pool, GameVersion::JakX);
+    }
+    m_jak3_eye_renderer->init_shaders(m_render_state.shaders);
+    m_jak3_eye_renderer->init_textures(*m_render_state.texture_pool, GameVersion::JakX);
   }
 }
 
@@ -978,10 +1324,37 @@ void OpenGLRenderer::blit_display(ScopedProfilerNode& prof) {
   }
 }
 
+void OpenGLRenderer::draw_movie_captions(u32 chain, ScopedProfilerNode& prof) {
+  constexpr int MAX_TRANSFERS = 4096;
+  if (!m_movie_caption_renderer) {
+    m_movie_caption_renderer = std::make_unique<DirectRenderer>("movie-caption", 0, 0x4000);
+    m_movie_caption_renderer->init_shaders(m_render_state.shaders);
+  }
+  auto& renderer = *m_movie_caption_renderer;
+  renderer.reset_state();
+  DmaFollower dma(m_render_state.ee_main_memory, chain);
+  for (int i = 0; i < MAX_TRANSFERS; i++) {
+    const auto kind = dma.current_tag().kind;
+    if (kind != DmaTag::Kind::CNT && kind != DmaTag::Kind::REF && kind != DmaTag::Kind::NEXT) {
+      break;
+    }
+    auto data = dma.read_and_advance();
+    const auto vif1 = data.vifcode1().kind;
+    if (data.size_bytes && (vif1 == VifCode::Kind::DIRECT || vif1 == VifCode::Kind::DIRECTHL)) {
+      renderer.render_gif(data.data, data.size_bytes, &m_render_state, prof);
+    }
+  }
+  renderer.flush_pending(&m_render_state, prof);
+  glColorMaski(0, GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+}
+
 /*!
  * Main render function. This is called from the gfx loop with the chain passed from the game.
  */
-void OpenGLRenderer::render(DmaFollower dma, const RenderOptions& settings) {
+void OpenGLRenderer::render(DmaFollower dma,
+                            const RenderOptions& settings,
+                            const std::shared_ptr<const VideoFrame>& movie_frame,
+                            u32 movie_caption_chain) {
   m_profiler.clear();
   m_render_state.reset();
   m_render_state.ee_main_memory = g_ee_main_mem;
@@ -1011,7 +1384,20 @@ void OpenGLRenderer::render(DmaFollower dma, const RenderOptions& settings) {
   // render the buckets!
   {
     auto prof = m_profiler.root()->make_scoped_child("buckets");
-    dispatch_buckets(dma, prof, settings.gpu_sync);
+    if (movie_frame) {
+      g_current_renderer = "movie";
+      m_render_state.version = m_version;
+      m_render_state.frame_idx++;
+      glBindFramebuffer(GL_FRAMEBUFFER, m_render_state.render_fb);
+      glClearColor(0.0, 0.0, 0.0, 0.0);
+      glClear(GL_COLOR_BUFFER_BIT);
+      m_movie_renderer.draw(movie_frame, false, false, 1.f, &m_render_state, prof);
+      if (movie_caption_chain) {
+        draw_movie_captions(movie_caption_chain, prof);
+      }
+    } else {
+      dispatch_buckets(dma, prof, settings.gpu_sync);
+    }
     if (m_texture_animator) {
       // if animation requests weren't made, assume the level is unloaded and the textures should
       // reset.
@@ -1441,6 +1827,50 @@ void OpenGLRenderer::dispatch_buckets_jak3(DmaFollower dma,
   // TODO ending data.
 }
 
+void OpenGLRenderer::dispatch_buckets_jakx(DmaFollower dma,
+                                           ScopedProfilerNode& prof,
+                                           bool sync_after_buckets) {
+  m_category_times.fill(0);
+
+  m_render_state.buckets_base = dma.current_tag_offset();
+  m_render_state.next_bucket = m_render_state.buckets_base + 16;
+  m_render_state.bucket_for_vis_copy = (int)jakx::BucketId::BUCKET2;
+  m_render_state.num_vis_to_copy = jakx::PRIS_LEVEL_MAX;
+
+  int viewport = -1;
+  for (size_t bucket_id = 0; bucket_id < m_bucket_renderers.size(); bucket_id++) {
+    auto& renderer = m_bucket_renderers[bucket_id];
+    if (m_bucket_viewports[bucket_id] != viewport) {
+      viewport = m_bucket_viewports[bucket_id];
+      m_render_state.select_viewport(viewport);
+    }
+    auto bucket_prof = prof.make_scoped_child(renderer->name_and_id());
+    g_current_renderer = renderer->name_and_id();
+    renderer->render(dma, &m_render_state, bucket_prof);
+    if (sync_after_buckets) {
+      auto pp = scoped_prof("finish");
+      glFinish();
+    }
+
+    //  should have ended at the start of the next chain
+    ASSERT(dma.current_tag_offset() == m_render_state.next_bucket);
+    m_render_state.next_bucket += 16;
+    vif_interrupt_callback(bucket_id + 1);
+    m_category_times[(int)m_bucket_categories[bucket_id]] += bucket_prof.get_elapsed_time();
+
+    if (bucket_id == (int)jakx::BucketId::BUCKET784) {
+      auto p = prof.make_scoped_child("motion-blur");
+      m_blit_displays->apply_motion_blur(&m_render_state, p);
+    }
+    if (bucket_id == (int)jakx::BucketId::TEX_HUD_HUD_ALPHA) {
+      auto p = prof.make_scoped_child("color-filter");
+      m_blit_displays->apply_color_filter(&m_render_state, p);
+    }
+  }
+  m_render_state.select_viewport(-1);
+  vif_interrupt_callback(m_bucket_renderers.size());
+}
+
 /*!
  * This function finds buckets and dispatches them to the appropriate part.
  */
@@ -1459,8 +1889,10 @@ void OpenGLRenderer::dispatch_buckets(DmaFollower dma,
       dispatch_buckets_jak2(dma, prof, sync_after_buckets);
       break;
     case GameVersion::Jak3:
-    case GameVersion::JakX:
       dispatch_buckets_jak3(dma, prof, sync_after_buckets);
+      break;
+    case GameVersion::JakX:
+      dispatch_buckets_jakx(dma, prof, sync_after_buckets);
       break;
     default:
       ASSERT(false);

@@ -720,6 +720,53 @@ std::string debug_dump_to_ply(const std::vector<MercDraw>& draws,
   return result;
 }
 
+std::optional<u32> find_jakx_car_base_texture(const TextureDB& tex_db, u32 dest_combo_id) {
+  const std::string dest_suffix = "-dest";
+  const std::string base_suffix = "-base";
+  auto dest_it = tex_db.textures.find(dest_combo_id);
+  if (dest_it == tex_db.textures.end() || !dest_it->second.name.ends_with(dest_suffix)) {
+    return std::nullopt;
+  }
+  const auto& dest_name = dest_it->second.name;
+  auto exact_name = dest_name.substr(0, dest_name.size() - dest_suffix.size()) + base_suffix;
+  std::optional<u32> result;
+  u32 page = dest_combo_id >> 16;
+  for (auto it = tex_db.textures.lower_bound(page << 16);
+       it != tex_db.textures.end() && (it->first >> 16) == page; ++it) {
+    if (it->second.name == exact_name) {
+      return it->first;
+    }
+    if (!result && it->second.name.ends_with(base_suffix)) {
+      result = it->first;
+    }
+  }
+  return result;
+}
+
+void add_jakx_car_layer_textures(tfrag3::Level& out, const TextureDB& tex_db, u32 dest_combo_id) {
+  u32 page = dest_combo_id >> 16;
+  for (auto it = tex_db.textures.lower_bound(page << 16);
+       it != tex_db.textures.end() && (it->first >> 16) == page; ++it) {
+    u32 id = it->first;
+    bool is_dest = it->second.name.ends_with("-dest");
+    bool already_added = std::any_of(out.textures.begin(), out.textures.end(), [&](const auto& t) {
+      return t.combo_id == id && t.load_to_pool;
+    });
+    if (is_dest || already_added) {
+      continue;
+    }
+    auto resolved = tex_db.resolve_texture(id);
+    auto& layer = out.textures.emplace_back();
+    layer.combo_id = id;
+    layer.w = resolved.w;
+    layer.h = resolved.h;
+    layer.debug_name = it->second.name;
+    layer.debug_tpage_name = tex_db.tpage_names.at(it->second.page);
+    layer.data = std::move(resolved.rgba);
+    layer.load_to_pool = true;
+  }
+}
+
 s32 find_or_add_texture_to_level(tfrag3::Level& out,
                                  const TextureDB& tex_db,
                                  const std::string& debug_name,
@@ -728,8 +775,13 @@ s32 find_or_add_texture_to_level(tfrag3::Level& out,
                                  u8* eye_out,
                                  GameVersion version) {
   s32 idx_in_level_texture = INT32_MAX;
+  std::optional<u32> car_base_id;
+  if (version == GameVersion::JakX) {
+    car_base_id = find_jakx_car_base_texture(tex_db, pc_combo_tex_id);
+  }
   for (s32 i = 0; i < (int)out.textures.size(); i++) {
-    if (out.textures[i].combo_id == pc_combo_tex_id && out.textures[i].debug_name == debug_name) {
+    if (out.textures[i].combo_id == pc_combo_tex_id &&
+        (car_base_id || out.textures[i].debug_name == debug_name)) {
       idx_in_level_texture = i;
       break;
     }
@@ -758,7 +810,7 @@ s32 find_or_add_texture_to_level(tfrag3::Level& out,
       }
     } else {
       idx_in_level_texture = out.textures.size();
-      auto resolved = tex_db.resolve_texture(pc_combo_tex_id);
+      auto resolved = tex_db.resolve_texture(car_base_id ? *car_base_id : pc_combo_tex_id);
       auto& new_tex = out.textures.emplace_back();
       new_tex.combo_id = pc_combo_tex_id;
       new_tex.w = resolved.w;
@@ -766,15 +818,25 @@ s32 find_or_add_texture_to_level(tfrag3::Level& out,
       new_tex.debug_name = tex_it->second.name;
       new_tex.debug_tpage_name = tex_db.tpage_names.at(tex_it->second.page);
       new_tex.data = std::move(resolved.rgba);
+      if (car_base_id) {
+        new_tex.load_to_pool = true;
+        add_jakx_car_layer_textures(out, tex_db, pc_combo_tex_id);
+      }
     }
   }
 
   // check eyes
   u32 eye_tpage = PerGameVersion<u32>(0x1cf, 0x70c, 0x3, 0x3)[version];
-  u32 left_id = PerGameVersion<u32>(0x6f, 0x7, 0x2, 0x2)[version];
-  u32 right_id = PerGameVersion<u32>(0x70, 0x8, 0x3, 0x3)[version];
+  u32 left_id = PerGameVersion<u32>(0x6f, 0x7, 0x2, 0x69)[version];
+  u32 right_id = PerGameVersion<u32>(0x70, 0x8, 0x3, 0x6a)[version];
 
-  if (eye_out && (pc_combo_tex_id >> 16) == eye_tpage) {
+  if (version == GameVersion::JakX) {
+    u32 idx = pc_combo_tex_id & 0xffff;
+    if (eye_out && hdr.eye_ctrl && (pc_combo_tex_id >> 16) == eye_tpage &&
+        (idx == left_id || idx == right_id)) {
+      *eye_out = idx == right_id;
+    }
+  } else if (eye_out && (pc_combo_tex_id >> 16) == eye_tpage) {
     auto tex_it = tex_db.textures.find(pc_combo_tex_id);
     if (tex_it == tex_db.textures.end()) {
       // fmt::print("{} got dynamic merc texture (no known texture)\n", debug_name);

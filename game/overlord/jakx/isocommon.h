@@ -134,9 +134,9 @@ struct VagDir {
   int vag_magic_2 = 0;
   int vag_version = 0;
   int num_entries = 0;
-  VagDirEntry entries[4096];
+  VagDirEntry entries[8190];
 };
-static_assert(sizeof(VagDir) == 0x8010);
+static_assert(sizeof(VagDir) == 0x10000);
 
 constexpr int MUSIC_TWEAK_COUNT = 0x40;
 struct MusicTweaks {

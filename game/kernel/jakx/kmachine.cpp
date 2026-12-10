@@ -24,6 +24,7 @@
 #include "game/kernel/jakx/klisten.h"
 #include "game/kernel/jakx/kmachine_extras.h"
 #include "game/kernel/jakx/kmalloc.h"
+#include "game/kernel/jakx/knetwork.h"
 #include "game/kernel/jakx/kscheme.h"
 #include "game/kernel/jakx/ksound.h"
 #include "game/sce/deci2.h"
@@ -500,6 +501,7 @@ void InitMachineScheme() {
   // make_function_symbol_from_c("rpc-call", (void*)RpcCall);
   make_function_symbol_from_c("rpc-busy?", (void*)RpcBusy);
   make_function_symbol_from_c("test-load-dgo-c", (void*)LoadDGOTest);
+  make_function_symbol_from_c("network-bootstrap", (void*)network_bootstrap);
 
   InitMachine_PCPort();
 

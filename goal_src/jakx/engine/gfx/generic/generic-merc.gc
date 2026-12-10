@@ -14,18 +14,19 @@
    (init-data  uint8)
    (init-addr  uint16)
    )
+  :pack-me
   )
 
 
 (define *inv-init-table* (new 'static 'inline-array invinitdata 8
                            (new 'static 'invinitdata :count #x48 :init-addr #x1)
+                           (new 'static 'invinitdata :count #x43 :init-data #xc :init-addr #x11)
+                           (new 'static 'invinitdata :count #x3d :init-data #x18 :init-addr #x21)
+                           (new 'static 'invinitdata :count #x38 :init-data #x22 :init-addr #xe0)
                            (new 'static 'invinitdata :count #x38 :init-data #x24 :init-addr #xe1)
-                           (new 'static 'invinitdata :count #xbe)
-                           (new 'static 'invinitdata :count #x81 :init-data #x80 :init-addr #x3b80)
-                           (new 'static 'invinitdata :count #x88 :init-data #x50 :init-addr #x100a)
-                           (new 'static 'invinitdata :count #x7d :init-data #xb :init-addr #x81e8)
-                           (new 'static 'invinitdata :count #x7d :init-data #x1b :init-addr #x81e8)
-                           (new 'static 'invinitdata :count #x2 :init-data #x68 :init-addr #x5200)
+                           (new 'static 'invinitdata :count #x33 :init-data #x30 :init-addr #xf1)
+                           (new 'static 'invinitdata :count #x2e :init-data #x3a :init-addr #x190)
+                           (new 'static 'invinitdata :count #x2d :init-data #x3c :init-addr #x191)
                            )
         )
 
@@ -80,13 +81,15 @@
       )
     (-> *perf-stats* data 38)
     0
-    (set! (-> (the-as generic-work #x70000000) saves to-vu0-waits) (the-as uint 0))
-    (set! (-> (the-as generic-work #x70000000) saves to-spr-waits) (the-as uint 0))
-    (set! (-> (the-as generic-work #x70000000) saves from-spr-waits) (the-as uint 0))
+    ;; og:preserve-this
+    (set! (-> (scratchpad-object generic-work) saves to-vu0-waits) (the-as uint 0))
+    (set! (-> (scratchpad-object generic-work) saves to-spr-waits) (the-as uint 0))
+    (set! (-> (scratchpad-object generic-work) saves from-spr-waits) (the-as uint 0))
     (flush-cache 0)
     (generic-initialize-without-sync (-> (view-get-active-math-camera) perspective) *default-lights*)
     (generic-merc-init-asm)
-    (set! (-> (the-as generic-work #x70000000) in-buf merc shadow write-limit)
+    ;; og:preserve-this
+    (set! (-> (scratchpad-object generic-work) in-buf merc shadow write-limit)
           (the-as int (&+ (-> arg0 end) -262144))
           )
     (dotimes (s3-2 19)
@@ -102,9 +105,10 @@
     0
     (update-wait-stats
       (-> *perf-stats* data 38)
-      (-> (the-as generic-work #x70000000) saves to-vu0-waits)
-      (-> (the-as generic-work #x70000000) saves to-spr-waits)
-      (-> (the-as generic-work #x70000000) saves from-spr-waits)
+      ;; og:preserve-this
+      (-> (scratchpad-object generic-work) saves to-vu0-waits)
+      (-> (scratchpad-object generic-work) saves to-spr-waits)
+      (-> (scratchpad-object generic-work) saves from-spr-waits)
       )
     (when *debug-segment*
       (let ((s5-1 (-> *display* frames (-> *display* on-screen) profile-array data 0)))

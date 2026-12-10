@@ -417,6 +417,7 @@ namespace render_boundary_quad { extern void link(); }
 namespace render_boundary_tri { extern void link(); }
 namespace generic_light_proc { extern void link(); }
 namespace generic_envmap_proc { extern void link(); }
+namespace generic_prepare_dma_double { extern void link(); }
 namespace generic_prepare_dma_single { extern void link(); }
 namespace generic_warp_source_proc { extern void link(); }
 namespace generic_warp_dest_proc { extern void link(); }
@@ -426,27 +427,12 @@ namespace generic_no_light_proc { extern void link(); }
 namespace adgif_shader_texture_with_update { extern void link(); }
 namespace moving_sphere_triangle_intersect { extern void link(); }
 namespace collide_do_primitives { extern void link(); }
-namespace foreground_check_longest_edge_asm { extern void link(); }
-namespace foreground_merc { extern void link(); }
-//namespace foreground_generic_merc { extern void link(); }
 namespace live_func_curve { extern void link(); }
 namespace birth_func_curve { extern void link(); }
 namespace method_11_collide_hash { extern void link(); }
 namespace method_12_collide_hash { extern void link(); }
 namespace fill_bg_using_box_new { extern void link(); }
 namespace fill_bg_using_line_sphere_new { extern void link(); }
-namespace method_14_collide_mesh { extern void link(); }
-namespace method_10_collide_shape_prim_mesh { extern void link(); }
-namespace method_10_collide_shape_prim_sphere { extern void link(); }
-namespace method_10_collide_shape_prim_group { extern void link(); }
-namespace method_11_collide_shape_prim_mesh { extern void link(); }
-namespace method_11_collide_shape_prim_sphere { extern void link(); }
-namespace method_11_collide_shape_prim_group { extern void link(); }
-namespace method_9_collide_cache_prim { extern void link(); }
-namespace method_10_collide_cache_prim { extern void link(); }
-namespace method_17_collide_cache { extern void link(); }
-namespace method_9_collide_puss_work { extern void link(); }
-namespace method_10_collide_puss_work { extern void link(); }
 namespace method_22_grid_hash { extern void link(); }
 namespace method_24_grid_hash { extern void link(); }
 namespace sparticle_motion_blur { extern void link(); }
@@ -466,7 +452,6 @@ namespace nav_dma_send_to_spr_no_flush { extern void link(); }
 namespace blerc_execute { extern void link(); }
 namespace setup_blerc_chains_for_one_fragment { extern void link(); }
 namespace sparticle_motion_blur_dirt { extern void link(); }
-namespace foreground_draw_hud { extern void link(); }
 namespace ripple_matrix_scale { extern void link(); }
 namespace ripple_apply_wave_table { extern void link(); }
 namespace ripple_create_wave_table { extern void link(); }
@@ -510,6 +495,13 @@ namespace method_21_cloth_system { extern void link(); }
 namespace method_16_sky_work { extern void link(); }
 namespace method_28_sky_work { extern void link(); }
 namespace method_33_sky_work { extern void link(); }
+namespace set_sky_vf23_value { extern void link(); }
+namespace clip_polygon_against_negative_hyperplane { extern void link(); }
+namespace clip_polygon_against_positive_hyperplane { extern void link(); }
+namespace draw_string_init_justify { extern void link(); }
+namespace get_string_length_asm { extern void link(); }
+namespace draw_string3d_asm { extern void link(); }
+namespace draw_string_asm_packed { extern void link(); }
 namespace method_11_collide_mesh { extern void link(); }
 namespace method_13_collide_mesh { extern void link(); }
 namespace method_21_grid_hash { extern void link(); }
@@ -788,10 +780,14 @@ PerGameVersion<std::unordered_map<std::string, std::vector<void (*)()>>> gMips2C
        jakx::render_boundary_tri::link}},
      {"generic-effect",
       {jakx::generic_light_proc::link, jakx::generic_envmap_proc::link,
-       jakx::generic_prepare_dma_single::link, jakx::generic_warp_source_proc::link,
-       jakx::generic_warp_dest_proc::link, jakx::generic_warp_dest::link,
-       jakx::generic_warp_envmap_dest::link, jakx::generic_no_light_proc::link}},
+       jakx::generic_prepare_dma_double::link, jakx::generic_prepare_dma_single::link,
+       jakx::generic_warp_source_proc::link, jakx::generic_warp_dest_proc::link,
+       jakx::generic_warp_dest::link, jakx::generic_warp_envmap_dest::link,
+       jakx::generic_no_light_proc::link}},
      {"texture", {jakx::adgif_shader_texture_with_update::link}},
+     {"font",
+      {jakx::draw_string_init_justify::link, jakx::get_string_length_asm::link,
+       jakx::draw_string3d_asm::link, jakx::draw_string_asm_packed::link}},
      {"collide-func",
       {jakx::moving_sphere_triangle_intersect::link, jakx::collide_do_primitives::link}},
      {"joint", {jakx::cspace_parented_transformq_joint::link}},
@@ -799,18 +795,6 @@ PerGameVersion<std::unordered_map<std::string, std::vector<void (*)()>>> gMips2C
      {"collide-hash",
       {jakx::method_11_collide_hash::link, jakx::method_12_collide_hash::link,
        jakx::fill_bg_using_box_new::link, jakx::fill_bg_using_line_sphere_new::link}},
-     {"collide-mesh",
-      {jakx::method_14_collide_mesh::link, jakx::method_10_collide_shape_prim_mesh::link,
-       jakx::method_11_collide_mesh::link, jakx::method_13_collide_mesh::link}},
-     {"collide-cache",
-      {jakx::method_10_collide_shape_prim_mesh::link,
-       jakx::method_10_collide_shape_prim_sphere::link,
-       jakx::method_10_collide_shape_prim_group::link,
-       jakx::method_11_collide_shape_prim_mesh::link,
-       jakx::method_11_collide_shape_prim_sphere::link,
-       jakx::method_11_collide_shape_prim_group::link, jakx::method_9_collide_cache_prim::link,
-       jakx::method_10_collide_cache_prim::link, jakx::method_17_collide_cache::link,
-       jakx::method_9_collide_puss_work::link, jakx::method_10_collide_puss_work::link}},
      {"spatial-hash",
       {
           jakx::method_22_grid_hash::link,
@@ -846,7 +830,9 @@ PerGameVersion<std::unordered_map<std::string, std::vector<void (*)()>>> gMips2C
        jakx::method_17_sky_work::link, jakx::method_29_sky_work::link,
        jakx::method_30_sky_work::link, jakx::method_32_sky_work::link,
        jakx::draw_large_polygon::link, jakx::method_16_sky_work::link,
-       jakx::method_28_sky_work::link, jakx::method_33_sky_work::link}},
+       jakx::method_28_sky_work::link, jakx::method_33_sky_work::link,
+       jakx::clip_polygon_against_negative_hyperplane::link,
+       jakx::clip_polygon_against_positive_hyperplane::link, jakx::set_sky_vf23_value::link}},
      {"shadow-cpu",
       {jakx::shadow_xform_verts::link, jakx::shadow_execute::link,
        jakx::shadow_calc_dual_verts::link, jakx::shadow_scissor_edges::link,
@@ -856,7 +842,8 @@ PerGameVersion<std::unordered_map<std::string, std::vector<void (*)()>>> gMips2C
        jakx::shadow_add_verts::link, jakx::shadow_add_facing_single_tris::link,
        jakx::shadow_add_single_edges::link, jakx::shadow_add_double_edges::link,
        jakx::shadow_add_single_tris::link, jakx::shadow_add_double_tris::link}},
-     {"cloth", {jakx::method_21_cloth_system::link}}},
+     {"cloth", {jakx::method_21_cloth_system::link}},
+     {"credits-cloth", {jakx::method_21_cloth_system::link}}},
 };
 
 void LinkedFunctionTable::reg(const std::string& name, u64 (*exec)(void*), u32 stack_size) {

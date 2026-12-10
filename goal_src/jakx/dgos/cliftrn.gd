@@ -3,5 +3,5 @@
   "net-training-obs.o"
   "wcar-drone.o"
   "tpage-3909.go"
-  "cliftrn.o"
+  "cliftrn.go"
  ))

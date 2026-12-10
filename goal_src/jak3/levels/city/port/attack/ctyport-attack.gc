@@ -2054,21 +2054,11 @@
     (set! (-> gp-0 velocity quad) (the-as uint128 0))
     (set! (-> gp-0 behavior) (the-as uint 0))
     (set! (-> gp-0 flags) (traffic-spawn-flags))
-    (let ((s5-0 (get-process *default-dead-pool* htorpedo #x4000 1)))
-      (set! (-> self active-torpedo)
-            (process->handle
-              (-> (when s5-0
-                    (let ((t9-3 (method-of-type htorpedo activate)))
-                      (t9-3 (the-as htorpedo s5-0) *vehicle-manager* "torpedo" (the-as pointer #x70004000))
-                      )
-                    (run-now-in-process s5-0 vehicle-init-by-other 2 gp-0)
-                    (-> s5-0 ppointer)
-                    )
-                  0
-                  )
-              )
+    (set! (-> self active-torpedo)
+          (process->handle
+            (-> (process-spawn htorpedo :init vehicle-init-by-other 2 gp-0 :name "torpedo" :to *vehicle-manager*) 0)
             )
-      )
+          )
     )
   (set! (-> self rod-of-god) (the-as handle #f))
   (set-time! (-> self state-time))
@@ -2568,18 +2558,14 @@
   :code (behavior ()
     (set-blackout-frames (seconds 0.05))
     (set-setting! 'stop-boats? #t 0.0 0)
-    (let ((gp-0 (get-process *default-dead-pool* scene-player #x4000 1)))
-      (process->handle
-        (-> (when gp-0
-              (let ((t9-3 (method-of-type scene-player activate)))
-                (t9-3 (the-as scene-player gp-0) *default-pool* "scene-player" (the-as pointer #x70004000))
-                )
-              (run-now-in-process gp-0 scene-player-init "ctyport-attack-get-on-nuke" #t #f)
-              (-> gp-0 ppointer)
+    (let ((v1-7
+            (process->handle
+              (-> (process-spawn scene-player :init scene-player-init "ctyport-attack-get-on-nuke" #t #f :name "scene-player")
+                  0
+                  )
               )
-            0
             )
-        )
+          )
       )
     (while *scene-player*
       (when (< 0.0 (-> *scene-player* 0 last-frame))

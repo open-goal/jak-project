@@ -12,5 +12,5 @@
   "construction-obs.o"
   "tpage-1545.go"
   "kras-fireworks-ship-a-ag.go"
-  "dockkraw.o"
+  "dockkraw.go"
  ))

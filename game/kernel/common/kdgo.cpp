@@ -18,16 +18,17 @@
 #include "game/sce/sif_ee.h"
 #include "game/system/IOP_Kernel.h"
 
-ee::sceSifClientData cd[6];  //! client data for each IOP Remove Procedure Call.
-u32 sShowStallMsg;           //! setting to show a "stalled on iop" message
-u16 x[8];                    //! stupid temporary for storing a message
-u32 sMsgNum;                 //! Toggle for double buffered message sending.
+u32 sShowStallMsg;  //! setting to show a "stalled on iop" message
+u16 x[8];           //! stupid temporary for storing a message
+u32 sMsgNum;        //! Toggle for double buffered message sending.
 bool IOP_RUNNING_W;
 bool RPC_Initialized_G;
 
 typedef void EndFunctionType(int idk1, int idk2);
 
 const s32 NUMBER_OF_RPC_CHANNELS = 7;
+ee::sceSifClientData
+    cd[NUMBER_OF_RPC_CHANNELS];  //! client data for each IOP Remove Procedure Call.
 struct RpcCallEndFunctionArg_W {
   int sema_id;
   void* callback;
@@ -247,7 +248,7 @@ s32 InitRPC() {
   RpcBind(PLAYER_RPC_CHANNEL, PLAYER_RPC_ID[g_game_version]);
   RpcBind(LOADER_RPC_CHANNEL, LOADER_RPC_ID[g_game_version]);
   RpcBind(RAMDISK_RPC_CHANNEL, RAMDISK_RPC_ID[g_game_version]);
-  RpcBind(DGO_RPC_CHANNEL, DGO_RPC_ID[g_game_version]);
+  RpcBind(DGO_RPC_CHANNEL[g_game_version], DGO_RPC_ID[g_game_version]);
   RpcBind(STR_RPC_CHANNEL, STR_RPC_ID[g_game_version]);
   RpcBind(PLAY_RPC_CHANNEL, PLAY_RPC_ID[g_game_version]);
   RPC_Initialized_G = true;

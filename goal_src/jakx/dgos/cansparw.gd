@@ -4,5 +4,5 @@
   "canyon-part.o"
   "canyon-effects.o"
   "tpage-2236.go"
-  "cansparw.o"
+  "cansparw.go"
  ))

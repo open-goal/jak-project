@@ -1,6 +1,6 @@
 ("DKA.DGO"
- ("tpage-2582.o"
+ ("tpage-2582.go"
   "tpage-2583.go"
   "wind-rotor-ag.go"
-  "docksa-vis.o"
+  "docksa-vis.go"
  ))

@@ -136,9 +136,73 @@ static_assert(sizeof(LayerVals) == 80);
 /*!
  * A single layer in a FixedAnimationDef.
  */
+enum class PcTextureAnimCodesJakX : u16 {
+  FINISH_ARRAY = 13,
+  ERASE_DEST_TEXTURE = 14,
+  UPLOAD_CLUT_16_16 = 15,
+  GENERIC_UPLOAD = 16,
+  SET_SHADER = 17,
+  DRAW = 18,
+  DEFAULT_CAR = 22,
+  CLOUDS = 23,
+  SKY = 24,
+  DEFAULT_PRIS = 25,
+  DEFAULT_WATER = 26,
+  DEFAULT_HUD = 27,
+  CTF_WATER = 28,
+  FCSHIELD_WATER = 29,
+  THIS_WAY_WATER = 30,
+  OCEAN = 31,
+  ATOLL_WATER = 32,
+  CLIFFS_WATER = 33,
+  HAVEND_ALPHA = 34,
+  HAVEND_WATER = 35,
+  JUNGLEE_WATER = 36,
+  JUNGLEF_ALPHA = 37,
+  HAVJUNG_WATER = 38,
+  JUNGLEA_WATER = 39,
+  JUNGLEB_WATER = 40,
+  JUNGLEY_WATER = 41,
+  SEWB_WATER = 42,
+  SEWC_WATER = 43,
+  SEWD_WATER = 44,
+  SEWE_WATER = 45,
+  SEWF_WATER = 46,
+  SEWX_WATER = 47,
+  HAVSEWX_WATER = 48,
+  HAVSEWY_ALPHA = 49,
+  HAVSEWY_WATER = 50,
+  DESCLCT_PRIS = 51,
+  KCROSS_WATER = 52,
+  DROMEC_WATER = 53,
+  CANYONA_WATER = 54,
+  CANYONC_WATER = 55,
+  CANYONE_WATER = 56,
+  DESARENA_WATER = 57,
+  DESISLE_WATER = 58,
+  TEMPLEC_ALPHA = 59,
+  TEMPLED_ALPHA = 60,
+  TEMPLED_WATER = 61,
+  TEMPLEE_ALPHA = 62,
+  TEMPLEX_ALPHA = 63,
+  TEMPLEX_WATER = 64,
+  TEMPLEY_WATER = 65,
+  KRAS_ALPHA = 66,
+  MOVIE = 67,
+  MENU_MOVIE = 68,
+  MOVIE_STATIC = 69,
+};
+
 struct FixedLayerDef {
   enum class Kind {
     DEFAULT_ANIM_LAYER,
+    // jak x: samples the frame being rendered instead of a texture
+    FRAMEBUFFER,
+    // set-alpha-texture-anim-layer-func: fills the alpha channel with the layer's alpha
+    SET_ALPHA,
+    // add-clut-texture-anim-layer-func: adds the clut of the layer's texture to the clut of the
+    // dest
+    ADD_CLUT,
   } kind = Kind::DEFAULT_ANIM_LAYER;
   float start_time = 0;
   float end_time = 0;
@@ -150,6 +214,7 @@ struct FixedLayerDef {
   bool blend_enable = true;
   bool channel_masks[4] = {true, true, true, true};
   bool disable = false;
+  float alpha_test_ref = 0;
   GsAlpha::BlendMode blend_modes[4];  // abcd
   u8 blend_fix = 0;
 
@@ -180,6 +245,13 @@ struct FixedLayerDef {
     blend_modes[3] = GsAlpha::BlendMode::DEST;
     blend_fix = 0;
   }
+  void set_blend_a2_d1() {
+    blend_modes[0] = GsAlpha::BlendMode::ZERO_OR_FIXED;
+    blend_modes[1] = GsAlpha::BlendMode::SOURCE;
+    blend_modes[2] = GsAlpha::BlendMode::SOURCE;
+    blend_modes[3] = GsAlpha::BlendMode::DEST;
+    blend_fix = 0;
+  }
   void set_no_z_write_no_z_test() {
     z_writes = false;
     z_test = false;
@@ -199,6 +271,7 @@ struct FixedAnimDef {
   std::vector<FixedLayerDef> layers;
   bool move_to_pool = false;
   bool set_alpha = false;
+  int array_idx = -1;
   void set_times(std::vector<std::pair<float, float>> times) {
     ASSERT(layers.size() >= times.size());
     for (size_t i = 0; i < layers.size(); i++) {
@@ -225,6 +298,11 @@ struct FixedAnim {
   int dest_slot;
   std::vector<FixedAnimSource> src_textures;
   GpuTexture* pool_gpu_tex = nullptr;
+  // for anims that draw to the clut of the dest texture
+  const tfrag3::IndexTexture* clut_dest = nullptr;
+  std::vector<const std::array<math::Vector4<u8>, 256>*> clut_sources;
+  std::array<math::Vector4<u8>, 256> clut;
+  bool clut_valid = false;
 };
 
 struct FixedAnimArray {
@@ -281,6 +359,11 @@ class TextureAnimator {
                                 const u8* ee_mem,
                                 TexturePool* texture_pool,
                                 u64 frame_idx);
+  void set_render_fb(GLuint fb, int w, int h) {
+    m_render_fb = fb;
+    m_render_fb_w = w;
+    m_render_fb_h = h;
+  }
   GLuint get_by_slot(int idx);
   void draw_debug_window();
   const std::vector<GLuint>* slots() { return &m_public_output_slots; }
@@ -291,11 +374,14 @@ class TextureAnimator {
   void setup_texture_anims_jak2_jak3();
   void setup_texture_anims_jak2();
   void setup_texture_anims_jak3();
+  void setup_texture_anims_jakx();
 
   void setup_sky();
   void handle_upload_clut_16_16(const DmaTransfer& tf, const u8* ee_mem);
   void handle_generic_upload(const DmaTransfer& tf, const u8* ee_mem);
   void handle_clouds_and_fog(const DmaTransfer& tf, TexturePool* texture_pool, bool hires);
+  void handle_clouds_jakx(const DmaTransfer& tf, TexturePool* texture_pool);
+  void handle_movie_jakx(const DmaTransfer& tf, TexturePool* texture_pool);
   void handle_slime(const DmaTransfer& tf, TexturePool* texture_pool);
   void handle_erase_dest(DmaFollower& dma);
   void handle_set_shader(DmaFollower& dma);
@@ -316,6 +402,7 @@ class TextureAnimator {
   int create_fixed_anim_array(const std::vector<FixedAnimDef>& defs);
   void run_fixed_animation_array(int idx, const DmaTransfer& transfer, TexturePool* texture_pool);
   void run_fixed_animation(FixedAnim& anim, float time);
+  void run_clut_animation(FixedAnim& anim, float time);
 
   struct DrawData {
     u8 tmpl1[16];
@@ -371,6 +458,7 @@ class TextureAnimator {
     GLuint channel_scramble;
     GLuint tcc;
     GLuint alpha_multiply;
+    GLuint alpha_ref;
     GLuint minimum, maximum;
     GLuint set_alpha;
   } m_uniforms;
@@ -390,6 +478,7 @@ class TextureAnimator {
   std::vector<GLuint> m_private_output_slots;
   std::vector<GLuint> m_public_output_slots;
   std::vector<int> m_skip_tbps;
+  std::set<u32> m_touched_tbps;
 
   struct Bool {
     bool b = false;
@@ -496,6 +585,13 @@ class TextureAnimator {
   int m_deshover_anim_array_idx = -1;
   int m_darkjak_highres_clut_blender_idx = -1;
 
+  // jak x
+  std::unordered_map<u16, int> m_jakx_fixed_anim_array_idx;
+  FramebufferCopier m_fb_copier;
+  GLuint m_render_fb = 0;
+  int m_render_fb_w = 0;
+  int m_render_fb_h = 0;
+
   std::vector<FixedAnimArray> m_fixed_anim_arrays;
 
   // note: for now these can't be easily changed because each layer has its own hand-tuned
@@ -525,6 +621,10 @@ class TextureAnimator {
   FramebufferTexturePair m_sky_blend_texture;
   FramebufferTexturePair m_sky_final_texture;
   GpuTexture* m_sky_pool_gpu_tex = nullptr;
+  GLuint m_movie_texture = 0;
+  GpuTexture* m_movie_pool_gpu_tex = nullptr;
+  std::vector<u32> m_movie_rgba;
+  GLuint m_jakx_cloud_index_texture = 0;
   NoiseTexturePair m_sky_hires_noise_textures[kNumSkyHiresNoiseLayers];
   FramebufferTexturePair m_sky_hires_blend_texture;
   FramebufferTexturePair m_sky_hires_final_texture;

@@ -66,23 +66,11 @@
 
 
 (defun net-process-mgr-start ()
-  (when (not *net-process-mgr*)
-    (let ((gp-0 (get-process *default-dead-pool* net-process-mgr #x4000 1)))
+  (if (not *net-process-mgr*)
       (set! *net-process-mgr*
-            (the-as net-process-mgr
-              (-> (when gp-0
-                    (let ((t9-1 (method-of-type net-process-mgr activate)))
-                      (t9-1 (the-as net-process-mgr gp-0) *default-pool* "net-process-mgr" (the-as pointer #x70004000))
-                      )
-                    (run-now-in-process gp-0 net-process-mgr-init-by-other)
-                    (-> gp-0 ppointer)
-                    )
-                  0
-                  )
-              )
+            (the-as net-process-mgr (-> (process-spawn net-process-mgr :name "net-process-mgr") 0))
             )
       )
-    )
   0
   (none)
   )
@@ -957,7 +945,7 @@
      )
   )
 
-(defmethod net-process-mgr-method-52 ((this net-process-mgr) (arg0 int))
+(defmethod expand-game-time ((this net-process-mgr) (arg0 int))
   (let ((v1-7 (sar
                 (shl
                   (- (- (- (if *net-mgr*
@@ -1224,7 +1212,7 @@
         (logior! (-> a0-1 net-flags) (net-flag updated))
         (let ((s5-0 pp))
           (set! pp a0-1)
-          (on-destroy a0-1)
+          (on-destroy a0-1 arg0)
           (set! pp s5-0)
           )
         )

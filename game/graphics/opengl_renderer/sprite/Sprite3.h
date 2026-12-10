@@ -63,6 +63,7 @@ class Sprite3 : public BucketRenderer {
   // void handle_mip(u64 val, SharedRenderState* render_state, ScopedProfilerNode& prof);
   void handle_zbuf(u64 val, SharedRenderState* render_state, ScopedProfilerNode& prof);
   void handle_clamp(u64 val, SharedRenderState* render_state, ScopedProfilerNode& prof);
+  void handle_test(u64 val, SharedRenderState* render_state, ScopedProfilerNode& prof);
   void handle_alpha(u64 val, SharedRenderState* render_state, ScopedProfilerNode& prof);
 
   void flush_sprites(SharedRenderState* render_state, ScopedProfilerNode& prof, bool double_draw);

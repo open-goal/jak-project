@@ -17,6 +17,7 @@
   (:methods
    (swamp-bat-idle-path-method-9 (_type_ vector float) vector)))
 
+
 (defmethod swamp-bat-idle-path-method-9 ((this swamp-bat-idle-path) (arg0 vector) (arg1 float))
   (let ((f30-0 (* 65536.0 arg1)))
     (set! (-> arg0 quad) (-> this origin quad))
@@ -39,10 +40,11 @@
    swamp-bat-idle
    swamp-bat-launch-slaves))
 
-(defmethod relocate ((this swamp-bat) (arg0 int))
+
+(defmethod relocate ((this swamp-bat) (offset int))
   (dotimes (v1-0 2)
-    (if (nonzero? (-> this path-list v1-0)) (&+! (-> this path-list v1-0) arg0)))
-  (call-parent-method this arg0))
+    (if (nonzero? (-> this path-list v1-0)) (&+! (-> this path-list v1-0) offset)))
+  (call-parent-method this offset))
 
 (deftype swamp-bat-slave (process-drawable)
   ((root                collide-shape-moving :override)
@@ -65,6 +67,7 @@
    swamp-bat-slave-return
    swamp-bat-slave-strafe
    swamp-bat-slave-swoop))
+
 
 (defbehavior swamp-bat-slave-event-handler swamp-bat-slave ((arg0 process) (arg1 int) (arg2 symbol) (arg3 event-message-block))
   (case arg2
@@ -124,7 +127,7 @@ swamp-bat-slave-event-handler
       (set! (-> self idle-path y-axis y) (* 12288.0 f0-0)))
     (set! (-> self idle-path y-axis z) (* 12288.0 f30-0 f28-1)))
   (set! (-> self idle-path y-axis w) 1.0)
-  (vector+! (-> self idle-position) (the-as vector (-> self idle-path)) (-> self idle-path x-axis))
+  (vector+! (-> self idle-position) (-> self idle-path origin) (-> self idle-path x-axis))
   (set! (-> self path-point-count)
         (the float (+ (-> self parent-process 0 path-list (-> self path-select) curve num-cverts) -1))))
 
@@ -383,11 +386,7 @@ swamp-bat-slave-event-handler
   (let ((gp-0 (the-as (pointer process-tree) (-> self child-process)))
         (v0-0 (the-as object #f)))
     (while (and gp-0 (not v0-0))
-      (let ((a1-0 (new 'stack-no-clear 'event-message-block)))
-        (set! (-> a1-0 from) self)
-        (set! (-> a1-0 num-params) 0)
-        (set! (-> a1-0 message) 'launch)
-        (set! v0-0 (send-event-function (ppointer->process gp-0) a1-0)))
+      (set! v0-0 (send-event (ppointer->process gp-0) 'launch))
       (set! gp-0 (-> gp-0 0 brother)))
     v0-0))
 

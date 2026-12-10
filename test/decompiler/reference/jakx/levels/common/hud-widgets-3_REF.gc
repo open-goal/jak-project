@@ -1,0 +1,2751 @@
+;;-*-Lisp-*-
+(in-package goal)
+
+;; definition of type hud-points-combo
+(deftype hud-points-combo (hud-item-group)
+  ((combo-points       int32)
+   (combo-size         int32)
+   (since-update-time  int32)
+   (since-exit-time    int32)
+   (sent-exit-event    symbol)
+   )
+  )
+
+;; definition for method 3 of type hud-points-combo
+(defmethod inspect ((this hud-points-combo))
+  (when (not this)
+    (set! this this)
+    (goto cfg-4)
+    )
+  (format #t "[~8x] ~A~%" this (-> this type))
+  (format #t "~1Talpha: ~D~%" (-> this alpha))
+  (format #t "~1Treal-alpha: ~D~%" (-> this real-alpha))
+  (format #t "~1Tposition-x: ~D~%" (-> this position-x))
+  (format #t "~1Tposition-y: ~D~%" (-> this position-y))
+  (format #t "~1Treal-position-x: ~D~%" (-> this real-position-x))
+  (format #t "~1Treal-position-y: ~D~%" (-> this real-position-y))
+  (format #t "~1Twidth: ~D~%" (-> this width))
+  (format #t "~1Theight: ~D~%" (-> this height))
+  (format #t "~1Treal-width: ~D~%" (-> this real-width))
+  (format #t "~1Treal-height: ~D~%" (-> this real-height))
+  (format #t "~1Tzval: ~D~%" (-> this zval))
+  (format #t "~1Treal-scale: ~D~%" (-> this real-scale))
+  (format #t "~1Tscale: ~D~%" (-> this scale))
+  (format #t "~1Tflags: ~D~%" (-> this flags))
+  (format #t "~1Teffect: ~A~%" (-> this effect))
+  (format #t "~1Tparent: ~A~%" (-> this parent))
+  (format #t "~1Titems: ~A~%" (-> this items))
+  (format #t "~1Tcombo-points: ~D~%" (-> this combo-points))
+  (format #t "~1Tcombo-size: ~D~%" (-> this combo-size))
+  (format #t "~1Tsince-update-time: ~D~%" (-> this since-update-time))
+  (format #t "~1Tsince-exit-time: ~D~%" (-> this since-exit-time))
+  (format #t "~1Tsent-exit-event: ~A~%" (-> this sent-exit-event))
+  (label cfg-4)
+  this
+  )
+
+;; definition for method 9 of type hud-points-combo
+(defmethod init ((this hud-points-combo))
+  (set! (-> this combo-points) 0)
+  (set! (-> this since-update-time) (- (- (if *net-mgr*
+                                              (-> *net-mgr* game-state time)
+                                              0
+                                              )
+                                          (if *net-world*
+                                              (-> *net-world* net-state game-start-time)
+                                              0
+                                              )
+                                          )
+                                       (if *net-world*
+                                           (-> *net-world* net-state total-pause-time)
+                                           0
+                                           )
+                                       )
+        )
+  (set! (-> this sent-exit-event) #f)
+  (set! (-> this since-exit-time) -1)
+  ((method-of-type hud-item-group init) this)
+  )
+
+;; definition for method 19 of type hud-points-combo
+(defmethod update ((this hud-points-combo))
+  (set-int! (the-as hud-item-string (-> this items 1)) (-> this combo-size))
+  (when (and (= -1 (-> this since-exit-time)) (< 600 (- (- (- (if *net-mgr*
+                                                                  (-> *net-mgr* game-state time)
+                                                                  0
+                                                                  )
+                                                              (if *net-world*
+                                                                  (-> *net-world* net-state game-start-time)
+                                                                  0
+                                                                  )
+                                                              )
+                                                           (if *net-world*
+                                                               (-> *net-world* net-state total-pause-time)
+                                                               0
+                                                               )
+                                                           )
+                                                        (-> this since-update-time)
+                                                        )
+                                                 )
+             )
+    (send-event *current-hud* 'kill-hud 0)
+    (set! (-> this since-exit-time) (- (- (if *net-mgr*
+                                              (-> *net-mgr* game-state time)
+                                              0
+                                              )
+                                          (if *net-world*
+                                              (-> *net-world* net-state game-start-time)
+                                              0
+                                              )
+                                          )
+                                       (if *net-world*
+                                           (-> *net-world* net-state total-pause-time)
+                                           0
+                                           )
+                                       )
+          )
+    )
+  (when (and (!= -1 (-> this since-exit-time))
+             (< 120 (- (- (- (if *net-mgr*
+                                 (-> *net-mgr* game-state time)
+                                 0
+                                 )
+                             (if *net-world*
+                                 (-> *net-world* net-state game-start-time)
+                                 0
+                                 )
+                             )
+                          (if *net-world*
+                              (-> *net-world* net-state total-pause-time)
+                              0
+                              )
+                          )
+                       (-> this since-exit-time)
+                       )
+                )
+             (not (-> this sent-exit-event))
+             )
+    (set! (-> this sent-exit-event) #t)
+    (send-event
+      (handle->process (-> *net-game-mgr* stats-hud (view-get-active-index)))
+      'update-score
+      (view-get-active-index)
+      (-> this combo-points)
+      )
+    (send-event (handle->process (-> *net-game-mgr* stats-hud (view-get-active-index))) 'update-score-sound2)
+    )
+  ((method-of-type hud-item-group update) this)
+  (none)
+  )
+
+;; definition for method 23 of type hud-points-combo
+(defmethod hud-item-event-handler ((this hud-points-combo) (arg0 process) (arg1 int) (arg2 symbol) (arg3 event-message-block))
+  (case arg2
+    (('update-score)
+     (let ((v1-2 (-> arg3 param 0))
+           (t1-2 (-> *current-hud* view))
+           )
+       (when (= (if t1-2
+                    (-> t1-2 index)
+                    -1
+                    )
+                v1-2
+                )
+         (set! (-> this since-update-time) (- (- (if *net-mgr*
+                                                     (-> *net-mgr* game-state time)
+                                                     0
+                                                     )
+                                                 (if *net-world*
+                                                     (-> *net-world* net-state game-start-time)
+                                                     0
+                                                     )
+                                                 )
+                                              (if *net-world*
+                                                  (-> *net-world* net-state total-pause-time)
+                                                  0
+                                                  )
+                                              )
+               )
+         (set! (-> this combo-points) (the-as int (-> arg3 param 1)))
+         (set! (-> this combo-size) (the-as int (-> arg3 param 2)))
+         )
+       )
+     )
+    )
+  ((method-of-type hud-item-group hud-item-event-handler) this arg0 arg1 arg2 arg3)
+  )
+
+;; definition for symbol *hud-points-combo-display0*, type (array hud-item)
+(define *hud-points-combo-display0*
+  (new 'static 'boxed-array :type hud-item
+    (new 'static 'hud-points-combo
+      :scale #x100
+      :flags (hud-item-flag center-x bit10 bit17)
+      :effect #f
+      :items (new 'static 'boxed-array :type hud-item
+        (new 'static 'hud-item-string
+          :alpha #xff
+          :width #xfa
+          :height 30
+          :zval #xfff0
+          :scale #x73
+          :flags (hud-item-flag center-x)
+          :effect (new 'static 'hud-effect-group
+            :items (new 'static 'boxed-array :type hud-effect
+              (new 'static 'hud-effect-font-effect :message 'enter :font-effect #xb)
+              (new 'static 'hud-effect-font-effect :message 'update-score :font-effect #x12)
+              (new 'static 'hud-effect-font-effect :message 'exit :font-effect #xf)
+              (new 'static 'hud-effect-offscreen :message 'exit :delay #x12c :offscreen-type #x1)
+              )
+            )
+          :text-id (text-id text-id-1901)
+          :font-effect #x8
+          :color (font-color yellow)
+          :font-flags (hud-string-flag middle)
+          :has-outline #t
+          )
+        (new 'static 'hud-item-string
+          :alpha #xff
+          :position-y 5
+          :width 50
+          :height 30
+          :zval #xfff0
+          :scale #xcc
+          :flags (hud-item-flag below-prev center-x)
+          :effect (new 'static 'hud-effect-group
+            :items (new 'static 'boxed-array :type hud-effect
+              (new 'static 'hud-effect-font-effect :message 'enter :font-effect #xb)
+              (new 'static 'hud-effect-font-effect :message 'update-score :font-effect #x12)
+              (new 'static 'hud-effect-slide :message 'exit :slide-time 150.0 :message-is-enter #f)
+              (new 'static 'hud-effect-font-effect :message 'exit)
+              (new 'static 'hud-effect-fade :message 'exit :fade-time 300.0 :fade-out-on 'exit)
+              (new 'static 'hud-effect-offscreen :message 'exit :delay #x12c :offscreen-type #x1)
+              )
+            )
+          :font-effect #x8
+          :color (font-color white)
+          :font-flags (hud-string-flag middle)
+          :has-outline #t
+          )
+        )
+      )
+    )
+  )
+
+;; definition for symbol *hud-points-combo-display0-proc*, type hud-points-combo-display0
+(define *hud-points-combo-display0-proc* (the-as hud-points-combo-display0 #f))
+
+;; definition of type hud-points-combo-display0
+(deftype hud-points-combo-display0 (in-game-hud)
+  ()
+  )
+
+;; definition for method 3 of type hud-points-combo-display0
+(defmethod inspect ((this hud-points-combo-display0))
+  (when (not this)
+    (set! this this)
+    (goto cfg-4)
+    )
+  (let ((t9-0 (method-of-type in-game-hud inspect)))
+    (t9-0 this)
+    )
+  (label cfg-4)
+  this
+  )
+
+;; definition for method 7 of type hud-points-combo-display0
+;; WARN: Return type mismatch in-game-hud vs hud-points-combo-display0.
+(defmethod relocate ((this hud-points-combo-display0) (offset int))
+  (set! *hud-points-combo-display0-proc* this)
+  (if (nonzero? *hud-points-combo-display0-proc*)
+      (set! *hud-points-combo-display0-proc* (&+ *hud-points-combo-display0-proc* offset))
+      )
+  (the-as hud-points-combo-display0 ((method-of-type in-game-hud relocate) this offset))
+  )
+
+;; definition for method 26 of type hud-points-combo-display0
+(defmethod init-callback ((this hud-points-combo-display0))
+  (set! (-> this items) *hud-points-combo-display0*)
+  (set! (-> this manager) (new 'static 'basic-manager))
+  (set! *hud-points-combo-display0-proc* this)
+  ((method-of-type in-game-hud init-callback) this)
+  (none)
+  )
+
+;; definition for method 10 of type hud-points-combo-display0
+(defmethod deactivate ((this hud-points-combo-display0))
+  "Make a process dead, clean it up, remove it from the active pool, and return to dead pool."
+  (set! *hud-points-combo-display0-proc* #f)
+  ((method-of-type in-game-hud deactivate) this)
+  (none)
+  )
+
+;; definition for method 24 of type hud-points-combo-display0
+(defmethod draw ((this hud-points-combo-display0))
+  (when *debug-hud*
+    (set! (-> this real-items) *hud-points-combo-display0*)
+    (init-callback this)
+    )
+  ((method-of-type in-game-hud draw) this)
+  (none)
+  )
+
+;; definition for function spawn-hud-points-combo-display0
+;; WARN: Return type mismatch process vs hud-points-combo-display0.
+(defun spawn-hud-points-combo-display0 ()
+  (the-as
+    hud-points-combo-display0
+    (cond
+      (*hud-points-combo-display0-proc*
+        *hud-points-combo-display0-proc*
+        )
+      (*net-game-mgr*
+        (let ((v0-0 (ppointer->process (process-spawn
+                                         hud-points-combo-display0
+                                         :init hud-init-by-other
+                                         :name "hud-points-combo-display0"
+                                         :to *net-game-mgr*
+                                         )
+                                       )
+                    )
+              )
+          (when v0-0
+            (set! (-> (the-as hud-points-combo-display0 v0-0) inited-strings-count) 0)
+            0
+            )
+          v0-0
+          )
+        )
+      (else
+        (the-as process #f)
+        )
+      )
+    )
+  )
+
+;; definition for symbol *hud-points-combo-display1*, type (array hud-item)
+(define *hud-points-combo-display1*
+  (new 'static 'boxed-array :type hud-item
+    (new 'static 'hud-points-combo
+      :scale #x100
+      :flags (hud-item-flag center-x bit10 bit17)
+      :effect #f
+      :items (new 'static 'boxed-array :type hud-item
+        (new 'static 'hud-item-string
+          :alpha #xff
+          :width #xfa
+          :height 30
+          :zval #xfff0
+          :scale #x73
+          :flags (hud-item-flag center-x)
+          :effect (new 'static 'hud-effect-group
+            :items (new 'static 'boxed-array :type hud-effect
+              (new 'static 'hud-effect-font-effect :message 'enter :font-effect #xb)
+              (new 'static 'hud-effect-font-effect :message 'update-score :font-effect #x12)
+              (new 'static 'hud-effect-font-effect :message 'exit :font-effect #xf)
+              (new 'static 'hud-effect-offscreen :message 'exit :delay #x12c :offscreen-type #x1)
+              )
+            )
+          :text-id (text-id text-id-1901)
+          :font-effect #x8
+          :color (font-color yellow)
+          :font-flags (hud-string-flag middle)
+          :has-outline #t
+          )
+        (new 'static 'hud-item-string
+          :alpha #xff
+          :position-y 5
+          :width 50
+          :height 30
+          :zval #xfff0
+          :scale #xcc
+          :flags (hud-item-flag below-prev center-x)
+          :effect (new 'static 'hud-effect-group
+            :items (new 'static 'boxed-array :type hud-effect
+              (new 'static 'hud-effect-font-effect :message 'enter :font-effect #xb)
+              (new 'static 'hud-effect-font-effect :message 'update-score :font-effect #x12)
+              (new 'static 'hud-effect-slide :message 'exit :slide-time 150.0 :message-is-enter #f)
+              (new 'static 'hud-effect-font-effect :message 'exit)
+              (new 'static 'hud-effect-fade :message 'exit :fade-time 300.0 :fade-out-on 'exit)
+              (new 'static 'hud-effect-offscreen :message 'exit :delay #x12c :offscreen-type #x1)
+              )
+            )
+          :font-effect #x8
+          :color (font-color white)
+          :font-flags (hud-string-flag middle)
+          :has-outline #t
+          )
+        )
+      )
+    )
+  )
+
+;; definition for symbol *hud-points-combo-display1-proc*, type hud-points-combo-display1
+(define *hud-points-combo-display1-proc* (the-as hud-points-combo-display1 #f))
+
+;; definition of type hud-points-combo-display1
+(deftype hud-points-combo-display1 (in-game-hud)
+  ()
+  )
+
+;; definition for method 3 of type hud-points-combo-display1
+(defmethod inspect ((this hud-points-combo-display1))
+  (when (not this)
+    (set! this this)
+    (goto cfg-4)
+    )
+  (let ((t9-0 (method-of-type in-game-hud inspect)))
+    (t9-0 this)
+    )
+  (label cfg-4)
+  this
+  )
+
+;; definition for method 7 of type hud-points-combo-display1
+;; WARN: Return type mismatch in-game-hud vs hud-points-combo-display1.
+(defmethod relocate ((this hud-points-combo-display1) (offset int))
+  (set! *hud-points-combo-display1-proc* this)
+  (if (nonzero? *hud-points-combo-display1-proc*)
+      (set! *hud-points-combo-display1-proc* (&+ *hud-points-combo-display1-proc* offset))
+      )
+  (the-as hud-points-combo-display1 ((method-of-type in-game-hud relocate) this offset))
+  )
+
+;; definition for method 26 of type hud-points-combo-display1
+(defmethod init-callback ((this hud-points-combo-display1))
+  (set! (-> this items) *hud-points-combo-display1*)
+  (set! (-> this manager) (new 'static 'basic-manager))
+  (set! *hud-points-combo-display1-proc* this)
+  ((method-of-type in-game-hud init-callback) this)
+  (none)
+  )
+
+;; definition for method 10 of type hud-points-combo-display1
+(defmethod deactivate ((this hud-points-combo-display1))
+  "Make a process dead, clean it up, remove it from the active pool, and return to dead pool."
+  (set! *hud-points-combo-display1-proc* #f)
+  ((method-of-type in-game-hud deactivate) this)
+  (none)
+  )
+
+;; definition for method 24 of type hud-points-combo-display1
+(defmethod draw ((this hud-points-combo-display1))
+  (when *debug-hud*
+    (set! (-> this real-items) *hud-points-combo-display1*)
+    (init-callback this)
+    )
+  ((method-of-type in-game-hud draw) this)
+  (none)
+  )
+
+;; definition for function spawn-hud-points-combo-display1
+;; WARN: Return type mismatch process vs hud-points-combo-display1.
+(defun spawn-hud-points-combo-display1 ()
+  (the-as
+    hud-points-combo-display1
+    (cond
+      (*hud-points-combo-display1-proc*
+        *hud-points-combo-display1-proc*
+        )
+      (*net-game-mgr*
+        (let ((v0-0 (ppointer->process (process-spawn
+                                         hud-points-combo-display1
+                                         :init hud-init-by-other
+                                         :name "hud-points-combo-display1"
+                                         :to *net-game-mgr*
+                                         )
+                                       )
+                    )
+              )
+          (when v0-0
+            (set! (-> (the-as hud-points-combo-display1 v0-0) inited-strings-count) 0)
+            0
+            )
+          v0-0
+          )
+        )
+      (else
+        (the-as process #f)
+        )
+      )
+    )
+  )
+
+;; definition for symbol *hud-points-combo-display2*, type (array hud-item)
+(define *hud-points-combo-display2*
+  (new 'static 'boxed-array :type hud-item
+    (new 'static 'hud-points-combo
+      :scale #x100
+      :flags (hud-item-flag center-x bit10 bit17)
+      :effect #f
+      :items (new 'static 'boxed-array :type hud-item
+        (new 'static 'hud-item-string
+          :alpha #xff
+          :width #xfa
+          :height 30
+          :zval #xfff0
+          :scale #x73
+          :flags (hud-item-flag center-x)
+          :effect (new 'static 'hud-effect-group
+            :items (new 'static 'boxed-array :type hud-effect
+              (new 'static 'hud-effect-font-effect :message 'enter :font-effect #xb)
+              (new 'static 'hud-effect-font-effect :message 'update-score :font-effect #x12)
+              (new 'static 'hud-effect-font-effect :message 'exit :font-effect #xf)
+              (new 'static 'hud-effect-offscreen :message 'exit :delay #x12c :offscreen-type #x1)
+              )
+            )
+          :text-id (text-id text-id-1901)
+          :font-effect #x8
+          :color (font-color yellow)
+          :font-flags (hud-string-flag middle)
+          :has-outline #t
+          )
+        (new 'static 'hud-item-string
+          :alpha #xff
+          :position-y 5
+          :width 50
+          :height 30
+          :zval #xfff0
+          :scale #xcc
+          :flags (hud-item-flag below-prev center-x)
+          :effect (new 'static 'hud-effect-group
+            :items (new 'static 'boxed-array :type hud-effect
+              (new 'static 'hud-effect-font-effect :message 'enter :font-effect #xb)
+              (new 'static 'hud-effect-font-effect :message 'update-score :font-effect #x12)
+              (new 'static 'hud-effect-slide :message 'exit :slide-time 150.0 :message-is-enter #f)
+              (new 'static 'hud-effect-font-effect :message 'exit)
+              (new 'static 'hud-effect-fade :message 'exit :fade-time 300.0 :fade-out-on 'exit)
+              (new 'static 'hud-effect-offscreen :message 'exit :delay #x12c :offscreen-type #x1)
+              )
+            )
+          :font-effect #x8
+          :color (font-color white)
+          :font-flags (hud-string-flag middle)
+          :has-outline #t
+          )
+        )
+      )
+    )
+  )
+
+;; definition for symbol *hud-points-combo-display2-proc*, type hud-points-combo-display2
+(define *hud-points-combo-display2-proc* (the-as hud-points-combo-display2 #f))
+
+;; definition of type hud-points-combo-display2
+(deftype hud-points-combo-display2 (in-game-hud)
+  ()
+  )
+
+;; definition for method 3 of type hud-points-combo-display2
+(defmethod inspect ((this hud-points-combo-display2))
+  (when (not this)
+    (set! this this)
+    (goto cfg-4)
+    )
+  (let ((t9-0 (method-of-type in-game-hud inspect)))
+    (t9-0 this)
+    )
+  (label cfg-4)
+  this
+  )
+
+;; definition for method 7 of type hud-points-combo-display2
+;; WARN: Return type mismatch in-game-hud vs hud-points-combo-display2.
+(defmethod relocate ((this hud-points-combo-display2) (offset int))
+  (set! *hud-points-combo-display2-proc* this)
+  (if (nonzero? *hud-points-combo-display2-proc*)
+      (set! *hud-points-combo-display2-proc* (&+ *hud-points-combo-display2-proc* offset))
+      )
+  (the-as hud-points-combo-display2 ((method-of-type in-game-hud relocate) this offset))
+  )
+
+;; definition for method 26 of type hud-points-combo-display2
+(defmethod init-callback ((this hud-points-combo-display2))
+  (set! (-> this items) *hud-points-combo-display2*)
+  (set! (-> this manager) (new 'static 'basic-manager))
+  (set! *hud-points-combo-display2-proc* this)
+  ((method-of-type in-game-hud init-callback) this)
+  (none)
+  )
+
+;; definition for method 10 of type hud-points-combo-display2
+(defmethod deactivate ((this hud-points-combo-display2))
+  "Make a process dead, clean it up, remove it from the active pool, and return to dead pool."
+  (set! *hud-points-combo-display2-proc* #f)
+  ((method-of-type in-game-hud deactivate) this)
+  (none)
+  )
+
+;; definition for method 24 of type hud-points-combo-display2
+(defmethod draw ((this hud-points-combo-display2))
+  (when *debug-hud*
+    (set! (-> this real-items) *hud-points-combo-display2*)
+    (init-callback this)
+    )
+  ((method-of-type in-game-hud draw) this)
+  (none)
+  )
+
+;; definition for function spawn-hud-points-combo-display2
+;; WARN: Return type mismatch process vs hud-points-combo-display2.
+(defun spawn-hud-points-combo-display2 ()
+  (the-as
+    hud-points-combo-display2
+    (cond
+      (*hud-points-combo-display2-proc*
+        *hud-points-combo-display2-proc*
+        )
+      (*net-game-mgr*
+        (let ((v0-0 (ppointer->process (process-spawn
+                                         hud-points-combo-display2
+                                         :init hud-init-by-other
+                                         :name "hud-points-combo-display2"
+                                         :to *net-game-mgr*
+                                         )
+                                       )
+                    )
+              )
+          (when v0-0
+            (set! (-> (the-as hud-points-combo-display2 v0-0) inited-strings-count) 0)
+            0
+            )
+          v0-0
+          )
+        )
+      (else
+        (the-as process #f)
+        )
+      )
+    )
+  )
+
+;; definition for symbol *hud-points-combo-display3*, type (array hud-item)
+(define *hud-points-combo-display3*
+  (new 'static 'boxed-array :type hud-item
+    (new 'static 'hud-points-combo
+      :scale #x100
+      :flags (hud-item-flag center-x bit10 bit17)
+      :effect #f
+      :items (new 'static 'boxed-array :type hud-item
+        (new 'static 'hud-item-string
+          :alpha #xff
+          :width #xfa
+          :height 30
+          :zval #xfff0
+          :scale #x73
+          :flags (hud-item-flag center-x)
+          :effect (new 'static 'hud-effect-group
+            :items (new 'static 'boxed-array :type hud-effect
+              (new 'static 'hud-effect-font-effect :message 'enter :font-effect #xb)
+              (new 'static 'hud-effect-font-effect :message 'update-score :font-effect #x12)
+              (new 'static 'hud-effect-font-effect :message 'exit :font-effect #xf)
+              (new 'static 'hud-effect-offscreen :message 'exit :delay #x12c :offscreen-type #x1)
+              )
+            )
+          :text-id (text-id text-id-1901)
+          :font-effect #x8
+          :color (font-color yellow)
+          :font-flags (hud-string-flag middle)
+          :has-outline #t
+          )
+        (new 'static 'hud-item-string
+          :alpha #xff
+          :position-y 5
+          :width 50
+          :height 30
+          :zval #xfff0
+          :scale #xcc
+          :flags (hud-item-flag below-prev center-x)
+          :effect (new 'static 'hud-effect-group
+            :items (new 'static 'boxed-array :type hud-effect
+              (new 'static 'hud-effect-font-effect :message 'enter :font-effect #xb)
+              (new 'static 'hud-effect-font-effect :message 'update-score :font-effect #x12)
+              (new 'static 'hud-effect-slide :message 'exit :slide-time 150.0 :message-is-enter #f)
+              (new 'static 'hud-effect-font-effect :message 'exit)
+              (new 'static 'hud-effect-fade :message 'exit :fade-time 300.0 :fade-out-on 'exit)
+              (new 'static 'hud-effect-offscreen :message 'exit :delay #x12c :offscreen-type #x1)
+              )
+            )
+          :font-effect #x8
+          :color (font-color white)
+          :font-flags (hud-string-flag middle)
+          :has-outline #t
+          )
+        )
+      )
+    )
+  )
+
+;; definition for symbol *hud-points-combo-display3-proc*, type hud-points-combo-display3
+(define *hud-points-combo-display3-proc* (the-as hud-points-combo-display3 #f))
+
+;; definition of type hud-points-combo-display3
+(deftype hud-points-combo-display3 (in-game-hud)
+  ()
+  )
+
+;; definition for method 3 of type hud-points-combo-display3
+(defmethod inspect ((this hud-points-combo-display3))
+  (when (not this)
+    (set! this this)
+    (goto cfg-4)
+    )
+  (let ((t9-0 (method-of-type in-game-hud inspect)))
+    (t9-0 this)
+    )
+  (label cfg-4)
+  this
+  )
+
+;; definition for method 7 of type hud-points-combo-display3
+;; WARN: Return type mismatch in-game-hud vs hud-points-combo-display3.
+(defmethod relocate ((this hud-points-combo-display3) (offset int))
+  (set! *hud-points-combo-display3-proc* this)
+  (if (nonzero? *hud-points-combo-display3-proc*)
+      (set! *hud-points-combo-display3-proc* (&+ *hud-points-combo-display3-proc* offset))
+      )
+  (the-as hud-points-combo-display3 ((method-of-type in-game-hud relocate) this offset))
+  )
+
+;; definition for method 26 of type hud-points-combo-display3
+(defmethod init-callback ((this hud-points-combo-display3))
+  (set! (-> this items) *hud-points-combo-display3*)
+  (set! (-> this manager) (new 'static 'basic-manager))
+  (set! *hud-points-combo-display3-proc* this)
+  ((method-of-type in-game-hud init-callback) this)
+  (none)
+  )
+
+;; definition for method 10 of type hud-points-combo-display3
+(defmethod deactivate ((this hud-points-combo-display3))
+  "Make a process dead, clean it up, remove it from the active pool, and return to dead pool."
+  (set! *hud-points-combo-display3-proc* #f)
+  ((method-of-type in-game-hud deactivate) this)
+  (none)
+  )
+
+;; definition for method 24 of type hud-points-combo-display3
+(defmethod draw ((this hud-points-combo-display3))
+  (when *debug-hud*
+    (set! (-> this real-items) *hud-points-combo-display3*)
+    (init-callback this)
+    )
+  ((method-of-type in-game-hud draw) this)
+  (none)
+  )
+
+;; definition for function spawn-hud-points-combo-display3
+;; WARN: Return type mismatch process vs hud-points-combo-display3.
+(defun spawn-hud-points-combo-display3 ()
+  (the-as
+    hud-points-combo-display3
+    (cond
+      (*hud-points-combo-display3-proc*
+        *hud-points-combo-display3-proc*
+        )
+      (*net-game-mgr*
+        (let ((v0-0 (ppointer->process (process-spawn
+                                         hud-points-combo-display3
+                                         :init hud-init-by-other
+                                         :name "hud-points-combo-display3"
+                                         :to *net-game-mgr*
+                                         )
+                                       )
+                    )
+              )
+          (when v0-0
+            (set! (-> (the-as hud-points-combo-display3 v0-0) inited-strings-count) 0)
+            0
+            )
+          v0-0
+          )
+        )
+      (else
+        (the-as process #f)
+        )
+      )
+    )
+  )
+
+;; definition for symbol *hud-points-combo-display4*, type (array hud-item)
+(define *hud-points-combo-display4*
+  (new 'static 'boxed-array :type hud-item
+    (new 'static 'hud-points-combo
+      :scale #x100
+      :flags (hud-item-flag center-x bit10 bit17)
+      :effect #f
+      :items (new 'static 'boxed-array :type hud-item
+        (new 'static 'hud-item-string
+          :alpha #xff
+          :width #xfa
+          :height 30
+          :zval #xfff0
+          :scale #x73
+          :flags (hud-item-flag center-x)
+          :effect (new 'static 'hud-effect-group
+            :items (new 'static 'boxed-array :type hud-effect
+              (new 'static 'hud-effect-font-effect :message 'enter :font-effect #xb)
+              (new 'static 'hud-effect-font-effect :message 'update-score :font-effect #x12)
+              (new 'static 'hud-effect-font-effect :message 'exit :font-effect #xf)
+              (new 'static 'hud-effect-offscreen :message 'exit :delay #x12c :offscreen-type #x1)
+              )
+            )
+          :text-id (text-id text-id-1901)
+          :font-effect #x8
+          :color (font-color yellow)
+          :font-flags (hud-string-flag middle)
+          :has-outline #t
+          )
+        (new 'static 'hud-item-string
+          :alpha #xff
+          :position-y 5
+          :width 50
+          :height 30
+          :zval #xfff0
+          :scale #xcc
+          :flags (hud-item-flag below-prev center-x)
+          :effect (new 'static 'hud-effect-group
+            :items (new 'static 'boxed-array :type hud-effect
+              (new 'static 'hud-effect-font-effect :message 'enter :font-effect #xb)
+              (new 'static 'hud-effect-font-effect :message 'update-score :font-effect #x12)
+              (new 'static 'hud-effect-slide :message 'exit :slide-time 150.0 :message-is-enter #f)
+              (new 'static 'hud-effect-font-effect :message 'exit)
+              (new 'static 'hud-effect-fade :message 'exit :fade-time 300.0 :fade-out-on 'exit)
+              (new 'static 'hud-effect-offscreen :message 'exit :delay #x12c :offscreen-type #x1)
+              )
+            )
+          :font-effect #x8
+          :color (font-color white)
+          :font-flags (hud-string-flag middle)
+          :has-outline #t
+          )
+        )
+      )
+    )
+  )
+
+;; definition for symbol *hud-points-combo-display4-proc*, type hud-points-combo-display4
+(define *hud-points-combo-display4-proc* (the-as hud-points-combo-display4 #f))
+
+;; definition of type hud-points-combo-display4
+(deftype hud-points-combo-display4 (in-game-hud)
+  ()
+  )
+
+;; definition for method 3 of type hud-points-combo-display4
+(defmethod inspect ((this hud-points-combo-display4))
+  (when (not this)
+    (set! this this)
+    (goto cfg-4)
+    )
+  (let ((t9-0 (method-of-type in-game-hud inspect)))
+    (t9-0 this)
+    )
+  (label cfg-4)
+  this
+  )
+
+;; definition for method 7 of type hud-points-combo-display4
+;; WARN: Return type mismatch in-game-hud vs hud-points-combo-display4.
+(defmethod relocate ((this hud-points-combo-display4) (offset int))
+  (set! *hud-points-combo-display4-proc* this)
+  (if (nonzero? *hud-points-combo-display4-proc*)
+      (set! *hud-points-combo-display4-proc* (&+ *hud-points-combo-display4-proc* offset))
+      )
+  (the-as hud-points-combo-display4 ((method-of-type in-game-hud relocate) this offset))
+  )
+
+;; definition for method 26 of type hud-points-combo-display4
+(defmethod init-callback ((this hud-points-combo-display4))
+  (set! (-> this items) *hud-points-combo-display4*)
+  (set! (-> this manager) (new 'static 'basic-manager))
+  (set! *hud-points-combo-display4-proc* this)
+  ((method-of-type in-game-hud init-callback) this)
+  (none)
+  )
+
+;; definition for method 10 of type hud-points-combo-display4
+(defmethod deactivate ((this hud-points-combo-display4))
+  "Make a process dead, clean it up, remove it from the active pool, and return to dead pool."
+  (set! *hud-points-combo-display4-proc* #f)
+  ((method-of-type in-game-hud deactivate) this)
+  (none)
+  )
+
+;; definition for method 24 of type hud-points-combo-display4
+(defmethod draw ((this hud-points-combo-display4))
+  (when *debug-hud*
+    (set! (-> this real-items) *hud-points-combo-display4*)
+    (init-callback this)
+    )
+  ((method-of-type in-game-hud draw) this)
+  (none)
+  )
+
+;; definition for function spawn-hud-points-combo-display4
+;; WARN: Return type mismatch process vs hud-points-combo-display4.
+(defun spawn-hud-points-combo-display4 ()
+  (the-as
+    hud-points-combo-display4
+    (cond
+      (*hud-points-combo-display4-proc*
+        *hud-points-combo-display4-proc*
+        )
+      (*net-game-mgr*
+        (let ((v0-0 (ppointer->process (process-spawn
+                                         hud-points-combo-display4
+                                         :init hud-init-by-other
+                                         :name "hud-points-combo-display4"
+                                         :to *net-game-mgr*
+                                         )
+                                       )
+                    )
+              )
+          (when v0-0
+            (set! (-> (the-as hud-points-combo-display4 v0-0) inited-strings-count) 0)
+            0
+            )
+          v0-0
+          )
+        )
+      (else
+        (the-as process #f)
+        )
+      )
+    )
+  )
+
+;; definition for function spawn-unused-hud-points-combo-display
+(defun spawn-unused-hud-points-combo-display ()
+  (cond
+    ((not *hud-points-combo-display0-proc*)
+     (spawn-hud-points-combo-display0)
+     )
+    ((not *hud-points-combo-display1-proc*)
+     (spawn-hud-points-combo-display1)
+     )
+    ((not *hud-points-combo-display2-proc*)
+     (spawn-hud-points-combo-display2)
+     )
+    ((not *hud-points-combo-display3-proc*)
+     (spawn-hud-points-combo-display3)
+     )
+    ((not *hud-points-combo-display4-proc*)
+     (spawn-hud-points-combo-display4)
+     )
+    (else
+      (the-as in-game-hud #f)
+      )
+    )
+  )
+
+;; definition of type text-display-manager
+(deftype text-display-manager (basic-manager)
+  ()
+  )
+
+;; definition for method 3 of type text-display-manager
+(defmethod inspect ((this text-display-manager))
+  (when (not this)
+    (set! this this)
+    (goto cfg-4)
+    )
+  (format #t "[~8x] ~A~%" this (-> this type))
+  (format #t "~1Texit-start-time: ~D~%" (-> this exit-start-time))
+  (format #t "~1Texit-time: ~D~%" (-> this exit-time))
+  (format #t "~1Tprevious-time: ~D~%" (-> this previous-time))
+  (label cfg-4)
+  this
+  )
+
+;; definition for method 9 of type text-display-manager
+;; WARN: Return type mismatch int vs none.
+(defmethod init ((this text-display-manager))
+  (let ((t9-0 (method-of-type basic-manager init)))
+    (t9-0 this)
+    )
+  (set! (-> this exit-start-time) (- (- (if *net-mgr*
+                                            (-> *net-mgr* game-state time)
+                                            0
+                                            )
+                                        (if *net-world*
+                                            (-> *net-world* net-state game-start-time)
+                                            0
+                                            )
+                                        )
+                                     (if *net-world*
+                                         (-> *net-world* net-state total-pause-time)
+                                         0
+                                         )
+                                     )
+        )
+  (set! (-> this exit-time) 600)
+  (set! (-> this previous-time) (- (- (if *net-mgr*
+                                          (-> *net-mgr* game-state time)
+                                          0
+                                          )
+                                      (if *net-world*
+                                          (-> *net-world* net-state game-start-time)
+                                          0
+                                          )
+                                      )
+                                   (if *net-world*
+                                       (-> *net-world* net-state total-pause-time)
+                                       0
+                                       )
+                                   )
+        )
+  (none)
+  )
+
+;; definition of type hud-item-info-string
+(deftype hud-item-info-string (hud-item-string)
+  ()
+  )
+
+;; definition for method 3 of type hud-item-info-string
+(defmethod inspect ((this hud-item-info-string))
+  (when (not this)
+    (set! this this)
+    (goto cfg-4)
+    )
+  (format #t "[~8x] ~A~%" this (-> this type))
+  (format #t "~1Talpha: ~D~%" (-> this alpha))
+  (format #t "~1Treal-alpha: ~D~%" (-> this real-alpha))
+  (format #t "~1Tposition-x: ~D~%" (-> this position-x))
+  (format #t "~1Tposition-y: ~D~%" (-> this position-y))
+  (format #t "~1Treal-position-x: ~D~%" (-> this real-position-x))
+  (format #t "~1Treal-position-y: ~D~%" (-> this real-position-y))
+  (format #t "~1Twidth: ~D~%" (-> this width))
+  (format #t "~1Theight: ~D~%" (-> this height))
+  (format #t "~1Treal-width: ~D~%" (-> this real-width))
+  (format #t "~1Treal-height: ~D~%" (-> this real-height))
+  (format #t "~1Tzval: ~D~%" (-> this zval))
+  (format #t "~1Treal-scale: ~D~%" (-> this real-scale))
+  (format #t "~1Tscale: ~D~%" (-> this scale))
+  (format #t "~1Tflags: ~D~%" (-> this flags))
+  (format #t "~1Teffect: ~A~%" (-> this effect))
+  (format #t "~1Tparent: ~A~%" (-> this parent))
+  (format #t "~1Tstring: #<hud-string @ #x~X>~%" (-> this string))
+  (format #t "~1Ttext-id: ~D~%" (-> this text-id))
+  (format #t "~1Tfont-effect: ~D~%" (-> this font-effect))
+  (format #t "~1Tfont-effect-color: ~D~%" (-> this font-effect-color))
+  (format #t "~1Tcolor: ~D~%" (-> this color))
+  (format #t "~1Tfont-flags: ~D~%" (-> this font-flags))
+  (format #t "~1Thas-outline: ~A~%" (-> this has-outline))
+  (label cfg-4)
+  this
+  )
+
+;; definition for method 19 of type hud-item-info-string
+(defmethod update ((this hud-item-info-string))
+  (if (and (nonzero? (-> *viewport-array* mode)) (!= (-> *video-params* relative-x-scale) 1.0))
+      (set! (-> this real-scale) (the int (* 0.7 (the float (-> this real-scale)))))
+      )
+  ((method-of-type hud-item-string update) this)
+  (none)
+  )
+
+;; definition for symbol *text-display-deflected-view-1*, type (array hud-item)
+(define *text-display-deflected-view-1*
+  (new 'static 'boxed-array :type hud-item
+    (new 'static 'hud-item-info-string
+      :alpha #xff
+      :position-y -100
+      :width #x190
+      :zval #xff00
+      :scale #x100
+      :flags (hud-item-flag center-x center-y)
+      :effect (new 'static 'hud-effect-group
+        :items (new 'static 'boxed-array :type hud-effect
+          (new 'static 'hud-effect-font-effect :message 'enter :font-effect #xb)
+          (new 'static 'hud-effect-font-effect :message 'exit :font-effect #xf)
+          )
+        )
+      :text-id (text-id text-id-2424)
+      :font-effect #x8
+      :color (font-color font-color-54)
+      :font-flags (hud-string-flag middle)
+      :has-outline #t
+      )
+    )
+  )
+
+;; definition for symbol *text-display-deflected-view-1-proc*, type text-display-deflected-view-1
+(define *text-display-deflected-view-1-proc* (the-as text-display-deflected-view-1 #f))
+
+;; definition of type text-display-deflected-view-1
+(deftype text-display-deflected-view-1 (in-game-hud)
+  ()
+  )
+
+;; definition for method 3 of type text-display-deflected-view-1
+(defmethod inspect ((this text-display-deflected-view-1))
+  (when (not this)
+    (set! this this)
+    (goto cfg-4)
+    )
+  (let ((t9-0 (method-of-type in-game-hud inspect)))
+    (t9-0 this)
+    )
+  (label cfg-4)
+  this
+  )
+
+;; definition for method 7 of type text-display-deflected-view-1
+;; WARN: Return type mismatch in-game-hud vs text-display-deflected-view-1.
+(defmethod relocate ((this text-display-deflected-view-1) (offset int))
+  (set! *text-display-deflected-view-1-proc* this)
+  (if (nonzero? *text-display-deflected-view-1-proc*)
+      (set! *text-display-deflected-view-1-proc* (&+ *text-display-deflected-view-1-proc* offset))
+      )
+  (the-as text-display-deflected-view-1 ((method-of-type in-game-hud relocate) this offset))
+  )
+
+;; definition for method 26 of type text-display-deflected-view-1
+(defmethod init-callback ((this text-display-deflected-view-1))
+  (set! (-> this items) *text-display-deflected-view-1*)
+  (set! (-> this manager) (new 'static 'text-display-manager))
+  (set! *text-display-deflected-view-1-proc* this)
+  ((method-of-type in-game-hud init-callback) this)
+  (none)
+  )
+
+;; definition for method 10 of type text-display-deflected-view-1
+(defmethod deactivate ((this text-display-deflected-view-1))
+  "Make a process dead, clean it up, remove it from the active pool, and return to dead pool."
+  (set! *text-display-deflected-view-1-proc* #f)
+  ((method-of-type in-game-hud deactivate) this)
+  (none)
+  )
+
+;; definition for method 24 of type text-display-deflected-view-1
+(defmethod draw ((this text-display-deflected-view-1))
+  (when *debug-hud*
+    (set! (-> this real-items) *text-display-deflected-view-1*)
+    (init-callback this)
+    )
+  ((method-of-type in-game-hud draw) this)
+  (none)
+  )
+
+;; definition for function spawn-text-display-deflected-view-1
+;; WARN: Return type mismatch process vs text-display-deflected-view-1.
+(defun spawn-text-display-deflected-view-1 ()
+  (the-as
+    text-display-deflected-view-1
+    (cond
+      (*text-display-deflected-view-1-proc*
+        *text-display-deflected-view-1-proc*
+        )
+      (*net-game-mgr*
+        (let ((v0-0 (ppointer->process (process-spawn
+                                         text-display-deflected-view-1
+                                         :init hud-init-by-other
+                                         :name "text-display-deflected-view-1"
+                                         :to *net-game-mgr*
+                                         )
+                                       )
+                    )
+              )
+          (when v0-0
+            (set! (-> (the-as text-display-deflected-view-1 v0-0) inited-strings-count) 0)
+            0
+            )
+          v0-0
+          )
+        )
+      (else
+        (the-as process #f)
+        )
+      )
+    )
+  )
+
+;; definition for symbol *text-display-deflected-view-2*, type (array hud-item)
+(define *text-display-deflected-view-2*
+  (new 'static 'boxed-array :type hud-item
+    (new 'static 'hud-item-info-string
+      :alpha #xff
+      :position-y -100
+      :width #x190
+      :zval #xff00
+      :scale #x100
+      :flags (hud-item-flag center-x center-y)
+      :effect (new 'static 'hud-effect-group
+        :items (new 'static 'boxed-array :type hud-effect
+          (new 'static 'hud-effect-font-effect :message 'enter :font-effect #xb)
+          (new 'static 'hud-effect-font-effect :message 'exit :font-effect #xf)
+          )
+        )
+      :text-id (text-id text-id-2424)
+      :font-effect #x8
+      :color (font-color font-color-54)
+      :font-flags (hud-string-flag middle)
+      :has-outline #t
+      )
+    )
+  )
+
+;; definition for symbol *text-display-deflected-view-2-proc*, type text-display-deflected-view-2
+(define *text-display-deflected-view-2-proc* (the-as text-display-deflected-view-2 #f))
+
+;; definition of type text-display-deflected-view-2
+(deftype text-display-deflected-view-2 (in-game-hud)
+  ()
+  )
+
+;; definition for method 3 of type text-display-deflected-view-2
+(defmethod inspect ((this text-display-deflected-view-2))
+  (when (not this)
+    (set! this this)
+    (goto cfg-4)
+    )
+  (let ((t9-0 (method-of-type in-game-hud inspect)))
+    (t9-0 this)
+    )
+  (label cfg-4)
+  this
+  )
+
+;; definition for method 7 of type text-display-deflected-view-2
+;; WARN: Return type mismatch in-game-hud vs text-display-deflected-view-2.
+(defmethod relocate ((this text-display-deflected-view-2) (offset int))
+  (set! *text-display-deflected-view-2-proc* this)
+  (if (nonzero? *text-display-deflected-view-2-proc*)
+      (set! *text-display-deflected-view-2-proc* (&+ *text-display-deflected-view-2-proc* offset))
+      )
+  (the-as text-display-deflected-view-2 ((method-of-type in-game-hud relocate) this offset))
+  )
+
+;; definition for method 26 of type text-display-deflected-view-2
+(defmethod init-callback ((this text-display-deflected-view-2))
+  (set! (-> this items) *text-display-deflected-view-2*)
+  (set! (-> this manager) (new 'static 'text-display-manager))
+  (set! *text-display-deflected-view-2-proc* this)
+  ((method-of-type in-game-hud init-callback) this)
+  (none)
+  )
+
+;; definition for method 10 of type text-display-deflected-view-2
+(defmethod deactivate ((this text-display-deflected-view-2))
+  "Make a process dead, clean it up, remove it from the active pool, and return to dead pool."
+  (set! *text-display-deflected-view-2-proc* #f)
+  ((method-of-type in-game-hud deactivate) this)
+  (none)
+  )
+
+;; definition for method 24 of type text-display-deflected-view-2
+(defmethod draw ((this text-display-deflected-view-2))
+  (when *debug-hud*
+    (set! (-> this real-items) *text-display-deflected-view-2*)
+    (init-callback this)
+    )
+  ((method-of-type in-game-hud draw) this)
+  (none)
+  )
+
+;; definition for function spawn-text-display-deflected-view-2
+;; WARN: Return type mismatch process vs text-display-deflected-view-2.
+(defun spawn-text-display-deflected-view-2 ()
+  (the-as
+    text-display-deflected-view-2
+    (cond
+      (*text-display-deflected-view-2-proc*
+        *text-display-deflected-view-2-proc*
+        )
+      (*net-game-mgr*
+        (let ((v0-0 (ppointer->process (process-spawn
+                                         text-display-deflected-view-2
+                                         :init hud-init-by-other
+                                         :name "text-display-deflected-view-2"
+                                         :to *net-game-mgr*
+                                         )
+                                       )
+                    )
+              )
+          (when v0-0
+            (set! (-> (the-as text-display-deflected-view-2 v0-0) inited-strings-count) 0)
+            0
+            )
+          v0-0
+          )
+        )
+      (else
+        (the-as process #f)
+        )
+      )
+    )
+  )
+
+;; definition for symbol *text-display-sblastered-view-1*, type (array hud-item)
+(define *text-display-sblastered-view-1*
+  (new 'static 'boxed-array :type hud-item
+    (new 'static 'hud-item-info-string
+      :alpha #xff
+      :position-y -90
+      :width #x190
+      :zval #xfff0
+      :scale #x100
+      :flags (hud-item-flag center-x center-y)
+      :effect (new 'static 'hud-effect-group
+        :items (new 'static 'boxed-array :type hud-effect
+          (new 'static 'hud-effect-font-effect :message 'enter :font-effect #x4)
+          (new 'static 'hud-effect-font-effect :message 'exit :font-effect #xf)
+          )
+        )
+      :text-id (text-id text-id-2497)
+      :font-effect #x8
+      :color (font-color font-color-54)
+      :font-flags (hud-string-flag middle)
+      :has-outline #t
+      )
+    )
+  )
+
+;; definition for symbol *text-display-sblastered-view-1-proc*, type text-display-sblastered-view-1
+(define *text-display-sblastered-view-1-proc* (the-as text-display-sblastered-view-1 #f))
+
+;; definition of type text-display-sblastered-view-1
+(deftype text-display-sblastered-view-1 (in-game-hud)
+  ()
+  )
+
+;; definition for method 3 of type text-display-sblastered-view-1
+(defmethod inspect ((this text-display-sblastered-view-1))
+  (when (not this)
+    (set! this this)
+    (goto cfg-4)
+    )
+  (let ((t9-0 (method-of-type in-game-hud inspect)))
+    (t9-0 this)
+    )
+  (label cfg-4)
+  this
+  )
+
+;; definition for method 7 of type text-display-sblastered-view-1
+;; WARN: Return type mismatch in-game-hud vs text-display-sblastered-view-1.
+(defmethod relocate ((this text-display-sblastered-view-1) (offset int))
+  (set! *text-display-sblastered-view-1-proc* this)
+  (if (nonzero? *text-display-sblastered-view-1-proc*)
+      (set! *text-display-sblastered-view-1-proc* (&+ *text-display-sblastered-view-1-proc* offset))
+      )
+  (the-as text-display-sblastered-view-1 ((method-of-type in-game-hud relocate) this offset))
+  )
+
+;; definition for method 26 of type text-display-sblastered-view-1
+(defmethod init-callback ((this text-display-sblastered-view-1))
+  (set! (-> this items) *text-display-sblastered-view-1*)
+  (set! (-> this manager) (new 'static 'text-display-manager))
+  (set! *text-display-sblastered-view-1-proc* this)
+  ((method-of-type in-game-hud init-callback) this)
+  (none)
+  )
+
+;; definition for method 10 of type text-display-sblastered-view-1
+(defmethod deactivate ((this text-display-sblastered-view-1))
+  "Make a process dead, clean it up, remove it from the active pool, and return to dead pool."
+  (set! *text-display-sblastered-view-1-proc* #f)
+  ((method-of-type in-game-hud deactivate) this)
+  (none)
+  )
+
+;; definition for method 24 of type text-display-sblastered-view-1
+(defmethod draw ((this text-display-sblastered-view-1))
+  (when *debug-hud*
+    (set! (-> this real-items) *text-display-sblastered-view-1*)
+    (init-callback this)
+    )
+  ((method-of-type in-game-hud draw) this)
+  (none)
+  )
+
+;; definition for function spawn-text-display-sblastered-view-1
+;; WARN: Return type mismatch process vs text-display-sblastered-view-1.
+(defun spawn-text-display-sblastered-view-1 ()
+  (the-as
+    text-display-sblastered-view-1
+    (cond
+      (*text-display-sblastered-view-1-proc*
+        *text-display-sblastered-view-1-proc*
+        )
+      (*net-game-mgr*
+        (let ((v0-0 (ppointer->process (process-spawn
+                                         text-display-sblastered-view-1
+                                         :init hud-init-by-other
+                                         :name "text-display-sblastered-view-1"
+                                         :to *net-game-mgr*
+                                         )
+                                       )
+                    )
+              )
+          (when v0-0
+            (set! (-> (the-as text-display-sblastered-view-1 v0-0) inited-strings-count) 0)
+            0
+            )
+          v0-0
+          )
+        )
+      (else
+        (the-as process #f)
+        )
+      )
+    )
+  )
+
+;; definition for method 17 of type text-display-sblastered-view-1
+(defmethod hide-during-letterbox? ((this text-display-sblastered-view-1))
+  #f
+  )
+
+;; definition for symbol *text-display-sblastered-view-2*, type (array hud-item)
+(define *text-display-sblastered-view-2*
+  (new 'static 'boxed-array :type hud-item
+    (new 'static 'hud-item-info-string
+      :alpha #xff
+      :position-y -90
+      :width #x190
+      :zval #xfff0
+      :scale #x100
+      :flags (hud-item-flag center-x center-y)
+      :effect (new 'static 'hud-effect-group
+        :items (new 'static 'boxed-array :type hud-effect
+          (new 'static 'hud-effect-font-effect :message 'enter :font-effect #x4)
+          (new 'static 'hud-effect-font-effect :message 'exit :font-effect #xf)
+          )
+        )
+      :text-id (text-id text-id-2497)
+      :font-effect #x8
+      :color (font-color font-color-54)
+      :font-flags (hud-string-flag middle)
+      :has-outline #t
+      )
+    )
+  )
+
+;; definition for symbol *text-display-sblastered-view-2-proc*, type text-display-sblastered-view-2
+(define *text-display-sblastered-view-2-proc* (the-as text-display-sblastered-view-2 #f))
+
+;; definition of type text-display-sblastered-view-2
+(deftype text-display-sblastered-view-2 (in-game-hud)
+  ()
+  )
+
+;; definition for method 3 of type text-display-sblastered-view-2
+(defmethod inspect ((this text-display-sblastered-view-2))
+  (when (not this)
+    (set! this this)
+    (goto cfg-4)
+    )
+  (let ((t9-0 (method-of-type in-game-hud inspect)))
+    (t9-0 this)
+    )
+  (label cfg-4)
+  this
+  )
+
+;; definition for method 7 of type text-display-sblastered-view-2
+;; WARN: Return type mismatch in-game-hud vs text-display-sblastered-view-2.
+(defmethod relocate ((this text-display-sblastered-view-2) (offset int))
+  (set! *text-display-sblastered-view-2-proc* this)
+  (if (nonzero? *text-display-sblastered-view-2-proc*)
+      (set! *text-display-sblastered-view-2-proc* (&+ *text-display-sblastered-view-2-proc* offset))
+      )
+  (the-as text-display-sblastered-view-2 ((method-of-type in-game-hud relocate) this offset))
+  )
+
+;; definition for method 26 of type text-display-sblastered-view-2
+(defmethod init-callback ((this text-display-sblastered-view-2))
+  (set! (-> this items) *text-display-sblastered-view-2*)
+  (set! (-> this manager) (new 'static 'text-display-manager))
+  (set! *text-display-sblastered-view-2-proc* this)
+  ((method-of-type in-game-hud init-callback) this)
+  (none)
+  )
+
+;; definition for method 10 of type text-display-sblastered-view-2
+(defmethod deactivate ((this text-display-sblastered-view-2))
+  "Make a process dead, clean it up, remove it from the active pool, and return to dead pool."
+  (set! *text-display-sblastered-view-2-proc* #f)
+  ((method-of-type in-game-hud deactivate) this)
+  (none)
+  )
+
+;; definition for method 24 of type text-display-sblastered-view-2
+(defmethod draw ((this text-display-sblastered-view-2))
+  (when *debug-hud*
+    (set! (-> this real-items) *text-display-sblastered-view-2*)
+    (init-callback this)
+    )
+  ((method-of-type in-game-hud draw) this)
+  (none)
+  )
+
+;; definition for function spawn-text-display-sblastered-view-2
+;; WARN: Return type mismatch process vs text-display-sblastered-view-2.
+(defun spawn-text-display-sblastered-view-2 ()
+  (the-as
+    text-display-sblastered-view-2
+    (cond
+      (*text-display-sblastered-view-2-proc*
+        *text-display-sblastered-view-2-proc*
+        )
+      (*net-game-mgr*
+        (let ((v0-0 (ppointer->process (process-spawn
+                                         text-display-sblastered-view-2
+                                         :init hud-init-by-other
+                                         :name "text-display-sblastered-view-2"
+                                         :to *net-game-mgr*
+                                         )
+                                       )
+                    )
+              )
+          (when v0-0
+            (set! (-> (the-as text-display-sblastered-view-2 v0-0) inited-strings-count) 0)
+            0
+            )
+          v0-0
+          )
+        )
+      (else
+        (the-as process #f)
+        )
+      )
+    )
+  )
+
+;; definition for method 17 of type text-display-sblastered-view-2
+(defmethod hide-during-letterbox? ((this text-display-sblastered-view-2))
+  #f
+  )
+
+;; definition for function display-sblastered-text-to-view
+(defun display-sblastered-text-to-view ((arg0 int))
+  (local-vars (v0-0 in-game-hud))
+  (with-pp
+    (let ((v1-0 arg0))
+      (cond
+        ((zero? v1-0)
+         (let ((gp-0 (-> pp view)))
+           (set! (-> pp view) (-> *views* 0))
+           (set! v0-0 (spawn-text-display-sblastered-view-1))
+           (set! (-> pp view) gp-0)
+           )
+         v0-0
+         )
+        ((= v1-0 1)
+         (let ((gp-1 (-> pp view)))
+           (set! (-> pp view) (-> *views* 1))
+           (set! v0-0 (spawn-text-display-sblastered-view-2))
+           (set! (-> pp view) gp-1)
+           )
+         v0-0
+         )
+        )
+      )
+    )
+  )
+
+;; definition for symbol *text-display-supernova-backfire-view-1*, type (array hud-item)
+(define *text-display-supernova-backfire-view-1*
+  (new 'static 'boxed-array :type hud-item
+    (new 'static 'hud-item-info-string
+      :alpha #xff
+      :position-y -90
+      :width #x190
+      :zval #xfff0
+      :scale #xb3
+      :flags (hud-item-flag center-x center-y)
+      :effect (new 'static 'hud-effect-group
+        :items (new 'static 'boxed-array :type hud-effect
+          (new 'static 'hud-effect-font-effect :message 'enter :font-effect #x4)
+          (new 'static 'hud-effect-font-effect :message 'exit :font-effect #x5)
+          )
+        )
+      :text-id (text-id text-id-3047)
+      :font-effect #x8
+      :color (font-color font-color-54)
+      :font-flags (hud-string-flag middle)
+      :has-outline #t
+      )
+    )
+  )
+
+;; definition for symbol *text-display-supernova-backfire-view-1-proc*, type text-display-supernova-backfire-view-1
+(define *text-display-supernova-backfire-view-1-proc* (the-as text-display-supernova-backfire-view-1 #f))
+
+;; definition of type text-display-supernova-backfire-view-1
+(deftype text-display-supernova-backfire-view-1 (in-game-hud)
+  ()
+  )
+
+;; definition for method 3 of type text-display-supernova-backfire-view-1
+(defmethod inspect ((this text-display-supernova-backfire-view-1))
+  (when (not this)
+    (set! this this)
+    (goto cfg-4)
+    )
+  (let ((t9-0 (method-of-type in-game-hud inspect)))
+    (t9-0 this)
+    )
+  (label cfg-4)
+  this
+  )
+
+;; definition for method 7 of type text-display-supernova-backfire-view-1
+;; WARN: Return type mismatch in-game-hud vs text-display-supernova-backfire-view-1.
+(defmethod relocate ((this text-display-supernova-backfire-view-1) (offset int))
+  (set! *text-display-supernova-backfire-view-1-proc* this)
+  (if (nonzero? *text-display-supernova-backfire-view-1-proc*)
+      (set! *text-display-supernova-backfire-view-1-proc* (&+ *text-display-supernova-backfire-view-1-proc* offset))
+      )
+  (the-as text-display-supernova-backfire-view-1 ((method-of-type in-game-hud relocate) this offset))
+  )
+
+;; definition for method 26 of type text-display-supernova-backfire-view-1
+(defmethod init-callback ((this text-display-supernova-backfire-view-1))
+  (set! (-> this items) *text-display-supernova-backfire-view-1*)
+  (set! (-> this manager) (new 'static 'text-display-manager))
+  (set! *text-display-supernova-backfire-view-1-proc* this)
+  ((method-of-type in-game-hud init-callback) this)
+  (none)
+  )
+
+;; definition for method 10 of type text-display-supernova-backfire-view-1
+(defmethod deactivate ((this text-display-supernova-backfire-view-1))
+  "Make a process dead, clean it up, remove it from the active pool, and return to dead pool."
+  (set! *text-display-supernova-backfire-view-1-proc* #f)
+  ((method-of-type in-game-hud deactivate) this)
+  (none)
+  )
+
+;; definition for method 24 of type text-display-supernova-backfire-view-1
+(defmethod draw ((this text-display-supernova-backfire-view-1))
+  (when *debug-hud*
+    (set! (-> this real-items) *text-display-supernova-backfire-view-1*)
+    (init-callback this)
+    )
+  ((method-of-type in-game-hud draw) this)
+  (none)
+  )
+
+;; definition for function spawn-text-display-supernova-backfire-view-1
+;; WARN: Return type mismatch process vs text-display-supernova-backfire-view-1.
+(defun spawn-text-display-supernova-backfire-view-1 ()
+  (the-as
+    text-display-supernova-backfire-view-1
+    (cond
+      (*text-display-supernova-backfire-view-1-proc*
+        *text-display-supernova-backfire-view-1-proc*
+        )
+      (*net-game-mgr*
+        (let ((v0-0 (ppointer->process (process-spawn
+                                         text-display-supernova-backfire-view-1
+                                         :init hud-init-by-other
+                                         :name "text-display-supernova-backfire-view-1"
+                                         :to *net-game-mgr*
+                                         )
+                                       )
+                    )
+              )
+          (when v0-0
+            (set! (-> (the-as text-display-supernova-backfire-view-1 v0-0) inited-strings-count) 0)
+            0
+            )
+          v0-0
+          )
+        )
+      (else
+        (the-as process #f)
+        )
+      )
+    )
+  )
+
+;; definition for method 17 of type text-display-supernova-backfire-view-1
+(defmethod hide-during-letterbox? ((this text-display-supernova-backfire-view-1))
+  #f
+  )
+
+;; definition for symbol *text-display-supernova-backfire-view-2*, type (array hud-item)
+(define *text-display-supernova-backfire-view-2*
+  (new 'static 'boxed-array :type hud-item
+    (new 'static 'hud-item-info-string
+      :alpha #xff
+      :position-y -90
+      :width #x190
+      :zval #xfff0
+      :scale #x100
+      :flags (hud-item-flag center-x center-y)
+      :effect (new 'static 'hud-effect-group
+        :items (new 'static 'boxed-array :type hud-effect
+          (new 'static 'hud-effect-font-effect :message 'enter :font-effect #x4)
+          (new 'static 'hud-effect-font-effect :message 'exit :font-effect #x5)
+          )
+        )
+      :text-id (text-id text-id-3047)
+      :font-effect #x8
+      :color (font-color font-color-54)
+      :font-flags (hud-string-flag middle)
+      :has-outline #t
+      )
+    )
+  )
+
+;; definition for symbol *text-display-supernova-backfire-view-2-proc*, type text-display-supernova-backfire-view-2
+(define *text-display-supernova-backfire-view-2-proc* (the-as text-display-supernova-backfire-view-2 #f))
+
+;; definition of type text-display-supernova-backfire-view-2
+(deftype text-display-supernova-backfire-view-2 (in-game-hud)
+  ()
+  )
+
+;; definition for method 3 of type text-display-supernova-backfire-view-2
+(defmethod inspect ((this text-display-supernova-backfire-view-2))
+  (when (not this)
+    (set! this this)
+    (goto cfg-4)
+    )
+  (let ((t9-0 (method-of-type in-game-hud inspect)))
+    (t9-0 this)
+    )
+  (label cfg-4)
+  this
+  )
+
+;; definition for method 7 of type text-display-supernova-backfire-view-2
+;; WARN: Return type mismatch in-game-hud vs text-display-supernova-backfire-view-2.
+(defmethod relocate ((this text-display-supernova-backfire-view-2) (offset int))
+  (set! *text-display-supernova-backfire-view-2-proc* this)
+  (if (nonzero? *text-display-supernova-backfire-view-2-proc*)
+      (set! *text-display-supernova-backfire-view-2-proc* (&+ *text-display-supernova-backfire-view-2-proc* offset))
+      )
+  (the-as text-display-supernova-backfire-view-2 ((method-of-type in-game-hud relocate) this offset))
+  )
+
+;; definition for method 26 of type text-display-supernova-backfire-view-2
+(defmethod init-callback ((this text-display-supernova-backfire-view-2))
+  (set! (-> this items) *text-display-supernova-backfire-view-2*)
+  (set! (-> this manager) (new 'static 'text-display-manager))
+  (set! *text-display-supernova-backfire-view-2-proc* this)
+  ((method-of-type in-game-hud init-callback) this)
+  (none)
+  )
+
+;; definition for method 10 of type text-display-supernova-backfire-view-2
+(defmethod deactivate ((this text-display-supernova-backfire-view-2))
+  "Make a process dead, clean it up, remove it from the active pool, and return to dead pool."
+  (set! *text-display-supernova-backfire-view-2-proc* #f)
+  ((method-of-type in-game-hud deactivate) this)
+  (none)
+  )
+
+;; definition for method 24 of type text-display-supernova-backfire-view-2
+(defmethod draw ((this text-display-supernova-backfire-view-2))
+  (when *debug-hud*
+    (set! (-> this real-items) *text-display-supernova-backfire-view-2*)
+    (init-callback this)
+    )
+  ((method-of-type in-game-hud draw) this)
+  (none)
+  )
+
+;; definition for function spawn-text-display-supernova-backfire-view-2
+;; WARN: Return type mismatch process vs text-display-supernova-backfire-view-2.
+(defun spawn-text-display-supernova-backfire-view-2 ()
+  (the-as
+    text-display-supernova-backfire-view-2
+    (cond
+      (*text-display-supernova-backfire-view-2-proc*
+        *text-display-supernova-backfire-view-2-proc*
+        )
+      (*net-game-mgr*
+        (let ((v0-0 (ppointer->process (process-spawn
+                                         text-display-supernova-backfire-view-2
+                                         :init hud-init-by-other
+                                         :name "text-display-supernova-backfire-view-2"
+                                         :to *net-game-mgr*
+                                         )
+                                       )
+                    )
+              )
+          (when v0-0
+            (set! (-> (the-as text-display-supernova-backfire-view-2 v0-0) inited-strings-count) 0)
+            0
+            )
+          v0-0
+          )
+        )
+      (else
+        (the-as process #f)
+        )
+      )
+    )
+  )
+
+;; definition for method 17 of type text-display-supernova-backfire-view-2
+(defmethod hide-during-letterbox? ((this text-display-supernova-backfire-view-2))
+  #f
+  )
+
+;; definition for function display-supernova-backfire-text-to-view
+(defbehavior display-supernova-backfire-text-to-view process ((arg0 int))
+  (local-vars (v0-0 in-game-hud))
+  (let ((v1-0 arg0))
+    (cond
+      ((zero? v1-0)
+       (let ((gp-0 (-> self view)))
+         (set! (-> self view) (-> *views* 0))
+         (set! v0-0 (spawn-text-display-supernova-backfire-view-1))
+         (set! (-> self view) gp-0)
+         )
+       v0-0
+       )
+      ((= v1-0 1)
+       (let ((gp-1 (-> self view)))
+         (set! (-> self view) (-> *views* 1))
+         (set! v0-0 (spawn-text-display-supernova-backfire-view-2))
+         (set! (-> self view) gp-1)
+         )
+       v0-0
+       )
+      )
+    )
+  )
+
+;; definition of type hud-points-icon
+(deftype hud-points-icon (hud-item-group)
+  ((start        vector  :inline)
+   (end          vector  :inline)
+   (position     vector  :inline)
+   (sent-exit    symbol)
+   (sent-update  symbol)
+   (move-time    int32)
+   (points       int32)
+   (min-scale    float)
+   )
+  )
+
+;; definition for method 3 of type hud-points-icon
+(defmethod inspect ((this hud-points-icon))
+  (when (not this)
+    (set! this this)
+    (goto cfg-4)
+    )
+  (format #t "[~8x] ~A~%" this (-> this type))
+  (format #t "~1Talpha: ~D~%" (-> this alpha))
+  (format #t "~1Treal-alpha: ~D~%" (-> this real-alpha))
+  (format #t "~1Tposition-x: ~D~%" (-> this position-x))
+  (format #t "~1Tposition-y: ~D~%" (-> this position-y))
+  (format #t "~1Treal-position-x: ~D~%" (-> this real-position-x))
+  (format #t "~1Treal-position-y: ~D~%" (-> this real-position-y))
+  (format #t "~1Twidth: ~D~%" (-> this width))
+  (format #t "~1Theight: ~D~%" (-> this height))
+  (format #t "~1Treal-width: ~D~%" (-> this real-width))
+  (format #t "~1Treal-height: ~D~%" (-> this real-height))
+  (format #t "~1Tzval: ~D~%" (-> this zval))
+  (format #t "~1Treal-scale: ~D~%" (-> this real-scale))
+  (format #t "~1Tscale: ~D~%" (-> this scale))
+  (format #t "~1Tflags: ~D~%" (-> this flags))
+  (format #t "~1Teffect: ~A~%" (-> this effect))
+  (format #t "~1Tparent: ~A~%" (-> this parent))
+  (format #t "~1Titems: ~A~%" (-> this items))
+  (format #t "~1Tstart: #<vector @ #x~X>~%" (-> this start))
+  (format #t "~1Tend: #<vector @ #x~X>~%" (-> this end))
+  (format #t "~1Tposition: #<vector @ #x~X>~%" (-> this position))
+  (format #t "~1Tsent-exit: ~A~%" (-> this sent-exit))
+  (format #t "~1Tsent-update: ~A~%" (-> this sent-update))
+  (format #t "~1Tmove-time: ~D~%" (-> this move-time))
+  (format #t "~1Tpoints: ~D~%" (-> this points))
+  (format #t "~1Tmin-scale: ~f~%" (-> this min-scale))
+  (label cfg-4)
+  this
+  )
+
+;; definition for method 18 of type hud-points-icon
+(defmethod update-position ((this hud-points-icon) (arg0 hud-item) (arg1 vector) (arg2 float))
+  (set! (-> this position-x) (the int (-> this position x)))
+  (set! (-> this position-y) (the int (-> this position y)))
+  ((method-of-type hud-item-group update-position) this arg0 arg1 arg2)
+  )
+
+;; definition for method 19 of type hud-points-icon
+(defmethod update ((this hud-points-icon))
+  (when (< (-> this move-time) (- (- (if *net-mgr*
+                                         (-> *net-mgr* game-state time)
+                                         0
+                                         )
+                                     (if *net-world*
+                                         (-> *net-world* net-state game-start-time)
+                                         0
+                                         )
+                                     )
+                                  (if *net-world*
+                                      (-> *net-world* net-state total-pause-time)
+                                      0
+                                      )
+                                  )
+           )
+    (let* ((s5-0 (- (- (- (if *net-mgr*
+                              (-> *net-mgr* game-state time)
+                              0
+                              )
+                          (if *net-world*
+                              (-> *net-world* net-state game-start-time)
+                              0
+                              )
+                          )
+                       (if *net-world*
+                           (-> *net-world* net-state total-pause-time)
+                           0
+                           )
+                       )
+                    (-> this move-time)
+                    )
+                 )
+           (f30-0 (square (fmin 1.0 (* 0.006666667 (the float s5-0)))))
+           )
+      (when (and (not (-> this sent-exit)) (< 90 s5-0))
+        (send-event *current-hud* 'kill-hud 0)
+        (set! (-> this sent-exit) #t)
+        )
+      (when (and (not (-> this sent-update)) (< 150 s5-0))
+        (send-event
+          (handle->process (-> *net-game-mgr* stats-hud (view-get-active-index)))
+          'update-score
+          (view-get-active-index)
+          (-> this points)
+          )
+        (send-event (handle->process (-> *net-game-mgr* stats-hud (view-get-active-index))) 'update-score-sound1)
+        (send-event *net-game-mgr* 'update-score (view-get-active-index) (-> this points))
+        (set! (-> this sent-update) #t)
+        )
+      (set! (-> this scale) (the int (* 256.0 (lerp (-> this min-scale) 1.0 f30-0))))
+      (vector-lerp! (-> this position) (-> this start) (-> this end) f30-0)
+      )
+    )
+  ((method-of-type hud-item-group update) this)
+  (none)
+  )
+
+;; definition for function change-to-screen-space
+(defun change-to-screen-space ((arg0 vector) (arg1 float))
+  (transform-point-vector! arg0 arg0)
+  (let ((v1-1 (-> *viewport-array* mode)))
+    (cond
+      ((= v1-1 (viewport-mode single))
+       (+! (-> arg0 x) (- -1792.0 (the float (the int (+ 17.5 (* 17.5 arg1))))))
+       (set! (-> arg0 y) (+ (- -1840.0 (the float (the int (+ 12.5 (* 12.5 arg1))))) (-> arg0 y)))
+       )
+      ((= v1-1 (viewport-mode split-horizontal))
+       (cond
+         ((zero? (view-get-active-index))
+          (+! (-> arg0 x) (- -1792.0 (the float (the int (+ 17.5 (* 17.5 arg1))))))
+          (set! (-> arg0 y) (+ (- -1840.0 (the float (the int (+ 12.5 (* 12.5 arg1))))) (-> arg0 y)))
+          )
+         (else
+           (+! (-> arg0 x) (- -1792.0 (the float (the int (+ 17.5 (* 17.5 arg1))))))
+           (set! (-> arg0 y) (+ (- -1648.0 (the float (the int (+ 12.5 (* 12.5 arg1))))) (-> arg0 y)))
+           )
+         )
+       )
+      ((zero? (view-get-active-index))
+       (+! (-> arg0 x) (- -1762.0 (the float (the int (+ 17.5 (* 17.5 arg1))))))
+       (set! (-> arg0 y) (+ (- -1840.0 (the float (the int (+ 12.5 (* 12.5 arg1))))) (-> arg0 y)))
+       )
+      (else
+        (+! (-> arg0 x) (- -1416.0 (the float (the int (+ 17.5 (* 17.5 arg1))))))
+        (set! (-> arg0 y) (+ (- -1840.0 (the float (the int (+ 12.5 (* 12.5 arg1))))) (-> arg0 y)))
+        )
+      )
+    )
+  )
+
+;; definition for method 23 of type hud-points-icon
+;; INFO: Used lq/sq
+(defmethod hud-item-event-handler ((this hud-points-icon) (arg0 process) (arg1 int) (arg2 symbol) (arg3 event-message-block))
+  (case arg2
+    (('travel)
+     (set! (-> this position quad) (-> (the-as vector (-> arg3 param 0)) quad))
+     (let* ((f0-0 (vector-vector-distance (-> (view-get-active-math-camera) inv-camera-rot trans) (-> this position)))
+            (f30-0 (square (lerp-scale 0.5 1.0 f0-0 409600.0 20480.0)))
+            )
+       (set! (-> this min-scale) f30-0)
+       (set! (-> this scale) (the int (* 256.0 f30-0)))
+       (let ((a0-6 (-> arg3 param 3)))
+         (view-push-context (the-as int a0-6))
+         )
+       (change-to-screen-space (-> this position) f30-0)
+       )
+     (view-pop-context)
+     (set! (-> this start quad) (-> this position quad))
+     (set! (-> this end quad) (-> (the-as vector (-> arg3 param 1)) quad))
+     (let* ((s4-1 (the-as hud-item-string (-> this items 0)))
+            (s3-0 (method-of-object s4-1 set-string!))
+            )
+       (format (clear *temp-string*) "+ ~D" (-> arg3 param 2))
+       (s3-0 s4-1 *temp-string*)
+       )
+     (set! (-> this points) (the-as int (-> arg3 param 2)))
+     (set! (-> this move-time) (+ (- (- 37 (if *net-world*
+                                               (-> *net-world* net-state total-pause-time)
+                                               0
+                                               )
+                                        )
+                                     (if *net-world*
+                                         (-> *net-world* net-state game-start-time)
+                                         0
+                                         )
+                                     )
+                                  (if *net-mgr*
+                                      (-> *net-mgr* game-state time)
+                                      0
+                                      )
+                                  )
+           )
+     (set! (-> this sent-exit) #f)
+     (set! (-> this sent-update) #f)
+     #f
+     )
+    (('travel-in-screen-space)
+     (set! (-> this position quad) (-> (the-as vector (-> arg3 param 0)) quad))
+     (set! (-> this min-scale) 1.0)
+     (set! (-> this scale) 256)
+     (set! (-> this start quad) (-> this position quad))
+     (set! (-> this end quad) (-> (the-as vector (-> arg3 param 1)) quad))
+     (let* ((s4-2 (the-as hud-item-string (-> this items 0)))
+            (s3-1 (method-of-object s4-2 set-string!))
+            )
+       (format (clear *temp-string*) "+ ~D" (-> arg3 param 2))
+       (s3-1 s4-2 *temp-string*)
+       )
+     (set! (-> this points) (the-as int (-> arg3 param 2)))
+     (set! (-> this move-time) (+ (- (- 37 (if *net-world*
+                                               (-> *net-world* net-state total-pause-time)
+                                               0
+                                               )
+                                        )
+                                     (if *net-world*
+                                         (-> *net-world* net-state game-start-time)
+                                         0
+                                         )
+                                     )
+                                  (if *net-mgr*
+                                      (-> *net-mgr* game-state time)
+                                      0
+                                      )
+                                  )
+           )
+     (set! (-> this sent-exit) #f)
+     (set! (-> this sent-update) #f)
+     #f
+     )
+    (else
+      ((method-of-type hud-item-group hud-item-event-handler) this arg0 arg1 arg2 arg3)
+      )
+    )
+  )
+
+;; definition for symbol *hud-points-icon-display0*, type (array hud-item)
+(define *hud-points-icon-display0*
+  (new 'static 'boxed-array :type hud-item
+    (new 'static 'hud-points-icon
+      :flags (hud-item-flag fullscreen bit17)
+      :effect (new 'static 'hud-effect-group
+        :items (new 'static 'boxed-array :type hud-effect
+          (new 'static 'hud-effect-fade :message 'enter :fade-time 37.0 :fade-out-on 'exit)
+          (new 'static 'hud-effect-fade :message 'exit :fade-time 75.0 :fade-out-on 'exit)
+          )
+        )
+      :items (new 'static 'boxed-array :type hud-item (new 'static 'hud-item-string
+                                                 :alpha #xff
+                                                 :width 70
+                                                 :height 30
+                                                 :zval #xfff0
+                                                 :scale #x100
+                                                 :flags (hud-item-flag bit16 bit17 bit18)
+                                                 :effect #f
+                                                 :font-effect #x8
+                                                 :color (font-color white)
+                                                 :font-flags (hud-string-flag middle)
+                                                 :has-outline #t
+                                                 )
+                                               )
+      )
+    )
+  )
+
+;; definition for symbol *hud-points-icon-display0-proc*, type hud-points-icon-display0
+(define *hud-points-icon-display0-proc* (the-as hud-points-icon-display0 #f))
+
+;; definition of type hud-points-icon-display0
+(deftype hud-points-icon-display0 (in-game-hud)
+  ()
+  )
+
+;; definition for method 3 of type hud-points-icon-display0
+(defmethod inspect ((this hud-points-icon-display0))
+  (when (not this)
+    (set! this this)
+    (goto cfg-4)
+    )
+  (let ((t9-0 (method-of-type in-game-hud inspect)))
+    (t9-0 this)
+    )
+  (label cfg-4)
+  this
+  )
+
+;; definition for method 7 of type hud-points-icon-display0
+;; WARN: Return type mismatch in-game-hud vs hud-points-icon-display0.
+(defmethod relocate ((this hud-points-icon-display0) (offset int))
+  (set! *hud-points-icon-display0-proc* this)
+  (if (nonzero? *hud-points-icon-display0-proc*)
+      (set! *hud-points-icon-display0-proc* (&+ *hud-points-icon-display0-proc* offset))
+      )
+  (the-as hud-points-icon-display0 ((method-of-type in-game-hud relocate) this offset))
+  )
+
+;; definition for method 26 of type hud-points-icon-display0
+(defmethod init-callback ((this hud-points-icon-display0))
+  (set! (-> this items) *hud-points-icon-display0*)
+  (set! (-> this manager) (new 'static 'basic-manager))
+  (set! *hud-points-icon-display0-proc* this)
+  ((method-of-type in-game-hud init-callback) this)
+  (none)
+  )
+
+;; definition for method 10 of type hud-points-icon-display0
+(defmethod deactivate ((this hud-points-icon-display0))
+  "Make a process dead, clean it up, remove it from the active pool, and return to dead pool."
+  (set! *hud-points-icon-display0-proc* #f)
+  ((method-of-type in-game-hud deactivate) this)
+  (none)
+  )
+
+;; definition for method 24 of type hud-points-icon-display0
+(defmethod draw ((this hud-points-icon-display0))
+  (when *debug-hud*
+    (set! (-> this real-items) *hud-points-icon-display0*)
+    (init-callback this)
+    )
+  ((method-of-type in-game-hud draw) this)
+  (none)
+  )
+
+;; definition for function spawn-hud-points-icon-display0
+;; WARN: Return type mismatch process vs hud-points-icon-display0.
+(defun spawn-hud-points-icon-display0 ()
+  (the-as
+    hud-points-icon-display0
+    (cond
+      (*hud-points-icon-display0-proc*
+        *hud-points-icon-display0-proc*
+        )
+      (*net-game-mgr*
+        (let ((v0-0 (ppointer->process (process-spawn
+                                         hud-points-icon-display0
+                                         :init hud-init-by-other
+                                         :name "hud-points-icon-display0"
+                                         :to *net-game-mgr*
+                                         )
+                                       )
+                    )
+              )
+          (when v0-0
+            (set! (-> (the-as hud-points-icon-display0 v0-0) inited-strings-count) 0)
+            0
+            )
+          v0-0
+          )
+        )
+      (else
+        (the-as process #f)
+        )
+      )
+    )
+  )
+
+;; definition for symbol *hud-points-icon-display1*, type (array hud-item)
+(define *hud-points-icon-display1*
+  (new 'static 'boxed-array :type hud-item
+    (new 'static 'hud-points-icon
+      :flags (hud-item-flag fullscreen bit17)
+      :effect (new 'static 'hud-effect-group
+        :items (new 'static 'boxed-array :type hud-effect
+          (new 'static 'hud-effect-fade :message 'enter :fade-time 37.0 :fade-out-on 'exit)
+          (new 'static 'hud-effect-fade :message 'exit :fade-time 75.0 :fade-out-on 'exit)
+          )
+        )
+      :items (new 'static 'boxed-array :type hud-item (new 'static 'hud-item-string
+                                                 :alpha #xff
+                                                 :width 70
+                                                 :height 30
+                                                 :zval #xfff0
+                                                 :scale #x100
+                                                 :flags (hud-item-flag bit16 bit17 bit18)
+                                                 :effect #f
+                                                 :font-effect #x8
+                                                 :color (font-color white)
+                                                 :font-flags (hud-string-flag middle)
+                                                 :has-outline #t
+                                                 )
+                                               )
+      )
+    )
+  )
+
+;; definition for symbol *hud-points-icon-display1-proc*, type hud-points-icon-display1
+(define *hud-points-icon-display1-proc* (the-as hud-points-icon-display1 #f))
+
+;; definition of type hud-points-icon-display1
+(deftype hud-points-icon-display1 (in-game-hud)
+  ()
+  )
+
+;; definition for method 3 of type hud-points-icon-display1
+(defmethod inspect ((this hud-points-icon-display1))
+  (when (not this)
+    (set! this this)
+    (goto cfg-4)
+    )
+  (let ((t9-0 (method-of-type in-game-hud inspect)))
+    (t9-0 this)
+    )
+  (label cfg-4)
+  this
+  )
+
+;; definition for method 7 of type hud-points-icon-display1
+;; WARN: Return type mismatch in-game-hud vs hud-points-icon-display1.
+(defmethod relocate ((this hud-points-icon-display1) (offset int))
+  (set! *hud-points-icon-display1-proc* this)
+  (if (nonzero? *hud-points-icon-display1-proc*)
+      (set! *hud-points-icon-display1-proc* (&+ *hud-points-icon-display1-proc* offset))
+      )
+  (the-as hud-points-icon-display1 ((method-of-type in-game-hud relocate) this offset))
+  )
+
+;; definition for method 26 of type hud-points-icon-display1
+(defmethod init-callback ((this hud-points-icon-display1))
+  (set! (-> this items) *hud-points-icon-display1*)
+  (set! (-> this manager) (new 'static 'basic-manager))
+  (set! *hud-points-icon-display1-proc* this)
+  ((method-of-type in-game-hud init-callback) this)
+  (none)
+  )
+
+;; definition for method 10 of type hud-points-icon-display1
+(defmethod deactivate ((this hud-points-icon-display1))
+  "Make a process dead, clean it up, remove it from the active pool, and return to dead pool."
+  (set! *hud-points-icon-display1-proc* #f)
+  ((method-of-type in-game-hud deactivate) this)
+  (none)
+  )
+
+;; definition for method 24 of type hud-points-icon-display1
+(defmethod draw ((this hud-points-icon-display1))
+  (when *debug-hud*
+    (set! (-> this real-items) *hud-points-icon-display1*)
+    (init-callback this)
+    )
+  ((method-of-type in-game-hud draw) this)
+  (none)
+  )
+
+;; definition for function spawn-hud-points-icon-display1
+;; WARN: Return type mismatch process vs hud-points-icon-display1.
+(defun spawn-hud-points-icon-display1 ()
+  (the-as
+    hud-points-icon-display1
+    (cond
+      (*hud-points-icon-display1-proc*
+        *hud-points-icon-display1-proc*
+        )
+      (*net-game-mgr*
+        (let ((v0-0 (ppointer->process (process-spawn
+                                         hud-points-icon-display1
+                                         :init hud-init-by-other
+                                         :name "hud-points-icon-display1"
+                                         :to *net-game-mgr*
+                                         )
+                                       )
+                    )
+              )
+          (when v0-0
+            (set! (-> (the-as hud-points-icon-display1 v0-0) inited-strings-count) 0)
+            0
+            )
+          v0-0
+          )
+        )
+      (else
+        (the-as process #f)
+        )
+      )
+    )
+  )
+
+;; definition for symbol *hud-points-icon-display2*, type (array hud-item)
+(define *hud-points-icon-display2*
+  (new 'static 'boxed-array :type hud-item
+    (new 'static 'hud-points-icon
+      :flags (hud-item-flag fullscreen bit17)
+      :effect (new 'static 'hud-effect-group
+        :items (new 'static 'boxed-array :type hud-effect
+          (new 'static 'hud-effect-fade :message 'enter :fade-time 37.0 :fade-out-on 'exit)
+          (new 'static 'hud-effect-fade :message 'exit :fade-time 75.0 :fade-out-on 'exit)
+          )
+        )
+      :items (new 'static 'boxed-array :type hud-item (new 'static 'hud-item-string
+                                                 :alpha #xff
+                                                 :width 70
+                                                 :height 30
+                                                 :zval #xfff0
+                                                 :scale #x100
+                                                 :flags (hud-item-flag bit16 bit17 bit18)
+                                                 :effect #f
+                                                 :font-effect #x8
+                                                 :color (font-color white)
+                                                 :font-flags (hud-string-flag middle)
+                                                 :has-outline #t
+                                                 )
+                                               )
+      )
+    )
+  )
+
+;; definition for symbol *hud-points-icon-display2-proc*, type hud-points-icon-display2
+(define *hud-points-icon-display2-proc* (the-as hud-points-icon-display2 #f))
+
+;; definition of type hud-points-icon-display2
+(deftype hud-points-icon-display2 (in-game-hud)
+  ()
+  )
+
+;; definition for method 3 of type hud-points-icon-display2
+(defmethod inspect ((this hud-points-icon-display2))
+  (when (not this)
+    (set! this this)
+    (goto cfg-4)
+    )
+  (let ((t9-0 (method-of-type in-game-hud inspect)))
+    (t9-0 this)
+    )
+  (label cfg-4)
+  this
+  )
+
+;; definition for method 7 of type hud-points-icon-display2
+;; WARN: Return type mismatch in-game-hud vs hud-points-icon-display2.
+(defmethod relocate ((this hud-points-icon-display2) (offset int))
+  (set! *hud-points-icon-display2-proc* this)
+  (if (nonzero? *hud-points-icon-display2-proc*)
+      (set! *hud-points-icon-display2-proc* (&+ *hud-points-icon-display2-proc* offset))
+      )
+  (the-as hud-points-icon-display2 ((method-of-type in-game-hud relocate) this offset))
+  )
+
+;; definition for method 26 of type hud-points-icon-display2
+(defmethod init-callback ((this hud-points-icon-display2))
+  (set! (-> this items) *hud-points-icon-display2*)
+  (set! (-> this manager) (new 'static 'basic-manager))
+  (set! *hud-points-icon-display2-proc* this)
+  ((method-of-type in-game-hud init-callback) this)
+  (none)
+  )
+
+;; definition for method 10 of type hud-points-icon-display2
+(defmethod deactivate ((this hud-points-icon-display2))
+  "Make a process dead, clean it up, remove it from the active pool, and return to dead pool."
+  (set! *hud-points-icon-display2-proc* #f)
+  ((method-of-type in-game-hud deactivate) this)
+  (none)
+  )
+
+;; definition for method 24 of type hud-points-icon-display2
+(defmethod draw ((this hud-points-icon-display2))
+  (when *debug-hud*
+    (set! (-> this real-items) *hud-points-icon-display2*)
+    (init-callback this)
+    )
+  ((method-of-type in-game-hud draw) this)
+  (none)
+  )
+
+;; definition for function spawn-hud-points-icon-display2
+;; WARN: Return type mismatch process vs hud-points-icon-display2.
+(defun spawn-hud-points-icon-display2 ()
+  (the-as
+    hud-points-icon-display2
+    (cond
+      (*hud-points-icon-display2-proc*
+        *hud-points-icon-display2-proc*
+        )
+      (*net-game-mgr*
+        (let ((v0-0 (ppointer->process (process-spawn
+                                         hud-points-icon-display2
+                                         :init hud-init-by-other
+                                         :name "hud-points-icon-display2"
+                                         :to *net-game-mgr*
+                                         )
+                                       )
+                    )
+              )
+          (when v0-0
+            (set! (-> (the-as hud-points-icon-display2 v0-0) inited-strings-count) 0)
+            0
+            )
+          v0-0
+          )
+        )
+      (else
+        (the-as process #f)
+        )
+      )
+    )
+  )
+
+;; definition for symbol *hud-points-icon-display3*, type (array hud-item)
+(define *hud-points-icon-display3*
+  (new 'static 'boxed-array :type hud-item
+    (new 'static 'hud-points-icon
+      :flags (hud-item-flag fullscreen bit17)
+      :effect (new 'static 'hud-effect-group
+        :items (new 'static 'boxed-array :type hud-effect
+          (new 'static 'hud-effect-fade :message 'enter :fade-time 37.0 :fade-out-on 'exit)
+          (new 'static 'hud-effect-fade :message 'exit :fade-time 75.0 :fade-out-on 'exit)
+          )
+        )
+      :items (new 'static 'boxed-array :type hud-item (new 'static 'hud-item-string
+                                                 :alpha #xff
+                                                 :width 70
+                                                 :height 30
+                                                 :zval #xfff0
+                                                 :scale #x100
+                                                 :flags (hud-item-flag bit16 bit17 bit18)
+                                                 :effect #f
+                                                 :font-effect #x8
+                                                 :color (font-color white)
+                                                 :font-flags (hud-string-flag middle)
+                                                 :has-outline #t
+                                                 )
+                                               )
+      )
+    )
+  )
+
+;; definition for symbol *hud-points-icon-display3-proc*, type hud-points-icon-display3
+(define *hud-points-icon-display3-proc* (the-as hud-points-icon-display3 #f))
+
+;; definition of type hud-points-icon-display3
+(deftype hud-points-icon-display3 (in-game-hud)
+  ()
+  )
+
+;; definition for method 3 of type hud-points-icon-display3
+(defmethod inspect ((this hud-points-icon-display3))
+  (when (not this)
+    (set! this this)
+    (goto cfg-4)
+    )
+  (let ((t9-0 (method-of-type in-game-hud inspect)))
+    (t9-0 this)
+    )
+  (label cfg-4)
+  this
+  )
+
+;; definition for method 7 of type hud-points-icon-display3
+;; WARN: Return type mismatch in-game-hud vs hud-points-icon-display3.
+(defmethod relocate ((this hud-points-icon-display3) (offset int))
+  (set! *hud-points-icon-display3-proc* this)
+  (if (nonzero? *hud-points-icon-display3-proc*)
+      (set! *hud-points-icon-display3-proc* (&+ *hud-points-icon-display3-proc* offset))
+      )
+  (the-as hud-points-icon-display3 ((method-of-type in-game-hud relocate) this offset))
+  )
+
+;; definition for method 26 of type hud-points-icon-display3
+(defmethod init-callback ((this hud-points-icon-display3))
+  (set! (-> this items) *hud-points-icon-display3*)
+  (set! (-> this manager) (new 'static 'basic-manager))
+  (set! *hud-points-icon-display3-proc* this)
+  ((method-of-type in-game-hud init-callback) this)
+  (none)
+  )
+
+;; definition for method 10 of type hud-points-icon-display3
+(defmethod deactivate ((this hud-points-icon-display3))
+  "Make a process dead, clean it up, remove it from the active pool, and return to dead pool."
+  (set! *hud-points-icon-display3-proc* #f)
+  ((method-of-type in-game-hud deactivate) this)
+  (none)
+  )
+
+;; definition for method 24 of type hud-points-icon-display3
+(defmethod draw ((this hud-points-icon-display3))
+  (when *debug-hud*
+    (set! (-> this real-items) *hud-points-icon-display3*)
+    (init-callback this)
+    )
+  ((method-of-type in-game-hud draw) this)
+  (none)
+  )
+
+;; definition for function spawn-hud-points-icon-display3
+;; WARN: Return type mismatch process vs hud-points-icon-display3.
+(defun spawn-hud-points-icon-display3 ()
+  (the-as
+    hud-points-icon-display3
+    (cond
+      (*hud-points-icon-display3-proc*
+        *hud-points-icon-display3-proc*
+        )
+      (*net-game-mgr*
+        (let ((v0-0 (ppointer->process (process-spawn
+                                         hud-points-icon-display3
+                                         :init hud-init-by-other
+                                         :name "hud-points-icon-display3"
+                                         :to *net-game-mgr*
+                                         )
+                                       )
+                    )
+              )
+          (when v0-0
+            (set! (-> (the-as hud-points-icon-display3 v0-0) inited-strings-count) 0)
+            0
+            )
+          v0-0
+          )
+        )
+      (else
+        (the-as process #f)
+        )
+      )
+    )
+  )
+
+;; definition for symbol *hud-points-icon-display4*, type (array hud-item)
+(define *hud-points-icon-display4*
+  (new 'static 'boxed-array :type hud-item
+    (new 'static 'hud-points-icon
+      :flags (hud-item-flag fullscreen bit17)
+      :effect (new 'static 'hud-effect-group
+        :items (new 'static 'boxed-array :type hud-effect
+          (new 'static 'hud-effect-fade :message 'enter :fade-time 37.0 :fade-out-on 'exit)
+          (new 'static 'hud-effect-fade :message 'exit :fade-time 75.0 :fade-out-on 'exit)
+          )
+        )
+      :items (new 'static 'boxed-array :type hud-item (new 'static 'hud-item-string
+                                                 :alpha #xff
+                                                 :width 70
+                                                 :height 30
+                                                 :zval #xfff0
+                                                 :scale #x100
+                                                 :flags (hud-item-flag bit16 bit17 bit18)
+                                                 :effect #f
+                                                 :font-effect #x8
+                                                 :color (font-color white)
+                                                 :font-flags (hud-string-flag middle)
+                                                 :has-outline #t
+                                                 )
+                                               )
+      )
+    )
+  )
+
+;; definition for symbol *hud-points-icon-display4-proc*, type hud-points-icon-display4
+(define *hud-points-icon-display4-proc* (the-as hud-points-icon-display4 #f))
+
+;; definition of type hud-points-icon-display4
+(deftype hud-points-icon-display4 (in-game-hud)
+  ()
+  )
+
+;; definition for method 3 of type hud-points-icon-display4
+(defmethod inspect ((this hud-points-icon-display4))
+  (when (not this)
+    (set! this this)
+    (goto cfg-4)
+    )
+  (let ((t9-0 (method-of-type in-game-hud inspect)))
+    (t9-0 this)
+    )
+  (label cfg-4)
+  this
+  )
+
+;; definition for method 7 of type hud-points-icon-display4
+;; WARN: Return type mismatch in-game-hud vs hud-points-icon-display4.
+(defmethod relocate ((this hud-points-icon-display4) (offset int))
+  (set! *hud-points-icon-display4-proc* this)
+  (if (nonzero? *hud-points-icon-display4-proc*)
+      (set! *hud-points-icon-display4-proc* (&+ *hud-points-icon-display4-proc* offset))
+      )
+  (the-as hud-points-icon-display4 ((method-of-type in-game-hud relocate) this offset))
+  )
+
+;; definition for method 26 of type hud-points-icon-display4
+(defmethod init-callback ((this hud-points-icon-display4))
+  (set! (-> this items) *hud-points-icon-display4*)
+  (set! (-> this manager) (new 'static 'basic-manager))
+  (set! *hud-points-icon-display4-proc* this)
+  ((method-of-type in-game-hud init-callback) this)
+  (none)
+  )
+
+;; definition for method 10 of type hud-points-icon-display4
+(defmethod deactivate ((this hud-points-icon-display4))
+  "Make a process dead, clean it up, remove it from the active pool, and return to dead pool."
+  (set! *hud-points-icon-display4-proc* #f)
+  ((method-of-type in-game-hud deactivate) this)
+  (none)
+  )
+
+;; definition for method 24 of type hud-points-icon-display4
+(defmethod draw ((this hud-points-icon-display4))
+  (when *debug-hud*
+    (set! (-> this real-items) *hud-points-icon-display4*)
+    (init-callback this)
+    )
+  ((method-of-type in-game-hud draw) this)
+  (none)
+  )
+
+;; definition for function spawn-hud-points-icon-display4
+;; WARN: Return type mismatch process vs hud-points-icon-display4.
+(defun spawn-hud-points-icon-display4 ()
+  (the-as
+    hud-points-icon-display4
+    (cond
+      (*hud-points-icon-display4-proc*
+        *hud-points-icon-display4-proc*
+        )
+      (*net-game-mgr*
+        (let ((v0-0 (ppointer->process (process-spawn
+                                         hud-points-icon-display4
+                                         :init hud-init-by-other
+                                         :name "hud-points-icon-display4"
+                                         :to *net-game-mgr*
+                                         )
+                                       )
+                    )
+              )
+          (when v0-0
+            (set! (-> (the-as hud-points-icon-display4 v0-0) inited-strings-count) 0)
+            0
+            )
+          v0-0
+          )
+        )
+      (else
+        (the-as process #f)
+        )
+      )
+    )
+  )
+
+;; definition for function spawn-unused-hud-points-icon-display
+(defun spawn-unused-hud-points-icon-display ()
+  (cond
+    ((not *hud-points-icon-display0-proc*)
+     (spawn-hud-points-icon-display0)
+     )
+    ((not *hud-points-icon-display1-proc*)
+     (spawn-hud-points-icon-display1)
+     )
+    ((not *hud-points-icon-display2-proc*)
+     (spawn-hud-points-icon-display2)
+     )
+    ((not *hud-points-icon-display3-proc*)
+     (spawn-hud-points-icon-display3)
+     )
+    ((not *hud-points-icon-display4-proc*)
+     (spawn-hud-points-icon-display4)
+     )
+    (else
+      (the-as in-game-hud #f)
+      )
+    )
+  )
+
+;; definition for function set-to-upper-right
+(defun set-to-upper-right ((arg0 vector))
+  (let ((v1-1 (-> *viewport-array* mode)))
+    (cond
+      ((= v1-1 (viewport-mode single))
+       (set! (-> arg0 x) 440.0)
+       (set! (-> arg0 y) 30.0)
+       (set! (-> arg0 z) 0.0)
+       (set! (-> arg0 w) 1.0)
+       )
+      ((= v1-1 (viewport-mode split-horizontal))
+       (cond
+         ((zero? (view-get-active-index))
+          (set! (-> arg0 x) 440.0)
+          (set! (-> arg0 y) 30.0)
+          (set! (-> arg0 z) 0.0)
+          (set! (-> arg0 w) 1.0)
+          )
+         (else
+           (set! (-> arg0 x) 440.0)
+           (set! (-> arg0 y) 222.0)
+           (set! (-> arg0 z) 0.0)
+           (set! (-> arg0 w) 1.0)
+           )
+         )
+       )
+      ((zero? (view-get-active-index))
+       (set! (-> arg0 x) 184.0)
+       (set! (-> arg0 y) 30.0)
+       (set! (-> arg0 z) 0.0)
+       (set! (-> arg0 w) 1.0)
+       )
+      (else
+        (set! (-> arg0 x) 540.0)
+        (set! (-> arg0 y) 30.0)
+        (set! (-> arg0 z) 0.0)
+        (set! (-> arg0 w) 1.0)
+        )
+      )
+    )
+  arg0
+  )
+
+;; definition for function create-points-icon-from-screen-pos
+;; INFO: Used lq/sq
+;; WARN: Return type mismatch int vs object.
+(defun create-points-icon-from-screen-pos ((arg0 vector) (arg1 int) (arg2 vector))
+  (let ((s4-0 (new 'stack-no-clear 'vector)))
+    (if arg2
+        (set! (-> s4-0 quad) (-> arg2 quad))
+        (set-to-upper-right s4-0)
+        )
+    (let ((a0-4 (spawn-unused-hud-points-icon-display)))
+      (send-event a0-4 'travel-in-screen-space arg0 s4-0 arg1)
+      )
+    )
+  0
+  )
+
+;; definition for function create-points-icon
+;; INFO: Used lq/sq
+(defun create-points-icon ((arg0 process-drawable) (arg1 object) (arg2 vector))
+  (let ((s5-0 (new 'stack-no-clear 'vector))
+        (s4-0 (new 'stack-no-clear 'vector))
+        )
+    (when arg0
+      (set! (-> s4-0 quad) (-> arg0 root trans quad))
+      (+! (-> s4-0 y) 16384.0)
+      (if arg2
+          (set! (-> s5-0 quad) (-> arg2 quad))
+          (set-to-upper-right s5-0)
+          )
+      (let ((s3-0 (spawn-unused-hud-points-icon-display)))
+        (send-event s3-0 'travel s4-0 s5-0 arg1 (view-get-active-index))
+        )
+      )
+    )
+  )

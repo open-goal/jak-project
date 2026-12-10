@@ -8,5 +8,5 @@
   "sewer-part.o"
   "construction-obs.o"
   "tpage-2212.go"
-  "havseww.o"
+  "havseww.go"
  ))

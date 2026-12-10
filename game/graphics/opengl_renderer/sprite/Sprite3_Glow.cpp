@@ -188,11 +188,12 @@ void Sprite3::glow_dma_and_draw(DmaFollower& dma,
   SpriteGlowConsts consts;
   memcpy(&consts, maybe_consts_setup.data, sizeof(SpriteGlowConsts));
 
+  const u32 templ_qwc = render_state->version == GameVersion::JakX ? 0x55 : 0x54;
   auto templ_1 = dma.read_and_advance();
-  ASSERT(templ_1.size_bytes == 16 * 0x54);
+  ASSERT(templ_1.size_bytes == 16 * templ_qwc);
 
   auto templ_2 = dma.read_and_advance();
-  ASSERT(templ_2.size_bytes == 16 * 0x54);
+  ASSERT(templ_2.size_bytes == 16 * templ_qwc);
 
   auto bo = dma.read_and_advance();
   ASSERT(bo.size_bytes == 0);

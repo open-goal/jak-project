@@ -1,4 +1,4 @@
 ("DRD.DGO"
- ("tpage-3016.o"
-  "dromed-vis.o"
+ ("tpage-3016.go"
+  "dromed-vis.go"
  ))

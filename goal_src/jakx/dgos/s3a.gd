@@ -1,4 +1,4 @@
 ("S3A.DGO"
- ("tpage-3926.o"
-  "sewera3-vis.o"
+ ("tpage-3926.go"
+  "sewera3-vis.go"
  ))

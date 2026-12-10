@@ -108,11 +108,9 @@ void InitVAGCmd(ISO_VAGCommand* cmd, int paused) {
     cmd->flags.paused = 1;
   }
   cmd->safe_to_modify_dma = 1;
-  cmd->unk_spu_mem_offset = 0x4000;
+  cmd->unk_spu_mem_offset = 0x2000;
   cmd->callback = NullCallback;
   cmd->dma_chan = -1;
-  cmd->fo_min = 5;
-  cmd->fo_max = 0x1e;
   cmd->unk_gvsp_len = 0;
   cmd->position_for_ee = 0;
   cmd->unk_gvsp_cntr = 0;
@@ -131,11 +129,8 @@ void InitVAGCmd(ISO_VAGCommand* cmd, int paused) {
   cmd->stereo_sibling = nullptr;
   cmd->dma_iop_mem_ptr = nullptr;
   cmd->pitch_cmd = 0;
-  cmd->updated_trans = 0;
-  cmd->trans[0] = 0;
-  cmd->trans[1] = 0;
-  cmd->trans[2] = 0;
-  cmd->fo_curve = GetFalloffCurve(1);
+  cmd->use_pan = 0;
+  cmd->pan = 0;
   cmd->play_group = 2;
   set_active_a(cmd, 1);
   set_active_b(cmd, 1);
@@ -291,7 +286,7 @@ void FreeVagCmd(ISO_VAGCommand* cmd) {
   cmd->clockd = 0;
   SetVagStreamName(cmd, 0);
   cmd->safe_to_modify_dma = 1;
-  cmd->unk_spu_mem_offset = 0x4000;
+  cmd->unk_spu_mem_offset = 0x2000;
   cmd->callback = NullCallback;
   cmd->dma_chan = -1;
   cmd->lfo_callback = 0;
@@ -317,7 +312,7 @@ void FreeVagCmd(ISO_VAGCommand* cmd) {
   cmd->priority_pq = 0;
   cmd->art_flag = 0;
   cmd->movie_flag = 0;
-  cmd->updated_trans = 0;
+  cmd->use_pan = 0;
   cmd->m_pBaseFile = nullptr;
   cmd->dma_iop_mem_ptr = nullptr;
   cmd->unk_gvsp_state2 = 0;
@@ -829,14 +824,12 @@ void CalculateVAGVolumes(ISO_VAGCommand* cmd, int* lvol, int* rvol) {
   if (cmd->music_flag == 0) {
     iVar5 = cmd->maybe_sound_handler;
     if (iVar5 == 0) {
-      if (cmd->updated_trans == 0) {
+      if (cmd->use_pan == 0) {
         uVar7 = (u32)(cmd->play_volume * g_anMasterVolume[cmd->play_group]) >> 6;
         goto LAB_0000bb58;
       }
-      uVar7 = CalculateFalloffVolume(cmd->trans,
-                                     (cmd->play_volume * g_anMasterVolume[cmd->play_group]) >> 10,
-                                     cmd->fo_curve, cmd->fo_min, cmd->fo_max, 0, 0);
-      iVar3 = CalculateAngle(cmd->trans, cmd->fo_curve, 0);
+      uVar7 = (u32)(cmd->play_volume * g_anMasterVolume[cmd->play_group]) >> 10;
+      iVar3 = cmd->pan;
       angle = iVar3 + 0x5aU + (u32)((u64)((iVar3 + 0x5aU) >> 3) * 0x16c16c17 >> 0x22) * -0x168;
       if (0x400 < uVar7) {
         uVar7 = 0x400;

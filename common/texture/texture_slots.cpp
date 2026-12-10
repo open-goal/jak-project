@@ -200,9 +200,6 @@ std::vector<std::string> jakx_slots = {
     "hud-health-bar-01-dest",                     // texture-anim-tables.gc
     "hud-health-bar-small-01-dest",               // texture-anim-tables.gc
     "hud-lighteco-bar-01-dest",                   // texture-anim-tables.gc
-    "hud-lighteco-bar-small-01-dest",             // texture-anim-tables.gc
-    "ctf-blue-small-ball-dest",                   // texture-anim-tables.gc
-    "ctf-red-small-ball-dest",                    // texture-anim-tables.gc
     "ctf-blue-dest",                              // texture-anim-tables.gc
     "ctf-red-dest",                               // texture-anim-tables.gc
     "fcshield-small-ball-dest",                   // texture-anim-tables.gc
@@ -219,7 +216,6 @@ std::vector<std::string> jakx_slots = {
     "jungle-lava-spill-scroll-01-dest",           // havjung-effects.gc
     "jungle-water-drivable-flowing-01-dest",      // havjung-effects.gc
     "jungle-waterfall-01-dest",                   // havjung-effects.gc
-    "sewb-froth-dest",                            // sewer-effects.gc
     "sewb-stillwater-dest",                       // sewer-effects.gc
     "sewb-fallingwater-dest",                     // sewer-effects.gc
     "sewb-fallingwater-02-dest",                  // sewer-effects.gc
@@ -227,7 +223,6 @@ std::vector<std::string> jakx_slots = {
     "sewd-stillwater-dest",                       // sewer-effects.gc
     "sewd-fallingwater-dest",                     // sewer-effects.gc
     "sewe-fallingwater-dest",                     // sewer-effects.gc
-    "sewe-froth-dest",                            // sewer-effects.gc
     "sewf-froth-dest",                            // sewer-effects.gc
     "sewf-stillwater-dest",                       // sewer-effects.gc
     "collectoid-eye-01-dest",                     // net-collectable-game.gc
@@ -241,14 +236,13 @@ std::vector<std::string> jakx_slots = {
     "can-waterfall-dest",                         // canyon-effects.gc
     "can-water-dest",                             // canyon-effects.gc
     "desa-stillwater-dest",                       // desarena-effects.gc
-    "desa-fallingwater-dest",                     // desarena-effects.gc
-    "desa-wave-dest",                             // desarena-effects.gc
-    "desa-froth-dest",                            // desarena-effects.gc
     "desisle-water-wave-01-dest",                 // desisle-effects.gc
     "temple-a-lava-dest",                         // temple-effects.gc
     "temple-a-water-dest",                        // temple-effects.gc
     "temple-lava-01-dest",                        // temple-effects.gc
     "temple-waterfall-01-dest",                   // temple-effects.gc
+    "iscreen-video-dest",                         // fmv-player.gc
+    "environment-interface-screen-02-dest",       // fmv-player.gc
 };
 
 }  // namespace

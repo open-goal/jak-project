@@ -20,5 +20,5 @@
   "tpage-3069.go"
   "tpage-3070.go"
   "train-ag.go"
-  "dromdocx-vis.o"
+  "dromdocx-vis.go"
  ))

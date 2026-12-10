@@ -1,0 +1,1706 @@
+;;-*-Lisp-*-
+(in-package goal)
+
+;; definition of type red-sentry-bot
+(deftype red-sentry-bot (process-focusable)
+  ((destination-point        vector      :inline)
+   (destination-rot          quaternion  :inline)
+   (traj                     trajectory  :inline)
+   (next-target-poll         time-frame)
+   (targ-handle              handle)
+   (yaw                      float)
+   (pitch                    float)
+   (expire-at                int32)
+   (hitpoints                float)
+   (hitpoints-last           float)
+   (hitpoints-prev-msg-time  time-frame)
+   (flash                    handle      2)
+   (last-fired               uint64)
+   (gun-loop                 sound-id)
+   (warning                  warning-hud-icon)
+   (firecontrol              rapid-fire-control)
+   (ammo                     int16)
+   (powerup-level            uint8)
+   (shooter-id               int8)
+   )
+  (:state-methods
+    (falling int)
+    idle
+    firing
+    firing-missiles
+    die
+    )
+  (:methods
+    (init-sentry! (_type_ vector quaternion vector quaternion int int) none)
+    (init-collision! (_type_) none)
+    (apply-damage! (_type_ float) none)
+    )
+  )
+
+;; definition for method 3 of type red-sentry-bot
+(defmethod inspect ((this red-sentry-bot))
+  (when (not this)
+    (set! this this)
+    (goto cfg-4)
+    )
+  (let ((t9-0 (method-of-type process-focusable inspect)))
+    (t9-0 this)
+    )
+  (format #t "~2Tdestination-point: #<vector @ #x~X>~%" (-> this destination-point))
+  (format #t "~2Tdestination-rot: #<quaternion @ #x~X>~%" (-> this destination-rot))
+  (format #t "~2Ttraj: #<trajectory @ #x~X>~%" (-> this traj))
+  (format #t "~2Tnext-target-poll: ~D~%" (-> this next-target-poll))
+  (format #t "~2Ttarg-handle: ~D~%" (-> this targ-handle))
+  (format #t "~2Tyaw: ~f~%" (-> this yaw))
+  (format #t "~2Tpitch: ~f~%" (-> this pitch))
+  (format #t "~2Texpire-at: ~D~%" (-> this expire-at))
+  (format #t "~2Thitpoints: ~f~%" (-> this hitpoints))
+  (format #t "~2Thitpoints-last: ~f~%" (-> this hitpoints-last))
+  (format #t "~2Thitpoints-prev-msg-time: ~D~%" (-> this hitpoints-prev-msg-time))
+  (format #t "~2Tflash[2] @ #x~X~%" (-> this flash))
+  (format #t "~2Tlast-fired: ~D~%" (-> this last-fired))
+  (format #t "~2Tgun-loop: ~D~%" (-> this gun-loop))
+  (format #t "~2Twarning: ~A~%" (-> this warning))
+  (format #t "~2Tfirecontrol: ~A~%" (-> this firecontrol))
+  (format #t "~2Tammo: ~D~%" (-> this ammo))
+  (format #t "~2Tpowerup-level: ~D~%" (-> this powerup-level))
+  (format #t "~2Tshooter-id: ~D~%" (-> this shooter-id))
+  (label cfg-4)
+  this
+  )
+
+;; definition for function red-sentry-bot-init-remote
+;; WARN: Return type mismatch int vs object.
+(defbehavior red-sentry-bot-init-remote red-sentry-bot ((arg0 mem-buffer))
+  (register self -1 #xffff)
+  (init-remote self arg0)
+  (post-init-remote self)
+  0
+  )
+
+;; definition for method 41 of type red-sentry-bot
+(defmethod spawn-remote ((this red-sentry-bot) (arg0 mem-buffer))
+  (ppointer->process
+    (process-spawn red-sentry-bot :init red-sentry-bot-init-remote arg0 :name "red-sentry-bot")
+    )
+  )
+
+;; definition for method 37 of type red-sentry-bot
+;; WARN: Return type mismatch int vs none.
+(defmethod write-msg-map ((this red-sentry-bot) (arg0 net-process-class-info))
+  (set! (-> arg0 msg-map (-> arg0 msg-count)) 'change-target)
+  (+! (-> arg0 msg-count) 1)
+  (set! (-> arg0 msg-map (-> arg0 msg-count)) 'ouch)
+  (+! (-> arg0 msg-count) 1)
+  0
+  (none)
+  )
+
+;; definition for symbol *msg-map-red-sentry-bot*, type (array symbol)
+(define *msg-map-red-sentry-bot* (new 'static 'boxed-array :type symbol :length 0 :allocated-length 64))
+
+;; definition for symbol *net-process-class-info-red-sentry-bot*, type net-process-class-info
+(define *net-process-class-info-red-sentry-bot* (new 'static 'net-process-class-info))
+
+;; failed to figure out what this is:
+(set! (-> *net-process-class-info-red-sentry-bot* msg-map) *msg-map-red-sentry-bot*)
+
+;; failed to figure out what this is:
+(write-msg-map-rec red-sentry-bot *net-process-class-info-red-sentry-bot*)
+
+;; failed to figure out what this is:
+(set! (-> *net-process-class-info-red-sentry-bot* owner-type) red-sentry-bot)
+
+;; failed to figure out what this is:
+(net-process-class-register *net-process-class-info-red-sentry-bot*)
+
+;; definition for method 40 of type red-sentry-bot
+(defmethod get-class-info ((this red-sentry-bot))
+  *net-process-class-info-red-sentry-bot*
+  )
+
+;; failed to figure out what this is:
+(let ((v1-6
+        (new 'static 'rapid-fire-params
+          :rof #x12
+          :shot-radius 2048.0
+          :shot-range 614400.0
+          :beam-effect #x357
+          :wpn-type #x9
+          )
+        )
+      )
+  (when (zero? rapid-fire-callback-gun-hitspang)
+    (break!)
+    0
+    )
+  (set! (-> v1-6 impact-callback)
+        (the-as
+          (function rapid-fire-control collide-query float rapid-fire-callback-gun-hitspang-params object)
+          rapid-fire-callback-gun-hitspang
+          )
+        )
+  (set! (-> v1-6 impact-callback-params) v-wpn-yellow-chaingun-1-hitspang-params)
+  (set! v-wpn-sentrybot-rapid-fire-control-params v1-6)
+  )
+
+;; failed to figure out what this is:
+(defskelgroup skel-red-sentry-bot sentry-bot sentry-bot-lod0-jg sentry-bot-idle-ja
+              ((sentry-bot-lod0-mg (meters 999999)))
+              :bounds (static-spherem 0 1 0 5)
+              :texture-level 18
+              )
+
+;; definition for function sentrybot-poke-yaw!
+(defun sentrybot-poke-yaw! ((arg0 cspace) (arg1 transformq))
+  (let* ((v1-0 (-> arg0 param1))
+         (f0-1 (/ (-> (the-as red-sentry-bot v1-0) yaw) 2))
+         (s3-0 (new 'stack-no-clear 'vector))
+         (s4-0 (new 'stack-no-clear 'quaternion))
+         )
+    (sincos! s3-0 f0-1)
+    (quaternion-set! s4-0 0.0 (-> s3-0 x) 0.0 (-> s3-0 y))
+    (quaternion*! (the-as quaternion (-> arg1 rot)) (the-as quaternion (-> arg1 rot)) s4-0)
+    )
+  (cspace<-parented-transformq-joint! arg0 arg1)
+  (none)
+  )
+
+;; definition for function sentrybot-poke-pitch!
+(defun sentrybot-poke-pitch! ((arg0 cspace) (arg1 transformq))
+  (let* ((v1-0 (-> arg0 param1))
+         (f0-1 (/ (-> (the-as red-sentry-bot v1-0) pitch) 2))
+         (s3-0 (new 'stack-no-clear 'vector))
+         (s4-0 (new 'stack-no-clear 'quaternion))
+         )
+    (sincos! s3-0 f0-1)
+    (quaternion-set! s4-0 (-> s3-0 x) 0.0 0.0 (-> s3-0 y))
+    (quaternion*! (the-as quaternion (-> arg1 rot)) (the-as quaternion (-> arg1 rot)) s4-0)
+    )
+  (cspace<-parented-transformq-joint! arg0 arg1)
+  (none)
+  )
+
+;; definition for method 7 of type red-sentry-bot
+(defmethod relocate ((this red-sentry-bot) (offset int))
+  (if (nonzero? (-> this warning))
+      (&+! (-> this warning) offset)
+      )
+  (if (nonzero? (-> this firecontrol))
+      (&+! (-> this firecontrol) offset)
+      )
+  (call-parent-method this offset)
+  )
+
+;; definition for method 57 of type red-sentry-bot
+(defmethod get-inv-mass ((this red-sentry-bot))
+  0.2
+  )
+
+;; definition for method 65 of type red-sentry-bot
+;; WARN: Return type mismatch collide-shape vs none.
+(defmethod init-collision! ((this red-sentry-bot))
+  (let ((s5-0 (new 'process 'collide-shape this (collide-list-enum usually-hit-by-player))))
+    (let ((v1-2 (new 'process 'collide-shape-prim-sphere s5-0 (the-as uint 0))))
+      (set! (-> v1-2 prim-core collide-as) (collide-spec))
+      (set! (-> v1-2 prim-core action) (collide-action solid))
+      (set-vector! (-> v1-2 local-sphere) 0.0 18432.0 0.0 20480.0)
+      (set! (-> s5-0 total-prims) (the-as uint 1))
+      (set! (-> s5-0 root-prim) v1-2)
+      )
+    (set! (-> s5-0 nav-radius) (* 0.75 (-> s5-0 root-prim local-sphere w)))
+    (let ((v1-5 (-> s5-0 root-prim)))
+      (set! (-> s5-0 backup-collide-as) (-> v1-5 prim-core collide-as))
+      (set! (-> s5-0 backup-collide-with) (-> v1-5 prim-core collide-with))
+      )
+    (set! (-> this root) s5-0)
+    )
+  (none)
+  )
+
+;; definition for method 64 of type red-sentry-bot
+;; INFO: Used lq/sq
+;; WARN: Return type mismatch int vs none.
+(defmethod init-sentry! ((this red-sentry-bot) (arg0 vector) (arg1 quaternion) (arg2 vector) (arg3 quaternion) (arg4 int) (arg5 int))
+  (init-collision! this)
+  (set! (-> this destination-point quad) (-> arg0 quad))
+  (quaternion-copy! (-> this destination-rot) arg1)
+  (set! (-> this root trans quad) (-> arg2 quad))
+  (quaternion-copy! (-> this root rotation) arg3)
+  (set! (-> this level) (-> *level* level-default))
+  (set! (-> this shooter-id) arg4)
+  (set! (-> this yaw) 0.0)
+  (set! (-> this pitch) 0.0)
+  (set! (-> this last-fired) (the-as uint 0))
+  (set! (-> this ammo) 12)
+  (set! (-> this powerup-level) (the-as uint arg5))
+  (set! (-> this targ-handle) (the-as handle #f))
+  (set! (-> this hitpoints) 40.0)
+  (set! (-> this hitpoints-last) 40.0)
+  (set-time! (-> this hitpoints-prev-msg-time))
+  (set! (-> this expire-at) (+ (- (- 9000 (if *net-world*
+                                              (-> *net-world* net-state total-pause-time)
+                                              0
+                                              )
+                                     )
+                                  (if *net-world*
+                                      (-> *net-world* net-state game-start-time)
+                                      0
+                                      )
+                                  )
+                               (if *net-mgr*
+                                   (-> *net-mgr* game-state time)
+                                   0
+                                   )
+                               )
+        )
+  (set! (-> this firecontrol)
+        (new 'process 'rapid-fire-control v-wpn-sentrybot-rapid-fire-control-params 2 this)
+        )
+  (initialize-skeleton this (art-group-get-by-name *level* "skel-red-sentry-bot" (the-as (pointer level) #f)) 0)
+  (set! (-> this flash 0)
+        (ppointer->handle (process-spawn muzzle-flash (process->handle this) 8 :name "muzzle-flash" :to this))
+        )
+  (set! (-> this flash 1)
+        (ppointer->handle (process-spawn muzzle-flash (process->handle this) 7 :name "muzzle-flash" :to this))
+        )
+  (let ((a0-30 (-> this node-list data 4)))
+    (set! (-> a0-30 param0) sentrybot-poke-yaw!)
+    (set! (-> a0-30 param1) this)
+    )
+  (let ((a0-31 (-> this node-list data 5)))
+    (set! (-> a0-31 param0) sentrybot-poke-pitch!)
+    (set! (-> a0-31 param1) this)
+    )
+  (set! (-> this prox) (new 'process 'proximity-ownership-params))
+  (init! (-> this prox))
+  (set! (-> this prox consider-ai-players) #t)
+  (set! (-> this prox ownable-radius) 1228800.0)
+  (set! (-> this gun-loop) (the-as sound-id #f))
+  (set! (-> this warning) (new 'process 'warning-hud-icon))
+  (cond
+    ((>= (-> *attackable-hash* len1) (-> *attackable-hash* len0))
+     (format 0 "Attackable hash has been overfilled. Tell Elan.~%")
+     (break!)
+     0
+     )
+    (else
+      (let ((s5-4 (-> *attackable-hash* len1)))
+        (+! (-> *attackable-hash* len1) 1)
+        (set! (-> *attackable-hash* procs s5-4) (process->handle this))
+        (set! (-> *attackable-hash* trans s5-4 quad) (-> (get-trans this 3) quad))
+        (set! (-> *attackable-hash* masks s5-4) (the-as uint (get-search-info-flag this)))
+        )
+      )
+    )
+  (none)
+  )
+
+;; definition for function red-sentry-bot-init-by-other
+(defbehavior red-sentry-bot-init-by-other red-sentry-bot ((arg0 vector) (arg1 quaternion) (arg2 wvehicle) (arg3 int))
+  (let ((s5-0 (new 'stack-no-clear 'inline-array 'transformq 1)))
+    (get-hardpoint-transform arg2 (-> s5-0 0) 2)
+    (init-sentry! self arg0 arg1 (-> s5-0 0 trans) (the-as quaternion (-> s5-0 0 rot)) (-> arg2 player-id) arg3)
+    )
+  (if (not (registered? self))
+      (register self 8 #xffff)
+      )
+  (go-virtual falling 240)
+  )
+
+;; definition for method 20 of type red-sentry-bot
+;; WARN: Return type mismatch int vs none.
+(defmethod on-owner-left ((this red-sentry-bot))
+  (set-desired-owner this 8 #t)
+  0
+  (none)
+  )
+
+;; definition for method 15 of type red-sentry-bot
+(defmethod write-create-data ((this red-sentry-bot) (arg0 mem-buffer))
+  (write-symbol arg0 (if (-> this state)
+                         (-> this state name)
+                         'falling
+                         )
+                )
+  (write-vector arg0 (-> this destination-point))
+  (write-quaternion arg0 (-> this destination-rot))
+  (write-vector arg0 (-> this root trans))
+  (write-quaternion arg0 (-> this root rotation))
+  (write-int32 arg0 (-> this expire-at))
+  (write-uint16 arg0 (the-as uint 240))
+  (write-uint8 arg0 (-> this powerup-level))
+  (write-int8 arg0 (-> this shooter-id))
+  (none)
+  )
+
+;; definition for method 35 of type red-sentry-bot
+;; WARN: Stack slot offset 100 signed mismatch
+;; WARN: Stack slot offset 100 signed mismatch
+;; WARN: Return type mismatch object vs none.
+(defmethod init-remote ((this red-sentry-bot) (arg0 mem-buffer))
+  (let ((sv-80 (the-as symbol #f))
+        (sv-84 (new 'stack-no-clear 'vector))
+        (sv-88 (new 'stack-no-clear 'vector))
+        (sv-92 (new 'stack-no-clear 'vector))
+        (sv-96 (new 'stack-no-clear 'vector))
+        (sv-100 0)
+        (sv-104 0)
+        )
+    (let ((sv-108 0))
+      (set! sv-80 (read-symbol arg0))
+      (read-vector arg0 sv-84)
+      (read-quaternion arg0 (the-as quaternion sv-88))
+      (read-vector arg0 sv-92)
+      (read-quaternion arg0 (the-as quaternion sv-96))
+      (set! (-> this expire-at) (read-int32 arg0))
+      (set! sv-104 (the-as int (read-uint16 arg0)))
+      (set! sv-108 (the-as int (read-uint8 arg0)))
+      (set! sv-100 (read-int8 arg0))
+      (init-sentry!
+        this
+        sv-84
+        (the-as quaternion sv-88)
+        sv-92
+        (the-as quaternion sv-96)
+        sv-100
+        (the-as int (the-as uint sv-108))
+        )
+      )
+    (case sv-80
+      (('falling)
+       (go (method-of-object this falling) (the-as int (the-as uint sv-104)))
+       )
+      (else
+        (go (method-of-object this idle))
+        )
+      )
+    )
+  (none)
+  )
+
+;; definition for method 18 of type red-sentry-bot
+;; WARN: Return type mismatch object vs none.
+(defmethod on-destroy ((this red-sentry-bot) (arg0 mem-buffer))
+  (if (registered? this)
+      (unregister this #f (the-as mem-buffer #f))
+      )
+  (go (method-of-object this die))
+  (none)
+  )
+
+;; definition for method 17 of type red-sentry-bot
+;; WARN: Return type mismatch int vs none.
+(defmethod handle-net-msg ((this red-sentry-bot) (arg0 symbol) (arg1 mem-buffer) (arg2 int))
+  (case arg0
+    (('change-target)
+     (set! (-> this targ-handle) (read-handle arg1))
+     )
+    (('ouch)
+     (let ((f0-0 (read-float arg1)))
+       (when (< f0-0 (-> this hitpoints))
+         (set! (-> this hitpoints) f0-0)
+         (set! (-> this hitpoints-last) f0-0)
+         (set-time! (-> this hitpoints-prev-msg-time))
+         )
+       )
+     )
+    )
+  (none)
+  )
+
+;; definition for method 66 of type red-sentry-bot
+;; WARN: Return type mismatch object vs none.
+(defmethod apply-damage! ((this red-sentry-bot) (arg0 float))
+  (set! (-> this hitpoints) (- (-> this hitpoints) arg0))
+  (if (>= 0.0 (-> this hitpoints))
+      (go (method-of-object this die))
+      )
+  (none)
+  )
+
+;; definition for method 10 of type red-sentry-bot
+(defmethod deactivate ((this red-sentry-bot))
+  "Make a process dead, clean it up, remove it from the active pool, and return to dead pool."
+  (let ((a0-1 (-> this gun-loop)))
+    (if a0-1
+        (sound-stop a0-1 #t)
+        )
+    )
+  (if (registered? this)
+      (unregister this #t (the-as mem-buffer #f))
+      )
+  (call-parent-method this)
+  (none)
+  )
+
+;; definition for function red-sentry-bot-common-trans
+;; WARN: Return type mismatch none vs object.
+(defbehavior red-sentry-bot-common-trans red-sentry-bot ()
+  (update-proximity-ownership self (the-as vector #f))
+  (when (and (!= (-> self hitpoints) (-> self hitpoints-last))
+             (or (not (has-owner? self)) (owner-is-local? self))
+             (< (seconds 0.5) (- (current-time) (-> self hitpoints-prev-msg-time)))
+             )
+    (let ((gp-0 (alloc-msg self 'ouch)))
+      (write-float gp-0 (-> self hitpoints))
+      (send-msg self gp-0 -2 0)
+      (free-msg self gp-0)
+      )
+    (set! (-> self hitpoints-last) (-> self hitpoints))
+    (set-time! (-> self hitpoints-prev-msg-time))
+    )
+  (if (and (< (-> self expire-at) (- (- (if *net-mgr*
+                                            (-> *net-mgr* game-state time)
+                                            0
+                                            )
+                                        (if *net-world*
+                                            (-> *net-world* net-state game-start-time)
+                                            0
+                                            )
+                                        )
+                                     (if *net-world*
+                                         (-> *net-world* net-state total-pause-time)
+                                         0
+                                         )
+                                     )
+              )
+           (let ((gp-1 self))
+             (or (and (unowned? gp-1) (= (if *net-mgr*
+                                             (-> *net-mgr* game-state local-machine-idx)
+                                             0
+                                             )
+                                         (-> *net-mgr* game-state session-master-idx)
+                                         )
+                      )
+                 (owner-is-local? gp-1)
+                 )
+             )
+           )
+      (go-virtual die)
+      )
+  (warning-hud-draw (-> self warning) (get-trans self 4) (-> self level))
+  )
+
+;; definition for method 51 of type red-sentry-bot
+(defmethod get-trans ((this red-sentry-bot) (arg0 int))
+  "Get the `trans` for this process."
+  (new 'static 'vector :w 1.0)
+  (if (or (= arg0 3) (= arg0 4))
+      (vector+float*!
+        (new 'static 'vector :w 1.0)
+        (-> this node-list data 4 bone transform trans)
+        (-> this node-list data 4 bone transform uvec)
+        6144.0
+        )
+      (call-parent-method this arg0)
+      )
+  )
+
+;; definition for function red-sentry-bot-poll-target
+;; INFO: Used lq/sq
+;; WARN: Return type mismatch symbol vs object.
+(defbehavior red-sentry-bot-poll-target red-sentry-bot ()
+  (when (and (owner-is-local? self) (< (-> self next-target-poll) (current-time)))
+    (let ((gp-0 (the-as wvehicle (handle->process (-> self targ-handle)))))
+      (when (not (and gp-0
+                      (and (< (vector-length-squared (vector-! (new 'stack-no-clear 'vector) (-> self root trans) (-> gp-0 root trans)))
+                              167772160000.0
+                              )
+                           (type? gp-0 vehicle)
+                           (logtest? (-> gp-0 v-flags) (vehicle-flag dead))
+                           )
+                      )
+                 )
+        (let ((gp-1 (new 'stack 'find-sorted-targets-params)))
+          (let ((v1-17 gp-1))
+            (set! (-> v1-17 near-point quad) (-> self root trans quad))
+            (set! (-> v1-17 in-dir quad) (-> self node-list data 0 bone transform fvec quad))
+            (set! (-> v1-17 min-dist) 4096.0)
+            (set! (-> v1-17 max-dist) 614400.0)
+            (set! (-> v1-17 reject-inside-dist) 0.0)
+            (set! (-> v1-17 inv-slope-dist) 0.0000016385277)
+            (set! (-> v1-17 min-angle-cos) 1.0)
+            (set! (-> v1-17 max-angle-cos) -1.0)
+            (set! (-> v1-17 inv-slope-ang) (/ 1.0 (- (-> v1-17 min-angle-cos) (-> v1-17 max-angle-cos))))
+            (set! (-> v1-17 required-flags) (search-info-flag attackable enemy attackable-priority high-priority))
+            (set! (-> v1-17 priority-flags) (search-info-flag attackable-priority high-priority))
+            (let ((a0-25 (-> *net-players* (-> self shooter-id))))
+              (set! (-> v1-17 reject-team) (if a0-25
+                                               (the-as int (-> a0-25 team))
+                                               -1
+                                               )
+                    )
+              )
+            (set! (-> v1-17 validate) #f)
+            (set! (-> v1-17 validator-params) #f)
+            (set-vector! (-> v1-17 weights) 1.0 0.0 0.5 0.0)
+            )
+          (let ((s5-0 (the-as (array process-drawable) (new 'stack 'boxed-array process-drawable 1))))
+            (let ((a1-17 (the-as (array float) (new 'stack 'boxed-array float 1))))
+              (find-sorted-targets-faster! s5-0 a1-17 gp-1 (the-as (array process-focusable) #f))
+              )
+            (when (> (-> s5-0 length) 0)
+              (let ((gp-2 (process->handle (-> s5-0 0))))
+                (when (!= gp-2 (-> self targ-handle))
+                  (set! (-> self targ-handle) (the-as handle gp-2))
+                  (let ((s5-1 (alloc-msg self 'change-target)))
+                    (write-handle s5-1 (the-as handle gp-2))
+                    (send-msg self s5-1 -2 80)
+                    (free-msg self s5-1)
+                    )
+                  )
+                )
+              )
+            )
+          )
+        )
+      )
+    (set! (-> self next-target-poll) (+ (current-time) (seconds 0.2)))
+    )
+  (let ((a0-43
+          (the-as wvehicle (as-type (the-as wvehicle (handle->process (-> self targ-handle))) process-focusable))
+          )
+        )
+    (when a0-43
+      (let* ((v1-38 (get-trans a0-43 3))
+             (s5-2 (-> self node-list data 5 bone))
+             (gp-5 (vector-! (new 'stack-no-clear 'vector) v1-38 (-> s5-2 transform trans)))
+             )
+        (let* ((s4-0 (vector-inv-orient-by-quat! (new 'stack-no-clear 'vector) gp-5 (-> self root rotation)))
+               (f30-0 (vector-length s4-0))
+               )
+          0.0
+          0.0
+          (let ((f28-0 (atan (-> s4-0 x) (-> s4-0 z)))
+                (f30-1 (- (asin (/ (-> s4-0 y) f30-0))))
+                )
+            (set! (-> self yaw) (deg-seek (-> self yaw) f28-0 (* 87381.336 (seconds-per-frame))))
+            (set! (-> self pitch) (deg-seek (-> self pitch) f30-1 (* 87381.336 (seconds-per-frame))))
+            )
+          )
+        (< (* 0.9961947 (vector-length gp-5)) (vector-dot gp-5 (-> s5-2 transform fvec)))
+        )
+      )
+    )
+  )
+
+;; failed to figure out what this is:
+(defstate falling (red-sentry-bot)
+  :virtual #t
+  :enter (behavior ((arg0 int))
+    (ja :group! (-> self draw art-group data 3))
+    (setup-from-to-duration! (-> self traj) (-> self root trans) (-> self destination-point) 0.8 -163840.0)
+    (set! (-> self state-time) (-> *display* game-clock frame-counter))
+    )
+  :exit (behavior ()
+    (set-vector! (-> self root scale) 2.0 2.0 2.0 1.0)
+    )
+  :trans red-sentry-bot-common-trans
+  :code (behavior ((arg0 int))
+    (let ((v1-1 (make-sound-instance snd-mine-eject (new 'static 'sound-id) (the-as handle #f))))
+      (if v1-1
+          (-> v1-1 id)
+          0
+          )
+      )
+    (let ((s5-0 (new 'stack-no-clear 'inline-array 'vector 1)))
+      (quaternion-copy! (the-as quaternion (-> s5-0 0)) (-> self root rotation))
+      (set-time! (-> self state-time))
+      (suspend-for (+ arg0 -60)
+        (compute-trans-at-time
+          (-> self traj)
+          (* 0.0033333334 (the float (- (current-time) (-> self state-time))))
+          (-> self root trans)
+          )
+        (quaternion-slerp!
+          (-> self root rotation)
+          (the-as quaternion (-> s5-0 0))
+          (-> self destination-rot)
+          (/ (the float (- (current-time) (-> self state-time))) (the float arg0))
+          )
+        (let ((f0-9 (lerp-scale 1.0 2.0 (the float (- (current-time) time)) 0.0 (the float (+ arg0 -60)))))
+          (set-vector! (-> self root scale) f0-9 f0-9 f0-9 1.0)
+          )
+        )
+      (ja-no-eval :group! (-> self draw art-group data 4) :num! (seek!) :frame-num 0.0)
+      (let ((s4-1 (if (< 60 arg0)
+                      60
+                      arg0
+                      )
+                  )
+            )
+        (suspend-for s4-1
+          (ja :num! (seek!))
+          (compute-trans-at-time
+            (-> self traj)
+            (* 0.0033333334 (the float (- (current-time) (-> self state-time))))
+            (-> self root trans)
+            )
+          (quaternion-slerp!
+            (-> self root rotation)
+            (the-as quaternion (-> s5-0 0))
+            (-> self destination-rot)
+            (/ (the float (- (current-time) (-> self state-time))) (the float arg0))
+            )
+          )
+        )
+      )
+    (let ((v1-70 (make-sound-instance snd-sen-gun-land (new 'static 'sound-id) (the-as handle #f))))
+      (if v1-70
+          (-> v1-70 id)
+          0
+          )
+      )
+    (ja-no-eval :group! (-> self draw art-group data 5) :num! (seek!) :frame-num 0.0)
+    (until (ja-done? 0)
+      (suspend)
+      (ja :num! (seek!))
+      )
+    (go-virtual idle)
+    )
+  :post transform-post
+  )
+
+;; definition for function sentry-bot-base-handler
+(defbehavior sentry-bot-base-handler red-sentry-bot ((arg0 process) (arg1 int) (arg2 symbol) (arg3 event-message-block))
+  (case arg2
+    (('impact-impulse)
+     (let ((v1-1 (the-as rigid-body-impact (-> arg3 param 0))))
+       (when (and (-> v1-1 process)
+                  (logtest? (process-mask vehicle) (-> v1-1 process mask))
+                  (< 307200.0 (-> v1-1 impulse))
+                  )
+         (logior! (-> self root penetrated-by) (penetrate vehicle))
+         (go-virtual die)
+         )
+       )
+     )
+    (('attack)
+     (let ((v1-8 (the-as object (-> arg3 param 1))))
+       (apply-damage! self (-> (the-as attack-info v1-8) damage))
+       )
+     )
+    )
+  )
+
+;; failed to figure out what this is:
+(defstate idle (red-sentry-bot)
+  :virtual #t
+  :event sentry-bot-base-handler
+  :enter (behavior ()
+    (set! (-> self next-target-poll) 0)
+    (set! (-> self root root-prim prim-core collide-as) (collide-spec obstacle))
+    (update-transforms (-> self root))
+    )
+  :exit (behavior ()
+    (when (-> self gun-loop)
+      (sound-stop (-> self gun-loop) #t)
+      (set! (-> self gun-loop) (the-as sound-id #f))
+      )
+    )
+  :trans (behavior ()
+    (red-sentry-bot-common-trans)
+    (when (red-sentry-bot-poll-target)
+      (case (-> self powerup-level)
+        ((2)
+         (go-virtual firing-missiles)
+         )
+        (else
+          (go-virtual firing)
+          )
+        )
+      )
+    )
+  :code sleep-code
+  :post transform-post
+  )
+
+;; failed to figure out what this is:
+(defstate firing (red-sentry-bot)
+  :virtual #t
+  :event sentry-bot-base-handler
+  :enter (behavior ()
+    (cond
+      ((-> self gun-loop)
+       (let ((v1-4 (make-sound-instance snd-sen-gun-loop (-> self gun-loop) (process->handle self))))
+         (if v1-4
+             (-> v1-4 id)
+             0
+             )
+         )
+       )
+      (else
+        (let ((v1-10 (make-sound-instance snd-sen-gun-start (new 'static 'sound-id) (process->handle self))))
+          (if v1-10
+              (-> v1-10 id)
+              0
+              )
+          )
+        (set! (-> self gun-loop) (new-sound-id))
+        )
+      )
+    (let* ((v1-15 (-> self node-list data 5 bone))
+           (gp-0 (-> v1-15 transform trans))
+           (s5-0 (matrix-with-scale->quaternion (new 'stack-no-clear 'quaternion) (-> v1-15 transform)))
+           )
+      (rapid-fire-control-emitter-from-world
+        (-> self firecontrol)
+        self
+        (-> self node-list data 8 bone transform trans)
+        0
+        gp-0
+        s5-0
+        )
+      (rapid-fire-control-emitter-from-world
+        (-> self firecontrol)
+        self
+        (-> self node-list data 7 bone transform trans)
+        1
+        gp-0
+        s5-0
+        )
+      (reset-origin! (-> self firecontrol) gp-0 s5-0)
+      )
+    )
+  :exit (behavior ()
+    (when (-> self gun-loop)
+      (sound-stop (-> self gun-loop) #t)
+      (set! (-> self gun-loop) (the-as sound-id #f))
+      )
+    )
+  :trans (behavior ()
+    (red-sentry-bot-common-trans)
+    (if (not (red-sentry-bot-poll-target))
+        (go-virtual idle)
+        )
+    )
+  :code sleep-code
+  :post (behavior ()
+    (transform-post)
+    (let* ((v1-1 (-> self node-list data 5 bone))
+           (gp-0 (-> v1-1 transform trans))
+           (s5-0 (matrix-with-scale->quaternion (new 'stack-no-clear 'quaternion) (-> v1-1 transform)))
+           )
+      (set! (-> self firecontrol params wpn-powerup-level) (the-as int (-> self powerup-level)))
+      (let* ((s4-0 (-> self firecontrol))
+             (s3-0 (method-of-object s4-0 fire-shots))
+             (v1-4 (-> self powerup-level))
+             (s2-0 (if (= v1-4 2)
+                       3.1
+                       1.3
+                       )
+                   )
+             (a0-5 (-> *net-players* (-> self shooter-id)))
+             )
+        (s3-0
+          s4-0
+          gp-0
+          s5-0
+          s2-0
+          (the-as wvehicle (if a0-5
+                               (get-vehicle a0-5)
+                               self
+                               )
+                  )
+          (new 'static 'vector :z 1.0 :w 1.0)
+          )
+        )
+      )
+    (let ((v1-13 (make-sound-instance snd-sen-gun-loop (-> self gun-loop) (process->handle self))))
+      (if v1-13
+          (-> v1-13 id)
+          0
+          )
+      )
+    )
+  )
+
+;; failed to figure out what this is:
+(defstate firing-missiles (red-sentry-bot)
+  :virtual #t
+  :event sentry-bot-base-handler
+  :exit (behavior ()
+    (when (-> self gun-loop)
+      (sound-stop (-> self gun-loop) #t)
+      (set! (-> self gun-loop) (the-as sound-id #f))
+      )
+    )
+  :trans (behavior ()
+    (red-sentry-bot-common-trans)
+    (if (not (red-sentry-bot-poll-target))
+        (go-virtual idle)
+        )
+    )
+  :code (behavior ()
+    (until #f
+      (suspend-for (seconds 1.85)
+        )
+      (when (owner-is-local? self)
+        (let ((s5-0 (the-as wvehicle (handle->process (-> self targ-handle)))))
+          (when s5-0
+            (let* ((v1-13 (-> self node-list data 5 bone))
+                   (s3-0 (-> v1-13 transform trans))
+                   (a2-0 (matrix-with-scale->quaternion (new 'stack-no-clear 'quaternion) (-> v1-13 transform)))
+                   (s4-0 (vector-orient-by-quat! (new 'stack-no-clear 'vector) (new 'static 'vector :z 81920.0 :w 1.0) a2-0))
+                   (gp-1 (new 'stack 'projectile-init-by-other-params))
+                   )
+              (set! (-> gp-1 ent) (-> self entity))
+              (set! (-> gp-1 charge) 1.0)
+              (set! (-> gp-1 options) (projectile-options))
+              (set! (-> gp-1 pos quad) (-> s3-0 quad))
+              (set! (-> gp-1 vel quad) (-> s4-0 quad))
+              (set! (-> gp-1 notify-handle) (the-as handle #f))
+              (let ((v1-19 (-> self shooter-id)))
+                (set! (-> gp-1 owner-handle)
+                      (process->handle
+                        (cond
+                          ((and (>= v1-19 0) (< v1-19 24) (-> *net-players* v1-19))
+                           (let ((a0-12 (the-as process-focusable (get-vehicle (-> *net-players* (-> self shooter-id))))))
+                             (cond
+                               ((the-as wvehicle a0-12)
+                                (empty)
+                                a0-12
+                                )
+                               (else
+                                 self
+                                 )
+                               )
+                             )
+                           )
+                          (else
+                            self
+                            )
+                          )
+                        )
+                      )
+                )
+              (set! (-> gp-1 target-handle) (process->handle s5-0))
+              (set! (-> gp-1 target-pos quad) (the-as uint128 0))
+              (set! (-> gp-1 ignore-handle) (process->handle self))
+              (let* ((v1-37 *game-info*)
+                     (a0-23 (+ (-> v1-37 attack-id) 1))
+                     )
+                (set! (-> v1-37 attack-id) a0-23)
+                (set! (-> gp-1 attack-id) a0-23)
+                )
+              (set! (-> gp-1 timeout) (seconds 4))
+              (set! (-> gp-1 wpn-type) (the-as uint (logior (if (= (-> self powerup-level) 2)
+                                                                128
+                                                                0
+                                                                )
+                                                            9
+                                                            )
+                                               )
+                    )
+              (set! (-> gp-1 damage) 30.0)
+              (set! (-> gp-1 vehicle-damage-factor) 1.0)
+              (set! (-> gp-1 vehicle-impulse-factor) 1.0)
+              (process->handle
+                (ppointer->process (spawn-net-projectile v-yellow-guided-missile gp-1 *locker-pool* *default-dead-pool*))
+                )
+              )
+            (+! (-> self ammo) -1)
+            )
+          )
+        )
+      )
+    #f
+    )
+  :post (behavior ()
+    (transform-post)
+    (if (<= (-> self ammo) 0)
+        (go-virtual die)
+        )
+    )
+  )
+
+;; failed to figure out what this is:
+(defstate die (red-sentry-bot)
+  :virtual #t
+  :code (behavior ()
+    (set! (-> *launch-matrix* trans quad) (-> self root trans quad))
+    (set! (-> *part-tracker-params-default* group) (-> *part-group-id-table* 269))
+    (vector-reset! (-> *part-tracker-params-default* local-offset))
+    (set! (-> *part-tracker-params-default* duration) (the-as uint 0))
+    (set! (-> *part-tracker-params-default* callback) #f)
+    (set! (-> *part-tracker-params-default* userdata) (the-as uint #f))
+    (set! (-> *part-tracker-params-default* target) #f)
+    (set! (-> *part-tracker-params-default* mat-joint) *launch-matrix*)
+    (set! (-> *part-tracker-params-default* local-space-param) 0)
+    (set! (-> *part-tracker-params-default* local-space-callback) #f)
+    (set! (-> *part-tracker-params-default* subsampler-num) 1.0)
+    *part-tracker-params-default*
+    (if (logtest? (-> *part-group-id-table* 269 flags) (sp-group-flag sp13))
+        (process-spawn
+          part-tracker-subsampler
+          :init part-tracker-subsampler-init
+          *part-tracker-params-default*
+          :name "part-tracker-subsampler"
+          :to *entity-pool*
+          :unk 0
+          )
+        (process-spawn
+          part-tracker
+          :init part-tracker-init
+          *part-tracker-params-default*
+          :name "part-tracker"
+          :to *entity-pool*
+          :unk 0
+          )
+        )
+    (let ((v1-29 (make-sound-instance snd-sen-gun-explode (new 'static 'sound-id) (the-as handle #f))))
+      (if v1-29
+          (-> v1-29 id)
+          0
+          )
+      )
+    )
+  )
+
+;; failed to figure out what this is:
+(let ((v1-45
+        (new 'static 'rapid-fire-params
+          :rof #x12
+          :shot-radius 2048.0
+          :shot-range 409600.0
+          :beam-effect #x3d9
+          :wpn-type #xd
+          )
+        )
+      )
+  (when (zero? rapid-fire-callback-gun-hitspang)
+    (break!)
+    0
+    )
+  (set! (-> v1-45 impact-callback)
+        (the-as
+          (function rapid-fire-control collide-query float rapid-fire-callback-gun-hitspang-params object)
+          rapid-fire-callback-gun-hitspang
+          )
+        )
+  (set! (-> v1-45 impact-callback-params) v-wpn-bulldog-hitspang-params)
+  (set! v-wpn-yellow-bulldog-rapid-fire-control-params v1-45)
+  )
+
+;; failed to figure out what this is:
+(let ((v1-46
+        (new 'static 'rapid-fire-params
+          :rof #x12
+          :shot-radius 2048.0
+          :shot-range 409600.0
+          :beam-effect #x3e1
+          :wpn-type #xd
+          )
+        )
+      )
+  (when (zero? rapid-fire-callback-gun-hitspang)
+    (break!)
+    0
+    )
+  (set! (-> v1-46 impact-callback)
+        (the-as
+          (function rapid-fire-control collide-query float rapid-fire-callback-gun-hitspang-params object)
+          rapid-fire-callback-gun-hitspang
+          )
+        )
+  (set! (-> v1-46 impact-callback-params) v-wpn-bulldog-hitspang-params)
+  (set! v-wpn-yellow-bulldog-II-rapid-fire-control-params v1-46)
+  )
+
+;; failed to figure out what this is:
+(defskelgroup skel-weapon-drone weapon-drone weapon-drone-lod0-jg weapon-drone-idle-ja
+              ((weapon-drone-lod0-mg (meters 999999)))
+              :bounds (static-spherem 0 0 0 4)
+              :texture-level 18
+              )
+
+;; definition for method 66 of type vehicle-weapon-drone
+;; INFO: Used lq/sq
+(defmethod find-target! ((this vehicle-weapon-drone))
+  (let ((s4-0 (new 'stack-no-clear 'inline-array 'find-sorted-targets-params 1))
+        (gp-0 (the-as wvehicle (handle->process (-> this owning-vehicle))))
+        )
+    (when gp-0
+      (let ((v1-3 (-> s4-0 0)))
+        (set! (-> v1-3 near-point quad) (-> this root trans quad))
+        (set! (-> v1-3 in-dir quad) (-> this node-list data 0 bone transform fvec quad))
+        (set! (-> v1-3 min-dist) 4096.0)
+        (set! (-> v1-3 max-dist) 245760.0)
+        (set! (-> v1-3 reject-inside-dist) 0.0)
+        (set! (-> v1-3 inv-slope-dist) 0.0000041379767)
+        (set! (-> v1-3 min-angle-cos) 1.0)
+        (set! (-> v1-3 max-angle-cos) -1.0)
+        (set! (-> v1-3 inv-slope-ang) (/ 1.0 (- (-> v1-3 min-angle-cos) (-> v1-3 max-angle-cos))))
+        (set! (-> v1-3 required-flags) (search-info-flag enemy attackable-priority high-priority))
+        (set! (-> v1-3 priority-flags) (search-info-flag attackable-priority high-priority))
+        (set! (-> v1-3 reject-team) (the-as int (-> *net-players* (-> gp-0 player-id) team)))
+        (set! (-> v1-3 validate) #f)
+        (set! (-> v1-3 validator-params) #f)
+        (set-vector! (-> v1-3 weights) 1.0 0.0 1.0 0.0)
+        )
+      (let ((s3-0 (the-as (array process-drawable) (new 'stack 'boxed-array process-drawable 1))))
+        (let ((a1-13 (the-as (array float) (new 'stack 'boxed-array float 1))))
+          (find-sorted-targets-faster! s3-0 a1-13 (-> s4-0 0) (the-as (array process-focusable) #f))
+          )
+        (let ((s4-1 (if (> (-> s3-0 length) 0)
+                        (process->handle (-> s3-0 0))
+                        (the-as int #f)
+                        )
+                    )
+              )
+          (when (!= s4-1 (-> this target))
+            (set! (-> this target) (the-as handle s4-1))
+            (when (and gp-0 (registered? gp-0))
+              (let ((s5-1 (alloc-msg gp-0 'drone-change-target)))
+                (write-handle s5-1 (the-as handle s4-1))
+                (send-msg gp-0 s5-1 -2 80)
+                (free-msg gp-0 s5-1)
+                )
+              )
+            )
+          )
+        )
+      )
+    )
+  (none)
+  )
+
+;; definition for function drone-compute-pos!
+(defun drone-compute-pos! ((arg0 vehicle-weapon-drone) (arg1 vector))
+  (let ((s5-0 (the-as wvehicle (handle->process (-> arg0 owning-vehicle))))
+        (f30-0
+          (* (/ 65536.0 (the float (-> arg0 orbit-period)))
+             (the float
+                  (mod (the-as uint (+ (current-time) (the-as time-frame (-> arg0 orbit-phase)))) (-> arg0 orbit-period))
+                  )
+             )
+          )
+        (f28-0 (* 128.50197 (the float (mod (current-time) 510))))
+        (f26-0 (* 104.0254 (the float (mod (current-time) 630))))
+        (s3-0 (new 'stack-no-clear 'vector))
+        )
+    (vector+float*! arg1 (-> s5-0 root trans) *up-vector* (-> arg0 orbit-height))
+    (vector+float*!
+      arg1
+      arg1
+      (vector-orient-by-quat! (new 'stack-no-clear 'vector) *z-vector* (-> s5-0 root rotation))
+      22528.0
+      )
+    (vector-float*! s3-0 *x-vector* (* (cos f30-0) (-> arg0 orbit-radius)))
+    (vector+float*! s3-0 s3-0 *z-vector* (* (sin f30-0) (-> arg0 orbit-radius)))
+    (+! (-> s3-0 y) (* 1228.8 (sin f28-0)))
+    (+! (-> s3-0 y) (* 409.6 (sin f26-0)))
+    (let ((v1-24 (vector-x-quaternion! (new 'stack-no-clear 'vector) (-> s5-0 root rotation)))
+          (a2-1 (new 'stack-no-clear 'quaternion))
+          )
+      (let ((f0-16 -0.087155744)
+            (f1-10 0.9961947)
+            )
+        (vector-float*! (the-as vector (&-> a2-1 x)) v1-24 f0-16)
+        (set! (-> a2-1 w) f1-10)
+        )
+      (vector-orient-by-quat! s3-0 s3-0 a2-1)
+      )
+    (vector+! arg1 arg1 s3-0)
+    )
+  )
+
+;; definition for function drone-trans-set-pos
+(defbehavior drone-trans-set-pos vehicle-weapon-drone ()
+  (cond
+    ((not (the-as wvehicle (handle->process (-> self owning-vehicle))))
+     (format #t "ERROR<egr>: drone-trans-set pos: lost my vehicle! Drone aborting~%")
+     (go empty-state)
+     )
+    (else
+      (drone-compute-pos! self (-> self root trans))
+      )
+    )
+  )
+
+;; definition for function drone-trans-twitchy-rot
+;; INFO: Used lq/sq
+;; WARN: Return type mismatch quaternion vs object.
+(defbehavior drone-trans-twitchy-rot vehicle-weapon-drone ()
+  (rlet ((acc :class vf)
+         (Q :class vf)
+         (vf0 :class vf)
+         (vf1 :class vf)
+         (vf2 :class vf)
+         (vf3 :class vf)
+         )
+    (init-vf0-vector)
+    (when (< (-> self next-gaze-time) (current-time))
+      (let ((gp-0 (new 'stack-no-clear 'vector)))
+        (let* ((f30-0 -1.0)
+               (f28-0 2.0)
+               (f30-1 (+ f30-0 (* f28-0 (rand-float-gen))))
+               (f28-1 -0.2)
+               (f26-0 0.4)
+               (f28-2 (+ f28-1 (* f26-0 (rand-float-gen))))
+               (f26-1 -1.0)
+               (f24-0 2.0)
+               (f0-12 (+ f26-1 (* f24-0 (rand-float-gen))))
+               )
+          (set-vector! gp-0 f30-1 f28-2 f0-12 1.0)
+          )
+        (let ((v1-21 gp-0))
+          (let ((f0-14 1.0))
+            (.lvf vf1 (&-> v1-21 quad))
+            (.mul.vf.xyz vf2 vf1 vf1)
+            (let ((a0-13 f0-14))
+              (.mov vf3 a0-13)
+              )
+            )
+          (.mul.x.vf.w acc vf0 vf2)
+          (.add.mul.y.vf.w acc vf0 vf2 acc)
+          (.add.mul.z.vf.w vf2 vf0 vf2 acc)
+          (.isqrt.vf Q vf3 vf2 :fsf #b0 :ftf #b11)
+          (.wait.vf)
+          (.mul.vf.xyz vf1 vf1 Q)
+          (.nop.vf)
+          (.nop.vf)
+          (.nop.vf)
+          (.svf (&-> v1-21 quad) vf1)
+          )
+        (forward-up->quaternion (-> self next-gaze) gp-0 *up-vector*)
+        )
+      (set! (-> self next-gaze-time)
+            (the-as time-frame (+ (mod (the-as int (rand-uint31-gen *random-generator*)) 421) 180 (current-time)))
+            )
+      (set-time! (-> self last-gaze-time))
+      (let* ((f0-15 (vector-length (vector-!
+                                     (new 'stack-no-clear 'vector)
+                                     (get-trans (the-as wvehicle (handle->process (-> self owning-vehicle))) 0)
+                                     (-> self root trans)
+                                     )
+                                   )
+                    )
+             (f30-2 (lerp-scale 1.0 0.5 f0-15 28672.0 70656.0))
+             )
+        (when (= (logand (rand-uint31-gen *random-generator*) 1) 1)
+          (let ((v1-38 (make-sound-instance snd-drone-speak (new 'static 'sound-id) (the-as handle #f))))
+            (cond
+              (v1-38
+                (set! (-> v1-38 volume) (the int (* 1024.0 (* f30-2 (fmin 1.0 (/ (-> self orbit-radius) 19456))))))
+                (set! (-> v1-38 trans quad) (-> self root trans quad))
+                (logior! (-> v1-38 flags) (sound-spec-flag no-track needs-update))
+                (-> v1-38 id)
+                )
+              (else
+                0
+                )
+              )
+            )
+          )
+        )
+      )
+    (let ((gp-4 (vector-z-quaternion! (new 'stack-no-clear 'vector) (-> self root rotation)))
+          (v1-42 (vector-z-quaternion! (new 'stack-no-clear 'vector) (-> self next-gaze)))
+          )
+      (set! (-> self pitch-bend) (* 0.15 (sqrtf (* 0.5 (- 1.0 (vector-dot gp-4 v1-42))))))
+      )
+    (let ((f0-22 (* 0.0033333334 (the float (- (current-time) (-> self last-gaze-time))))))
+      (if (>= 1.0 f0-22)
+          (quaternion-slerp! (-> self root rotation) (-> self root rotation) (-> self next-gaze) f0-22)
+          (quaternion-copy! (-> self root rotation) (-> self next-gaze))
+          )
+      )
+    )
+  )
+
+;; definition for function drone-trans-rot-at-target
+;; WARN: Return type mismatch quaternion vs object.
+(defbehavior drone-trans-rot-at-target vehicle-weapon-drone ()
+  (let ((s5-0 (the-as wvehicle (as-type (the-as wvehicle (handle->process (-> self target))) process-focusable))))
+    (when s5-0
+      (let ((gp-1 (new 'stack-no-clear 'inline-array 'vector 1)))
+        (vector-! (-> gp-1 0) (get-trans s5-0 0) (-> self root trans))
+        (vector+float*! (-> gp-1 0) (-> gp-1 0) (-> s5-0 root transv) (* 4.0 (seconds-per-frame)))
+        (let ((gp-2 (forward-up->quaternion (new 'stack-no-clear 'quaternion) (-> gp-1 0) *up-vector*)))
+          (* 49152.0 (seconds-per-frame))
+          (if (< (cos (* 32768.0 (seconds-per-frame)))
+                 (fabs (-> (quaternion*!
+                             (new 'stack-no-clear 'quaternion)
+                             (quaternion-inverse! (new 'stack-no-clear 'quaternion) (-> self root rotation))
+                             gp-2
+                             )
+                           w
+                           )
+                       )
+                 )
+              (quaternion-slerp! (-> self root rotation) (-> self root rotation) gp-2 (* 6.0 (seconds-per-frame)))
+              (quaternion-copy! (-> self root rotation) gp-2)
+              )
+          )
+        )
+      )
+    )
+  )
+
+;; definition for function drone-base-post
+;; WARN: Return type mismatch int vs none.
+(defbehavior drone-base-post vehicle-weapon-drone ()
+  (transform-post)
+  (draw-glows self)
+  (let* ((f0-0 (vector-length (vector-!
+                                (new 'stack-no-clear 'vector)
+                                (get-trans (the-as wvehicle (handle->process (-> self owning-vehicle))) 0)
+                                (-> self root trans)
+                                )
+                              )
+               )
+         (f30-0 (lerp-scale 1.0 0.5 f0-0 28672.0 70656.0))
+         (v1-9 (make-sound-instance snd-drone-sweep (-> self sweep-loop) (the-as handle #f)))
+         )
+    (cond
+      (v1-9
+        (set! (-> v1-9 volume) (the int (* 1024.0 (* f30-0 (fmin 1.0 (/ (-> self orbit-radius) 19456))))))
+        (set! (-> v1-9 pitch-mod) (the int (* 1524.0 (-> self pitch-bend))))
+        (logior! (-> v1-9 flags) (sound-spec-flag needs-update))
+        (logior! (-> v1-9 mask) 1)
+        (-> v1-9 id)
+        )
+      (else
+        0
+        )
+      )
+    )
+  (none)
+  )
+
+;; failed to figure out what this is:
+(defstate orbiting (vehicle-weapon-drone)
+  :virtual #t
+  :event (behavior ((proc process) (argc int) (message symbol) (block event-message-block))
+    (case message
+      (('go-away)
+       (go-virtual going-in)
+       )
+      (('engage-shield)
+       (break!)
+       0
+       )
+      (('bulldog-fire)
+       (set! (-> self owning-slot) (process->handle proc))
+       (go-virtual bulldog-firing)
+       )
+      (('change-target)
+       (set! (-> self target) (the-as handle (-> block param 0)))
+       (let ((v1-10 (the-as wvehicle (handle->process (-> self owning-vehicle)))))
+         (when v1-10
+           (let ((a0-10 (the-as vehicle-weapon-slot (handle->process (-> v1-10 wpn-left)))))
+             (when (and a0-10 (= (-> a0-10 my-type) (v-wpn-type red-drone-gun)))
+               (let ((v0-0 (the-as object (-> v1-10 wpn-left))))
+                 (set! (-> self owning-slot) (the-as (handle vehicle-weapon-slot) v0-0))
+                 v0-0
+                 )
+               )
+             )
+           )
+         )
+       )
+      )
+    )
+  :trans (behavior ()
+    (drone-trans-set-pos)
+    (drone-trans-twitchy-rot)
+    )
+  :code sleep-code
+  :post drone-base-post
+  )
+
+;; failed to figure out what this is:
+(defstate popping-out (vehicle-weapon-drone)
+  :virtual #t
+  :event (behavior ((proc process) (argc int) (message symbol) (block event-message-block))
+    (case message
+      (('go-away)
+       (go-virtual going-in)
+       )
+      (('engage-shield)
+       (break!)
+       0
+       )
+      (('bulldog-fire)
+       (set! (-> self owning-slot) (process->handle proc))
+       (go-virtual bulldog-firing)
+       )
+      (('change-target)
+       (set! (-> self target) (the-as handle (-> block param 0)))
+       (let ((v1-10 (the-as wvehicle (handle->process (-> self owning-vehicle)))))
+         (when v1-10
+           (let ((a0-10 (the-as vehicle-weapon-slot (handle->process (-> v1-10 wpn-left)))))
+             (when (and a0-10 (= (-> a0-10 my-type) (v-wpn-type red-drone-gun)))
+               (let ((v0-0 (the-as object (-> v1-10 wpn-left))))
+                 (set! (-> self owning-slot) (the-as (handle vehicle-weapon-slot) v0-0))
+                 v0-0
+                 )
+               )
+             )
+           )
+         )
+       )
+      )
+    )
+  :enter (behavior ()
+    (set-vector! (-> self root scale) 0.001 0.001 0.001 1.0)
+    )
+  :exit (behavior ()
+    (set-vector! (-> self root scale) 1.0 1.0 1.0 1.0)
+    )
+  :trans (behavior ()
+    (drone-trans-set-pos)
+    (drone-trans-twitchy-rot)
+    )
+  :code (behavior ()
+    (suspend-for (seconds 1)
+      (let ((f30-0 (* 0.0033333334 (the float (- (current-time) time)))))
+        (set! (-> self orbit-height) (lerp 0.0 28672.0 f30-0))
+        (set! (-> self orbit-radius) (lerp 0.0 19456.0 f30-0))
+        (set-vector! (-> self root scale) f30-0 f30-0 f30-0 1.0)
+        )
+      )
+    (go-virtual orbiting)
+    )
+  :post drone-base-post
+  )
+
+;; failed to figure out what this is:
+(defstate going-in (vehicle-weapon-drone)
+  :virtual #t
+  :exit (behavior ()
+    (sound-stop (-> self sweep-loop) #t)
+    (send-event (the-as vehicle-weapon-slot (handle->process (-> self owning-slot))) 'done)
+    )
+  :trans (behavior ()
+    (drone-trans-set-pos)
+    (drone-trans-twitchy-rot)
+    )
+  :code (behavior ()
+    (suspend-for (seconds 1)
+      (let ((f30-0 (* 0.0033333334 (the float (- (current-time) time)))))
+        (set! (-> self orbit-height) (lerp 28672.0 0.0 f30-0))
+        (set! (-> self orbit-radius) (lerp 19456.0 0.0 f30-0))
+        (let ((f0-4 (- 1.0001 f30-0)))
+          (set-vector! (-> self root scale) f0-4 f0-4 f0-4 1.0)
+          )
+        )
+      )
+    )
+  :post drone-base-post
+  )
+
+;; failed to figure out what this is:
+(defstate bulldog-firing (vehicle-weapon-drone)
+  :virtual #t
+  :event (behavior ((proc process) (argc int) (message symbol) (block event-message-block))
+    (case message
+      (('change-target)
+       (let ((v0-0 (-> block param 0)))
+         (set! (-> self target) (the-as handle v0-0))
+         v0-0
+         )
+       )
+      )
+    )
+  :enter (behavior ()
+    (set! (-> self next-target-poll) 0)
+    (set! (-> self ammunition) (the-as uint 110))
+    (set-time! (-> self state-time))
+    (set! (-> self blam) (new-sound-id))
+    )
+  :exit (behavior ()
+    (if (-> self blam)
+        (sound-stop (-> self blam) #t)
+        )
+    (set! (-> self blam) (the-as sound-id #f))
+    (send-event (handle->process (-> self muzzle-flashes 0)) 'die)
+    (send-event (handle->process (-> self muzzle-flashes 1)) 'die)
+    (send-event (handle->process (-> self muzzle-flashes 2)) 'die)
+    (send-event (handle->process (-> self muzzle-flashes 3)) 'die)
+    )
+  :trans (behavior ()
+    (if (not (the-as vehicle-weapon-slot (handle->process (-> self owning-slot))))
+        (go-virtual going-in)
+        )
+    (if (< (-> self orbit-radius) 19456.0)
+        (seek! (-> self orbit-radius) 19456.0 (* 38912.0 (seconds-per-frame)))
+        )
+    (if (< (-> self orbit-height) 28672.0)
+        (seek! (-> self orbit-height) 28672.0 (* 38912.0 (seconds-per-frame)))
+        )
+    (when (-> self scaled-last-frame)
+      (rapid-fire-control-emitter-from-world
+        (-> self firecontrol)
+        self
+        (-> self node-list data 6 bone transform trans)
+        0
+        (the-as vector #f)
+        (the-as quaternion #f)
+        )
+      (rapid-fire-control-emitter-from-world
+        (-> self firecontrol)
+        self
+        (-> self node-list data 5 bone transform trans)
+        1
+        (the-as vector #f)
+        (the-as quaternion #f)
+        )
+      (rapid-fire-control-emitter-from-world
+        (-> self firecontrol)
+        self
+        (-> self node-list data 7 bone transform trans)
+        2
+        (the-as vector #f)
+        (the-as quaternion #f)
+        )
+      (rapid-fire-control-emitter-from-world
+        (-> self firecontrol)
+        self
+        (-> self node-list data 4 bone transform trans)
+        3
+        (the-as vector #f)
+        (the-as quaternion #f)
+        )
+      )
+    (cond
+      ((< (-> self root scale x) 1.0)
+       (let ((f0-14 (seek (-> self root scale x) 1.0 (* 4.0 (seconds-per-frame)))))
+         (set-vector! (-> self root scale) f0-14 f0-14 f0-14 1.0)
+         )
+       (set! (-> self scaled-last-frame) #t)
+       )
+      (else
+        (set! (-> self scaled-last-frame) #f)
+        )
+      )
+    (when (and (owner-is-local? (the-as vehicle-weapon-slot (handle->process (-> self owning-slot))))
+               (< (-> self next-target-poll) (current-time))
+               )
+      (let ((a0-22 (the-as wvehicle (as-type (the-as wvehicle (handle->process (-> self target))) process-focusable))))
+        (if (not (if a0-22
+                     (and (< (vector-length-squared (vector-! (new 'stack-no-clear 'vector) (-> self root trans) (-> a0-22 root trans)))
+                             60397978000.0
+                             )
+                          (>= (process-focusable-method-58 a0-22) 0.0)
+                          )
+                     )
+                 )
+            (find-target! self)
+            )
+        )
+      )
+    (drone-trans-set-pos)
+    (if (the-as wvehicle (handle->process (-> self target)))
+        (drone-trans-rot-at-target)
+        (drone-trans-twitchy-rot)
+        )
+    )
+  :code (behavior ()
+    (reset-origin! (-> self firecontrol) (-> self root trans) (-> self root rotation))
+    (sleep-code)
+    )
+  :post (behavior ()
+    (drone-base-post)
+    (cond
+      ((not (time-elapsed? (-> self state-time) (seconds 12)))
+       (cond
+         ((> (-> self ammunition) 0)
+          (let ((a0-2 (the-as wvehicle (handle->process (-> self target))))
+                (gp-0 (new 'stack-no-clear 'vector))
+                )
+            0.0
+            (cond
+              (a0-2
+                (vector-! gp-0 (get-trans a0-2 0) (-> self root trans))
+                (let ((f0-1 (vector-length gp-0)))
+                  (when #t
+                    (let* ((v1-13 (the-as vehicle-weapon-slot (handle->process (-> self owning-slot))))
+                           (s5-2 (if v1-13
+                                     (the-as int (-> v1-13 powerup-level))
+                                     1
+                                     )
+                                 )
+                           )
+                      (vector-float*! gp-0 gp-0 (/ 1.0 f0-1))
+                      (vector-inv-orient-by-quat! gp-0 gp-0 (-> self root rotation))
+                      (set! (-> self firecontrol params) (if (= s5-2 2)
+                                                             v-wpn-yellow-bulldog-II-rapid-fire-control-params
+                                                             v-wpn-yellow-bulldog-rapid-fire-control-params
+                                                             )
+                            )
+                      (let ((gp-1 (fire-shots
+                                    (-> self firecontrol)
+                                    (-> self root trans)
+                                    (-> self root rotation)
+                                    (if (= s5-2 2)
+                                        0.9
+                                        0.6
+                                        )
+                                    (the-as wvehicle (handle->process (-> self owning-vehicle)))
+                                    gp-0
+                                    )
+                                  )
+                            )
+                        (when (> gp-1 0)
+                          (let ((v1-30 (make-sound-instance snd-machinegun1 (-> self blam) (process->handle self))))
+                            (cond
+                              (v1-30
+                                (set! (-> v1-30 pitch-mod) 457)
+                                (set! (-> v1-30 trans quad) (-> self root trans quad))
+                                (logior! (-> v1-30 flags) (sound-spec-flag no-track needs-update))
+                                (logior! (-> v1-30 mask) 1)
+                                (-> v1-30 id)
+                                )
+                              (else
+                                0
+                                )
+                              )
+                            )
+                          (set! (-> self ammunition) (- (-> self ammunition) (the-as uint gp-1)))
+                          )
+                        )
+                      )
+                    )
+                  )
+                )
+              (else
+                (sound-stop (-> self blam) #t)
+                )
+              )
+            )
+          )
+         (else
+           (go-virtual going-in)
+           )
+         )
+       )
+      (else
+        (go-virtual going-in)
+        )
+      )
+    )
+  )
+
+;; definition for method 63 of type vehicle-weapon-drone
+;; WARN: Return type mismatch collide-shape-moving vs none.
+(defmethod init-collision! ((this vehicle-weapon-drone))
+  (let ((s5-0 (new 'process 'collide-shape-moving this (collide-list-enum hit-by-player))))
+    (set! (-> s5-0 dynam) (copy *standard-dynamics* 'process))
+    (set! (-> s5-0 reaction) cshape-reaction-default)
+    (set! (-> s5-0 no-reaction)
+          (the-as (function collide-shape-moving collide-query vector vector object) nothing)
+          )
+    (set! (-> s5-0 penetrate-using) (the-as penetrate -1))
+    (let ((v1-7 (new 'process 'collide-shape-prim-sphere s5-0 (the-as uint 0))))
+      (set! (-> v1-7 prim-core collide-as) (collide-spec projectile))
+      (set! (-> v1-7 prim-core collide-with) (collide-spec projectile))
+      (set! (-> v1-7 prim-core action) (collide-action solid))
+      (set! (-> v1-7 transform-index) 0)
+      (set-vector! (-> v1-7 local-sphere) 0.0 0.0 0.0 6144.0)
+      (set! (-> s5-0 total-prims) (the-as uint 1))
+      (set! (-> s5-0 root-prim) v1-7)
+      )
+    (set! (-> s5-0 nav-radius) (* 0.75 (-> s5-0 root-prim local-sphere w)))
+    (let ((v1-10 (-> s5-0 root-prim)))
+      (set! (-> s5-0 backup-collide-as) (-> v1-10 prim-core collide-as))
+      (set! (-> s5-0 backup-collide-with) (-> v1-10 prim-core collide-with))
+      )
+    (set! (-> this root) s5-0)
+    )
+  (none)
+  )
+
+;; definition for method 64 of type vehicle-weapon-drone
+;; INFO: Used lq/sq
+(defmethod draw-glows ((this vehicle-weapon-drone))
+  (let ((gp-0 (new 'stack-no-clear 'weapon-drone-glow-work)))
+    (quad-copy! (the-as pointer (-> gp-0 glow)) (the-as pointer *weapon-drone-glow-template*) 4)
+    (vector-matrix*!
+      (-> gp-0 pos)
+      (new 'static 'vector :z -4096.0 :w 1.0)
+      (-> this node-list data 0 bone transform)
+      )
+    (let* ((v1-2 (-> gp-0 glow))
+           (a1-2 (-> gp-0 pos))
+           (f0-0 (-> v1-2 position w))
+           )
+      (set! (-> v1-2 position quad) (-> a1-2 quad))
+      (set! (-> v1-2 position w) f0-0)
+      )
+    0
+    (add! *simple-sprite-system* (-> gp-0 glow))
+    (quad-copy! (the-as pointer (-> gp-0 glow)) (the-as pointer *weapon-drone-visor-template*) 4)
+    (vector-matrix*!
+      (-> gp-0 pos)
+      (new 'static 'vector :z 4096.0 :w 1.0)
+      (-> this node-list data 0 bone transform)
+      )
+    (let* ((v1-9 (-> gp-0 glow))
+           (a1-7 (-> gp-0 pos))
+           (f0-1 (-> v1-9 position w))
+           )
+      (set! (-> v1-9 position quad) (-> a1-7 quad))
+      (set! (-> v1-9 position w) f0-1)
+      )
+    0
+    (add! *simple-sprite-system* (-> gp-0 glow))
+    )
+  (none)
+  )
+
+;; definition for method 7 of type vehicle-weapon-drone
+(defmethod relocate ((this vehicle-weapon-drone) (offset int))
+  (if (nonzero? (-> this firecontrol))
+      (&+! (-> this firecontrol) offset)
+      )
+  (call-parent-method this offset)
+  )
+
+;; definition for method 10 of type vehicle-weapon-drone
+(defmethod deactivate ((this vehicle-weapon-drone))
+  "Make a process dead, clean it up, remove it from the active pool, and return to dead pool."
+  ((method-of-type process-drawable deactivate) this)
+  (none)
+  )
+
+;; definition for function vehicle-weapon-drone-init-by-other
+;; INFO: Used lq/sq
+(defbehavior vehicle-weapon-drone-init-by-other vehicle-weapon-drone ((arg0 wvehicle))
+  (init-collision! self)
+  (set! (-> self root trans quad) (-> arg0 root trans quad))
+  (initialize-skeleton self (art-group-get-by-name *level* "skel-weapon-drone" (the-as (pointer level) #f)) 0)
+  (logior! (-> self skel status) (joint-control-status sync-math))
+  (set! (-> self owning-vehicle) (process->handle arg0))
+  (set! (-> self owning-slot) (the-as handle #f))
+  (set! (-> self target) (the-as handle #f))
+  (set! (-> self orbit-height) 28672.0)
+  (set! (-> self orbit-radius) 19456.0)
+  (set! (-> self orbit-period)
+        (the-as uint (+ (mod (the-as int (rand-uint31-gen *random-generator*)) 301) 1350))
+        )
+  (set! (-> self orbit-phase) (mod (rand-uint31-gen *random-generator*) (-> self orbit-period)))
+  (set! (-> self pitch-bend) 0.0)
+  (quaternion-set! (-> self next-gaze) 0.0 0.0 0.0 1.0)
+  (set! (-> self next-gaze-time) (+ (current-time) (seconds 3)))
+  (set! (-> self sweep-loop) (new-sound-id))
+  (set! (-> self muzzle-flashes 0) (the-as handle #f))
+  (set! (-> self muzzle-flashes 1) (the-as handle #f))
+  (set! (-> self muzzle-flashes 2) (the-as handle #f))
+  (set! (-> self muzzle-flashes 3) (the-as handle #f))
+  (set! (-> self scaled-last-frame) #t)
+  (set! (-> self firecontrol) (new
+                                'process
+                                'rapid-fire-control
+                                (if (= (vehicle-get-weapon-level arg0 (v-wpn-type red-drone-gun)) 2)
+                                    v-wpn-yellow-bulldog-II-rapid-fire-control-params
+                                    v-wpn-yellow-bulldog-rapid-fire-control-params
+                                    )
+                                4
+                                self
+                                )
+        )
+  (go-virtual popping-out)
+  )

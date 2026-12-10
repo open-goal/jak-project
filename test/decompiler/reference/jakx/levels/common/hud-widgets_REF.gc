@@ -235,7 +235,7 @@
 (defmethod init ((this hud-clock))
   (set! (-> (the-as hud-item-string (-> this items 0)) text-id) (-> this text-id))
   (cond
-    ((zero? (-> *viewport-array* mode))
+    ((= (-> *viewport-array* mode) (viewport-mode single))
      (let ((v1-4 (-> this items 1)))
        (set! (-> (the-as hud-item-group v1-4) items 0 scale) 217)
        (set! (-> (the-as hud-item-group v1-4) items 1 scale) 166)
@@ -325,7 +325,7 @@
   )
 
 ;; definition for method 23 of type hud-clock
-(defmethod hud-item-method-23 ((this hud-clock) (arg0 process) (arg1 int) (arg2 symbol) (arg3 event-message-block))
+(defmethod hud-item-event-handler ((this hud-clock) (arg0 process) (arg1 int) (arg2 symbol) (arg3 event-message-block))
   (case arg2
     (('set-clock-time)
      (when (< 1 (-> arg3 num-params))
@@ -335,12 +335,12 @@
        )
      )
     (else
-      (let ((t9-0 (method-of-type hud-item-group hud-item-method-23)))
+      (let ((t9-0 (method-of-type hud-item-group hud-item-event-handler)))
         (t9-0 this arg0 arg1 arg2 arg3)
         )
       )
     )
-  ((method-of-type hud-item-group hud-item-method-23) this arg0 arg1 arg2 arg3)
+  ((method-of-type hud-item-group hud-item-event-handler) this arg0 arg1 arg2 arg3)
   )
 
 ;; definition for method 24 of type hud-clock
@@ -1046,7 +1046,7 @@
   )
 
 ;; definition for method 23 of type hud-item-score
-(defmethod hud-item-method-23 ((this hud-item-score) (arg0 process) (arg1 int) (arg2 symbol) (arg3 event-message-block))
+(defmethod hud-item-event-handler ((this hud-item-score) (arg0 process) (arg1 int) (arg2 symbol) (arg3 event-message-block))
   (case arg2
     (('update-score)
      (let ((v1-8 (-> *net-players* (+ (view-get-active-index) (* (if *net-mgr*
@@ -1071,7 +1071,7 @@
        )
      )
     (else
-      ((method-of-type hud-item-group hud-item-method-23) this arg0 arg1 arg2 arg3)
+      ((method-of-type hud-item-group hud-item-event-handler) this arg0 arg1 arg2 arg3)
       )
     )
   )
@@ -1226,7 +1226,7 @@
          )
     (let ((v1-62 (-> this previous-score)))
       (if (and (!= -1 v1-62) (!= v1-62 s4-4))
-          (hud-item-method-23 this *current-hud* 0 'score-increment (the-as event-message-block #f))
+          (hud-item-event-handler this *current-hud* 0 'score-increment (the-as event-message-block #f))
           )
       )
     (set! (-> this previous-score) s4-4)
@@ -1382,7 +1382,7 @@
   )
 
 ;; definition for method 23 of type hud-score-single
-(defmethod hud-item-method-23 ((this hud-score-single) (arg0 process) (arg1 int) (arg2 symbol) (arg3 event-message-block))
+(defmethod hud-item-event-handler ((this hud-score-single) (arg0 process) (arg1 int) (arg2 symbol) (arg3 event-message-block))
   (case arg2
     (('update-score)
      (if (-> this other-human)
@@ -1396,7 +1396,7 @@
      (mark-draw-dirty this)
      )
     )
-  ((method-of-type hud-item-group hud-item-method-23) this arg0 arg1 arg2 arg3)
+  ((method-of-type hud-item-group hud-item-event-handler) this arg0 arg1 arg2 arg3)
   )
 
 ;; definition of type hud-leader-score
@@ -1493,13 +1493,13 @@
                (set-string! (the-as hud-item-player-score s4-0) (lookup-text! *common-text* (text-id text-id-1702) #f))
                (set-int! (the-as hud-item-player-score s5-0) s2-1)
                )
-             (set-color! (the-as hud-item-player-score s5-0) (the-as font-color (-> s3-5 font-color)))
+             (set-color! (the-as hud-item-player-score s5-0) (-> s3-5 font-color))
              )
            )
           (else
             (set-string! (the-as hud-item-player-score s4-0) (lookup-text! *common-text* (text-id text-id-1621) #f))
             (set-int! (the-as hud-item-player-score s5-0) s2-0)
-            (set-color! (the-as hud-item-player-score s5-0) (the-as font-color (-> s3-0 font-color)))
+            (set-color! (the-as hud-item-player-score s5-0) (-> s3-0 font-color))
             )
           )
         )
@@ -1547,7 +1547,7 @@
   )
 
 ;; definition for method 23 of type hud-item-score-list
-(defmethod hud-item-method-23 ((this hud-item-score-list) (arg0 process) (arg1 int) (arg2 symbol) (arg3 event-message-block))
+(defmethod hud-item-event-handler ((this hud-item-score-list) (arg0 process) (arg1 int) (arg2 symbol) (arg3 event-message-block))
   (case arg2
     (('update-score)
      (let ((v1-8 (-> *net-players* (+ (view-get-active-index) (* (if *net-mgr*
@@ -1572,7 +1572,7 @@
        )
      )
     (else
-      ((method-of-type hud-item-group hud-item-method-23) this arg0 arg1 arg2 arg3)
+      ((method-of-type hud-item-group hud-item-event-handler) this arg0 arg1 arg2 arg3)
       )
     )
   )
@@ -1904,25 +1904,25 @@
             )
           )
         )
-      (set-string! s2-0 (net-game-mgr-method-65 *net-game-mgr* 0))
-      (set-string! s3-0 (net-game-mgr-method-65 *net-game-mgr* 1))
-      (set-string! s4-0 (net-game-mgr-method-65 *net-game-mgr* 2))
+      (set-string! s2-0 (get-rules-string *net-game-mgr* 0))
+      (set-string! s3-0 (get-rules-string *net-game-mgr* 1))
+      (set-string! s4-0 (get-rules-string *net-game-mgr* 2))
       )
-    (set-string! s5-0 (net-game-mgr-method-65 *net-game-mgr* 3))
+    (set-string! s5-0 (get-rules-string *net-game-mgr* 3))
     )
   ((method-of-type hud-item-group update) this)
   (none)
   )
 
 ;; definition for method 23 of type hud-place-event
-(defmethod hud-item-method-23 ((this hud-place-event) (arg0 process) (arg1 int) (arg2 symbol) (arg3 event-message-block))
+(defmethod hud-item-event-handler ((this hud-place-event) (arg0 process) (arg1 int) (arg2 symbol) (arg3 event-message-block))
   (case arg2
     (('fade)
      (set! (-> this should-be-visible) #f)
      #f
      )
     (else
-      ((method-of-type hud-item-group hud-item-method-23) this arg0 arg1 arg2 arg3)
+      ((method-of-type hud-item-group hud-item-event-handler) this arg0 arg1 arg2 arg3)
       )
     )
   )
@@ -1984,7 +1984,7 @@
                                                                 :flags (hud-item-flag align-right align-bottom)
                                                                 :effect #f
                                                                 :text-id (text-id text-id-1740)
-                                                                :color #x5
+                                                                :color (font-color yellow)
                                                                 :font-flags (hud-string-flag right)
                                                                 :has-outline #t
                                                                 )

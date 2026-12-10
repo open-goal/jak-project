@@ -39,8 +39,10 @@
 (declare-type part-tracker-init-params structure)
 (declare-type part-tracker process)
 (declare-type part-tracker-subsampler part-tracker)
+(declare-type spartacus-editor process)
 
 (define-extern *part-tracker-params-default* part-tracker-init-params)
+(define-extern *spartacus-editor* spartacus-editor)
 
 (define-extern process-grab? (function process symbol symbol :behavior process))
 (define-extern process-release? (function process symbol :behavior process))
@@ -75,8 +77,8 @@
    (user-uint64           uint64     4)
    (options               manipy-options)
    )
-  (:methods
-    (manipy-method-50 () none)
+  (:state-methods
+    idle
     )
   )
 
@@ -96,9 +98,11 @@
    (radius         meters)
    (world-sphere   sphere  :inline)
    )
+  (:state-methods
+    active
+    )
   (:methods
-    (part-spawner-method-15 () none)
-    (part-spawner-method-16 () none)
+    (is-in-view? (_type_) symbol)
     )
   )
 
@@ -111,7 +115,7 @@
    (userdata         uint64)
    (user-time        time-frame  2)
    (user-vector      vector      :inline)
-   (user-handle      uint32      2 :offset 320)
+   (user-handle      handle      :offset 320)
    (part             sparticle-launch-control)
    (callback         (function part-tracker vector))
    (linger-callback  (function part-tracker vector))
@@ -121,11 +125,13 @@
    (target           handle)
    (target-joint     int32)
    )
+  (:state-methods
+    active
+    linger
+    die
+    )
   (:methods
-    (part-tracker-method-15 () none)
-    (part-tracker-method-16 () none)
-    (part-tracker-method-17 () none)
-    (part-tracker-method-18 () none)
+    (send-notify-die (_type_) object)
     )
   )
 
@@ -169,10 +175,12 @@
    (user-vector    vector      :inline)
    (user-handle    handle      2 :offset 304)
    )
+  (:state-methods
+    active
+    )
   (:methods
-    (lightning-tracker-method-15 () none)
-    (lightning-tracker-method-16 () none)
-    (lightning-tracker-method-17 () none)
+    (notify-parent-of-death (_type_) none)
+    (update (_type_) none)
     )
   )
 
@@ -185,8 +193,8 @@
    (callback      (function touch-tracker none))
    (event-mode    symbol)
    )
-  (:methods
-    (touch-tracker-method-50 () none)
+  (:state-methods
+    active
     )
   )
 
@@ -281,13 +289,15 @@
 (deftype simple-prim (process-drawable)
   ((strip  prim-strip)
    )
+  (:state-methods
+    active
+    )
   (:methods
-    (simple-prim-method-50 (_type_) none)
-    (simple-prim-method-51 (_type_) none)
-    (simple-prim-method-52 (_type_) object)
-    (simple-prim-method-53 (_type_) none)
-    (simple-prim-method-54 (_type_) none)
-    (simple-prim-method-55 (_type_) rgba)
+    (init-strip! (_type_) none)
+    (strip-setup (_type_) none)
+    (get-alpha (_type_) int)
+    (allocate-trans-and-strip! (_type_) prim-strip)
+    (get-color (_type_) rgba)
     )
   )
 
@@ -309,7 +319,7 @@
 
 
 (deftype external-camera-controller (process)
-  ((pause-time  uint64)
+  ((pause-time  time-frame)
    (blur        symbol)
    )
   (:state-methods

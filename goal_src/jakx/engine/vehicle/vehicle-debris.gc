@@ -273,7 +273,7 @@
   (none)
   )
 
-(defmethod rigid-body-object-method-66 ((this vehicle-debris))
+(defmethod init-rbody-control! ((this vehicle-debris))
   (set! (-> this root max-iteration-count) (the-as uint 3))
   (set! (-> this max-time-step) 0.05)
   (set! (-> this focus-status)
@@ -284,7 +284,7 @@
   (none)
   )
 
-(defmethod rigid-body-object-method-61 ((this vehicle-debris))
+(defmethod do-effects-and-ja-post ((this vehicle-debris))
   (ja-post)
   (if (logtest? (-> this flags) (rigid-body-object-flag enable-collision))
       (update-transforms (-> this root))
@@ -293,7 +293,7 @@
   (none)
   )
 
-(defmethod rigid-body-object-method-80 ((this vehicle-debris) (arg0 rigid-body-impact))
+(defmethod on-impact-impulse ((this vehicle-debris) (arg0 rigid-body-impact))
   (when (< 20480.0 (-> arg0 impulse))
     (let ((f30-0 (fmin 1.0 (* 0.000048828126 (+ -20480.0 (-> arg0 impulse)))))
           (v1-8
@@ -317,7 +317,7 @@
   #t
   )
 
-(defmethod rigid-body-object-method-87 ((this vehicle-debris))
+(defmethod simulate-remaining-time! ((this vehicle-debris))
   (let ((v1-0 (new 'stack-no-clear 'inline-array 'collide-query 1)))
     (set! (-> v1-0 0 start-pos quad) (-> this rbody position quad))
     (vector-float*! (-> v1-0 0 move-dist) (-> this rbody lin-velocity) (seconds-per-frame))
@@ -349,7 +349,7 @@
             (new 'static 'pat-surface :noentity #x1 :nojak #x1 :nopilot #x1 :probe #x1 :board #x1)
             )
       (set! (-> a0-4 action-mask) (collide-action solid))
-      (set! (-> a0-4 nav-mesh) #f)
+      (set! (-> a0-4 best-other-prim) #f)
       )
     (fill-using-line-sphere *collide-cache* (-> v1-0 0))
     )
@@ -358,7 +358,7 @@
   (none)
   )
 
-(defmethod rigid-body-object-method-88 ((this vehicle-debris))
+(defmethod finish-simulate! ((this vehicle-debris))
   (set! (-> this camera-dist) (find-nearest-camera-distance (-> this rbody position)))
   (if (< 901120.0 (-> this camera-dist))
       (go (method-of-object this die))
@@ -368,14 +368,14 @@
         (vector-float*! (-> this rbody ang-momentum) (-> this rbody ang-momentum) (/ 24.0 (sqrtf f0-2)))
         )
     )
-  (rigid-body-object-method-70 this)
+  (do-engine-sounds this)
   (update-rbody-transform! (-> this rbody) (-> this root))
-  (rigid-body-object-method-61 this)
+  (do-effects-and-ja-post this)
   0
   (none)
   )
 
-(defmethod rigid-body-object-method-71 ((this vehicle-debris))
+(defmethod rbody-post ((this vehicle-debris))
   0
   (none)
   )
@@ -386,7 +386,7 @@
     (case message
       (('impact-impulse)
        (let ((a1-1 (-> block param 0)))
-         (rigid-body-object-method-80 self (the-as rigid-body-impact a1-1))
+         (on-impact-impulse self (the-as rigid-body-impact a1-1))
          )
        )
       )
@@ -404,7 +404,7 @@
   :trans #f
   :code sleep-code
   :post (behavior ()
-    (rigid-body-object-method-71 self)
+    (rbody-post self)
     (if (nonzero? (-> self part))
         (spawn-from-mat (-> self part) (-> self rbody matrix))
         )
@@ -431,7 +431,7 @@
     (if (< (-> self draw force-fade) (the-as uint 2))
         (go-virtual die)
         )
-    (rigid-body-object-method-71 self)
+    (rbody-post self)
     )
   )
 
@@ -467,8 +467,8 @@
     (set! (-> self draw longest-edge) (* (-> arg0 skel longest-edge) f0-6))
     )
   (set! (-> self impact-sound) (-> arg0 impact-sound))
-  (rigid-body-object-method-64 self (-> arg0 info))
-  (rigid-body-object-method-66 self)
+  (alloc-rbody-control! self (-> arg0 info))
+  (init-rbody-control! self)
   (add-to-queue *rigid-body-queue* self)
   (let ((s5-0 (-> self rbody)))
     (set-lin-velocity! s5-0 (-> arg0 velocity))
@@ -479,18 +479,9 @@
   )
 
 ;; WARN: Return type mismatch process vs vehicle-debris.
-(defun vehicle-debris-spawn ((arg0 process-tree) (arg1 vehicle-spawn-params))
+(defun vehicle-debris-spawn ((arg0 process-tree) (arg1 vehicle-debris-init-params))
   (let ((gp-0 (the-as process #f)))
-    (let* ((s3-0 (get-process *default-dead-pool* vehicle-debris #x4000 1))
-           (v1-1 (when s3-0
-                   (let ((t9-1 (method-of-type process activate)))
-                     (t9-1 s3-0 arg0 "vehicle-debris" (the-as pointer #x70004000))
-                     )
-                   (run-now-in-process s3-0 vehicle-debris-init-by-other arg1)
-                   (-> s3-0 ppointer)
-                   )
-                 )
-           )
+    (let ((v1-1 (process-spawn vehicle-debris arg1 :name "vehicle-debris" :to arg0 :runtime #t)))
       (if v1-1
           (set! gp-0 (-> v1-1 0))
           )

@@ -1,0 +1,972 @@
+;;-*-Lisp-*-
+(in-package goal)
+
+;; this file is debug only
+(declare-file (debug))
+
+;; definition for symbol *spartacus-library*, type (array (pointer sparticle-launch-group))
+(define *spartacus-library*
+  (the-as (array (pointer sparticle-launch-group)) (new 'debug 'boxed-array pointer 1700))
+  )
+
+;; failed to figure out what this is:
+(set! (-> *spartacus-library* 0) (the-as (pointer sparticle-launch-group) #f))
+
+;; failed to figure out what this is:
+(set! (-> *spartacus-library* length) 1)
+
+;; definition for function init-spartacus-library
+;; WARN: Return type mismatch symbol vs object.
+(defun init-spartacus-library ()
+  (let* ((gp-0 *part-group-id-table*)
+         (s5-0 (-> gp-0 length))
+         )
+    (set! (-> *spartacus-library* length) 1)
+    (dotimes (s4-0 s5-0)
+      (let ((v1-3 (-> gp-0 s4-0)))
+        (when (and (nonzero? v1-3) (string-prefix= "spartacus-group-" (-> v1-3 name)))
+          (set! (-> *spartacus-library* (length *spartacus-library*)) (&-> *part-group-id-table* s4-0))
+          (+! (-> *spartacus-library* length) 1)
+          )
+        )
+      )
+    )
+  #f
+  )
+
+;; definition of type hud-spartacus
+(deftype hud-spartacus (hud)
+  ()
+  )
+
+;; definition for method 3 of type hud-spartacus
+(defmethod inspect ((this hud-spartacus))
+  (when (not this)
+    (set! this this)
+    (goto cfg-4)
+    )
+  (let ((t9-0 (method-of-type hud inspect)))
+    (t9-0 this)
+    )
+  (label cfg-4)
+  this
+  )
+
+;; definition for method 26 of type hud-spartacus
+;; WARN: Return type mismatch int vs none.
+(defmethod init-callback ((this hud-spartacus))
+  (set! (-> this gui-id)
+        (add-process *gui-control* this (gui-channel hud-upper-center) (gui-action hidden) (-> this name) 81920.0 0)
+        )
+  (logior! (-> this flags) (hud-flags show))
+  (set! (-> this sprites 0 tex) (get-texture common-white common))
+  (set! (-> this sprites 0 pos z) #xfffff1)
+  (set-hud-piece-position! (-> this sprites 0) 0 60)
+  (set! (-> this sprites 0 scale-x) 80.0)
+  (set! (-> this sprites 0 scale-y) 11.25)
+  (set! (-> this sprites 0 color x) 64)
+  (set! (-> this sprites 0 color y) 64)
+  (set! (-> this sprites 0 color z) 64)
+  (set! (-> this sprites 0 color w) 100)
+  0
+  (none)
+  )
+
+;; definition of type spartacus-spawner
+(deftype spartacus-spawner (basic)
+  ((entity      entity-actor)
+   (type-index  uint32)
+   )
+  )
+
+;; definition for method 3 of type spartacus-spawner
+(defmethod inspect ((this spartacus-spawner))
+  (when (not this)
+    (set! this this)
+    (goto cfg-4)
+    )
+  (format #t "[~8x] ~A~%" this (-> this type))
+  (format #t "~1Tentity: ~A~%" (-> this entity))
+  (format #t "~1Ttype-index: ~D~%" (-> this type-index))
+  (label cfg-4)
+  this
+  )
+
+;; definition of type spartacus-spawner-type
+(deftype spartacus-spawner-type (basic)
+  ((name                string)
+   (library-index       uint32)
+   (scale               float)
+   (color               rgbaf  :inline)
+   (first-entity-index  uint32)
+   (flags               spartacus-spawner-type-flag)
+   )
+  )
+
+;; definition for method 3 of type spartacus-spawner-type
+(defmethod inspect ((this spartacus-spawner-type))
+  (when (not this)
+    (set! this this)
+    (goto cfg-4)
+    )
+  (format #t "[~8x] ~A~%" this (-> this type))
+  (format #t "~1Tname: ~A~%" (-> this name))
+  (format #t "~1Tlibrary-index: ~D~%" (-> this library-index))
+  (format #t "~1Tscale: ~f~%" (-> this scale))
+  (format #t "~1Tcolor: #<rgbaf @ #x~X>~%" (-> this color))
+  (format #t "~1Tfirst-entity-index: ~D~%" (-> this first-entity-index))
+  (format #t "~1Tflags: ~D~%" (-> this flags))
+  (label cfg-4)
+  this
+  )
+
+;; definition of type spartacus-editor
+(deftype spartacus-editor (process)
+  ((spawners               (array spartacus-spawner))
+   (spawner-types          (array spartacus-spawner-type))
+   (selected-index         uint32)
+   (selected-type          uint32)
+   (selected-spawner-type  uint32)
+   (backup-capture-mode    symbol)
+   (sub-mode               spartacus-sub-mode)
+   (cpad-timer             time-frame)
+   (hud                    handle)
+   (scale-unit             float)
+   )
+  (:state-methods
+    idle
+    )
+  (:methods
+    (collect-spawners (_type_) none)
+    (find-library-index (_type_ spartacus-spawner-type entity-actor) symbol)
+    (get-spawner-type-index (_type_ entity-actor symbol) uint)
+    (draw-hud (_type_) none)
+    (update-node-select (_type_) none)
+    (update-effect-select (_type_) none)
+    (update-save (_type_) none)
+    (update-sub-mode (_type_) none)
+    (update-scale (_type_) none)
+    (update-color (_type_) none)
+    )
+  )
+
+;; definition for method 3 of type spartacus-editor
+(defmethod inspect ((this spartacus-editor))
+  (when (not this)
+    (set! this this)
+    (goto cfg-4)
+    )
+  (let ((t9-0 (method-of-type process inspect)))
+    (t9-0 this)
+    )
+  (format #t "~2Tselected-index: ~D~%" (-> this selected-index))
+  (format #t "~2Tselected-type: ~D~%" (-> this selected-type))
+  (format #t "~2Tselected-spawner-type: ~D~%" (-> this selected-spawner-type))
+  (format #t "~2Tbackup-capture-mode: ~A~%" (-> this backup-capture-mode))
+  (format #t "~2Tsub-mode: ~D~%" (-> this sub-mode))
+  (format #t "~2Tcpad-timer: ~D~%" (-> this cpad-timer))
+  (format #t "~2Thud: ~D~%" (-> this hud))
+  (format #t "~2Tscale-unit: ~f~%" (-> this scale-unit))
+  (label cfg-4)
+  this
+  )
+
+;; failed to figure out what this is:
+(defstate idle (spartacus-editor)
+  :virtual #t
+  :event (behavior ((proc process) (argc int) (message symbol) (block event-message-block))
+    (case message
+      (('get-type)
+       (let ((v1-1 (as-type (-> block param 0) entity-actor)))
+         (when (the-as uint v1-1)
+           (let ((gp-1 (-> (the-as entity-actor v1-1) name)))
+             (copy-string<-string *temp-string* gp-1)
+             (set! (-> *temp-string* data (string-position "-part-" gp-1)) (the-as uint 0))
+             )
+           (dotimes (gp-2 (length (-> self spawner-types)))
+             (let ((s5-0 (-> self spawner-types gp-2)))
+               (when (string= (-> s5-0 name) *temp-string*)
+                 (let ((v1-7 (-> s5-0 library-index)))
+                   (return (if (-> *spartacus-library* v1-7)
+                               (&-> *spartacus-library* v1-7)
+                               (the-as (pointer (pointer sparticle-launch-group)) #f)
+                               )
+                           )
+                   )
+                 )
+               )
+             )
+           )
+         )
+       #f
+       )
+      (('get-scale)
+       (let ((v1-15 (as-type (-> block param 0) entity-actor)))
+         (when (the-as uint v1-15)
+           (let ((gp-4 (-> (the-as entity-actor v1-15) name)))
+             (copy-string<-string *temp-string* gp-4)
+             (set! (-> *temp-string* data (string-position "-part-" gp-4)) (the-as uint 0))
+             )
+           (dotimes (gp-5 (length (-> self spawner-types)))
+             (let ((s5-1 (-> self spawner-types gp-5)))
+               (if (string= (-> s5-1 name) *temp-string*)
+                   (return (-> s5-1 scale))
+                   )
+               )
+             )
+           )
+         )
+       #x3f800000
+       )
+      (('get-color)
+       (let ((v1-25 (as-type (-> block param 0) entity-actor)))
+         (when (the-as uint v1-25)
+           (let ((gp-7 (-> (the-as entity-actor v1-25) name)))
+             (dotimes (s5-2 (length (-> self spawner-types)))
+               (let ((s4-0 (-> self spawner-types s5-2)))
+                 (copy-string<-string *temp-string* gp-7)
+                 (set! (-> *temp-string* data (string-position "-part-" gp-7)) (the-as uint 0))
+                 (if (and (string= (-> s4-0 name) *temp-string*)
+                          (logtest? (-> s4-0 flags) (spartacus-spawner-type-flag override-color))
+                          )
+                     (return (-> s4-0 color))
+                     )
+                 )
+               )
+             )
+           )
+         )
+       #f
+       )
+      )
+    )
+  :enter (behavior ()
+    (set! (-> self selected-type)
+          (-> self spawner-types (-> self spawners (-> self selected-index) type-index) library-index)
+          )
+    )
+  :trans (behavior ()
+    (update-node-select self)
+    (update-effect-select self)
+    (update-save self)
+    (update-sub-mode self)
+    (update-scale self)
+    (update-color self)
+    )
+  :code sleep-code
+  :post (behavior ()
+    (draw-hud self)
+    )
+  )
+
+;; definition for method 20 of type spartacus-editor
+;; INFO: Used lq/sq
+;; WARN: Return type mismatch int vs none.
+(defmethod update-node-select ((this spartacus-editor))
+  (let ((v1-0 #f))
+    (cond
+      ((cpad-pressed? 0 left)
+       (if (zero? (-> this selected-spawner-type))
+           (set! (-> this selected-spawner-type) (the-as uint (+ (length (-> this spawner-types)) -1)))
+           (+! (-> this selected-spawner-type) -1)
+           )
+       (set! v1-0 #t)
+       )
+      ((cpad-pressed? 0 right)
+       (+! (-> this selected-spawner-type) 1)
+       (when (>= (-> this selected-spawner-type) (the-as uint (length (-> this spawner-types))))
+         (set! (-> this selected-spawner-type) (the-as uint 0))
+         0
+         )
+       (set! v1-0 #t)
+       )
+      )
+    (when v1-0
+      (set! (-> this selected-index) (-> this spawner-types (-> this selected-spawner-type) first-entity-index))
+      (let ((s5-1 (new 'stack-no-clear 'transformq)))
+        (let* ((v1-23 (-> this spawners (-> this selected-index) entity))
+               (s4-0 (-> v1-23 extra trans))
+               )
+          (set! (-> s5-1 trans quad) (-> s4-0 quad))
+          (quaternion-copy! (the-as quaternion (-> s5-1 rot)) (-> v1-23 quat))
+          (vector-identity! (-> s5-1 scale))
+          (vector+!
+            (-> s5-1 trans)
+            (-> s5-1 trans)
+            (vector-normalize!
+              (vector-z-quaternion! (new 'stack-no-clear 'vector) (the-as quaternion (-> s5-1 rot)))
+              163840.0
+              )
+            )
+          (quaternion-look-at!
+            (the-as quaternion (-> s5-1 rot))
+            (vector-normalize! (vector-! (new 'stack-no-clear 'vector) s4-0 (-> s5-1 trans)) 1.0)
+            *up-vector*
+            )
+          )
+        (send-event (view-get-active-camera) 'teleport-to-transformq s5-1)
+        )
+      (set! (-> this selected-type)
+            (-> this spawner-types (-> this spawners (-> this selected-index) type-index) library-index)
+            )
+      )
+    )
+  0
+  (none)
+  )
+
+;; definition for method 21 of type spartacus-editor
+;; WARN: Return type mismatch int vs none.
+(defmethod update-effect-select ((this spartacus-editor))
+  (let ((v1-0 #f))
+    (cond
+      ((cpad-pressed? 0 up)
+       (if (zero? (-> this selected-type))
+           (set! (-> this selected-type) (the-as uint (+ (length *spartacus-library*) -1)))
+           (+! (-> this selected-type) -1)
+           )
+       (set! v1-0 #t)
+       )
+      ((cpad-pressed? 0 down)
+       (+! (-> this selected-type) 1)
+       (when (>= (-> this selected-type) (the-as uint (length *spartacus-library*)))
+         (set! (-> this selected-type) (the-as uint 0))
+         0
+         )
+       (set! v1-0 #t)
+       )
+      )
+    (when v1-0
+      (let ((v1-21 (-> this spawner-types (-> this spawners (-> this selected-index) type-index))))
+        (set! (-> v1-21 library-index) (-> this selected-type))
+        (logior! (-> v1-21 flags) (spartacus-spawner-type-flag dirty))
+        )
+      (reset-actors 'debug)
+      )
+    )
+  0
+  (none)
+  )
+
+;; definition for symbol *spartacus-file-path*, type string
+(define *spartacus-file-path* (new 'debug 'string 1024 (the-as string #f)))
+
+;; definition for method 22 of type spartacus-editor
+;; WARN: Return type mismatch int vs none.
+(defmethod update-save ((this spartacus-editor))
+  (when (cpad-pressed? 0 x)
+    (dotimes (s5-0 (length (-> this spawner-types)))
+      (let ((sv-16 (-> this spawner-types s5-0)))
+        (when (logtest? (-> sv-16 flags) (spartacus-spawner-type-flag dirty))
+          (let ((sv-20 (-> *spartacus-library* (-> sv-16 library-index)))
+                (s4-0 (clear *temp-string*))
+                )
+            (let ((s3-0 (-> this spawners (-> sv-16 first-entity-index) entity)))
+              (cond
+                (sv-20
+                  (if (logtest? (-> sv-16 flags) (spartacus-spawner-type-flag new))
+                      (format
+                        s4-0
+                        "insert into spartacus set task='~S', name='~S',"
+                        (symbol->string-debug (-> s3-0 extra level info taskname))
+                        (-> sv-16 name)
+                        )
+                      (format s4-0 "update spartacus set ")
+                      )
+                  (format s4-0 "type='~S',scale=~f" (-> sv-20 0 name) (-> sv-16 scale))
+                  (format
+                    s4-0
+                    ",override_color=~D,color_r=~D,color_g=~D,color_b=~D "
+                    (if (logtest? (-> sv-16 flags) (spartacus-spawner-type-flag override-color))
+                        1
+                        0
+                        )
+                    (the int (-> sv-16 color x))
+                    (the int (-> sv-16 color y))
+                    (the int (-> sv-16 color z))
+                    )
+                  (if (not (logtest? (-> sv-16 flags) (spartacus-spawner-type-flag new)))
+                      (format
+                        s4-0
+                        "where task='~S' and name='~S'"
+                        (symbol->string-debug (-> s3-0 extra level info taskname))
+                        (-> sv-16 name)
+                        )
+                      )
+                  )
+                (else
+                  (format
+                    s4-0
+                    "delete from spartacus where task='~S' and name='~S'"
+                    (symbol->string-debug (-> s3-0 extra level info taskname))
+                    (-> sv-16 name)
+                    )
+                  )
+                )
+              )
+            (let ((a2-5 (sql-query s4-0)))
+              (if (= (-> a2-5 content-type) 'modify)
+                  (format 0 "SPARTACUS: updated db for spawner-type '~S'~%" (-> sv-16 name))
+                  (format 0 "ERROR: sql: insert/update error ~A~%" a2-5)
+                  )
+              )
+            )
+          )
+        )
+      )
+    (let ((sv-24 '()))
+      (dotimes (gp-1 18)
+        (let ((s3-1 (-> *level* level gp-1)))
+          (when (and s3-1
+                     (or (= (-> s3-1 status) 'active) (= (-> s3-1 status) 'loaded))
+                     (not (member (-> s3-1 info taskname) sv-24))
+                     )
+            (set! sv-24 (cons (-> s3-1 info taskname) sv-24))
+            (let ((s1-3 (clear *temp-string*)))
+              (format
+                s1-3
+                "select name,type,scale,override_color,color_r,color_g,color_b from spartacus where task='~S'"
+                (symbol->string-debug (-> s3-1 info taskname))
+                )
+              (let* ((s5-2 (sql-query s1-3))
+                     (s4-2 (-> s5-2 length))
+                     )
+                (when (and (= (-> s5-2 content-type) 'select) (nonzero? s4-2))
+                  (clear *spartacus-file-path*)
+                  (format
+                    *spartacus-file-path*
+                    "db/levels/spartacus/spartacus-~S.m2d"
+                    (symbol->string-debug (-> s3-1 info taskname))
+                    )
+                  (let ((s3-2 (new 'stack 'file-stream *spartacus-file-path* 'write)))
+                    (format 0 "SPARTACUS: saving file ~S...~%" *spartacus-file-path*)
+                    (format
+                      s3-2
+                      "// This is an auto-generated file by SPARTACUS: DO NOT EDIT this file unless you want to lose your changes.~%~%"
+                      )
+                    (let ((s2-5 0))
+                      (while (< s2-5 s4-2)
+                        (format s3-2 "actor ~S-part { ART_NAME(\"~S\") " (-> s5-2 sql-data s2-5) (-> s5-2 sql-data (+ s2-5 1)))
+                        (if (!= (string->int (-> s5-2 sql-data (+ s2-5 2))) 1)
+                            (format s3-2 "MATRIX_SCALE(~S)" (-> s5-2 sql-data (+ s2-5 2)))
+                            )
+                        (if (nonzero? (string->int (-> s5-2 sql-data (+ s2-5 3))))
+                            (format
+                              s3-2
+                              " COLOR_R(~S) COLOR_G(~S) COLOR_B(~S)"
+                              (-> s5-2 sql-data (+ s2-5 4))
+                              (-> s5-2 sql-data (+ s2-5 5))
+                              (-> s5-2 sql-data (+ s2-5 6))
+                              )
+                            )
+                        (format s3-2 " }~%")
+                        (+! s2-5 7)
+                        )
+                      )
+                    (file-stream-close s3-2)
+                    )
+                  )
+                )
+              )
+            )
+          )
+        )
+      )
+    )
+  0
+  (none)
+  )
+
+;; definition for method 23 of type spartacus-editor
+;; WARN: Return type mismatch int vs none.
+(defmethod update-sub-mode ((this spartacus-editor))
+  (if (cpad-pressed? 0 circle)
+      (set! (-> this sub-mode) (logand (+ (-> this sub-mode) 1) (spartacus-sub-mode blue)))
+      )
+  0
+  (none)
+  )
+
+;; definition for method 24 of type spartacus-editor
+;; WARN: Return type mismatch int vs none.
+(defmethod update-scale ((this spartacus-editor))
+  (when (= (-> this sub-mode) (spartacus-sub-mode scale))
+    (let ((v1-2 #f)
+          (a1-7 (-> this spawner-types (-> this spawners (-> this selected-index) type-index)))
+          )
+      (cond
+        ((cpad-pressed? 0 square)
+         (if (= (-> this scale-unit) 0.1)
+             (set! (-> this scale-unit) 0.01)
+             (set! (-> this scale-unit) 0.1)
+             )
+         )
+        ((cpad-pressed? 0 r2)
+         (+! (-> a1-7 scale) (-> this scale-unit))
+         (set! v1-2 #t)
+         )
+        ((cpad-pressed? 0 l2)
+         (set! (-> a1-7 scale) (- (-> a1-7 scale) (-> this scale-unit)))
+         (set! v1-2 #t)
+         )
+        )
+      (when v1-2
+        (logior! (-> a1-7 flags) (spartacus-spawner-type-flag dirty))
+        (reset-actors 'debug)
+        )
+      )
+    )
+  0
+  (none)
+  )
+
+;; definition for method 25 of type spartacus-editor
+;; WARN: Return type mismatch int vs none.
+(defmethod update-color ((this spartacus-editor))
+  (local-vars (t0-4 object) (t0-16 object))
+  (let ((v1-7 (-> this spawner-types (-> this spawners (-> this selected-index) type-index))))
+    (when (and (>= (the-as int (-> this sub-mode)) 1) (>= 3 (the-as int (-> this sub-mode))))
+      (cond
+        ((logtest? (-> v1-7 flags) (spartacus-spawner-type-flag override-color))
+         (cond
+           ((cpad-pressed? 0 triangle)
+            (logclear! (-> v1-7 flags) (spartacus-spawner-type-flag override-color))
+            (logior! (-> v1-7 flags) (spartacus-spawner-type-flag dirty))
+            )
+           (else
+             (let ((a3-0 #f))
+               (let ((a2-2 (+ (-> this sub-mode) -1))
+                     (a1-15 (-> v1-7 color))
+                     )
+                 (set! t0-4 (and (cpad-pressed? 0 r2)
+                                 (begin (set! t0-4 (current-time)) (set! (-> this cpad-timer) (the-as time-frame t0-4)) t0-4)
+                                 )
+                       )
+                 (cond
+                   ((or (the-as time-frame t0-4)
+                        (and (>= (+ (current-time) (seconds -1)) (-> this cpad-timer)) (cpad-hold? 0 r2))
+                        )
+                    (set! (-> a1-15 data a2-2) (fmin 255.0 (+ 1.0 (-> a1-15 data a2-2))))
+                    (set! a3-0 #t)
+                    )
+                   ((begin
+                      (set! t0-16
+                            (and (cpad-pressed? 0 l2)
+                                 (begin (set! t0-16 (current-time)) (set! (-> this cpad-timer) (the-as time-frame t0-16)) t0-16)
+                                 )
+                            )
+                      (or (the-as time-frame t0-16)
+                          (and (>= (+ (current-time) (seconds -1)) (-> this cpad-timer)) (cpad-hold? 0 l2))
+                          )
+                      )
+                    (set! (-> a1-15 data a2-2) (fmax 0.0 (+ -1.0 (-> a1-15 data a2-2))))
+                    (set! a3-0 #t)
+                    )
+                   )
+                 )
+               (when a3-0
+                 (logior! (-> v1-7 flags) (spartacus-spawner-type-flag dirty))
+                 (reset-actors 'debug)
+                 )
+               )
+             )
+           )
+         )
+        (else
+          (when (cpad-pressed? 0 triangle)
+            (logior! (-> v1-7 flags) (spartacus-spawner-type-flag override-color))
+            (logior! (-> v1-7 flags) (spartacus-spawner-type-flag dirty))
+            )
+          )
+        )
+      )
+    )
+  0
+  (none)
+  )
+
+;; definition for method 19 of type spartacus-editor
+;; WARN: Return type mismatch int vs none.
+(defmethod draw-hud ((this spartacus-editor))
+  (format *stdcon* "~1K---[ ~8LSPARTACUS~0L v2.0 ]--- Defeating the legions, one particle at a time.~%")
+  (when (< (-> this selected-index) (the-as uint (length (-> this spawners))))
+    (let* ((s5-1 (-> this spawners (-> this selected-index)))
+           (s4-0 (-> s5-1 entity))
+           )
+      (when s4-0
+        (let ((s3-0 (-> s4-0 extra level)))
+          (format *stdcon* "~20Hnode: ~4L~S~0L ~350H(~8LL/R~0L to cycle node)~%" (-> s4-0 name))
+          (let ((v1-11 (-> *spartacus-library* (-> this selected-type))))
+            (format *stdcon* "~20Heffect: ~4L~S~0L ~350H(~8LU/D~0L to cycle fx)~%" (if v1-11
+                                                                                       (-> v1-11 0 name)
+                                                                                       "#f"
+                                                                                       )
+                    )
+            )
+          (format *stdcon* "~20Hlevel: ~4L~S~0L ~350H(Press ~8LX~0L to save)~%" (-> s3-0 name))
+          )
+        (cond
+          ((= (-> this sub-mode) (spartacus-sub-mode scale))
+           (format
+             *stdcon*
+             "~20Hscale: ~4L~4,,2f~0L [+/- ~S] (hit ~3Lo~0L to set color) ~350H(L2/R2 to change)"
+             (-> this spawner-types (-> s5-1 type-index) scale)
+             (if (>= 0.01 (-> this scale-unit))
+                 "0.01"
+                 "0.1"
+                 )
+             )
+           )
+          (else
+            (let ((s2-0 (-> this spawner-types (-> s5-1 type-index)))
+                  (s3-1 (+ (-> this sub-mode) -1))
+                  )
+              (let ((s1-0 (-> s2-0 color)))
+                (let* ((v1-25 (-> this sub-mode))
+                       (a2-5 (cond
+                               ((= v1-25 (spartacus-sub-mode red))
+                                "red"
+                                )
+                               ((= v1-25 (spartacus-sub-mode green))
+                                "green"
+                                )
+                               ((= v1-25 (spartacus-sub-mode blue))
+                                "blue"
+                                )
+                               )
+                             )
+                       )
+                  (format *stdcon* "~20Hcolor-~S: " a2-5)
+                  )
+                (format *stdcon* "~4L~3,,1f~0L " (-> s1-0 data s3-1))
+                )
+              (if (logtest? (-> s2-0 flags) (spartacus-spawner-type-flag override-color))
+                  (format *stdcon* "(hit ~3Lo~0L to set ~S)" (if (= s3-1 (spartacus-sub-mode green))
+                                                                 "scale"
+                                                                 "next color"
+                                                                 )
+                          )
+                  (format *stdcon* "(hit ~6Ltri~0L to override) ")
+                  )
+              )
+            (format *stdcon* "~350H(L2/R2 to change)")
+            )
+          )
+        (let* ((v1-35 (-> s4-0 extra trans))
+               (a2-9
+                 (vector-! (new 'stack-no-clear 'vector) v1-35 (new 'static 'vector :x 8192.0 :y 8192.0 :z 8192.0 :w 1.0))
+                 )
+               (a3-2
+                 (vector+! (new 'stack-no-clear 'vector) v1-35 (new 'static 'vector :x 8192.0 :y 8192.0 :z 8192.0 :w 1.0))
+                 )
+               )
+          (add-debug-box #t (bucket-id debug-no-zbuf1) a2-9 a3-2 (new 'static 'rgba :g #xff :b #xff :a #xff))
+          )
+        (dotimes (s4-1 (length (-> this spawners)))
+          (let ((v1-39 (-> this spawners s4-1)))
+            (when (and (!= (-> this selected-index) s4-1) (= (-> s5-1 type-index) (-> v1-39 type-index)))
+              (let* ((v1-42 (-> v1-39 entity extra trans))
+                     (a2-11
+                       (vector-! (new 'stack-no-clear 'vector) v1-42 (new 'static 'vector :x 8192.0 :y 8192.0 :z 8192.0 :w 1.0))
+                       )
+                     (a3-4
+                       (vector+! (new 'stack-no-clear 'vector) v1-42 (new 'static 'vector :x 8192.0 :y 8192.0 :z 8192.0 :w 1.0))
+                       )
+                     )
+                (add-debug-box #t (bucket-id debug-no-zbuf1) a2-11 a3-4 (new 'static 'rgba :g #xff :b #xff :a #x22))
+                )
+              )
+            )
+          )
+        )
+      )
+    )
+  (format *stdcon* "~0K~%")
+  0
+  (none)
+  )
+
+;; definition for method 7 of type spartacus-editor
+;; WARN: Return type mismatch process vs spartacus-editor.
+(defmethod relocate ((this spartacus-editor) (offset int))
+  (dotimes (s4-0 (length (-> this spawner-types)))
+    (if (nonzero? (-> this spawner-types s4-0 name))
+        (&+! (-> this spawner-types s4-0 name) offset)
+        )
+    (if (nonzero? (-> this spawner-types s4-0))
+        (&+! (-> this spawner-types s4-0) offset)
+        )
+    )
+  (if (nonzero? (-> this spawner-types))
+      (&+! (-> this spawner-types) offset)
+      )
+  (dotimes (s4-1 (length (-> this spawners)))
+    (if (nonzero? (-> this spawners s4-1))
+        (&+! (-> this spawners s4-1) offset)
+        )
+    )
+  (if (nonzero? (-> this spawners))
+      (&+! (-> this spawners) offset)
+      )
+  (set! *spartacus-editor* this)
+  (if *spartacus-editor*
+      (set! *spartacus-editor* (&+ *spartacus-editor* offset))
+      )
+  (the-as spartacus-editor ((method-of-type process relocate) this offset))
+  )
+
+;; definition for method 10 of type spartacus-editor
+(defmethod deactivate ((this spartacus-editor))
+  "Make a process dead, clean it up, remove it from the active pool, and return to dead pool."
+  (set! *display-capture-mode* (-> this backup-capture-mode))
+  (set! *spartacus-editor* #f)
+  (set! *suppress-vehicle-respawn* #f)
+  (if (nonzero? (-> this hud))
+      (send-event (the-as hud-spartacus (handle->process (-> this hud))) 'hide-and-die)
+      )
+  (reset-actors 'debug)
+  ((method-of-type process deactivate) this)
+  (none)
+  )
+
+;; definition for method 17 of type spartacus-editor
+(defmethod find-library-index ((this spartacus-editor) (arg0 spartacus-spawner-type) (arg1 entity-actor))
+  (let ((s5-0 (the-as object (res-lump-struct arg1 'art-name structure))))
+    (if (part-group-pointer? (the-as pointer s5-0))
+        (set! s5-0 (-> (the-as (pointer sparticle-launch-group) s5-0) 0 name))
+        )
+    (dotimes (s4-0 (length *spartacus-library*))
+      (let ((v1-6 (-> *spartacus-library* s4-0)))
+        (when (and v1-6 (string= (-> v1-6 0 name) (the-as string s5-0)))
+          (set! (-> arg0 library-index) (the-as uint s4-0))
+          (return #t)
+          )
+        )
+      )
+    )
+  #f
+  )
+
+;; definition for method 18 of type spartacus-editor
+;; INFO: Used lq/sq
+;; WARN: Return type mismatch int vs uint.
+(defmethod get-spawner-type-index ((this spartacus-editor) (arg0 entity-actor) (arg1 symbol))
+  (local-vars (v1-4 symbol))
+  (let ((s5-0 (length (-> this spawner-types))))
+    (let ((s2-0 (-> arg0 name)))
+      (copy-string<-string *temp-string* s2-0)
+      (set! (-> *temp-string* data (string-position "-part-" s2-0)) (the-as uint 0))
+      )
+    (set! v1-4 (and (< (length (-> this spawner-types)) 500)
+                    (begin
+                      (dotimes (s2-1 (length (-> this spawner-types)))
+                        (when (string= (-> this spawner-types s2-1 name) *temp-string*)
+                          (set! s5-0 s2-1)
+                          (set! v1-4 #f)
+                          (goto cfg-9)
+                          )
+                        )
+                      #t
+                      )
+                    )
+          )
+    (label cfg-9)
+    (when v1-4
+      (let ((s2-2 (new 'debug 'spartacus-spawner-type)))
+        (set! (-> this spawner-types (length (-> this spawner-types))) s2-2)
+        (let ((sv-16 s2-2))
+          (set! (-> sv-16 name) (new 'debug 'string 64 (the-as string #f)))
+          (copy-string<-string (-> sv-16 name) *temp-string*)
+          (let ((sv-32 (clear *temp-string*)))
+            (format
+              sv-32
+              "select type, scale, override_color, color_r, color_g, color_b from spartacus where task='~S' and name='~S'"
+              (symbol->string-debug (-> arg0 extra level info taskname))
+              (-> sv-16 name)
+              )
+            (let ((s2-4 (sql-query sv-32)))
+              (cond
+                ((and (= (-> s2-4 content-type) 'select) (nonzero? (-> s2-4 length)))
+                 (set! (-> sv-16 scale) (string->float (-> s2-4 sql-data 1)))
+                 (if (nonzero? (string->int (-> s2-4 sql-data 2)))
+                     (logior! (-> sv-16 flags) (spartacus-spawner-type-flag override-color))
+                     )
+                 (set! (-> sv-16 color x) (string->float (-> s2-4 sql-data 3)))
+                 (set! (-> sv-16 color y) (string->float (-> s2-4 sql-data 4)))
+                 (set! (-> sv-16 color z) (string->float (-> s2-4 sql-data 5)))
+                 )
+                (else
+                  (set! (-> sv-16 scale) 1.0)
+                  (set! (-> sv-16 color quad) (-> (new 'static 'vector :x 128.0 :y 128.0 :z 128.0 :w 1.0) quad))
+                  (logior! (-> sv-16 flags) (spartacus-spawner-type-flag new))
+                  )
+                )
+              )
+            )
+          (if arg1
+              (find-library-index this sv-16 arg0)
+              )
+          )
+        )
+      (+! (-> this spawner-types length) 1)
+      )
+    (the-as uint s5-0)
+    )
+  )
+
+;; definition for method 16 of type spartacus-editor
+;; WARN: Return type mismatch int vs none.
+(defmethod collect-spawners ((this spartacus-editor))
+  (dotimes (s5-0 18)
+    (let ((sv-16 (-> *level* level s5-0)))
+      (when (and sv-16
+                 (= (-> sv-16 status) 'active)
+                 (let ((s4-0 (-> sv-16 bsp actors)))
+                   (when (nonzero? s4-0)
+                     (dotimes (s3-0 (-> s4-0 length))
+                       (let ((s2-0 (-> s4-0 data s3-0 actor))
+                             (s1-0 #f)
+                             )
+                         (when (and (= (-> s2-0 etype) part-spawner)
+                                    (let ((s0-0 (the-as object (res-lump-struct s2-0 'art-name structure))))
+                                      (or (not (the-as structure s0-0))
+                                          (and (string-prefix= "spartacus-group-" (the-as string s0-0)) (begin (set! s1-0 #t) s1-0))
+                                          (and (part-group-pointer? (the-as pointer s0-0))
+                                               (string-prefix= "spartacus-group-" (-> (the-as (pointer sparticle-launch-group) s0-0) 0 name))
+                                               (begin (set! s1-0 #t) s1-0)
+                                               )
+                                          )
+                                      )
+                                    )
+                           (let ((s0-1 (new 'debug 'spartacus-spawner)))
+                             (set! (-> this spawners (length (-> this spawners))) s0-1)
+                             (set! (-> s0-1 entity) s2-0)
+                             (+! (-> this spawners length) 1)
+                             (set! (-> s0-1 type-index) (get-spawner-type-index this s2-0 s1-0))
+                             (let ((v1-30 (-> this spawner-types (-> s0-1 type-index))))
+                               (if (zero? (-> v1-30 first-entity-index))
+                                   (set! (-> v1-30 first-entity-index) (the-as uint (+ (-> this spawners length) -1)))
+                                   )
+                               )
+                             )
+                           )
+                         )
+                       )
+                     #f
+                     )
+                   )
+                 )
+        )
+      )
+    )
+  0
+  (none)
+  )
+
+;; definition for function spartacus-editor-init
+;; INFO: Used lq/sq
+(defbehavior spartacus-editor-init spartacus-editor ()
+  (local-vars (v1-19 spartacus-spawner-type))
+  (let ((gp-0 0))
+    (dotimes (v1-0 18)
+      (let ((a0-3 (-> *level* level v1-0)))
+        (when (and a0-3
+                   (or (= (-> a0-3 status) 'active) (= (-> a0-3 status) 'loaded))
+                   (let ((a0-5 (-> a0-3 bsp actors)))
+                     (when (nonzero? a0-5)
+                       (dotimes (a1-5 (-> a0-5 length))
+                         (let ((a3-0 (-> a0-5 data a1-5 actor)))
+                           (if (= (-> a3-0 etype) part-spawner)
+                               (+! gp-0 1)
+                               )
+                           )
+                         )
+                       #f
+                       )
+                     )
+                   )
+          )
+        )
+      )
+    (cond
+      ((zero? gp-0)
+       (format 0 "Killing SPARTACUS: No particles exist in any levels!~%")
+       (deactivate self)
+       )
+      ((begin
+         (set! (-> self spawner-types) (new 'debug 'boxed-array spartacus-spawner-type 500))
+         (set! (-> self spawner-types length) 0)
+         (set! (-> self spawners) (new 'debug 'boxed-array spartacus-spawner gp-0))
+         (set! (-> self spawners length) 0)
+         (collect-spawners self)
+         (set! (-> self backup-capture-mode) *display-capture-mode*)
+         (set! *display-capture-mode* #t)
+         (set-setting! 'override-capture-mode? #t 0.0 0)
+         (set! *suppress-vehicle-respawn* #t)
+         (set! (-> self sub-mode) (spartacus-sub-mode scale))
+         (set! (-> self hud) (the-as handle #f))
+         (set! (-> self scale-unit) 0.1)
+         (set! v1-19 (-> self spawner-types (-> self selected-spawner-type)))
+         (nonzero? v1-19)
+         )
+       (set! (-> self selected-index) (-> v1-19 first-entity-index))
+       (let ((gp-1 (new 'stack-no-clear 'transformq)))
+         (let* ((v1-25 (-> self spawners (-> self selected-index) entity))
+                (s5-0 (-> v1-25 extra trans))
+                )
+           (set! (-> gp-1 trans quad) (-> s5-0 quad))
+           (quaternion-copy! (the-as quaternion (-> gp-1 rot)) (-> v1-25 quat))
+           (vector-identity! (-> gp-1 scale))
+           (vector+!
+             (-> gp-1 trans)
+             (-> gp-1 trans)
+             (vector-normalize!
+               (vector-z-quaternion! (new 'stack-no-clear 'vector) (the-as quaternion (-> gp-1 rot)))
+               163840.0
+               )
+             )
+           (quaternion-look-at!
+             (the-as quaternion (-> gp-1 rot))
+             (vector-normalize! (vector-! (new 'stack-no-clear 'vector) s5-0 (-> gp-1 trans)) 1.0)
+             *up-vector*
+             )
+           )
+         (send-event (view-get-active-camera) 'teleport-to-transformq gp-1)
+         )
+       (set! *spartacus-editor* self)
+       (go-virtual idle)
+       )
+      (else
+        (format 0 "Killing SPARTACUS: No spawner-types exist in any levels!~%")
+        (deactivate self)
+        )
+      )
+    )
+  )
+
+;; definition for symbol *spartacus-editor*, type spartacus-editor
+(define *spartacus-editor* (the-as spartacus-editor #f))
+
+;; definition for function spartacus-start
+;; WARN: Return type mismatch int vs none.
+(defun spartacus-start ()
+  (when (not *spartacus-editor*)
+    (format 0 "Starting SPARTACUS: The Particle Library~%")
+    (kill-by-type spartacus-editor *active-pool*)
+    (init-spartacus-library)
+    (process-spawn spartacus-editor :init spartacus-editor-init :name "spartacus-editor" :from *debug-dead-pool*)
+    )
+  0
+  (none)
+  )
+
+;; definition for function spartacus-stop
+;; WARN: Return type mismatch int vs none.
+(defun spartacus-stop ()
+  (when *spartacus-editor*
+    (format 0 "Exiting SPARTACUS... Goodbye.~%")
+    (deactivate *spartacus-editor*)
+    )
+  0
+  (none)
+  )

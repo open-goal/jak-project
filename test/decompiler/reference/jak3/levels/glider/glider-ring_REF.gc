@@ -762,23 +762,22 @@
       (set! (-> gp-1 max-num-crumbs) (the int (* 0.25 (the float (-> gp-1 appearance max-age)))))
       (set! (-> gp-1 track-immediately?) #t)
       (dotimes (s5-1 5)
-        (let* ((v1-64
-                 (estimate-light-trail-mem-usage
-                   (the-as uint (-> gp-1 max-num-crumbs))
-                   (the-as uint (= (-> gp-1 appearance lie-mode) (lie-mode use-two-strips)))
-                   )
-                 )
-               (s4-1 (get-process *default-dead-pool* light-trail-tracker-glider-ring (+ v1-64 8192) 1))
-               )
-          (set! (-> self trails s5-1)
-                (ppointer->handle (when s4-1
-                                    (let ((t9-12 (method-of-type process activate)))
-                                      (t9-12 s4-1 self "light-trail" (the-as pointer #x70004000))
-                                      )
-                                    (run-now-in-process s4-1 light-trail-tracker-init-by-other gp-1)
-                                    (-> s4-1 ppointer)
-                                    )
-                                  )
+        (let ((v1-64 (estimate-light-trail-mem-usage
+                       (the-as uint (-> gp-1 max-num-crumbs))
+                       (the-as uint (= (-> gp-1 appearance lie-mode) (lie-mode use-two-strips)))
+                       )
+                     )
+              )
+          (set! (-> self trails s5-1) (ppointer->handle (process-spawn
+                                                          light-trail-tracker-glider-ring
+                                                          :init light-trail-tracker-init-by-other
+                                                          gp-1
+                                                          :name "light-trail"
+                                                          :to self
+                                                          :stack-size (+ v1-64 8192)
+                                                          :runtime #t
+                                                          )
+                                                        )
                 )
           )
         )

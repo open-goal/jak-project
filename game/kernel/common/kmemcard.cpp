@@ -43,8 +43,8 @@ struct McHeader {
   u32 save_count;
   u32 checksum;
   u32 magic;
-  u8 preview_data[64];
-  u8 data[944];
+  u8 preview_data[MAX_SUMMARY_SIZE];
+  u8 data[912];
   u32 save_count2;
 };
 static_assert(sizeof(McHeader) == 0x400, "McHeader size");
@@ -216,13 +216,13 @@ void pc_update_card() {
         mc_files[file].last_saved_bank = header1 == header2;
         mc_files[file].most_recent_save_count = header1->save_count;
 
-        memcpy(mc_files[file].data, header1->preview_data, 64);
+        memcpy(mc_files[file].data, header1->preview_data, SUMMARY_SIZE[g_game_version]);
       } else {
         // banks chosen and checked. copy data and set info.
         mc_files[file].last_saved_bank = 0;
         mc_files[file].most_recent_save_count = header1->save_count;
 
-        memcpy(mc_files[file].data, header1->preview_data, 64);
+        memcpy(mc_files[file].data, header1->preview_data, SUMMARY_SIZE[g_game_version]);
       }
 
       // if (mc_files[file].most_recent_save_count > highest_save_count) {
@@ -274,7 +274,7 @@ void pc_game_save_synch() {
     header.checksum = mc_checksum(op.data_ptr, BANK_SIZE[g_game_version]);
     header.magic = MEM_CARD_MAGIC;
     header.save_count2 = p2;
-    memcpy(header.preview_data, op.data_ptr2.c(), 64);
+    memcpy(header.preview_data, op.data_ptr2.c(), SUMMARY_SIZE[g_game_version]);
     if (fwrite(&header, sizeof(McHeader), 1, fd) == 1) {
       // cb_savedheader //
       mc_print("save file writing main data");
@@ -291,7 +291,7 @@ void pc_game_save_synch() {
             mc_files[op.param2].present = 1;
             mc_files[op.param2].most_recent_save_count = p2;
             mc_files[op.param2].last_saved_bank = p4;
-            memcpy(mc_files[op.param2].data, op.data_ptr2.c(), 64);
+            memcpy(mc_files[op.param2].data, op.data_ptr2.c(), SUMMARY_SIZE[g_game_version]);
             mc_last_file = op.param2;
           } else {
             op.operation = MemoryCardOperationKind::NO_OP;
@@ -699,12 +699,22 @@ u32 MC_check_result() {
 void MC_get_status(s32 /*slot*/, Ptr<mc_slot_info> info) {
   // slot is ignored, so you'll get the same thing regardless of what slot you pick
 
+  const s32 summary_size = SUMMARY_SIZE[g_game_version];
+  u8* files = (u8*)info->files;
+  auto set_file = [&](s32 file, u32 present, const u8* data) {
+    u8* out = files + file * (sizeof(u32) + summary_size);
+    memcpy(out, &present, sizeof(u32));
+    if (data) {
+      memcpy(out + sizeof(u32), data, summary_size);
+    }
+  };
+
   info->handle = 0;
   info->known = 0;
   info->formatted = 0;
   info->initted = 0;
   for (s32 i = 0; i < 4; i++) {
-    info->files[i].present = 0;
+    set_file(i, 0, nullptr);
   }
   info->last_file = 0xffffffff;
   info->mem_required = SAVE_SIZE[g_game_version];
@@ -718,10 +728,7 @@ void MC_get_status(s32 /*slot*/, Ptr<mc_slot_info> info) {
   info->initted = 1;
   // copy over the preview data.
   for (s32 file = 0; file < 4; file++) {
-    info->files[file].present = mc_files[file].present;
-    for (s32 i = 0; i < 64; i++) {  // actually a loop over u32's
-      info->files[file].data[i] = mc_files[file].data[i];
-    }
+    set_file(file, mc_files[file].present, mc_files[file].data);
   }
   info->last_file = mc_last_file;
 }

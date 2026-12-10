@@ -71,6 +71,8 @@ class EyeRenderer : public BucketRenderer {
     u64 fnv_name_hash = 0;
     int lr;
     int pair;
+    // the pair that the sprite coordinates are relative to
+    int coord_pair;
     bool using_64 = false;
 
     int tex_slot() const { return pair * 2 + lr; }
@@ -86,6 +88,9 @@ class EyeRenderer : public BucketRenderer {
     GpuTexture* lid_tex = nullptr;
     u64 lid_gl_tex = 0;
   };
+
+  int m_next_jakx_pair = 0;
+  int jakx_pair_for_hash(u64 hash);
 
   std::vector<SingleEyeDraws> get_draws(DmaFollower& dma, SharedRenderState* render_state);
   void run_gpu(const std::vector<SingleEyeDraws>& draws, SharedRenderState* render_state);
