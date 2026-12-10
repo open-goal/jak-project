@@ -75,6 +75,7 @@ set(RUNTIME_SOURCE
         graphics/opengl_renderer/ocean/OceanTexture_PC.cpp
         graphics/opengl_renderer/ocean/OceanTexture.cpp
         graphics/opengl_renderer/opengl_utils.cpp
+        graphics/opengl_renderer/MovieRenderer.cpp
         graphics/opengl_renderer/OpenGLRenderer.cpp
         graphics/opengl_renderer/Profiler.cpp
         graphics/opengl_renderer/ProgressRenderer.cpp
@@ -106,6 +107,7 @@ set(RUNTIME_SOURCE
         graphics/texture/jakx_tpage_dir.cpp
         graphics/texture/TextureConverter.cpp
         graphics/texture/TexturePool.cpp
+        graphics/video/VideoDecoder.cpp
         ${OG_ASM_FUNCS_FILE}
         kernel/common/fileio.cpp
         kernel/common/kboot.cpp
@@ -163,6 +165,7 @@ set(RUNTIME_SOURCE
         kernel/jakx/kmachine.cpp
         kernel/jakx/kmachine_extras.cpp
         kernel/jakx/kmalloc.cpp
+        kernel/jakx/kfmv.cpp
         kernel/jakx/kmemcard.cpp
         kernel/jakx/knetwork.cpp
         kernel/jakx/kprint.cpp
