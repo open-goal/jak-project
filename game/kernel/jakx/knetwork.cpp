@@ -5,6 +5,7 @@
 
 #include "common/log/log.h"
 
+#include "game/kernel/jakx/kfmv.h"
 #include "game/kernel/jakx/kmemcard.h"
 #include "game/kernel/jakx/kscheme.h"
 
@@ -80,18 +81,6 @@ constexpr const char* NETWORK_FUNCTION_NAMES[] = {
     "knet-tcp-socket-send",
     "knet-tcp-socket-recv",
     "knet-tcp-errno",
-    "fmv-get-mem-requirements",
-    "fmv-player-init",
-    "fmv-player-start",
-    "fmv-player-stop",
-    "fmv-player-set-pause",
-    "fmv-player-work",
-    "fmv-player-idle",
-    "fmv-player-set-caption",
-    "fmv-player-get-caption",
-    "fmv-player-get-texture",
-    "fmv-player-rewind",
-    "fmv-player-terminate",
     "knet-get-scus",
     "knet-dev9-present",
     "mc-get-secrets",
@@ -171,6 +160,7 @@ void network_bootstrap() {
   for (size_t i = 0; i < NUM_NETWORK_FUNCTIONS; i++) {
     make_function_symbol_from_c(NETWORK_FUNCTION_NAMES[i], (void*)NETWORK_FUNCTION_STUBS[i]);
   }
+  fmv_player_bootstrap();
   make_function_symbol_from_c("mc-save-common", (void*)MC_save_common);
   make_function_symbol_from_c("mc-save-patch", (void*)MC_save_patch);
   make_function_symbol_from_c("mc-save-ghost", (void*)MC_save_ghost);

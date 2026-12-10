@@ -1324,10 +1324,37 @@ void OpenGLRenderer::blit_display(ScopedProfilerNode& prof) {
   }
 }
 
+void OpenGLRenderer::draw_movie_captions(u32 chain, ScopedProfilerNode& prof) {
+  constexpr int MAX_TRANSFERS = 4096;
+  if (!m_movie_caption_renderer) {
+    m_movie_caption_renderer = std::make_unique<DirectRenderer>("movie-caption", 0, 0x4000);
+    m_movie_caption_renderer->init_shaders(m_render_state.shaders);
+  }
+  auto& renderer = *m_movie_caption_renderer;
+  renderer.reset_state();
+  DmaFollower dma(m_render_state.ee_main_memory, chain);
+  for (int i = 0; i < MAX_TRANSFERS; i++) {
+    const auto kind = dma.current_tag().kind;
+    if (kind != DmaTag::Kind::CNT && kind != DmaTag::Kind::REF && kind != DmaTag::Kind::NEXT) {
+      break;
+    }
+    auto data = dma.read_and_advance();
+    const auto vif1 = data.vifcode1().kind;
+    if (data.size_bytes && (vif1 == VifCode::Kind::DIRECT || vif1 == VifCode::Kind::DIRECTHL)) {
+      renderer.render_gif(data.data, data.size_bytes, &m_render_state, prof);
+    }
+  }
+  renderer.flush_pending(&m_render_state, prof);
+  glColorMaski(0, GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+}
+
 /*!
  * Main render function. This is called from the gfx loop with the chain passed from the game.
  */
-void OpenGLRenderer::render(DmaFollower dma, const RenderOptions& settings) {
+void OpenGLRenderer::render(DmaFollower dma,
+                            const RenderOptions& settings,
+                            const std::shared_ptr<const VideoFrame>& movie_frame,
+                            u32 movie_caption_chain) {
   m_profiler.clear();
   m_render_state.reset();
   m_render_state.ee_main_memory = g_ee_main_mem;
@@ -1357,7 +1384,20 @@ void OpenGLRenderer::render(DmaFollower dma, const RenderOptions& settings) {
   // render the buckets!
   {
     auto prof = m_profiler.root()->make_scoped_child("buckets");
-    dispatch_buckets(dma, prof, settings.gpu_sync);
+    if (movie_frame) {
+      g_current_renderer = "movie";
+      m_render_state.version = m_version;
+      m_render_state.frame_idx++;
+      glBindFramebuffer(GL_FRAMEBUFFER, m_render_state.render_fb);
+      glClearColor(0.0, 0.0, 0.0, 0.0);
+      glClear(GL_COLOR_BUFFER_BIT);
+      m_movie_renderer.draw(movie_frame, false, false, 1.f, &m_render_state, prof);
+      if (movie_caption_chain) {
+        draw_movie_captions(movie_caption_chain, prof);
+      }
+    } else {
+      dispatch_buckets(dma, prof, settings.gpu_sync);
+    }
     if (m_texture_animator) {
       // if animation requests weren't made, assume the level is unloaded and the textures should
       // reset.

@@ -71,6 +71,7 @@ enum class ShaderId {
   OCEAN_ENVMAP_HAZE = 44,
   CAR_TEXTURE_LAYER = 45,
   MOTION_BLUR = 46,
+  MOVIE_YUV = 47,
   MAX_SHADERS
 };
 

@@ -8,6 +8,7 @@
 
 #include "game/graphics/opengl_renderer/slime_lut.h"
 #include "game/graphics/texture/TexturePool.h"
+#include "game/graphics/video/VideoDecoder.h"
 
 #include "third-party/imgui/imgui.h"
 
@@ -619,6 +620,17 @@ TextureAnimator::TextureAnimator(ShaderLibrary& shaders,
       break;
     case GameVersion::JakX:
       setup_texture_anims_jakx();
+      {
+        const u32 black = 0x80000000;
+        glGenTextures(1, &m_movie_texture);
+        glBindTexture(GL_TEXTURE_2D, m_movie_texture);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, 1, 1, 0, GL_RGBA, GL_UNSIGNED_INT_8_8_8_8_REV,
+                     &black);
+        glGenerateMipmap(GL_TEXTURE_2D);
+        glBindTexture(GL_TEXTURE_2D, 0);
+        m_private_output_slots.at(output_slot_by_idx(m_version, "iscreen-video-dest")) =
+            m_movie_texture;
+      }
       break;
     default:
       ASSERT_NOT_REACHED();
@@ -1471,6 +1483,10 @@ void TextureAnimator::handle_texture_anim_data(DmaFollower& dma,
               auto p = scoped_prof("clouds");
               handle_clouds_jakx(tf, texture_pool);
             } break;
+            case PcTextureAnimCodesJakX::MOVIE: {
+              auto p = scoped_prof("movie");
+              handle_movie_jakx(tf, texture_pool);
+            } break;
             default: {
               const auto it = m_jakx_fixed_anim_array_idx.find(vif0.immediate);
               if (it == m_jakx_fixed_anim_array_idx.end()) {
@@ -1803,6 +1819,64 @@ void TextureAnimator::handle_clouds_jakx(const DmaTransfer& tf, TexturePool* tex
     in.debug_name = "clouds";
     in.id = get_id_for_tbp(texture_pool, input.dest, 777);
     m_sky_pool_gpu_tex = texture_pool->give_texture_and_load_to_vram(in, input.dest);
+  }
+}
+
+void TextureAnimator::handle_movie_jakx(const DmaTransfer& tf, TexturePool* texture_pool) {
+  u32 dest;
+  u32 clear;
+  ASSERT(tf.size_bytes >= sizeof(dest) + sizeof(clear));
+  memcpy(&dest, tf.data, sizeof(dest));
+  memcpy(&clear, tf.data + sizeof(dest), sizeof(clear));
+
+  const auto frame = clear ? nullptr : get_movie_texture_frame();
+  if (!frame && !clear) {
+    return;
+  }
+
+  const int w = frame ? frame->width : 1;
+  const int h = frame ? frame->height : 1;
+  const int chroma_w = (w + 1) / 2;
+  m_movie_rgba.resize(w * h);
+  if (!frame) {
+    m_movie_rgba[0] = 0x80000000;
+  }
+  for (int row = 0; frame && row < h; row++) {
+    const u8* y_row = frame->y.data() + row * w;
+    const u8* u_row = frame->u.data() + (row / 2) * chroma_w;
+    const u8* v_row = frame->v.data() + (row / 2) * chroma_w;
+    u32* out = m_movie_rgba.data() + row * w;
+    for (int col = 0; col < w; col++) {
+      const int y = 298 * (y_row[col] - 16) + 128;
+      const int u = u_row[col / 2] - 128;
+      const int v = v_row[col / 2] - 128;
+      const u32 r = std::clamp((y + 409 * v) >> 8, 0, 255);
+      const u32 g = std::clamp((y - 100 * u - 208 * v) >> 8, 0, 255);
+      const u32 b = std::clamp((y + 516 * u) >> 8, 0, 255);
+      out[col] = r | (g << 8) | (b << 16) | (0x80u << 24);
+    }
+  }
+
+  glBindTexture(GL_TEXTURE_2D, m_movie_texture);
+  glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, w, h, 0, GL_RGBA, GL_UNSIGNED_INT_8_8_8_8_REV,
+               m_movie_rgba.data());
+  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+  glGenerateMipmap(GL_TEXTURE_2D);
+  glBindTexture(GL_TEXTURE_2D, 0);
+  m_private_output_slots.at(output_slot_by_idx(m_version, "iscreen-video-dest")) = m_movie_texture;
+
+  if (m_movie_pool_gpu_tex) {
+    texture_pool->move_existing_to_vram(m_movie_pool_gpu_tex, dest);
+  } else {
+    TextureInput in;
+    in.gpu_texture = m_movie_texture;
+    in.w = w;
+    in.h = h;
+    in.debug_page_name = "PC-ANIM";
+    in.debug_name = "movie";
+    in.id = get_id_for_tbp(texture_pool, dest, 778);
+    m_movie_pool_gpu_tex = texture_pool->give_texture_and_load_to_vram(in, dest);
   }
 }
 

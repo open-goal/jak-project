@@ -188,6 +188,9 @@ enum class PcTextureAnimCodesJakX : u16 {
   TEMPLEX_WATER = 64,
   TEMPLEY_WATER = 65,
   KRAS_ALPHA = 66,
+  MOVIE = 67,
+  MENU_MOVIE = 68,
+  MOVIE_STATIC = 69,
 };
 
 struct FixedLayerDef {
@@ -378,6 +381,7 @@ class TextureAnimator {
   void handle_generic_upload(const DmaTransfer& tf, const u8* ee_mem);
   void handle_clouds_and_fog(const DmaTransfer& tf, TexturePool* texture_pool, bool hires);
   void handle_clouds_jakx(const DmaTransfer& tf, TexturePool* texture_pool);
+  void handle_movie_jakx(const DmaTransfer& tf, TexturePool* texture_pool);
   void handle_slime(const DmaTransfer& tf, TexturePool* texture_pool);
   void handle_erase_dest(DmaFollower& dma);
   void handle_set_shader(DmaFollower& dma);
@@ -617,6 +621,9 @@ class TextureAnimator {
   FramebufferTexturePair m_sky_blend_texture;
   FramebufferTexturePair m_sky_final_texture;
   GpuTexture* m_sky_pool_gpu_tex = nullptr;
+  GLuint m_movie_texture = 0;
+  GpuTexture* m_movie_pool_gpu_tex = nullptr;
+  std::vector<u32> m_movie_rgba;
   GLuint m_jakx_cloud_index_texture = 0;
   NoiseTexturePair m_sky_hires_noise_textures[kNumSkyHiresNoiseLayers];
   FramebufferTexturePair m_sky_hires_blend_texture;

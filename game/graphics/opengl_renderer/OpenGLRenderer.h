@@ -8,6 +8,8 @@
 #include "game/graphics/opengl_renderer/BucketRenderer.h"
 #include "game/graphics/opengl_renderer/CollideMeshRenderer.h"
 #include "game/graphics/opengl_renderer/Fbo.h"
+#include "game/graphics/opengl_renderer/DirectRenderer.h"
+#include "game/graphics/opengl_renderer/MovieRenderer.h"
 #include "game/graphics/opengl_renderer/Profiler.h"
 #include "game/graphics/opengl_renderer/Shader.h"
 #include "game/graphics/opengl_renderer/TextureAnimator.h"
@@ -72,7 +74,10 @@ class OpenGLRenderer {
 
   // rendering interface: takes the dma chain from the game, and some size/debug settings from
   // the graphics system.
-  void render(DmaFollower dma, const RenderOptions& settings);
+  void render(DmaFollower dma,
+              const RenderOptions& settings,
+              const std::shared_ptr<const VideoFrame>& movie_frame = nullptr,
+              u32 movie_caption_chain = 0);
 
  private:
   void setup_frame(const RenderOptions& settings);
@@ -131,6 +136,9 @@ class OpenGLRenderer {
   std::vector<s8> m_bucket_viewports;
   int m_init_viewport = -1;
   class BlitDisplays* m_blit_displays = nullptr;
+  MovieRenderer m_movie_renderer;
+  std::unique_ptr<DirectRenderer> m_movie_caption_renderer;
+  void draw_movie_captions(u32 chain, ScopedProfilerNode& prof);
 
   std::array<float, (int)BucketCategory::MAX_CATEGORIES> m_category_times;
   FullScreenDraw m_blackout_renderer;

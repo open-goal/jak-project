@@ -241,6 +241,8 @@ std::vector<std::string> jakx_slots = {
     "temple-a-water-dest",                        // temple-effects.gc
     "temple-lava-01-dest",                        // temple-effects.gc
     "temple-waterfall-01-dest",                   // temple-effects.gc
+    "iscreen-video-dest",                         // fmv-player.gc
+    "environment-interface-screen-02-dest",       // fmv-player.gc
 };
 
 }  // namespace

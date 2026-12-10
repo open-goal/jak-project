@@ -7,7 +7,8 @@ void TextureAnimator::setup_texture_anims_jakx() {
     env.tex_name = "environment-cars-01-dest";
     env.array_idx = 0;
     env.color = math::Vector4<u8>{0, 0, 0, 0x80};
-    env.override_size = math::Vector2<int>(128, 128);
+    // increased from 128x128
+    env.override_size = math::Vector2<int>(512, 512);
 
     // car-texture-anim-layer-func
     auto& screen = env.layers.emplace_back();
@@ -2406,5 +2407,50 @@ void TextureAnimator::setup_texture_anims_jakx() {
                            });
     m_jakx_fixed_anim_array_idx[(u16)PcTextureAnimCodesJakX::KRAS_ALPHA] =
         create_fixed_anim_array({anim0, anim1, anim2});
+  }
+  {
+    FixedAnimDef anim1;
+    anim1.tex_name = "environment-interface-screen-02-dest";
+    anim1.array_idx = 1;
+    anim1.color = math::Vector4<u8>{0, 0, 0, 128};
+    anim1.override_size = math::Vector2<int>(64, 64);
+    {
+      auto& anim1_layer0 = anim1.layers.emplace_back();
+      anim1_layer0.tex_name = "environment-interface-screen-02-src";
+      anim1_layer0.end_time = 1200.0f;
+      anim1_layer0.set_blend(GsAlpha::BlendMode::SOURCE, GsAlpha::BlendMode::ZERO_OR_FIXED,
+                             GsAlpha::BlendMode::SOURCE, GsAlpha::BlendMode::DEST, 0);
+      anim1_layer0.set_no_z_write_no_z_test();
+      anim1_layer0.channel_masks[3] = false;
+    }
+    m_jakx_fixed_anim_array_idx[(u16)PcTextureAnimCodesJakX::MENU_MOVIE] =
+        create_fixed_anim_array({anim1});
+  }
+  {
+    FixedAnimDef anim0;
+    anim0.tex_name = "iscreen-video-dest";
+    anim0.array_idx = 0;
+    anim0.color = math::Vector4<u8>{0, 0, 0, 128};
+    anim0.override_size = math::Vector2<int>(256, 128);
+    {
+      auto& anim0_layer0 = anim0.layers.emplace_back();
+      anim0_layer0.tex_name = "iscreen-video-scan";
+      anim0_layer0.end_time = 150.0f;
+      anim0_layer0.set_blend(GsAlpha::BlendMode::SOURCE, GsAlpha::BlendMode::ZERO_OR_FIXED,
+                             GsAlpha::BlendMode::SOURCE, GsAlpha::BlendMode::DEST, 0);
+      anim0_layer0.set_no_z_write_no_z_test();
+      anim0_layer0.channel_masks[3] = false;
+    }
+    {
+      auto& anim0_layer1 = anim0.layers.emplace_back();
+      anim0_layer1.tex_name = "iscreen-video-noise";
+      anim0_layer1.end_time = 150.0f;
+      anim0_layer1.set_blend(GsAlpha::BlendMode::SOURCE, GsAlpha::BlendMode::ZERO_OR_FIXED,
+                             GsAlpha::BlendMode::SOURCE, GsAlpha::BlendMode::DEST, 0);
+      anim0_layer1.set_no_z_write_no_z_test();
+      anim0_layer1.channel_masks[3] = false;
+    }
+    m_jakx_fixed_anim_array_idx[(u16)PcTextureAnimCodesJakX::MOVIE_STATIC] =
+        create_fixed_anim_array({anim0});
   }
 }

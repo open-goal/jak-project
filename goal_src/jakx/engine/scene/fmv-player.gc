@@ -321,6 +321,32 @@
   (none)
   )
 
+;; og:preserve-this
+(defun pc-update-movie-anim ((bucket bucket-id) (anim-array texture-anim-array))
+  (let ((anim (-> anim-array array-data 0)))
+    (when (-> anim tex)
+      (cond
+        ((or (nonzero? (-> *fmv-work* dma-addr)) (zero? (-> anim num-layers)))
+         (with-dma-buffer-add-bucket ((dma-buf (-> *display* frames (-> *display* on-screen) global-buf))
+                                      bucket
+                                      )
+           (pc-texture-anim-flag start-anim-array dma-buf)
+           (pc-texture-anim-flag movie dma-buf :qwc 1)
+           (set! (-> (the (pointer uint32) (-> dma-buf base)) 0) (-> anim tex dest 0))
+           (set! (-> (the (pointer uint32) (-> dma-buf base)) 1) (if (nonzero? (-> *fmv-work* dma-addr)) 0 1))
+           (&+! (-> dma-buf base) 16)
+           (pc-texture-anim-flag finish-anim-array dma-buf)
+           )
+         )
+        (else
+          (pc-update-fixed-anim-range bucket (texture-anim-pc movie-static) anim-array 0 1)
+          )
+        )
+      )
+    )
+  (none)
+  )
+
 (defun fmv-file-init ((arg0 string))
   (if (zero? arg0)
       (set! (-> *fmv-work* finished) #f)
@@ -371,6 +397,13 @@
 
 (defun fmv-file-read ((arg0 pointer) (arg1 int) (arg2 int) (arg3 int))
   (local-vars (v0-1 int))
+  ;; og:preserve-this
+  (#when PC_PORT
+    (set! (-> *fmv-work* cursor) (the-as uint 16))
+    (__pc-fmv-player-progress (&-> *fmv-work* copied-size) (&-> *fmv-work* data-size))
+    (set! (-> *fmv-work* num-frames) (-> *fmv-work* data-size))
+    (return 0)
+    )
   (let ((gp-0 (-> *fmv-work* buffers (-> *fmv-work* current-buffer)))
         (s4-0 (-> *fmv-work* buffers (- 1 (the-as int (-> *fmv-work* current-buffer)))))
         (s5-0 0)
@@ -1014,7 +1047,8 @@
             (logior! (-> *game-info* secrets) (game-secrets hflip-screen))
             (logclear! (-> *game-info* secrets) (game-secrets hflip-screen))
             )
-        (set-graphics-mode)
+        ;; og:preserve-this
+        ; (set-graphics-mode)
         )
       )
     (suspend)

@@ -138,6 +138,7 @@ ShaderLibrary::ShaderLibrary(GameVersion version) {
   at(ShaderId::OCEAN_ENVMAP_HAZE) = {"ocean_envmap_haze", version};
   at(ShaderId::CAR_TEXTURE_LAYER) = {"car_texture_layer", version};
   at(ShaderId::MOTION_BLUR) = {"motion_blur", version};
+  at(ShaderId::MOVIE_YUV) = {"movie_yuv", version};
 
   for (auto& shader : m_shaders) {
     ASSERT_MSG(shader.okay(), "error compiling shader");
