@@ -21,7 +21,7 @@ class Loader {
   void update(TexturePool& tex_pool);
   void update_blocking(TexturePool& tex_pool);
   const LevelData* get_tfrag3_level(const std::string& level_name);
-  std::optional<MercRef> get_merc_model(const char* model_name);
+  std::optional<MercRef> get_merc_model(const char* model_name, const char* level_name = nullptr);
   const tfrag3::Level& load_common(TexturePool& tex_pool, const std::string& name);
   void set_want_levels(const std::vector<std::string>& levels);
   void set_active_levels(const std::vector<std::string>& levels);
