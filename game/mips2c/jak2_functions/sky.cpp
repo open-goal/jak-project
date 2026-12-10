@@ -37,12 +37,10 @@ void link() {
 }
 
 }  // namespace set_sky_vf23_value
-}  // namespace Mips2C::jak2
 
 //--------------------------MIPS2C---------------------
 // clang-format off
 using ::jak2::intern_from_c;
-namespace Mips2C::jak2 {
 namespace clip_polygon_against_positive_hyperplane {
 u64 execute(void* ctxt) {
   auto* c = (ExecutionContext*)ctxt;

@@ -99,24 +99,11 @@ void InitBuffers() {
   ASSERT(g_nPriQueueSema >= 0);
   get_page_manager()->Initialize();
 
-  g_auStrmSRAM[0] = 0x5040;
-  g_auTrapSRAM[0] = 0x9040;
-  snd_SRAMMarkUsed(0x5040, 0x4040);
-  g_auStrmSRAM[1] = 0x9080;
-  g_auTrapSRAM[1] = 0xd080;
-  snd_SRAMMarkUsed(0x9080, 0x4040);
-  g_auStrmSRAM[2] = 0xd0c0;
-  g_auTrapSRAM[2] = 0x110c0;
-  snd_SRAMMarkUsed(0xd0c0, 0x4040);
-  g_auStrmSRAM[3] = 0x11100;
-  g_auTrapSRAM[3] = 0x15100;
-  snd_SRAMMarkUsed(0x11100, 0x4040);
-  g_auStrmSRAM[4] = 0x15140;  // 86384 - 48
-  g_auTrapSRAM[4] = 0x19140;
-  snd_SRAMMarkUsed(0x15140, 0x4040);
-  g_auStrmSRAM[5] = 0x019180;
-  g_auTrapSRAM[5] = 0x001d180;
-  snd_SRAMMarkUsed(0x19180, 0x4040);
+  for (int i = 0; i < 6; i++) {
+    g_auStrmSRAM[i] = 0x1ece80 + i * 0x2040;
+    g_auTrapSRAM[i] = g_auStrmSRAM[i] + 0x2000;
+    snd_SRAMMarkUsed(g_auStrmSRAM[i], 0x2040);
+  }
 
   for (int i = 0; i < 6; i++) {
     if (!DMA_SendToSPUAndSync(VAG_SilentLoop, 0x30, g_auTrapSRAM[i], nullptr, nullptr)) {

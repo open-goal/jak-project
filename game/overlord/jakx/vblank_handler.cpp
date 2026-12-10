@@ -101,7 +101,7 @@ u32 VBlankThread() {
         StreamListThread();
       }
       if (g_nMusicFadeDir < 0) {
-        g_nMusicFade = g_nMusicFade + -0x200;
+        g_nMusicFade = g_nMusicFade + -0x800;
         if (g_nMusicFade < 0) {
           g_nMusicFade = 0;
         LAB_00011f60:
@@ -109,7 +109,7 @@ u32 VBlankThread() {
         }
       } else {
         if ((0 < g_nMusicFadeDir) &&
-            (g_nMusicFade = g_nMusicFade + 0x400, 0x10000 < g_nMusicFade)) {
+            (g_nMusicFade = g_nMusicFade + 0x800, 0x10000 < g_nMusicFade)) {
           g_nMusicFade = 0x10000;
           goto LAB_00011f60;
         }
@@ -117,7 +117,7 @@ u32 VBlankThread() {
       if (g_nInfoEE) {
         g_nFrameNum = g_nFrameNum + 1;
         // puVar6 = g_SRPCSoundIOPInfo.stream_status;
-        for (int i = 0; i < 4; i++) {
+        for (int i = 0; i < 6; i++) {
           auto* cmd = &g_aVagCmds[i];
           u32 stream_status = cmd->pack_flags();
 
@@ -129,29 +129,27 @@ u32 VBlankThread() {
             cmd->clockd = cmd->clockd + uVar3 / g_nFPS;
           }
 
-          if ((cmd->flags.saw_chunks1 == 0) && (cmd->flags.clocks_set != 0)) {
+          u32 position = 0;
+          if (cmd->flags.saw_chunks1 || !cmd->flags.clocks_set) {
+            position = cmd->position_for_ee;
+          }
+
+          if (i < 4) {
             g_SRPCSoundIOPInfo.stream_status[i] = stream_status;
             g_SRPCSoundIOPInfo.stream_id[i] = cmd->id;
-            g_SRPCSoundIOPInfo.stream_position[i] = 0;
-          } else {
-            g_SRPCSoundIOPInfo.stream_status[i] = stream_status;
-            g_SRPCSoundIOPInfo.stream_id[i] = cmd->id;
-            g_SRPCSoundIOPInfo.stream_position[i] = cmd->position_for_ee;
+            g_SRPCSoundIOPInfo.stream_position[i] = position;
+          } else if (!cmd->flags.stereo_secondary) {
+            g_SRPCSoundIOPInfo.music_status = stream_status;
+            g_SRPCSoundIOPInfo.music_position = position;
           }
         }
         // CpuSuspendIntr(local_20);
 
         // CpuResumeIntr(local_20[0]);
-        g_SRPCSoundIOPInfo.iop_ticks = g_nIopTicks;
         g_SRPCSoundIOPInfo.freemem = 12345;  // hack
-        g_SRPCSoundIOPInfo.frame = g_nFrameNum;
         g_SRPCSoundIOPInfo.freemem2 = QueryTotalFreeMemSize();
         g_SRPCSoundIOPInfo.nocd = 0;     // hack
         g_SRPCSoundIOPInfo.dirtycd = 0;  // hack
-        g_SRPCSoundIOPInfo.dupseg = -1;
-        g_SRPCSoundIOPInfo.diskspeed[0] = 0;
-        g_SRPCSoundIOPInfo.diskspeed[1] = 0;
-        g_SRPCSoundIOPInfo.lastspeed = 0;
 
         memset(&g_SRPCSoundIOPInfo.sound_bank0[0], 0, 8 * 16);
 
@@ -183,12 +181,13 @@ u32 VBlankThread() {
         for (int i = 0; i < 48; i++) {
           g_SRPCSoundIOPInfo.chinfo[i] = (snd_GetVoiceStatus(i) != 1) - 1;
         }
+        UpdateSounds(g_SRPCSoundIOPInfo.id_info);
 
         sceSifDmaData dma;
         dma.data = &g_SRPCSoundIOPInfo;
         dma.addr = (void*)(u64)g_nInfoEE;
         dma.size = sizeof(g_SRPCSoundIOPInfo);
-        static_assert(sizeof(g_SRPCSoundIOPInfo) == 0x2d0);
+        static_assert(sizeof(g_SRPCSoundIOPInfo) == 0x2c0);
         dma.mode = 0;
         /*dmaid =*/sceSifSetDma(&dma, 1);
       }

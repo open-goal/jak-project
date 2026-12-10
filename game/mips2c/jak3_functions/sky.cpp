@@ -36,9 +36,6 @@ void link() {
 }
 
 }  // namespace set_sky_vf23_value
-}  // namespace Mips2C::jak3
-
-namespace Mips2C::jak3 {
 namespace set_tex_offset {
 u64 execute(void* ctxt) {
   auto* c = (ExecutionContext*)ctxt;
