@@ -5,5 +5,5 @@
   "tpage-3465.go"
   "time-freeze-ag.go"
   "time-freeze-debris-ag.go"
-  "peaktbox.o"
+  "peaktbox.go"
  ))

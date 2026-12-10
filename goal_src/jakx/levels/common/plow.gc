@@ -5,6 +5,14 @@
 ;; name in dgo: plow
 ;; dgos: ATOPLOW, KCRSPLOW
 
+(define-extern *range-plowexplo-color* curve-color-fast)
+(define-extern *curve-plowexplo-alpha* curve2d-fast)
+(define-extern *curve-plowexplo-scale-x* curve2d-fast)
+(define-extern *curve-plowexplo-scale-y* curve2d-fast)
+(define-extern *range-plowexplo-alpha* curve2d-fast)
+(define-extern *range-plowexplo-scale-x* curve2d-fast)
+(define-extern *range-plowexplo-scale-y* curve2d-fast)
+
 ;; DECOMP BEGINS
 
 (defskelgroup skel-plow plow plow-lod0-jg plow-idle-ja
@@ -961,17 +969,17 @@
 
 (defmethod deactivate ((this plow))
   "Make a process dead, clean it up, remove it from the active pool, and return to dead pool."
-  (sparticle-launch-control-method-19 (-> this thruster-left))
-  (sparticle-launch-control-method-19 (-> this thruster-right))
-  (sparticle-launch-control-method-19 (-> this thruster-left-small))
-  (sparticle-launch-control-method-19 (-> this thruster-right-small))
-  (sparticle-launch-control-method-19 (-> this thruster-main))
-  (sparticle-launch-control-method-19 (-> this eye-left))
-  (sparticle-launch-control-method-19 (-> this eye-right))
-  (sparticle-launch-control-method-19 (-> this eye-left-small))
-  (sparticle-launch-control-method-19 (-> this eye-right-small))
-  (sparticle-launch-control-method-19 (-> this smoke))
-  (sparticle-launch-control-method-19 (-> this smoke2))
+  (kill-particles (-> this thruster-left))
+  (kill-particles (-> this thruster-right))
+  (kill-particles (-> this thruster-left-small))
+  (kill-particles (-> this thruster-right-small))
+  (kill-particles (-> this thruster-main))
+  (kill-particles (-> this eye-left))
+  (kill-particles (-> this eye-right))
+  (kill-particles (-> this eye-left-small))
+  (kill-particles (-> this eye-right-small))
+  (kill-particles (-> this smoke))
+  (kill-particles (-> this smoke2))
   (call-parent-method this)
   (none)
   )
@@ -1174,7 +1182,7 @@
     (set-vector! (-> a1-3 fountain-rand-transv-lo) -40960.0 40960.0 -40960.0 1.0)
     (set-vector! (-> a1-3 fountain-rand-transv-hi) 40960.0 122880.0 40960.0 1.0)
     (set! (-> a1-3 fountain-rand-transv-hi w) 16384.0)
-    (set! (-> a1-3 duration) (the-as uint 300))
+    (set! (-> a1-3 duration) (seconds 1))
     (debris-spawn this a1-3 *plow-debris-params* (the-as process-drawable #f))
     )
   (when (type? (-> this root) collide-shape)
@@ -1360,7 +1368,7 @@
         )
       )
     (if (not (-> self minimap))
-        (set! (-> self minimap) (minimap-method-9 *minimap* self 8 #f #t 0))
+        (set! (-> self minimap) (add-icon! *minimap* self (minimap-class raptor) #f (the-as vector #t) 0))
         )
     (until #f
       (suspend)
@@ -1615,7 +1623,7 @@
             (new 'static 'pat-surface :noentity #x1 :nojak #x1 :probe #x1 :noendlessfall #x1 :board #x1)
             )
       (set! (-> a0-1 action-mask) (collide-action solid))
-      (set! (-> a0-1 nav-mesh) #f)
+      (set! (-> a0-1 best-other-prim) #f)
       )
     (!= (fill-and-probe-using-line-sphere *collide-cache* v1-0) -100000000.0)
     )

@@ -7,3 +7,2244 @@
 
 ;; DECOMP BEGINS
 
+;; WARN: Return type mismatch process vs net-player.
+(defmethod spawn-net-player ((this net-game-mgr-deathrace) (arg0 int))
+  (the-as
+    net-player
+    (ppointer->process
+      (process-spawn net-player-deathrace :init net-player-init-local arg0 :name "net-player-deathrace")
+      )
+    )
+  )
+
+(defmethod player-score-higher? ((this net-player-deathrace) (arg0 net-player))
+  ((method-of-type net-player player-score-higher?) this arg0)
+  )
+
+(defmethod setup-car-colors ((this net-player-deathrace))
+  (cond
+    ((and (>= (-> this player-id) 0) (< (-> this player-id) 16))
+     ((method-of-type net-player-race setup-car-colors) this)
+     )
+    (else
+      (set! (-> this color) *color-light-gray*)
+      (set! (-> this font-color) (font-color font-color-46))
+      )
+    )
+  0
+  (none)
+  )
+
+;; WARN: Return type mismatch symbol vs object.
+(defmethod use-target-cam? ((this net-player-deathrace) (arg0 wvehicle))
+  #f
+  )
+
+(define *hud-deathrace-stats-single*
+  (new 'static 'boxed-array :type hud-item
+    (new 'static 'hud-score-single
+      :scale #x100
+      :flags (hud-item-flag align-right bit10 bit17)
+      :effect (new 'static 'hud-effect-group
+        :items (new 'static 'boxed-array :type hud-effect
+          (new 'static 'hud-effect-trigger-sound :message 'update-score-sound2 :soundname #x268)
+          (new 'static 'hud-effect-trigger-score-sound :message 'update-score-sound1 :soundname #x143)
+          (new 'static 'hud-effect-slide :message 'enter :slide-time 150.0 :message-is-enter #f)
+          )
+        )
+      :items (new 'static 'boxed-array :type hud-item
+        (new 'static 'hud-item-string
+          :alpha #xff
+          :width #xc8
+          :height 32
+          :zval #xfff0
+          :scale #x73
+          :flags (hud-item-flag align-right)
+          :effect #f
+          :text-id (text-id text-id-1726)
+          :font-effect #x8
+          :color (font-color yellow)
+          :font-flags (hud-string-flag right)
+          :has-outline #t
+          )
+        (new 'static 'hud-item-group
+          :position-y 5
+          :scale #x100
+          :flags (hud-item-flag below-prev align-right)
+          :effect #f
+          :items (new 'static 'boxed-array :type hud-item (new 'static 'hud-item-string
+                                                     :alpha #xff
+                                                     :width #x80
+                                                     :height 32
+                                                     :zval #xfff0
+                                                     :scale #x14c
+                                                     :effect (new 'static 'hud-effect-throb
+                                                       :message 'update-score
+                                                       :throb-time 37
+                                                       :scale 0.6
+                                                       :throb-alpha 1.0
+                                                       :max-alpha 1.0
+                                                       )
+                                                     :font-effect #x8
+                                                     :color (font-color orange)
+                                                     :font-flags (hud-string-flag right)
+                                                     :has-outline #t
+                                                     )
+                                                   )
+          )
+        )
+      :need-event-before-update #t
+      :other-human #f
+      )
+    (new 'static 'hud-lap
+      :scale #x100
+      :flags (hud-item-flag below-prev align-right bit17)
+      :effect (new 'static 'hud-effect-slide :message 'enter :slide-time 150.0 :message-is-enter #f)
+      :items (new 'static 'boxed-array :type hud-item
+        (new 'static 'hud-item-string
+          :alpha #xff
+          :width 80
+          :height 30
+          :zval #xfff0
+          :scale #x73
+          :flags (hud-item-flag align-right)
+          :effect #f
+          :text-id (text-id text-id-1609)
+          :font-effect #x8
+          :color (font-color yellow)
+          :font-flags (hud-string-flag right)
+          :has-outline #t
+          )
+        (new 'static 'hud-item-group
+          :scale #x100
+          :flags (hud-item-flag below-prev align-right)
+          :effect #f
+          :items (new 'static 'boxed-array :type hud-item
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :position-y 5
+              :width 50
+              :height 30
+              :zval #xfff0
+              :scale #xe6
+              :effect #f
+              :font-effect #x8
+              :color (font-color green)
+              :font-flags (hud-string-flag right)
+              :has-outline #t
+              )
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :position-y 5
+              :width 18
+              :height 30
+              :zval #xfff0
+              :scale #x80
+              :flags (hud-item-flag right-of-prev)
+              :effect #f
+              :font-effect #x8
+              :color (font-color green)
+              :font-flags (hud-string-flag right)
+              :has-outline #t
+              )
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :position-y 5
+              :width 22
+              :height 30
+              :zval #xfff0
+              :scale #x99
+              :flags (hud-item-flag right-of-prev)
+              :effect #f
+              :font-effect #x8
+              :color (font-color green)
+              :font-flags (hud-string-flag right)
+              :has-outline #t
+              )
+            )
+          )
+        )
+      :show-total-laps #f
+      :is-net-player-race #t
+      )
+    (new 'static 'hud-clock
+      :scale #xcc
+      :flags (hud-item-flag below-prev align-right)
+      :effect (new 'static 'hud-effect-slide :message 'enter :slide-time 150.0 :message-is-enter #f)
+      :items (new 'static 'boxed-array :type hud-item
+        (new 'static 'hud-item-string
+          :alpha #xff
+          :width #xc8
+          :height 30
+          :zval #xfff0
+          :scale #x80
+          :flags (hud-item-flag align-right)
+          :effect #f
+          :font-effect #x8
+          :color (font-color yellow)
+          :font-flags (hud-string-flag right)
+          :has-outline #t
+          )
+        (new 'static 'hud-item-group
+          :position-y 5
+          :scale #x100
+          :flags (hud-item-flag below-prev align-right)
+          :effect #f
+          :items (new 'static 'boxed-array :type hud-item
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :width 50
+              :height 30
+              :zval #xfff0
+              :scale #xd9
+              :effect #f
+              :font-effect #x8
+              :color (font-color white)
+              :font-flags (hud-string-flag right)
+              :has-outline #t
+              )
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :width 20
+              :height 30
+              :zval #xfff0
+              :scale #xa6
+              :flags (hud-item-flag right-of-prev)
+              :effect #f
+              :font-effect #x8
+              :color (font-color white)
+              :font-flags (hud-string-flag middle)
+              :has-outline #t
+              )
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :width 50
+              :height 30
+              :zval #xfff0
+              :scale #xa6
+              :flags (hud-item-flag right-of-prev)
+              :effect #f
+              :font-effect #x8
+              :color (font-color white)
+              :font-flags (hud-string-flag middle)
+              :has-outline #t
+              )
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :width 20
+              :height 30
+              :zval #xfff0
+              :scale #x73
+              :flags (hud-item-flag right-of-prev)
+              :effect #f
+              :font-effect #x8
+              :color (font-color white)
+              :font-flags (hud-string-flag middle)
+              :has-outline #t
+              )
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :width 50
+              :height 30
+              :zval #xfff0
+              :scale #x73
+              :flags (hud-item-flag right-of-prev)
+              :effect #f
+              :font-effect #x8
+              :color (font-color white)
+              :font-flags (hud-string-flag middle)
+              :has-outline #t
+              )
+            )
+          )
+        )
+      :count-up #f
+      :fixed-time? #f
+      :show-before-red #t
+      :red-time #x5dc
+      :text-id (text-id text-id-1614)
+      )
+    (new 'static 'hud-medal
+      :scale #x100
+      :flags (hud-item-flag below-prev align-right)
+      :effect (new 'static 'hud-effect-slide :message 'enter :slide-time 150.0 :message-is-enter #f)
+      :items (new 'static 'boxed-array :type hud-item
+        (new 'static 'hud-item-string
+          :alpha #xff
+          :width #x96
+          :height 30
+          :zval #xfff0
+          :scale #x73
+          :flags (hud-item-flag align-right)
+          :effect #f
+          :font-effect #x8
+          :color (font-color yellow)
+          :font-flags (hud-string-flag right)
+          :has-outline #t
+          )
+        (new 'static 'hud-item-string
+          :alpha #xff
+          :position-y 5
+          :width 50
+          :height 30
+          :zval #xfff0
+          :scale #x100
+          :flags (hud-item-flag below-prev align-right)
+          :effect #f
+          :font-effect #x8
+          :color (font-color white)
+          :font-flags (hud-string-flag right)
+          :has-outline #t
+          )
+        (new 'static 'hud-clock
+          :position-y 5
+          :scale #xcc
+          :flags (hud-item-flag below-prev align-right)
+          :effect #f
+          :items (new 'static 'boxed-array :type hud-item
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :width #xc8
+              :height 30
+              :zval #xfff0
+              :scale #x80
+              :flags (hud-item-flag align-right)
+              :effect #f
+              :font-effect #x8
+              :color (font-color yellow)
+              :font-flags (hud-string-flag right)
+              :has-outline #t
+              )
+            (new 'static 'hud-item-group
+              :position-y 5
+              :scale #x100
+              :flags (hud-item-flag below-prev align-right)
+              :effect #f
+              :items (new 'static 'boxed-array :type hud-item
+                (new 'static 'hud-item-string
+                  :alpha #xff
+                  :width 50
+                  :height 30
+                  :zval #xfff0
+                  :scale #xd9
+                  :effect #f
+                  :font-effect #x8
+                  :color (font-color white)
+                  :font-flags (hud-string-flag right)
+                  :has-outline #t
+                  )
+                (new 'static 'hud-item-string
+                  :alpha #xff
+                  :width 20
+                  :height 30
+                  :zval #xfff0
+                  :scale #xa6
+                  :flags (hud-item-flag right-of-prev)
+                  :effect #f
+                  :font-effect #x8
+                  :color (font-color white)
+                  :font-flags (hud-string-flag middle)
+                  :has-outline #t
+                  )
+                (new 'static 'hud-item-string
+                  :alpha #xff
+                  :width 50
+                  :height 30
+                  :zval #xfff0
+                  :scale #xa6
+                  :flags (hud-item-flag right-of-prev)
+                  :effect #f
+                  :font-effect #x8
+                  :color (font-color white)
+                  :font-flags (hud-string-flag middle)
+                  :has-outline #t
+                  )
+                (new 'static 'hud-item-string
+                  :alpha #xff
+                  :width 20
+                  :height 30
+                  :zval #xfff0
+                  :scale #x73
+                  :flags (hud-item-flag right-of-prev)
+                  :effect #f
+                  :font-effect #x8
+                  :color (font-color white)
+                  :font-flags (hud-string-flag middle)
+                  :has-outline #t
+                  )
+                (new 'static 'hud-item-string
+                  :alpha #xff
+                  :width 50
+                  :height 30
+                  :zval #xfff0
+                  :scale #x73
+                  :flags (hud-item-flag right-of-prev)
+                  :effect #f
+                  :font-effect #x8
+                  :color (font-color white)
+                  :font-flags (hud-string-flag middle)
+                  :has-outline #t
+                  )
+                )
+              )
+            )
+          :count-up #f
+          :fixed-time? #t
+          :show-before-red #t
+          )
+        )
+      :score-as-time #f
+      )
+    )
+  )
+
+(define *hud-deathrace-stats-single-proc* (the-as hud-deathrace-stats-single #f))
+
+(deftype hud-deathrace-stats-single (in-game-hud)
+  ()
+  )
+
+
+;; WARN: Return type mismatch in-game-hud vs hud-deathrace-stats-single.
+(defmethod relocate ((this hud-deathrace-stats-single) (offset int))
+  (set! *hud-deathrace-stats-single-proc* this)
+  (if (nonzero? *hud-deathrace-stats-single-proc*)
+      (set! *hud-deathrace-stats-single-proc* (&+ *hud-deathrace-stats-single-proc* offset))
+      )
+  (the-as hud-deathrace-stats-single ((method-of-type in-game-hud relocate) this offset))
+  )
+
+(defmethod init-callback ((this hud-deathrace-stats-single))
+  (set! (-> this items) *hud-deathrace-stats-single*)
+  (set! (-> this manager) (new 'static 'basic-manager))
+  (set! *hud-deathrace-stats-single-proc* this)
+  ((method-of-type in-game-hud init-callback) this)
+  (none)
+  )
+
+(defmethod deactivate ((this hud-deathrace-stats-single))
+  "Make a process dead, clean it up, remove it from the active pool, and return to dead pool."
+  (set! *hud-deathrace-stats-single-proc* #f)
+  ((method-of-type in-game-hud deactivate) this)
+  (none)
+  )
+
+(defmethod draw ((this hud-deathrace-stats-single))
+  (when *debug-hud*
+    (set! (-> this real-items) *hud-deathrace-stats-single*)
+    (init-callback this)
+    )
+  ((method-of-type in-game-hud draw) this)
+  (none)
+  )
+
+;; WARN: Return type mismatch process vs hud-deathrace-stats-single.
+(defun spawn-hud-deathrace-stats-single ()
+  (the-as
+    hud-deathrace-stats-single
+    (cond
+      (*hud-deathrace-stats-single-proc*
+        *hud-deathrace-stats-single-proc*
+        )
+      (*net-game-mgr*
+        (let ((v0-0 (ppointer->process (process-spawn
+                                         hud-deathrace-stats-single
+                                         :init hud-init-by-other
+                                         :name "hud-deathrace-stats-single"
+                                         :to *net-game-mgr*
+                                         )
+                                       )
+                    )
+              )
+          (when v0-0
+            (set! (-> (the-as hud-deathrace-stats-single v0-0) inited-strings-count) 0)
+            0
+            )
+          v0-0
+          )
+        )
+      (else
+        (the-as process #f)
+        )
+      )
+    )
+  )
+
+(define *hud-deathrace-stats-multi*
+  (new 'static 'boxed-array :type hud-item
+    (new 'static 'hud-score-single
+      :scale #x100
+      :flags (hud-item-flag align-right bit10 bit17)
+      :effect (new 'static 'hud-effect-group
+        :items (new 'static 'boxed-array :type hud-effect
+          (new 'static 'hud-effect-trigger-sound :message 'update-score-sound2 :soundname #x268)
+          (new 'static 'hud-effect-trigger-score-sound :message 'update-score-sound1 :soundname #x143)
+          (new 'static 'hud-effect-slide :message 'enter :slide-time 150.0 :message-is-enter #f)
+          )
+        )
+      :items (new 'static 'boxed-array :type hud-item
+        (new 'static 'hud-item-string
+          :alpha #xff
+          :width #xc8
+          :height 32
+          :zval #xfff0
+          :scale #x73
+          :flags (hud-item-flag align-right)
+          :effect #f
+          :text-id (text-id text-id-1726)
+          :font-effect #x8
+          :color (font-color yellow)
+          :font-flags (hud-string-flag right)
+          :has-outline #t
+          )
+        (new 'static 'hud-item-group
+          :position-y 5
+          :scale #x100
+          :flags (hud-item-flag below-prev align-right)
+          :effect #f
+          :items (new 'static 'boxed-array :type hud-item (new 'static 'hud-item-string
+                                                     :alpha #xff
+                                                     :width #x80
+                                                     :height 32
+                                                     :zval #xfff0
+                                                     :scale #x14c
+                                                     :effect (new 'static 'hud-effect-throb
+                                                       :message 'update-score
+                                                       :throb-time 37
+                                                       :scale 0.6
+                                                       :throb-alpha 1.0
+                                                       :max-alpha 1.0
+                                                       )
+                                                     :font-effect #x8
+                                                     :color (font-color orange)
+                                                     :font-flags (hud-string-flag right)
+                                                     :has-outline #t
+                                                     )
+                                                   )
+          )
+        )
+      :need-event-before-update #t
+      :other-human #f
+      )
+    (new 'static 'hud-lap
+      :scale #x100
+      :flags (hud-item-flag below-prev align-right bit17)
+      :effect (new 'static 'hud-effect-slide :message 'enter :slide-time 150.0 :message-is-enter #f)
+      :items (new 'static 'boxed-array :type hud-item
+        (new 'static 'hud-item-string
+          :alpha #xff
+          :width 80
+          :height 30
+          :zval #xfff0
+          :scale #x73
+          :flags (hud-item-flag align-right)
+          :effect #f
+          :text-id (text-id text-id-1609)
+          :font-effect #x8
+          :color (font-color yellow)
+          :font-flags (hud-string-flag right)
+          :has-outline #t
+          )
+        (new 'static 'hud-item-group
+          :scale #x100
+          :flags (hud-item-flag below-prev align-right)
+          :effect #f
+          :items (new 'static 'boxed-array :type hud-item
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :position-y 5
+              :width 50
+              :height 30
+              :zval #xfff0
+              :scale #xe6
+              :effect #f
+              :font-effect #x8
+              :color (font-color green)
+              :font-flags (hud-string-flag right)
+              :has-outline #t
+              )
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :position-y 5
+              :width 18
+              :height 30
+              :zval #xfff0
+              :scale #x80
+              :flags (hud-item-flag right-of-prev)
+              :effect #f
+              :font-effect #x8
+              :color (font-color green)
+              :font-flags (hud-string-flag right)
+              :has-outline #t
+              )
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :position-y 5
+              :width 22
+              :height 30
+              :zval #xfff0
+              :scale #x99
+              :flags (hud-item-flag right-of-prev)
+              :effect #f
+              :font-effect #x8
+              :color (font-color green)
+              :font-flags (hud-string-flag right)
+              :has-outline #t
+              )
+            )
+          )
+        )
+      :show-total-laps #f
+      :is-net-player-race #t
+      )
+    (new 'static 'hud-clock
+      :scale #xcc
+      :flags (hud-item-flag below-prev align-right)
+      :effect (new 'static 'hud-effect-slide :message 'enter :slide-time 150.0 :message-is-enter #f)
+      :items (new 'static 'boxed-array :type hud-item
+        (new 'static 'hud-item-string
+          :alpha #xff
+          :width #xc8
+          :height 30
+          :zval #xfff0
+          :scale #x80
+          :flags (hud-item-flag align-right)
+          :effect #f
+          :font-effect #x8
+          :color (font-color yellow)
+          :font-flags (hud-string-flag right)
+          :has-outline #t
+          )
+        (new 'static 'hud-item-group
+          :position-y 5
+          :scale #x100
+          :flags (hud-item-flag below-prev align-right)
+          :effect #f
+          :items (new 'static 'boxed-array :type hud-item
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :width 50
+              :height 30
+              :zval #xfff0
+              :scale #xd9
+              :effect #f
+              :font-effect #x8
+              :color (font-color white)
+              :font-flags (hud-string-flag right)
+              :has-outline #t
+              )
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :width 20
+              :height 30
+              :zval #xfff0
+              :scale #xa6
+              :flags (hud-item-flag right-of-prev)
+              :effect #f
+              :font-effect #x8
+              :color (font-color white)
+              :font-flags (hud-string-flag middle)
+              :has-outline #t
+              )
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :width 50
+              :height 30
+              :zval #xfff0
+              :scale #xa6
+              :flags (hud-item-flag right-of-prev)
+              :effect #f
+              :font-effect #x8
+              :color (font-color white)
+              :font-flags (hud-string-flag middle)
+              :has-outline #t
+              )
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :width 20
+              :height 30
+              :zval #xfff0
+              :scale #x73
+              :flags (hud-item-flag right-of-prev)
+              :effect #f
+              :font-effect #x8
+              :color (font-color white)
+              :font-flags (hud-string-flag middle)
+              :has-outline #t
+              )
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :width 50
+              :height 30
+              :zval #xfff0
+              :scale #x73
+              :flags (hud-item-flag right-of-prev)
+              :effect #f
+              :font-effect #x8
+              :color (font-color white)
+              :font-flags (hud-string-flag middle)
+              :has-outline #t
+              )
+            )
+          )
+        )
+      :count-up #f
+      :fixed-time? #f
+      :show-before-red #t
+      :red-time #x5dc
+      :text-id (text-id text-id-1614)
+      )
+    (new 'static 'hud-score-single
+      :scale #x100
+      :flags (hud-item-flag below-prev align-right bit17)
+      :effect (new 'static 'hud-effect-group
+        :items (new 'static 'boxed-array :type hud-effect
+          (new 'static 'hud-effect-trigger-sound :message 'update-score-sound2 :soundname #x268)
+          (new 'static 'hud-effect-trigger-score-sound :message 'update-score-sound1 :soundname #x143)
+          (new 'static 'hud-effect-slide :message 'enter :slide-time 150.0 :message-is-enter #f)
+          )
+        )
+      :items (new 'static 'boxed-array :type hud-item
+        (new 'static 'hud-item-string
+          :alpha #xff
+          :width #xc8
+          :height 32
+          :zval #xfff0
+          :scale #x73
+          :flags (hud-item-flag align-right)
+          :effect #f
+          :text-id (text-id text-id-3040)
+          :font-effect #x8
+          :color (font-color yellow)
+          :font-flags (hud-string-flag right)
+          :has-outline #t
+          )
+        (new 'static 'hud-item-group
+          :position-y 5
+          :scale #x100
+          :flags (hud-item-flag below-prev align-right)
+          :effect #f
+          :items (new 'static 'boxed-array :type hud-item (new 'static 'hud-item-string
+                                                     :alpha #xff
+                                                     :width #x80
+                                                     :height 32
+                                                     :zval #xfff0
+                                                     :scale #xe8
+                                                     :effect (new 'static 'hud-effect-throb
+                                                       :message 'update-score
+                                                       :throb-time 37
+                                                       :scale 0.6
+                                                       :throb-alpha 1.0
+                                                       :max-alpha 1.0
+                                                       )
+                                                     :font-effect #x8
+                                                     :color (font-color orange)
+                                                     :font-flags (hud-string-flag right)
+                                                     :has-outline #t
+                                                     )
+                                                   )
+          )
+        )
+      :need-event-before-update #f
+      :other-human #t
+      )
+    )
+  )
+
+(define *hud-deathrace-stats-multi-proc* (the-as hud-deathrace-stats-multi #f))
+
+(deftype hud-deathrace-stats-multi (in-game-hud)
+  ()
+  )
+
+
+;; WARN: Return type mismatch in-game-hud vs hud-deathrace-stats-multi.
+(defmethod relocate ((this hud-deathrace-stats-multi) (offset int))
+  (set! *hud-deathrace-stats-multi-proc* this)
+  (if (nonzero? *hud-deathrace-stats-multi-proc*)
+      (set! *hud-deathrace-stats-multi-proc* (&+ *hud-deathrace-stats-multi-proc* offset))
+      )
+  (the-as hud-deathrace-stats-multi ((method-of-type in-game-hud relocate) this offset))
+  )
+
+(defmethod init-callback ((this hud-deathrace-stats-multi))
+  (set! (-> this items) *hud-deathrace-stats-multi*)
+  (set! (-> this manager) (new 'static 'basic-manager))
+  (set! *hud-deathrace-stats-multi-proc* this)
+  ((method-of-type in-game-hud init-callback) this)
+  (none)
+  )
+
+(defmethod deactivate ((this hud-deathrace-stats-multi))
+  "Make a process dead, clean it up, remove it from the active pool, and return to dead pool."
+  (set! *hud-deathrace-stats-multi-proc* #f)
+  ((method-of-type in-game-hud deactivate) this)
+  (none)
+  )
+
+(defmethod draw ((this hud-deathrace-stats-multi))
+  (when *debug-hud*
+    (set! (-> this real-items) *hud-deathrace-stats-multi*)
+    (init-callback this)
+    )
+  ((method-of-type in-game-hud draw) this)
+  (none)
+  )
+
+;; WARN: Return type mismatch process vs hud-deathrace-stats-multi.
+(defun spawn-hud-deathrace-stats-multi ()
+  (the-as
+    hud-deathrace-stats-multi
+    (cond
+      (*hud-deathrace-stats-multi-proc*
+        *hud-deathrace-stats-multi-proc*
+        )
+      (*net-game-mgr*
+        (let ((v0-0 (ppointer->process (process-spawn
+                                         hud-deathrace-stats-multi
+                                         :init hud-init-by-other
+                                         :name "hud-deathrace-stats-multi"
+                                         :to *net-game-mgr*
+                                         )
+                                       )
+                    )
+              )
+          (when v0-0
+            (set! (-> (the-as hud-deathrace-stats-multi v0-0) inited-strings-count) 0)
+            0
+            )
+          v0-0
+          )
+        )
+      (else
+        (the-as process #f)
+        )
+      )
+    )
+  )
+
+(define *hud-deathrace-stats-split-view-0*
+  (new 'static 'boxed-array :type hud-item
+    (new 'static 'hud-score-single
+      :scale #x100
+      :flags (hud-item-flag align-right bit10 bit17)
+      :effect (new 'static 'hud-effect-group
+        :items (new 'static 'boxed-array :type hud-effect
+          (new 'static 'hud-effect-trigger-sound :message 'update-score-sound2 :soundname #x268)
+          (new 'static 'hud-effect-trigger-score-sound :message 'update-score-sound1 :soundname #x143)
+          (new 'static 'hud-effect-slide :message 'enter :slide-time 150.0 :message-is-enter #f)
+          )
+        )
+      :items (new 'static 'boxed-array :type hud-item
+        (new 'static 'hud-item-string
+          :alpha #xff
+          :width #xc8
+          :height 32
+          :zval #xfff0
+          :scale #x73
+          :flags (hud-item-flag align-right)
+          :effect #f
+          :text-id (text-id text-id-1726)
+          :font-effect #x8
+          :color (font-color yellow)
+          :font-flags (hud-string-flag right)
+          :has-outline #t
+          )
+        (new 'static 'hud-item-group
+          :position-y 5
+          :scale #x100
+          :flags (hud-item-flag below-prev align-right)
+          :effect #f
+          :items (new 'static 'boxed-array :type hud-item (new 'static 'hud-item-string
+                                                     :alpha #xff
+                                                     :width #x80
+                                                     :height 32
+                                                     :zval #xfff0
+                                                     :scale #x14c
+                                                     :effect (new 'static 'hud-effect-throb
+                                                       :message 'update-score
+                                                       :throb-time 37
+                                                       :scale 0.6
+                                                       :throb-alpha 1.0
+                                                       :max-alpha 1.0
+                                                       )
+                                                     :font-effect #x8
+                                                     :color (font-color orange)
+                                                     :font-flags (hud-string-flag right)
+                                                     :has-outline #t
+                                                     )
+                                                   )
+          )
+        )
+      :need-event-before-update #t
+      :other-human #f
+      )
+    (new 'static 'hud-lap
+      :scale #x100
+      :flags (hud-item-flag below-prev align-right bit17)
+      :effect (new 'static 'hud-effect-slide :message 'enter :slide-time 150.0 :message-is-enter #f)
+      :items (new 'static 'boxed-array :type hud-item
+        (new 'static 'hud-item-string
+          :alpha #xff
+          :width 80
+          :height 30
+          :zval #xfff0
+          :scale #x73
+          :flags (hud-item-flag align-right)
+          :effect #f
+          :text-id (text-id text-id-1609)
+          :font-effect #x8
+          :color (font-color yellow)
+          :font-flags (hud-string-flag right)
+          :has-outline #t
+          )
+        (new 'static 'hud-item-group
+          :scale #x100
+          :flags (hud-item-flag below-prev align-right)
+          :effect #f
+          :items (new 'static 'boxed-array :type hud-item
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :position-y 5
+              :width 50
+              :height 30
+              :zval #xfff0
+              :scale #xe6
+              :effect #f
+              :font-effect #x8
+              :color (font-color green)
+              :font-flags (hud-string-flag right)
+              :has-outline #t
+              )
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :position-y 5
+              :width 18
+              :height 30
+              :zval #xfff0
+              :scale #x80
+              :flags (hud-item-flag right-of-prev)
+              :effect #f
+              :font-effect #x8
+              :color (font-color green)
+              :font-flags (hud-string-flag right)
+              :has-outline #t
+              )
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :position-y 5
+              :width 22
+              :height 30
+              :zval #xfff0
+              :scale #x99
+              :flags (hud-item-flag right-of-prev)
+              :effect #f
+              :font-effect #x8
+              :color (font-color green)
+              :font-flags (hud-string-flag right)
+              :has-outline #t
+              )
+            )
+          )
+        )
+      :show-total-laps #f
+      :is-net-player-race #t
+      )
+    (new 'static 'hud-clock
+      :scale #xcc
+      :flags (hud-item-flag below-prev align-right)
+      :effect (new 'static 'hud-effect-slide :message 'enter :slide-time 150.0 :message-is-enter #f)
+      :items (new 'static 'boxed-array :type hud-item
+        (new 'static 'hud-item-string
+          :alpha #xff
+          :width #xc8
+          :height 30
+          :zval #xfff0
+          :scale #x80
+          :flags (hud-item-flag align-right)
+          :effect #f
+          :font-effect #x8
+          :color (font-color yellow)
+          :font-flags (hud-string-flag right)
+          :has-outline #t
+          )
+        (new 'static 'hud-item-group
+          :position-y 5
+          :scale #x100
+          :flags (hud-item-flag below-prev align-right)
+          :effect #f
+          :items (new 'static 'boxed-array :type hud-item
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :width 50
+              :height 30
+              :zval #xfff0
+              :scale #xd9
+              :effect #f
+              :font-effect #x8
+              :color (font-color white)
+              :font-flags (hud-string-flag right)
+              :has-outline #t
+              )
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :width 20
+              :height 30
+              :zval #xfff0
+              :scale #xa6
+              :flags (hud-item-flag right-of-prev)
+              :effect #f
+              :font-effect #x8
+              :color (font-color white)
+              :font-flags (hud-string-flag middle)
+              :has-outline #t
+              )
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :width 50
+              :height 30
+              :zval #xfff0
+              :scale #xa6
+              :flags (hud-item-flag right-of-prev)
+              :effect #f
+              :font-effect #x8
+              :color (font-color white)
+              :font-flags (hud-string-flag middle)
+              :has-outline #t
+              )
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :width 20
+              :height 30
+              :zval #xfff0
+              :scale #x73
+              :flags (hud-item-flag right-of-prev)
+              :effect #f
+              :font-effect #x8
+              :color (font-color white)
+              :font-flags (hud-string-flag middle)
+              :has-outline #t
+              )
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :width 50
+              :height 30
+              :zval #xfff0
+              :scale #x73
+              :flags (hud-item-flag right-of-prev)
+              :effect #f
+              :font-effect #x8
+              :color (font-color white)
+              :font-flags (hud-string-flag middle)
+              :has-outline #t
+              )
+            )
+          )
+        )
+      :count-up #f
+      :fixed-time? #f
+      :show-before-red #t
+      :red-time #x5dc
+      :text-id (text-id text-id-1614)
+      )
+    )
+  )
+
+(define *hud-deathrace-stats-split-view-0-proc* (the-as hud-deathrace-stats-split-view-0 #f))
+
+(deftype hud-deathrace-stats-split-view-0 (in-game-hud)
+  ()
+  )
+
+
+;; WARN: Return type mismatch in-game-hud vs hud-deathrace-stats-split-view-0.
+(defmethod relocate ((this hud-deathrace-stats-split-view-0) (offset int))
+  (set! *hud-deathrace-stats-split-view-0-proc* this)
+  (if (nonzero? *hud-deathrace-stats-split-view-0-proc*)
+      (set! *hud-deathrace-stats-split-view-0-proc* (&+ *hud-deathrace-stats-split-view-0-proc* offset))
+      )
+  (the-as hud-deathrace-stats-split-view-0 ((method-of-type in-game-hud relocate) this offset))
+  )
+
+(defmethod init-callback ((this hud-deathrace-stats-split-view-0))
+  (set! (-> this items) *hud-deathrace-stats-split-view-0*)
+  (set! (-> this manager) (new 'static 'basic-manager))
+  (set! *hud-deathrace-stats-split-view-0-proc* this)
+  ((method-of-type in-game-hud init-callback) this)
+  (none)
+  )
+
+(defmethod deactivate ((this hud-deathrace-stats-split-view-0))
+  "Make a process dead, clean it up, remove it from the active pool, and return to dead pool."
+  (set! *hud-deathrace-stats-split-view-0-proc* #f)
+  ((method-of-type in-game-hud deactivate) this)
+  (none)
+  )
+
+(defmethod draw ((this hud-deathrace-stats-split-view-0))
+  (when *debug-hud*
+    (set! (-> this real-items) *hud-deathrace-stats-split-view-0*)
+    (init-callback this)
+    )
+  ((method-of-type in-game-hud draw) this)
+  (none)
+  )
+
+;; WARN: Return type mismatch process vs hud-deathrace-stats-split-view-0.
+(defun spawn-hud-deathrace-stats-split-view-0 ()
+  (the-as
+    hud-deathrace-stats-split-view-0
+    (cond
+      (*hud-deathrace-stats-split-view-0-proc*
+        *hud-deathrace-stats-split-view-0-proc*
+        )
+      (*net-game-mgr*
+        (let ((v0-0 (ppointer->process (process-spawn
+                                         hud-deathrace-stats-split-view-0
+                                         :init hud-init-by-other
+                                         :name "hud-deathrace-stats-split-view-0"
+                                         :to *net-game-mgr*
+                                         )
+                                       )
+                    )
+              )
+          (when v0-0
+            (set! (-> (the-as hud-deathrace-stats-split-view-0 v0-0) inited-strings-count) 0)
+            0
+            )
+          v0-0
+          )
+        )
+      (else
+        (the-as process #f)
+        )
+      )
+    )
+  )
+
+(define *hud-deathrace-stats-split-view-1*
+  (new 'static 'boxed-array :type hud-item
+    (new 'static 'hud-score-single
+      :scale #x100
+      :flags (hud-item-flag align-right bit10 bit17)
+      :effect (new 'static 'hud-effect-group
+        :items (new 'static 'boxed-array :type hud-effect
+          (new 'static 'hud-effect-trigger-sound :message 'update-score-sound2 :soundname #x268)
+          (new 'static 'hud-effect-trigger-score-sound :message 'update-score-sound1 :soundname #x143)
+          (new 'static 'hud-effect-slide :message 'enter :slide-time 150.0 :message-is-enter #f)
+          )
+        )
+      :items (new 'static 'boxed-array :type hud-item
+        (new 'static 'hud-item-string
+          :alpha #xff
+          :width #xc8
+          :height 32
+          :zval #xfff0
+          :scale #x73
+          :flags (hud-item-flag align-right)
+          :effect #f
+          :text-id (text-id text-id-1726)
+          :font-effect #x8
+          :color (font-color yellow)
+          :font-flags (hud-string-flag right)
+          :has-outline #t
+          )
+        (new 'static 'hud-item-group
+          :position-y 5
+          :scale #x100
+          :flags (hud-item-flag below-prev align-right)
+          :effect #f
+          :items (new 'static 'boxed-array :type hud-item (new 'static 'hud-item-string
+                                                     :alpha #xff
+                                                     :width #x80
+                                                     :height 32
+                                                     :zval #xfff0
+                                                     :scale #x14c
+                                                     :effect (new 'static 'hud-effect-throb
+                                                       :message 'update-score
+                                                       :throb-time 37
+                                                       :scale 0.6
+                                                       :throb-alpha 1.0
+                                                       :max-alpha 1.0
+                                                       )
+                                                     :font-effect #x8
+                                                     :color (font-color orange)
+                                                     :font-flags (hud-string-flag right)
+                                                     :has-outline #t
+                                                     )
+                                                   )
+          )
+        )
+      :need-event-before-update #t
+      :other-human #f
+      )
+    (new 'static 'hud-lap
+      :scale #x100
+      :flags (hud-item-flag below-prev align-right bit17)
+      :effect (new 'static 'hud-effect-slide :message 'enter :slide-time 150.0 :message-is-enter #f)
+      :items (new 'static 'boxed-array :type hud-item
+        (new 'static 'hud-item-string
+          :alpha #xff
+          :width 80
+          :height 30
+          :zval #xfff0
+          :scale #x73
+          :flags (hud-item-flag align-right)
+          :effect #f
+          :text-id (text-id text-id-1609)
+          :font-effect #x8
+          :color (font-color yellow)
+          :font-flags (hud-string-flag right)
+          :has-outline #t
+          )
+        (new 'static 'hud-item-group
+          :scale #x100
+          :flags (hud-item-flag below-prev align-right)
+          :effect #f
+          :items (new 'static 'boxed-array :type hud-item
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :position-y 5
+              :width 50
+              :height 30
+              :zval #xfff0
+              :scale #xe6
+              :effect #f
+              :font-effect #x8
+              :color (font-color green)
+              :font-flags (hud-string-flag right)
+              :has-outline #t
+              )
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :position-y 5
+              :width 18
+              :height 30
+              :zval #xfff0
+              :scale #x80
+              :flags (hud-item-flag right-of-prev)
+              :effect #f
+              :font-effect #x8
+              :color (font-color green)
+              :font-flags (hud-string-flag right)
+              :has-outline #t
+              )
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :position-y 5
+              :width 22
+              :height 30
+              :zval #xfff0
+              :scale #x99
+              :flags (hud-item-flag right-of-prev)
+              :effect #f
+              :font-effect #x8
+              :color (font-color green)
+              :font-flags (hud-string-flag right)
+              :has-outline #t
+              )
+            )
+          )
+        )
+      :show-total-laps #f
+      :is-net-player-race #t
+      )
+    (new 'static 'hud-clock
+      :scale #xcc
+      :flags (hud-item-flag below-prev align-right)
+      :effect (new 'static 'hud-effect-slide :message 'enter :slide-time 150.0 :message-is-enter #f)
+      :items (new 'static 'boxed-array :type hud-item
+        (new 'static 'hud-item-string
+          :alpha #xff
+          :width #xc8
+          :height 30
+          :zval #xfff0
+          :scale #x80
+          :flags (hud-item-flag align-right)
+          :effect #f
+          :font-effect #x8
+          :color (font-color yellow)
+          :font-flags (hud-string-flag right)
+          :has-outline #t
+          )
+        (new 'static 'hud-item-group
+          :position-y 5
+          :scale #x100
+          :flags (hud-item-flag below-prev align-right)
+          :effect #f
+          :items (new 'static 'boxed-array :type hud-item
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :width 50
+              :height 30
+              :zval #xfff0
+              :scale #xd9
+              :effect #f
+              :font-effect #x8
+              :color (font-color white)
+              :font-flags (hud-string-flag right)
+              :has-outline #t
+              )
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :width 20
+              :height 30
+              :zval #xfff0
+              :scale #xa6
+              :flags (hud-item-flag right-of-prev)
+              :effect #f
+              :font-effect #x8
+              :color (font-color white)
+              :font-flags (hud-string-flag middle)
+              :has-outline #t
+              )
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :width 50
+              :height 30
+              :zval #xfff0
+              :scale #xa6
+              :flags (hud-item-flag right-of-prev)
+              :effect #f
+              :font-effect #x8
+              :color (font-color white)
+              :font-flags (hud-string-flag middle)
+              :has-outline #t
+              )
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :width 20
+              :height 30
+              :zval #xfff0
+              :scale #x73
+              :flags (hud-item-flag right-of-prev)
+              :effect #f
+              :font-effect #x8
+              :color (font-color white)
+              :font-flags (hud-string-flag middle)
+              :has-outline #t
+              )
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :width 50
+              :height 30
+              :zval #xfff0
+              :scale #x73
+              :flags (hud-item-flag right-of-prev)
+              :effect #f
+              :font-effect #x8
+              :color (font-color white)
+              :font-flags (hud-string-flag middle)
+              :has-outline #t
+              )
+            )
+          )
+        )
+      :count-up #f
+      :fixed-time? #f
+      :show-before-red #t
+      :red-time #x5dc
+      :text-id (text-id text-id-1614)
+      )
+    )
+  )
+
+(define *hud-deathrace-stats-split-view-1-proc* (the-as hud-deathrace-stats-split-view-1 #f))
+
+(deftype hud-deathrace-stats-split-view-1 (in-game-hud)
+  ()
+  )
+
+
+;; WARN: Return type mismatch in-game-hud vs hud-deathrace-stats-split-view-1.
+(defmethod relocate ((this hud-deathrace-stats-split-view-1) (offset int))
+  (set! *hud-deathrace-stats-split-view-1-proc* this)
+  (if (nonzero? *hud-deathrace-stats-split-view-1-proc*)
+      (set! *hud-deathrace-stats-split-view-1-proc* (&+ *hud-deathrace-stats-split-view-1-proc* offset))
+      )
+  (the-as hud-deathrace-stats-split-view-1 ((method-of-type in-game-hud relocate) this offset))
+  )
+
+(defmethod init-callback ((this hud-deathrace-stats-split-view-1))
+  (set! (-> this items) *hud-deathrace-stats-split-view-1*)
+  (set! (-> this manager) (new 'static 'basic-manager))
+  (set! *hud-deathrace-stats-split-view-1-proc* this)
+  ((method-of-type in-game-hud init-callback) this)
+  (none)
+  )
+
+(defmethod deactivate ((this hud-deathrace-stats-split-view-1))
+  "Make a process dead, clean it up, remove it from the active pool, and return to dead pool."
+  (set! *hud-deathrace-stats-split-view-1-proc* #f)
+  ((method-of-type in-game-hud deactivate) this)
+  (none)
+  )
+
+(defmethod draw ((this hud-deathrace-stats-split-view-1))
+  (when *debug-hud*
+    (set! (-> this real-items) *hud-deathrace-stats-split-view-1*)
+    (init-callback this)
+    )
+  ((method-of-type in-game-hud draw) this)
+  (none)
+  )
+
+;; WARN: Return type mismatch process vs hud-deathrace-stats-split-view-1.
+(defun spawn-hud-deathrace-stats-split-view-1 ()
+  (the-as
+    hud-deathrace-stats-split-view-1
+    (cond
+      (*hud-deathrace-stats-split-view-1-proc*
+        *hud-deathrace-stats-split-view-1-proc*
+        )
+      (*net-game-mgr*
+        (let ((v0-0 (ppointer->process (process-spawn
+                                         hud-deathrace-stats-split-view-1
+                                         :init hud-init-by-other
+                                         :name "hud-deathrace-stats-split-view-1"
+                                         :to *net-game-mgr*
+                                         )
+                                       )
+                    )
+              )
+          (when v0-0
+            (set! (-> (the-as hud-deathrace-stats-split-view-1 v0-0) inited-strings-count) 0)
+            0
+            )
+          v0-0
+          )
+        )
+      (else
+        (the-as process #f)
+        )
+      )
+    )
+  )
+
+(defun spawn-hud-deathrace-stats-split ()
+  (if (zero? (view-get-active-index))
+      (spawn-hud-deathrace-stats-split-view-0)
+      (spawn-hud-deathrace-stats-split-view-1)
+      )
+  )
+
+;; WARN: Return type mismatch symbol vs none.
+(defmethod spawn-huds ((this net-game-mgr-deathrace))
+  (let ((t9-0 (method-of-type net-game-mgr spawn-huds)))
+    (t9-0 this)
+    )
+  (dotimes (s5-0 (if (= (-> *viewport-array* mode) (viewport-mode single))
+                     1
+                     2
+                     )
+                 )
+    (view-push-context s5-0)
+    (set! (-> this stats-hud s5-0) (process->handle (cond
+                                                      ((= (-> *viewport-array* mode) (viewport-mode single))
+                                                       (view-push-context 0)
+                                                       (let ((s4-0 (if (< (-> this human-ct) 2)
+                                                                       (spawn-hud-deathrace-stats-single)
+                                                                       (spawn-hud-deathrace-stats-multi)
+                                                                       )
+                                                                   )
+                                                             )
+                                                         (view-pop-context)
+                                                         s4-0
+                                                         )
+                                                       )
+                                                      (else
+                                                        (spawn-hud-deathrace-stats-split)
+                                                        )
+                                                      )
+                                                    )
+          )
+    (view-pop-context)
+    )
+  (none)
+  )
+
+(defstate startup (net-game-mgr-deathrace)
+  :virtual #t
+  :code (behavior ()
+    (net-game-mgr-race-startup)
+    (want-sound-bank! *load-state* 5 'bobc #f)
+    (until (= (level-status? *level* 'drone #f) 'active)
+      (suspend)
+      )
+    (go-virtual waiting-race-start)
+    )
+  )
+
+(defstate racing (net-game-mgr-deathrace)
+  :virtual #t
+  :enter (behavior ()
+    (let ((t9-0 (-> (method-of-type net-game-mgr-race racing) enter)))
+      (if t9-0
+          (t9-0)
+          )
+      )
+    (set! (-> self next-drone-spawn-time)
+          (the-as time-frame (+ (- (- 1200 (if *net-world*
+                                               (-> *net-world* net-state total-pause-time)
+                                               0
+                                               )
+                                      )
+                                   (if *net-world*
+                                       (-> *net-world* net-state game-start-time)
+                                       0
+                                       )
+                                   )
+                                (if *net-mgr*
+                                    (-> *net-mgr* game-state time)
+                                    0
+                                    )
+                                )
+                  )
+          )
+    (dotimes (v1-8 2)
+      (set! (-> self hud-player-indicators v1-8) (the-as handle #f))
+      )
+    (spawn-huds self)
+    )
+  :trans (behavior ()
+    (let ((t9-0 (-> (method-of-type net-game-mgr-race racing) trans)))
+      (if t9-0
+          (t9-0)
+          )
+      )
+    )
+  )
+
+(defmethod set-ai-player-name ((this net-game-mgr-deathrace) (arg0 int))
+  (let ((s5-0 format)
+        (a0-2 (clear *temp-string*))
+        (a1-1 "")
+        )
+    (+ arg0 -15)
+    (s5-0 a0-2 a1-1)
+    )
+  (charp<-string (-> *net-player-names* arg0 name) *temp-string*)
+  (charp<-string (-> *net-player-names* arg0 format-name) *temp-string*)
+  0
+  (none)
+  )
+
+(defmethod game-mgr-event-handler ((this net-game-mgr-deathrace) (arg0 process) (arg1 int) (arg2 symbol) (arg3 event-message-block))
+  (case arg2
+    (('respawn-time?)
+     (< (-> this next-drone-spawn-time) (- (- (if *net-mgr*
+                                                  (-> *net-mgr* game-state time)
+                                                  0
+                                                  )
+                                              (if *net-world*
+                                                  (-> *net-world* net-state game-start-time)
+                                                  0
+                                                  )
+                                              )
+                                           (if *net-world*
+                                               (-> *net-world* net-state total-pause-time)
+                                               0
+                                               )
+                                           )
+        )
+     )
+    (('drone-respawned)
+     (set! (-> this next-drone-spawn-time)
+           (the-as time-frame (+ (- (- 225 (if *net-world*
+                                               (-> *net-world* net-state total-pause-time)
+                                               0
+                                               )
+                                       )
+                                    (if *net-world*
+                                        (-> *net-world* net-state game-start-time)
+                                        0
+                                        )
+                                    )
+                                 (if *net-mgr*
+                                     (-> *net-mgr* game-state time)
+                                     0
+                                     )
+                                 )
+                   )
+           )
+     (let ((s5-0 (alloc-msg this 'set-next-drone-spawn-time)))
+       (write-int32 s5-0 (the-as int (-> this next-drone-spawn-time)))
+       (send-msg this s5-0 -2 80)
+       (free-msg this s5-0)
+       )
+     )
+    (('begin-race)
+     ((method-of-type net-game-mgr-race game-mgr-event-handler) this arg0 arg1 arg2 arg3)
+     )
+    (else
+      ((method-of-type net-game-mgr-race game-mgr-event-handler) this arg0 arg1 arg2 arg3)
+      )
+    )
+  )
+
+(defmethod get-racer-count ((this net-game-mgr-deathrace))
+  (-> this human-ct)
+  )
+
+;; WARN: Return type mismatch object vs none.
+(defmethod handle-net-msg ((this net-game-mgr-deathrace) (arg0 symbol) (arg1 mem-buffer) (arg2 int))
+  (case arg0
+    (('set-next-drone-spawn-time)
+     (set! (-> this next-drone-spawn-time) (the-as time-frame (read-int32 arg1)))
+     )
+    (else
+      ((method-of-type net-game-mgr-race handle-net-msg) this arg0 arg1 arg2)
+      )
+    )
+  (none)
+  )
+
+(defpartgroup group-drone-spawn
+  :id 482
+  :duration (seconds 2)
+  :flags (sp0 sp4 sp12)
+  :bounds (static-bspherem 0 0 0 20)
+  :parts ((sp-item 1542 :flags (sp3 sp6)) (sp-item 1543 :flags (sp3 sp6)))
+  )
+
+(defpart 1542
+  :init-specs ((:texture (glow level-default-sprite))
+    (:num 1.0)
+    (:y (meters 1))
+    (:scale-x (meters 10))
+    (:rot-x (degrees 225))
+    (:scale-y (meters 16))
+    (:r 255.0)
+    (:g 255.0)
+    (:b 255.0)
+    (:a 128.0)
+    (:scalevel-x (meters -0.05))
+    (:scalevel-y :copy scalevel-x)
+    (:fade-a -0.64)
+    (:timer (seconds 0.667))
+    (:flags (sp-cpuinfo-flag-3 use-global-acc))
+    (:func 'spt-func-relative-pos)
+    )
+  )
+
+(defpart 1543
+  :init-specs ((:texture (glow-soft level-default-sprite))
+    (:num 1.0)
+    (:y (meters 1))
+    (:scale-x (meters 8))
+    (:rot-x (degrees 225))
+    (:scale-y (meters 4))
+    (:r 0.0)
+    (:g 32.0)
+    (:b 255.0)
+    (:a 128.0)
+    (:scalevel-x (meters -0.093333334))
+    (:scalevel-y (meters 0.5))
+    (:timer (seconds 0.667))
+    (:flags (sp-cpuinfo-flag-3 use-global-acc))
+    (:func 'spt-func-relative-pos)
+    (:next-time (seconds 0.167))
+    (:next-launcher 1544)
+    )
+  )
+
+(defpart 1544
+  :init-specs ((:scalevel-x (meters -0.033333335))
+    (:scalevel-y (meters 0.06666667))
+    (:next-time (seconds 0.167))
+    (:next-launcher 1545)
+    )
+  )
+
+(defpart 1545
+  :init-specs ((:scalevel-x (meters -0.013333334)) (:scalevel-y (meters 0.033333335)) (:fade-a -2.56))
+  )
+
+;; WARN: Return type mismatch vehicle vs symbol.
+(defmethod net-player-method-78 ((this net-player-deathrace) (arg0 net-player-respawn-info))
+  (set! (-> this impact-death) #f)
+  (set! (-> this combo-hud) (the-as handle #f))
+  (set! (-> this combo-count) 0)
+  (set! (-> this combo-score) 0)
+  (set! (-> this last-score-time) 0)
+  (let ((s4-0 (new 'stack-no-clear 'vehicle-spawn-params)))
+    (setup-spawn-params this arg0 s4-0)
+    (the-as
+      symbol
+      (cond
+        ((and (>= (-> this player-id) 0) (< (-> this player-id) 16))
+         (let* ((v1-7 (-> *net-world* net-state players (-> this player-id) vehicle-selection))
+                (s5-1 (vehicle-spawn (the-as vehicle-type (-> *net-vehicles* v1-7 vt)) s4-0))
+                )
+           (when s5-1
+             (on-vehicle-spawn this (the-as wvehicle s5-1))
+             s5-1
+             )
+           )
+         )
+        (else
+          (logand! (-> s4-0 flags) -2)
+          (set! (-> s4-0 driver-type) (driver-type none))
+          (let ((v1-19 (-> *active-net-players* (-> this focus-player-index))))
+            (when v1-19
+              (let ((t9-3 view-push-context)
+                    (v1-20 (-> v1-19 view))
+                    )
+                (t9-3 (if v1-20
+                          (-> v1-20 index)
+                          -1
+                          )
+                      )
+                )
+              (let* ((s4-1 (vehicle-spawn (vehicle-type drone) s4-0))
+                     (s3-0 (when s4-1
+                             (set! (-> *launch-matrix* trans quad) (-> *null-vector* quad))
+                             (set! (-> *part-tracker-params-default* group) (-> *part-group-id-table* 482))
+                             (vector-reset! (-> *part-tracker-params-default* local-offset))
+                             (set! (-> *part-tracker-params-default* duration) (the-as uint -1))
+                             (set! (-> *part-tracker-params-default* callback) #f)
+                             (set! (-> *part-tracker-params-default* userdata) (the-as uint #f))
+                             (set! (-> *part-tracker-params-default* target) s4-1)
+                             (set! (-> *part-tracker-params-default* mat-joint) 3)
+                             (set! (-> *part-tracker-params-default* local-space-param) 0)
+                             (set! (-> *part-tracker-params-default* local-space-callback) #f)
+                             (set! (-> *part-tracker-params-default* subsampler-num) 1.0)
+                             *part-tracker-params-default*
+                             (if (logtest? (-> *part-group-id-table* 482 flags) (sp-group-flag sp13))
+                                 (process-spawn
+                                   part-tracker-subsampler
+                                   :init part-tracker-subsampler-init
+                                   *part-tracker-params-default*
+                                   :name "part-tracker-subsampler"
+                                   :to s4-1
+                                   :unk 0
+                                   )
+                                 (process-spawn
+                                   part-tracker
+                                   :init part-tracker-init
+                                   *part-tracker-params-default*
+                                   :name "part-tracker"
+                                   :to s4-1
+                                   :unk 0
+                                   )
+                                 )
+                             (let ((v1-50 (make-sound-instance snd-drone-spawn (new 'static 'sound-id) (the-as handle #f))))
+                               (cond
+                                 (v1-50
+                                   (set! (-> v1-50 trans quad) (-> arg0 position quad))
+                                   (logior! (-> v1-50 flags) (sound-spec-flag no-track needs-update))
+                                   (-> v1-50 id)
+                                   )
+                                 (else
+                                   0
+                                   )
+                                 )
+                               )
+                             (logior! (-> (the-as wvehicle s4-1) ai flags) (wvehicle-ai-state-flag force-physics race-finished))
+                             (on-vehicle-spawn this (the-as wvehicle s4-1))
+                             s4-1
+                             )
+                           )
+                     )
+                (view-pop-context)
+                s3-0
+                )
+              )
+            )
+          )
+        )
+      )
+    )
+  )
+
+(defmethod init! ((this net-player-deathrace) (arg0 int))
+  (let ((t9-0 (method-of-type net-player-race init!)))
+    (t9-0 this arg0)
+    )
+  (when (not (and (>= (-> this player-id) 0) (< (-> this player-id) 16)))
+    (set! (-> this speech-id) (the-as uint 0))
+    0
+    )
+  (none)
+  )
+
+;; WARN: Return type mismatch int vs minimap-class.
+(defmethod get-minimap-class ((this net-player-deathrace))
+  (the-as minimap-class (if (and (>= (-> this player-id) 0) (< (-> this player-id) 16))
+                            (the-as int ((method-of-type net-player-race get-minimap-class) this))
+                            7
+                            )
+          )
+  )
+
+(defmethod net-player-method-93 ((this net-player-deathrace))
+  (if (and (>= (-> this player-id) 0) (< (-> this player-id) 16))
+      ((method-of-type net-player-race net-player-method-93) this)
+      )
+  0
+  (none)
+  )
+
+;; WARN: Return type mismatch object vs none.
+(defmethod on-vehicle-spawn ((this net-player-deathrace) (arg0 wvehicle))
+  (let ((t9-0 (method-of-type net-player-race on-vehicle-spawn)))
+    (t9-0 this arg0)
+    )
+  (when (not (and (>= (-> this player-id) 0) (< (-> this player-id) 16)))
+    (set! (-> arg0 v-flags) (the-as vehicle-flag (logior (vehicle-flag no-color-mod) (-> arg0 v-flags))))
+    (set-vector! (-> arg0 draw color-mult) 1.1 1.1 0.5 1.0)
+    (set-vector! (-> arg0 draw color-emissive) 1.1 1.1 0.5 1.0)
+    (let ((v1-16
+            (the-as racer-state (send-event (-> *active-net-players* (-> this focus-player-index)) 'get-racer-state))
+            )
+          )
+      (set! (-> this rstate last-slice) (-> v1-16 last-slice))
+      (set! (-> this rstate last-race-line) (-> v1-16 last-race-line))
+      (set! (-> arg0 race line) (-> v1-16 last-race-line))
+      )
+    (send-event (-> this mgr) 'drone-respawned)
+    )
+  (none)
+  )
+
+;; WARN: Return type mismatch object vs symbol.
+(defmethod can-spawn-vehicle? ((this net-player-deathrace))
+  (the-as
+    symbol
+    (and (< (-> this next-spawn-time) (current-time))
+         (not (finish-scheduled? this))
+         (or (= (/ (-> this player-id) 2) (if *net-mgr*
+                                              (-> *net-mgr* game-state local-machine-idx)
+                                              0
+                                              )
+                )
+             (and (not (and (>= (-> this player-id) 0) (< (-> this player-id) 16)))
+                  (= (/ (-> *active-net-players* (-> this focus-player-index) player-id) 2)
+                     (if *net-mgr*
+                         (-> *net-mgr* game-state local-machine-idx)
+                         0
+                         )
+                     )
+                  )
+             )
+         (not (get-vehicle this))
+         (-> this rstate)
+         (or (and (>= (-> this player-id) 0) (< (-> this player-id) 16))
+             (and (-> *active-net-players* (-> this focus-player-index))
+                  (let ((a0-19 (get-vehicle (-> *active-net-players* (-> this focus-player-index)))))
+                    (if a0-19
+                        (not (logtest? (-> a0-19 focus-status) (focus-status dead)))
+                        )
+                    )
+                  )
+             )
+         (or (and (>= (-> this player-id) 0) (< (-> this player-id) 16)) (send-event (-> this mgr) 'respawn-time?))
+         )
+    )
+  )
+
+(defmethod get-intro-duration ((this net-game-mgr-deathrace))
+  (the float (+ (* 1050 (min 3 (-> this human-ct))) 450))
+  )
+
+(defmethod get-rules-string ((this net-game-mgr-deathrace) (arg0 int))
+  (cond
+    ((zero? arg0)
+     (cond
+       ((logtest? (-> *net-world* net-state options advanced-options flags)
+                  (game-task-advanced-options-flag time-limit)
+                  )
+        (let ((s4-0 (-> *net-world* net-state options advanced-options param1)))
+          (format
+            (clear *temp-string*)
+            "~s:  ~d ~s"
+            (lookup-text! *common-text* (text-id text-id-2491) #f)
+            s4-0
+            (if (= s4-0 1)
+                (lookup-text! *common-text* (text-id text-id-4915) #f)
+                (lookup-text! *common-text* (text-id text-id-3889) #f)
+                )
+            )
+          )
+        *temp-string*
+        )
+       (else
+         (format (clear *temp-string*) "")
+         *temp-string*
+         )
+       )
+     )
+    (else
+      (format (clear *temp-string*) "")
+      *temp-string*
+      )
+    )
+  )
+
+;; WARN: Function (method 49 net-game-mgr-deathrace) has a return type of none, but the expression builder found a return statement.
+(defmethod running-post ((this net-game-mgr-deathrace))
+  (let ((v1-1 (-> *net-world* net-state options)))
+    (when (logtest? (-> v1-1 advanced-options flags) (game-task-advanced-options-flag time-limit))
+      (let* ((v1-2 (-> v1-1 advanced-options param1))
+             (v1-3 (* #x4650 (the-as int v1-2)))
+             )
+        (when (and (nonzero? (+ (-> this intro-end-time) v1-3 1))
+                   (>= (- (- (- (if *net-mgr*
+                                    (-> *net-mgr* game-state time)
+                                    0
+                                    )
+                                (if *net-world*
+                                    (-> *net-world* net-state game-start-time)
+                                    0
+                                    )
+                                )
+                             (if *net-world*
+                                 (-> *net-world* net-state total-pause-time)
+                                 0
+                                 )
+                             )
+                          (+ (-> this intro-end-time) v1-3)
+                          )
+                       0
+                       )
+                   )
+          (if (demo?)
+              (send-event this 'finish-game 3000)
+              (send-event this 'finish-game (get-finish-delay this))
+              )
+          (return #f)
+          )
+        )
+      )
+    )
+  0
+  (none)
+  )
+
+(defmethod find-best-drone-respawn-position ((this net-player-deathrace) (arg0 float) (arg1 net-player-respawn-info))
+  (let ((sv-288 (new 'stack 'race-line-query-info)))
+    (let ((sv-292 (new-stack-vector0)))
+      )
+    (let ((sv-296 (new-stack-vector0)))
+      )
+    (let ((sv-300 (new 'stack-no-clear 'vector)))
+      (let ((sv-304 (new 'stack-no-clear 'vector)))
+        )
+      (let ((sv-308
+              (the-as racer-state (send-event (-> *active-net-players* (-> this focus-player-index)) 'get-racer-state))
+              )
+            )
+        (let ((sv-312 (new 'stack-no-clear 'vector)))
+          (quaternion-copy! (-> arg1 quat) (-> this last-on-track-rot))
+          (set! (-> sv-288 query-position quad) (-> sv-308 last-race-mesh-position quad))
+          (set! (-> sv-288 angle-sum-distance) 0.0)
+          (set! (-> sv-288 look-ahead-distance) (lerp-scale 327680.0 737280.0 arg0 327680.0 20480.0))
+          (set! (-> sv-288 current-slice) (-> sv-308 last-slice))
+          (let ((a0-11 (-> sv-308 last-race-line)))
+            (when (not (and a0-11 (query-line-info a0-11 sv-288)))
+              (format 0 "ERROR: <DL> Failed to find race-line in net-player-deathrace::find-best-respawn-position~%")
+              (return #f)
+              )
+            )
+          (vector+float*! sv-300 (-> sv-288 ahead-position) (-> sv-288 direction) 0.0)
+          (let ((v1-25 (new 'stack-no-clear 'vector)))
+            (if (= (/ (mod (current-time) 300) 150) 1)
+                (vector-cross! v1-25 *y-vector* (-> sv-288 direction))
+                (vector-cross! v1-25 (-> sv-288 direction) *y-vector*)
+                )
+            (vector+float*! sv-312 (-> sv-308 position) (-> sv-288 direction) 81920.0)
+            (vector+float*! sv-312 sv-312 v1-25 61440.0)
+            )
+          (if (not (adjust-spawn-position this (-> arg1 position) (-> arg1 quat vec) (-> sv-288 direction) sv-300 sv-312))
+              (return #f)
+              )
+          )
+        (if (not (pos-ahead-of-focus-player? this (-> arg1 position)))
+            (return #f)
+            )
+        (when (>= (vector-vector-xz-distance (-> arg1 position) (-> sv-308 last-race-mesh-position)) 1228800.0)
+          (format 0 "ERROR: <DL> Respawn position too far in net-player-deathrace::find-best-respawn-position~%")
+          (return #f)
+          )
+        )
+      )
+    )
+  #t
+  )
+
+(defmethod get-respawn-info ((this net-player-deathrace) (arg0 net-player-respawn-info))
+  (set! (-> arg0 want-count) 0)
+  (cond
+    ((and (-> this next-state) (= (-> this next-state name) 'running))
+     (cond
+       ((and (>= (-> this player-id) 0) (< (-> this player-id) 16))
+        (when (find-best-respawn-position this (-> arg0 position) (-> arg0 quat))
+          (vector-z-quaternion! (-> arg0 velocity) (-> arg0 quat))
+          (vector-normalize! (-> arg0 velocity) 409600.0)
+          #t
+          )
+        )
+       (else
+         (let ((f30-0 163840.0))
+           (let ((v1-15 (get-vehicle (-> *active-net-players* (-> this focus-player-index)))))
+             (if v1-15
+                 (set! f30-0 (lerp-scale 40960.0 573440.0 (vector-length (-> v1-15 root transv)) 163840.0 409600.0))
+                 )
+             )
+           (when (and arg0 (find-best-drone-respawn-position this f30-0 arg0))
+             (vector-z-quaternion! (-> arg0 velocity) (-> arg0 quat))
+             (vector-normalize! (-> arg0 velocity) f30-0)
+             #t
+             )
+           )
+         )
+       )
+     )
+    ((and (-> this next-state) (= (-> this next-state name) 'waiting))
+     (set! (-> arg0 position quad) (-> this rstate start-position quad))
+     (forward-up-nopitch->quaternion (-> arg0 quat) (-> *race-state* start-dir) *y-vector*)
+     (vector-reset! (-> arg0 velocity))
+     #t
+     )
+    )
+  )
+
+(defmethod init-spawn-params ((this net-player-deathrace) (arg0 vehicle-spawn-params))
+  (set! (-> arg0 behavior) (vehicle-behavior race-no-powerups))
+  0
+  (none)
+  )
+
+;; og:preserve-this
+;; WARN: Return type mismatch symbol vs object.
+; (defmethod use-target-cam? ((this net-player-deathrace) (arg0 wvehicle))
+;   #f
+;   )
+
+;; WARN: Return type mismatch int vs object.
+(defmethod spawn-death-indicator ((this net-player-deathrace) (arg0 int) (arg1 int) (arg2 int) (arg3 int))
+  0
+  )
+
+(defmethod score-kill ((this net-player-deathrace) (arg0 int))
+  (with-pp
+    (when (and (or (owner-is-local? this) (and (not (and (>= (-> this player-id) 0) (< (-> this player-id) 16)))
+                                               (= (if *net-mgr*
+                                                      (-> *net-mgr* game-state local-machine-idx)
+                                                      0
+                                                      )
+                                                  (-> *net-mgr* game-state session-master-idx)
+                                                  )
+                                               )
+                   )
+               (not (finish-scheduled? this))
+               )
+      (when (!= arg0 (-> this player-id))
+        (let ((s5-1 (-> this mgr net-players arg0)))
+          (when s5-1
+            (when (!= (-> s5-1 team) (-> this team))
+              (let ((s4-0 (+ (-> this current-lap) 1)))
+                (cond
+                  ((not (time-elapsed? (the-as time-frame (-> this last-score-time)) (seconds 2)))
+                   (+! (-> this combo-count) 1)
+                   )
+                  (else
+                    (set! (-> this combo-count) 1)
+                    (set! (-> this combo-score) 0)
+                    0
+                    )
+                  )
+                (+! (-> this combo-score) s4-0)
+                (set! (-> this last-score-time) (the-as int (current-time)))
+                (when (= (-> this combo-count) 2)
+                  (let ((t9-2 view-push-context)
+                        (v1-30 (-> this view))
+                        )
+                    (t9-2 (if v1-30
+                              (-> v1-30 index)
+                              -1
+                              )
+                          )
+                    )
+                  (set! (-> this combo-hud) (process->handle (spawn-unused-hud-points-combo-display)))
+                  (view-pop-context)
+                  (+! (-> this score) (-> this combo-score))
+                  )
+                (when (>= (-> this combo-count) 2)
+                  (let ((t9-5 view-push-context)
+                        (v1-37 (-> this view))
+                        )
+                    (t9-5 (if v1-37
+                              (-> v1-37 index)
+                              -1
+                              )
+                          )
+                    )
+                  (let ((a1-1 (new 'stack-no-clear 'event-message-block)))
+                    (set! (-> a1-1 from) (process->ppointer pp))
+                    (set! (-> a1-1 num-params) 3)
+                    (set! (-> a1-1 message) 'update-score)
+                    (let ((v1-41 (-> this view)))
+                      (set! (-> a1-1 param 0) (the-as uint (if v1-41
+                                                               (-> v1-41 index)
+                                                               -1
+                                                               )
+                                                      )
+                            )
+                      )
+                    (set! (-> a1-1 param 1) (the-as uint (-> this combo-score)))
+                    (set! (-> a1-1 param 2) (the-as uint (-> this combo-count)))
+                    (send-event-function (handle->process (-> this combo-hud)) a1-1)
+                    )
+                  (view-pop-context)
+                  )
+                (if (< 2 (-> this combo-count))
+                    (+! (-> this score) s4-0)
+                    )
+                (let ((t9-8 view-push-context)
+                      (v1-52 (-> this view))
+                      )
+                  (t9-8 (if v1-52
+                            (-> v1-52 index)
+                            -1
+                            )
+                        )
+                  )
+                (create-points-icon (get-vehicle s5-1) s4-0 (the-as vector #f))
+                (+! (-> this score) s4-0)
+                )
+              (view-pop-context)
+              (write-score-change this)
+              )
+            )
+          )
+        )
+      )
+    (none)
+    )
+  )
+
+(defmethod handle-events ((this net-player-deathrace) (arg0 process) (arg1 int) (arg2 symbol) (arg3 event-message-block))
+  (case arg2
+    (('game-finished)
+     (on-game-finished this (-> arg3 param 0))
+     )
+    (else
+      ((method-of-type net-player-race handle-events) this arg0 arg1 arg2 arg3)
+      )
+    )
+  )
+
+(defmethod finish-race ((this net-player-deathrace))
+  (if (not (logtest? (-> *race-state* mesh flags) (race-mesh-flag laps)))
+      (call-parent-method this)
+      )
+  0
+  (none)
+  )
+
+(defmethod play-lap-speech ((this net-player-deathrace))
+  0
+  (none)
+  )
+
+(defmethod pos-ahead-of-focus-player? ((this net-player-deathrace) (arg0 vector))
+  (let ((s1-0 (get-vehicle (-> *active-net-players* (-> this focus-player-index)))))
+    (when s1-0
+      (let ((s4-1 (vector-z-quaternion! (new 'stack-no-clear 'vector) (get-quat s1-0 0)))
+            (s3-0 (new 'stack-no-clear 'vector))
+            (s5-1 (new 'stack-no-clear 'vector))
+            )
+        (vector+float*! s5-1 (get-trans s1-0 0) s4-1 -81920.0)
+        (vector-! s3-0 arg0 s5-1)
+        (vector-normalize! s3-0 1.0)
+        (and (< (cos 18204.445) (vector-dot s3-0 s4-1)) (< (vector-vector-distance s5-1 arg0) 1638400.0))
+        )
+      )
+    )
+  )
+
+(defmethod kill-drone-if-behind ((this net-player-deathrace))
+  (let ((gp-0 (get-vehicle this)))
+    (when (and (not (and (>= (-> this player-id) 0) (< (-> this player-id) 16)))
+               (and gp-0 (-> gp-0 next-state) (= (-> gp-0 next-state name) 'race-racing))
+               )
+      (if (not (or (pos-ahead-of-focus-player? this (get-trans gp-0 0))
+                   (sphere-in-view-frustum-any? (the-as sphere (-> gp-0 draw origin)))
+                   )
+               )
+          (send-event gp-0 'go 'die)
+          )
+      )
+    )
+  0
+  (none)
+  )
+
+(defmethod play-crash-speech ((this net-player-deathrace))
+  (if (and (and (>= (-> this player-id) 0) (< (-> this player-id) 16)) (not (finish-scheduled? this)))
+      (call-parent-method this)
+      )
+  (none)
+  )
+
+;; WARN: Return type mismatch level vs none.
+(defmethod set-vehicle-level ((this net-player-deathrace) (arg0 vehicle))
+  (set! (-> arg0 level) (level-get *level* 'drone))
+  (none)
+  )
+
+(defstate waiting (net-player-deathrace)
+  :virtual #t
+  :trans (behavior ()
+    (if (not (and (>= (-> self player-id) 0) (< (-> self player-id) 16)))
+        (set! (-> self next-spawn-time) (+ (current-time) (seconds 4)))
+        )
+    (let ((a0-2 (get-vehicle self)))
+      (if a0-2
+          (send-event a0-2 'set 'player-wait)
+          )
+      )
+    (if (can-spawn-vehicle? self)
+        (respawn self)
+        )
+    )
+  )
+
+(defstate running (net-player-deathrace)
+  :virtual #t
+  :event net-player-default-handler
+  :enter (behavior ()
+    (set! (-> self wrong-way-bot) (the-as handle #f))
+    (when (and (and (>= (-> self player-id) 0) (< (-> self player-id) 16))
+               (= (/ (-> self player-id) 2) (if *net-mgr*
+                                                (-> *net-mgr* game-state local-machine-idx)
+                                                0
+                                                )
+                  )
+               )
+      (let ((v1-7 (-> self vehicle)))
+        (send-event (the-as wvehicle (handle->process v1-7)) 'begin-race)
+        )
+      )
+    (set! (-> self focus-player-index) (logand (-> self player-id) (+ (-> self mgr human-ct) -1)))
+    (let ((t9-1 (-> (method-of-type net-player running) enter)))
+      (if t9-1
+          (t9-1)
+          )
+      )
+    )
+  :trans (behavior ()
+    (let ((t9-0 (-> (method-of-type net-player-race running) trans)))
+      (if t9-0
+          (t9-0)
+          )
+      )
+    (kill-drone-if-behind self)
+    0
+    )
+  )
+
+(defmethod finish-scheduled? ((this net-player-deathrace))
+  ((method-of-type net-player finish-scheduled?) this)
+  )

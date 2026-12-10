@@ -417,13 +417,7 @@
     (cond
       ((= s4-0 *camera-base-mode*) (master-base-region arg0) (return #t))
       (s4-0
-       (let ((s3-0 (get-process *camera-dead-pool* camera-slave #x4000)))
-         (set! gp-0
-               (when s3-0
-                 (let ((t9-3 (method-of-type camera-slave activate)))
-                   (t9-3 (the-as camera-slave s3-0) self 'camera-slave (the-as pointer #x70004000)))
-                 (run-now-in-process s3-0 cam-slave-init s4-0 arg0)
-                 (-> s3-0 ppointer))))
+       (set! gp-0 (process-spawn camera-slave :init cam-slave-init s4-0 arg0 :from *camera-dead-pool* :to self))
        (when (not gp-0)
          (format 0 "ERROR <GMJ>: primary region activate failed~%")
          (return #f))
@@ -557,13 +551,7 @@
                (forward-down->inv-matrix (-> *camera-combiner* inv-camera-rot) gp-2 (new 'static 'vector :y -1.0)))
              (send-event self 'change-state cam-free-floating 0)
              (send-event self 'teleport)
-             (let ((a1-10 (new 'stack-no-clear 'event-message-block)))
-               (set! (-> a1-10 from) self)
-               (set! (-> a1-10 num-params) 2)
-               (set! (-> a1-10 message) 'change-state)
-               (set! (-> a1-10 param 0) (the-as uint *camera-base-mode*))
-               (set! (-> a1-10 param 1) (the-as uint 0))
-               (set! v0-0 (send-event-function self a1-10))))
+             (set! v0-0 (send-event self 'change-state *camera-base-mode* 0)))
             ((= v1-0 'teleport-to-vector-start-string)
              (set! v0-0
                    (when (> argc 0)
@@ -730,13 +718,7 @@
                            (let ((v1-228 s2-0)) (set! (-> a1-38 param 0) (the-as uint (if v1-228 (-> (the-as camera-slave (-> v1-228 0)) self)))))
                            (send-event-function self a1-38)))
                         (else
-                         (let ((s2-1 (get-process *camera-dead-pool* camera-slave #x4000)))
-                           (set! s2-0
-                                 (when s2-1
-                                   (let ((t9-42 (method-of-type camera-slave activate)))
-                                     (t9-42 (the-as camera-slave s2-1) self 'camera-slave (the-as pointer #x70004000)))
-                                   (run-now-in-process s2-1 cam-slave-init s1-0 #f)
-                                   (-> s2-1 ppointer))))
+                         (set! s2-0 (process-spawn camera-slave :init cam-slave-init s1-0 #f :from *camera-dead-pool* :to self))
                          (cond
                            (s2-0)
                            (else (format #t "ERROR <GMJ>: secondary slave activate failed~%")))))
@@ -816,11 +798,7 @@
                ((and *target* (logtest? (-> self master-options) 2)) (reset-target-tracking)))
              (countdown (gp-6 (-> self num-slaves))
                (send-event (ppointer->process (-> self slave gp-6)) message))
-             (let ((a1-54 (new 'stack-no-clear 'event-message-block)))
-               (set! (-> a1-54 from) self)
-               (set! (-> a1-54 num-params) 0)
-               (set! (-> a1-54 message) message)
-               (set! v0-0 (send-event-function *camera-combiner* a1-54))))
+             (set! v0-0 (send-event *camera-combiner* message)))
             ((= v1-0 'toggle-slave-option)
              (logxor! (-> self slave-options) (-> block param 0))
              (let ((a0-193 (-> self slave 0))

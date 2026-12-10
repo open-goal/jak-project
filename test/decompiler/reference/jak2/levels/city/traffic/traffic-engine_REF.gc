@@ -480,44 +480,37 @@
 (defmethod deactivate-object ((this traffic-tracker) (arg0 int) (arg1 symbol))
   "Send a traffic-off event (or traffic-off-force) to deactivate an object, specified by index in active object array.
    Process is recycled and moved to reserved, if it deactivates."
-  (with-pp
-    (let* ((s3-0 (-> this active-object-type-list arg0))
-           (gp-0 'traffic-off)
-           (s2-0 (remove-active-process this arg0))
-           (s1-0 (handle->process s2-0))
-           (v1-5 (the-as object #t))
-           )
-      (when s1-0
-        (when (not (focus-test? (the-as process-focusable s1-0) inactive))
-          (if arg1
-              (set! gp-0 'traffic-off-force)
-              )
-          (let ((a1-2 (new 'stack-no-clear 'event-message-block)))
-            (set! (-> a1-2 from) (process->ppointer pp))
-            (set! (-> a1-2 num-params) 0)
-            (set! (-> a1-2 message) gp-0)
-            (set! v1-5 (send-event-function s1-0 a1-2))
+  (let* ((s3-0 (-> this active-object-type-list arg0))
+         (gp-0 'traffic-off)
+         (s2-0 (remove-active-process this arg0))
+         (s1-0 (handle->process s2-0))
+         (v1-5 (the-as object #t))
+         )
+    (when s1-0
+      (when (not (focus-test? (the-as process-focusable s1-0) inactive))
+        (if arg1
+            (set! gp-0 'traffic-off-force)
             )
+        (set! v1-5 (send-event s1-0 gp-0))
+        )
+      (cond
+        (v1-5
+          (add-reserved-process this s3-0 s2-0)
           )
-        (cond
-          (v1-5
-            (add-reserved-process this s3-0 s2-0)
-            )
-          (else
-            (add-active-process this s3-0 s2-0)
-            (when *debug-segment*
-              (when arg1
-                (format 0 "traffic-engine::deactivate-object: ~s event refused~%" gp-0)
-                (format 0 "obj ~s~%" s1-0)
-                )
+        (else
+          (add-active-process this s3-0 s2-0)
+          (when *debug-segment*
+            (when arg1
+              (format 0 "traffic-engine::deactivate-object: ~s event refused~%" gp-0)
+              (format 0 "obj ~s~%" s1-0)
               )
             )
           )
         )
       )
-    0
-    (none)
     )
+  0
+  (none)
   )
 
 ;; definition for method 18 of type traffic-tracker

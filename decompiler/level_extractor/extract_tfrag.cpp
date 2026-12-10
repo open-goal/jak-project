@@ -2011,6 +2011,11 @@ s32 find_or_add_texture_to_level(u32 combo_tex_id,
                                  const TextureDB& tdb,
                                  const std::vector<std::pair<int, int>>& expected_missing_textures,
                                  const std::string& level_name) {
+  if (combo_tex_id == 0) {
+    // untextured
+    combo_tex_id = (((u32)TextureDB::kPlaceholderWhiteTexturePage) << 16) |
+                   TextureDB::kPlaceholderWhiteTextureId;
+  }
   // first, let's see if we have a texture for this.
   s32 tfrag3_tex_id = INT32_MAX;
   for (u32 i = 0; i < texture_pool.size(); i++) {

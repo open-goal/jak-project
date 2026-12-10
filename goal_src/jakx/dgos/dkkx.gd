@@ -16,5 +16,5 @@
   "kras-rusty-sign-ag.go"
   "kras-fishtank-lo-ag.go"
   "kras-fireworks-ship-a-ag.go"
-  "dockkrax-vis.o"
+  "dockkrax-vis.go"
  ))

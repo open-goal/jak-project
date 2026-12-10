@@ -416,7 +416,12 @@ void Merc2::handle_pc_model(const DmaTransfer& setup,
   // Look up the model by name in the loader.
   // This will return a reference to this model's data, plus a reference to the level's data
   // for stuff shared between models of the same level
-  auto model_ref = render_state->loader->get_merc_model(name);
+  // jak x also sends the level, because several car levels can have the same part.
+  char level_name[33] = {};
+  if (render_state->version == GameVersion::JakX) {
+    memcpy(level_name, setup.data + 96, 32);
+  }
+  auto model_ref = render_state->loader->get_merc_model(name, level_name[0] ? level_name : nullptr);
   if (!model_ref) {
     // it can fail, if the game is faster than the loader. In this case, we just don't draw.
     stats->num_missing_models++;
@@ -936,7 +941,11 @@ void Merc2::handle_setup_dma(DmaFollower& dma, SharedRenderState* render_state) 
     ASSERT(nothing.vif1() == 0);
   } else {
     auto second = dma.read_and_advance();
-    ASSERT(second.size_bytes == 48);  // setting up test/zbuf register.
+    if (render_state->version == GameVersion::JakX) {
+      ASSERT(second.size_bytes == 80);  // test, zbuf, frame and scissor
+    } else {
+      ASSERT(second.size_bytes == 48);  // setting up test/zbuf register.
+    }
     // todo z write mask stuff.
     auto nothing = dma.read_and_advance();
     ASSERT(nothing.size_bytes == 0);

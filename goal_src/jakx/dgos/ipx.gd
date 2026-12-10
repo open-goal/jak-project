@@ -6,5 +6,5 @@
   "tpage-2712.go"
   "tpage-3155.go"
   "snow-icebreak-c-ag.go"
-  "icepassx-vis.o"
+  "icepassx-vis.go"
  ))

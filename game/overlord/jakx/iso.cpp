@@ -408,6 +408,8 @@ void IsoPlayMusicStream(ISO_VAGCommand* user_cmd) {
       set_active_a(internal_cmd, 1);
       set_active_b(internal_cmd, 1);
 
+      internal_cmd->pitch_cmd = g_nMusicPitchMod;
+
       // load tweak value
       g_nMusicFadeDir = 0;
       g_nMusicFade = 0x10000;
@@ -739,55 +741,59 @@ void ProcessMusic() {
 
   // handle playing music updates.
   if (g_bMusicIsPaused == 0) {
-    // first, see if we're even playing the right music:
-    if (strncmp(g_szCurrentMusicName, g_szTargetMusicName, 0xf) == 0) {
-      // we are! fade in the music, if it's active:
+    auto stop_music = []() {
+      for (int i = 4; i < 6; i++) {
+        auto* c = &g_aVagCmds[i];
+        if (c->id && !c->flags.stereo_secondary) {
+          IsoStopVagStream(c);
+        }
+      }
+      g_nMusicFadeDir = 0;
+      g_nMusicFade = 0;
+    };
+
+    bool start = false;
+    if (g_szTargetMusicName[0] != 0 || g_szTargetMusicName[1] == 0) {
+      if (g_szTargetMusicName[0] == 0 || g_szCurrentMusicName[0] != 0) {
+        if (g_nMusicFade > 0) {
+          g_nMusicFadeDir = -1;
+        } else {
+          stop_music();
+        }
+      }
+      if (g_nMusicFade == 0) {
+        strncpyz(g_szCurrentMusicName, g_szTargetMusicName, 0x10);
+        g_szTargetMusicName[1] = -1;
+        g_szTargetMusicName[0] = 0;
+        start = true;
+      }
+    } else {
       if (0 < g_nActiveMusicStreams && g_nMusicFadeDir < 0) {
         g_nMusicFadeDir = 1;
       }
-
-      if ((g_szCurrentMusicName[0] == 0) || (g_nActiveMusicStreams != 0)) {
-        SignalSema(g_nMusicSemaphore);
-        return;
+      if (g_szCurrentMusicName[0] != 0 && g_nActiveMusicStreams == 0) {
+        stop_music();
+        g_szCurrentMusicName[0] = 0;
       }
-
-    } else {
-      // we aren't. fade out music if the target is null, or we're currently playing music.
-      if ((g_szTargetMusicName[0] == 0) || (g_szCurrentMusicName[0] != 0)) {
-        if (g_nMusicFade < 1) {
-          cmd = g_aVagCmds + 4;
-          int i = 1;
-          do {
-            i--;
-            // stop any non-stereo, but real music.
-            if (cmd->music_flag && !cmd->flags.stereo_secondary && cmd->id) {
-              IsoStopVagStream(cmd);
-            }
-            cmd = cmd + 1;
-          } while (-1 < i);
-        } else {
-          g_nMusicFadeDir = -1;
-        }
-      }
-      if (g_nMusicFade != 0) {
-        SignalSema(g_nMusicSemaphore);
-        return;
-      }
-
-      // if we made it through that, we're done playing old stuff.
-      strncpyz(g_szCurrentMusicName, g_szTargetMusicName, 0x10);
     }
 
     if (g_szCurrentMusicName[0] != 0) {
-      VagStreamData vsd;
-      strncpy(vsd.name, g_szCurrentMusicName, 0x30);
-      vsd.id = 0x29a;
-      vsd.priority = 9;
-      vsd.art_load = 0;
-      vsd.movie_art_load = 0;
-      vsd.sound_handler = 0;
-      ovrld_log(LogCategory::VAG_SETUP, "ProcessMusic is changing the music to {}", vsd.name);
-      PlayMusicStream(&vsd);
+      if (start) {
+        VagStreamData vsd;
+        strncpy(vsd.name, g_szCurrentMusicName, 0x30);
+        vsd.id = 0x29a;
+        vsd.priority = 9;
+        vsd.art_load = 0;
+        vsd.movie_art_load = 0;
+        vsd.sound_handler = 0;
+        ovrld_log(LogCategory::VAG_SETUP, "ProcessMusic is changing the music to {}", vsd.name);
+        PlayMusicStream(&vsd);
+      } else {
+        cmd = FindMusicStreamName(g_szCurrentMusicName);
+        if (cmd && cmd->id && !cmd->flags.stop) {
+          cmd->pitch_cmd = g_nMusicPitchMod;
+        }
+      }
     }
   }
 

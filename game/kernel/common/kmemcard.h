@@ -11,8 +11,10 @@
 
 void kmemcard_init_globals();
 
-constexpr PerGameVersion<s32> SAVE_SIZE(692, 1204, 1060, 1060);  // 691 for jak 1 v1
-constexpr PerGameVersion<s32> BANK_SIZE(0x10000, 0x20000, 0x1e000, 0x1e000);
+constexpr PerGameVersion<s32> SAVE_SIZE(692, 1204, 1060, 984);  // 691 for jak 1 v1
+constexpr PerGameVersion<s32> BANK_SIZE(0x10000, 0x20000, 0x1e000, 0x6400);
+constexpr PerGameVersion<s32> SUMMARY_SIZE(64, 64, 64, 96);
+constexpr s32 MAX_SUMMARY_SIZE = 96;
 
 // each card can be in one of these states:
 enum class MemoryCardState : u32 {
@@ -27,7 +29,7 @@ struct MemoryCardFile {
   u32 present;  // todo: enough memory?
   u32 most_recent_save_count;
   u32 last_saved_bank;
-  u8 data[64];
+  u8 data[MAX_SUMMARY_SIZE];
 };
 
 // type of the mc field.

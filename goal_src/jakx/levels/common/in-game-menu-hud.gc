@@ -7,3 +7,1803 @@
 
 ;; DECOMP BEGINS
 
+(define *in-game-menu-process* (the-as (pointer hud) #f))
+
+(define *in-game-menu-on?* #f)
+
+(defun in-game-menu-allowed? ()
+  (not (or (-> *setting-control* user-current movie)
+           (movie?)
+           (handle->process (-> *game-info* pov-camera-handle))
+           (handle->process (-> *game-info* other-camera-handle))
+           (< (-> *display* base-clock frame-counter) (-> *game-info* letterbox-time))
+           (< (-> *display* base-clock frame-counter) (-> *game-info* blackout-time))
+           (!= (-> *setting-control* user-current bg-a) 0.0)
+           (!= (-> *setting-control* user-current bg-a-force) 0.0)
+           (not (-> *setting-control* user-current allow-in-game-menu))
+           (or (and (handle->process (-> *game-info* auto-save-proc))
+                    (not (send-event (handle->process (-> *game-info* auto-save-proc)) 'progress-allowed?))
+                    )
+               (= *cheat-mode* 'camera)
+               (= *master-mode* 'freeze)
+               *master-exit*
+               (not *common-text*)
+               (< (memory-free *nk-dead-pool*) #x8000)
+               (and (current-finish-mode) *net-mgr* (= (-> *net-mgr* game-type) 4))
+               (in-game-menu-on?)
+               )
+           )
+       )
+  )
+
+(deftype in-game-menu-struct (structure)
+  ((last-selection-index  int8)
+   (confirmation-sym      symbol)
+   )
+  (:methods
+    (init (_type_) none)
+    )
+  )
+
+
+(defmethod init ((this in-game-menu-struct))
+  (set! (-> this last-selection-index) 0)
+  (set! (-> this confirmation-sym) #f)
+  0
+  (none)
+  )
+
+(define *in-game-menu-struct* (new 'static 'in-game-menu-struct))
+
+(deftype hud-bar-slider (hud-item-group)
+  ()
+  (:methods
+    (set-value! (_type_ float) none)
+    )
+  )
+
+
+(defmethod set-value! ((this hud-bar-slider) (arg0 float))
+  (let ((v1-3 (-> (the-as hud-item-group (-> this items 1)) items 1)))
+    (set! (-> v1-3 scale) (the int (* 12288.0 arg0)))
+    )
+  (mark-size-dirty this)
+  (mark-position-dirty this)
+  (none)
+  )
+
+(deftype in-game-menu-hud (hud-item-group)
+  ((start-time       time-frame)
+   (selection-index  int8)
+   (old-clock-ratio  float  22)
+   (sound-id         sound-id)
+   )
+  (:methods
+    (save-clock-ratios (_type_) none)
+    (restore-clock-ratios (_type_) none)
+    )
+  )
+
+
+(deftype in-game-menu-hud-options (in-game-menu-hud)
+  ()
+  )
+
+
+(defmethod init ((this in-game-menu-hud))
+  (set! (-> this sound-id) (new-sound-id))
+  (save-clock-ratios this)
+  (logclear! (-> *current-hud* mask) (process-mask pause menu))
+  (set! (-> this start-time) (+ (current-time) (seconds 0.5)))
+  (set! (-> this selection-index) (-> *in-game-menu-struct* last-selection-index))
+  (send-event
+    (the-as process-drawable (handle->process (-> *game-info* player-info (view-get-active-index) vehicle)))
+    'set
+    'grabbed
+    #t
+    )
+  (call-parent-method this)
+  )
+
+;; WARN: Return type mismatch symbol vs none.
+(defmethod save-clock-ratios ((this in-game-menu-hud))
+  (dotimes (v1-0 22)
+    (set! (-> this old-clock-ratio v1-0) (-> *display* clock v1-0 clock-ratio))
+    (set! (-> *display* clock v1-0 clock-ratio) 1.0)
+    )
+  (none)
+  )
+
+;; WARN: Return type mismatch symbol vs none.
+(defmethod restore-clock-ratios ((this in-game-menu-hud))
+  (dotimes (v1-0 22)
+    (set! (-> *display* clock v1-0 clock-ratio) (-> this old-clock-ratio v1-0))
+    )
+  (none)
+  )
+
+(defmethod cleanup ((this in-game-menu-hud))
+  (send-event
+    (the-as process-drawable (handle->process (-> *game-info* player-info (view-get-active-index) vehicle)))
+    'set
+    'grabbed
+    #f
+    )
+  (sound-stop (-> this sound-id) #t)
+  (call-parent-method this)
+  (none)
+  )
+
+(define *hud-in-game-menu-view-0*
+  (new 'static 'boxed-array :type hud-item (new 'static 'in-game-menu-hud
+                                             :scale #x100
+                                             :flags (hud-item-flag fullscreen center-x center-y bit17)
+                                             :items (new 'static 'boxed-array :type hud-item
+                                               (new 'static 'hud-item-string
+                                                 :alpha #xff
+                                                 :width #xc8
+                                                 :height 32
+                                                 :zval #xfff0
+                                                 :scale #xcc
+                                                 :flags (hud-item-flag below-prev center-x)
+                                                 :effect #f
+                                                 :text-id (text-id text-id-526)
+                                                 :font-effect #x2
+                                                 :color (font-color red)
+                                                 :font-flags (hud-string-flag middle)
+                                                 :has-outline #t
+                                                 )
+                                               (new 'static 'hud-item-string
+                                                 :alpha #xff
+                                                 :position-y 20
+                                                 :width #x12c
+                                                 :height 32
+                                                 :zval #xfff0
+                                                 :scale #xcc
+                                                 :flags (hud-item-flag below-prev center-x)
+                                                 :effect #f
+                                                 :text-id (text-id text-id-127)
+                                                 :font-effect #x2
+                                                 :color (font-color red)
+                                                 :font-flags (hud-string-flag middle)
+                                                 :has-outline #t
+                                                 )
+                                               (new 'static 'hud-item-string
+                                                 :alpha #xff
+                                                 :position-y 20
+                                                 :width #x12c
+                                                 :height 32
+                                                 :zval #xfff0
+                                                 :scale #xcc
+                                                 :flags (hud-item-flag below-prev center-x)
+                                                 :effect #f
+                                                 :text-id (text-id text-id-28)
+                                                 :font-effect #x2
+                                                 :color (font-color red)
+                                                 :font-flags (hud-string-flag middle)
+                                                 :has-outline #t
+                                                 )
+                                               (new 'static 'hud-item-string
+                                                 :alpha #xff
+                                                 :position-y 20
+                                                 :width #xc8
+                                                 :height 32
+                                                 :zval #xfff0
+                                                 :scale #xcc
+                                                 :flags (hud-item-flag below-prev center-x)
+                                                 :effect #f
+                                                 :text-id (text-id text-id-1510)
+                                                 :font-effect #x2
+                                                 :color (font-color red)
+                                                 :font-flags (hud-string-flag middle)
+                                                 :has-outline #t
+                                                 )
+                                               )
+                                             )
+                                           )
+  )
+
+(define *hud-in-game-menu-view-0-proc* (the-as hud-in-game-menu-view-0 #f))
+
+(deftype hud-in-game-menu-view-0 (in-game-hud)
+  ()
+  )
+
+
+;; WARN: Return type mismatch in-game-hud vs hud-in-game-menu-view-0.
+(defmethod relocate ((this hud-in-game-menu-view-0) (offset int))
+  (set! *hud-in-game-menu-view-0-proc* this)
+  (if (nonzero? *hud-in-game-menu-view-0-proc*)
+      (set! *hud-in-game-menu-view-0-proc* (&+ *hud-in-game-menu-view-0-proc* offset))
+      )
+  (the-as hud-in-game-menu-view-0 ((method-of-type in-game-hud relocate) this offset))
+  )
+
+(defmethod init-callback ((this hud-in-game-menu-view-0))
+  (set! (-> this items) *hud-in-game-menu-view-0*)
+  (set! (-> this manager) (new 'static 'basic-manager))
+  (set! *hud-in-game-menu-view-0-proc* this)
+  ((method-of-type in-game-hud init-callback) this)
+  (none)
+  )
+
+;; og:preserve-this
+; (defmethod deactivate ((this hud-in-game-menu-view-0))
+;   "Make a process dead, clean it up, remove it from the active pool, and return to dead pool."
+;   (set! *hud-in-game-menu-view-0-proc* #f)
+;   ((method-of-type in-game-hud deactivate) this)
+;   (none)
+;   )
+
+(defmethod draw ((this hud-in-game-menu-view-0))
+  (when *debug-hud*
+    (set! (-> this real-items) *hud-in-game-menu-view-0*)
+    (init-callback this)
+    )
+  ((method-of-type in-game-hud draw) this)
+  (none)
+  )
+
+;; WARN: Return type mismatch process vs hud-in-game-menu-view-0.
+(defun spawn-hud-in-game-menu-view-0 ()
+  (the-as
+    hud-in-game-menu-view-0
+    (cond
+      (*hud-in-game-menu-view-0-proc*
+        *hud-in-game-menu-view-0-proc*
+        )
+      (*net-game-mgr*
+        (let ((v0-0 (ppointer->process (process-spawn
+                                         hud-in-game-menu-view-0
+                                         :init hud-init-by-other
+                                         :name "hud-in-game-menu-view-0"
+                                         :to *net-game-mgr*
+                                         )
+                                       )
+                    )
+              )
+          (when v0-0
+            (set! (-> (the-as hud-in-game-menu-view-0 v0-0) inited-strings-count) 0)
+            0
+            )
+          v0-0
+          )
+        )
+      (else
+        (the-as process #f)
+        )
+      )
+    )
+  )
+
+(defmethod hide-during-in-game-menu? ((this hud-in-game-menu-view-0))
+  #f
+  )
+
+(defmethod hide-during-letterbox? ((this hud-in-game-menu-view-0))
+  #f
+  )
+
+(defmethod hide-during-cash-stats? ((this hud-in-game-menu-view-0))
+  #f
+  )
+
+(defmethod hide-during-end-game-menu? ((this hud-in-game-menu-view-0))
+  #f
+  )
+
+(defmethod hide-during-finish-mode? ((this hud-in-game-menu-view-0))
+  #f
+  )
+
+(defmethod deactivate ((this hud-in-game-menu-view-0))
+  "Make a process dead, clean it up, remove it from the active pool, and return to dead pool."
+  (set! *hud-in-game-menu-view-0-proc* #f)
+  (set! *in-game-menu-process* (the-as (pointer hud) #f))
+  (call-parent-method this)
+  (none)
+  )
+
+(define *hud-in-game-menu-view-1*
+  (new 'static 'boxed-array :type hud-item (new 'static 'in-game-menu-hud
+                                             :scale #xd9
+                                             :flags (hud-item-flag center-x center-y bit17)
+                                             :items (new 'static 'boxed-array :type hud-item
+                                               (new 'static 'hud-item-string
+                                                 :alpha #xff
+                                                 :width #xc8
+                                                 :height 32
+                                                 :zval #xfff0
+                                                 :scale #xcc
+                                                 :flags (hud-item-flag below-prev center-x)
+                                                 :effect #f
+                                                 :text-id (text-id text-id-526)
+                                                 :font-effect #x2
+                                                 :color (font-color red)
+                                                 :font-flags (hud-string-flag middle)
+                                                 :has-outline #t
+                                                 )
+                                               (new 'static 'hud-item-string
+                                                 :alpha #xff
+                                                 :position-y 20
+                                                 :width #x12c
+                                                 :height 32
+                                                 :zval #xfff0
+                                                 :scale #xcc
+                                                 :flags (hud-item-flag below-prev center-x)
+                                                 :effect #f
+                                                 :text-id (text-id text-id-127)
+                                                 :font-effect #x2
+                                                 :color (font-color red)
+                                                 :font-flags (hud-string-flag middle)
+                                                 :has-outline #t
+                                                 )
+                                               (new 'static 'hud-item-string
+                                                 :alpha #xff
+                                                 :position-y 20
+                                                 :width #x12c
+                                                 :height 32
+                                                 :zval #xfff0
+                                                 :scale #xcc
+                                                 :flags (hud-item-flag below-prev center-x)
+                                                 :effect #f
+                                                 :text-id (text-id text-id-28)
+                                                 :font-effect #x2
+                                                 :color (font-color red)
+                                                 :font-flags (hud-string-flag middle)
+                                                 :has-outline #t
+                                                 )
+                                               (new 'static 'hud-item-string
+                                                 :alpha #xff
+                                                 :position-y 20
+                                                 :width #xc8
+                                                 :height 32
+                                                 :zval #xfff0
+                                                 :scale #xcc
+                                                 :flags (hud-item-flag below-prev center-x)
+                                                 :effect #f
+                                                 :text-id (text-id text-id-1510)
+                                                 :font-effect #x2
+                                                 :color (font-color red)
+                                                 :font-flags (hud-string-flag middle)
+                                                 :has-outline #t
+                                                 )
+                                               )
+                                             )
+                                           )
+  )
+
+(define *hud-in-game-menu-view-1-proc* (the-as hud-in-game-menu-view-1 #f))
+
+(deftype hud-in-game-menu-view-1 (in-game-hud)
+  ()
+  )
+
+
+;; WARN: Return type mismatch in-game-hud vs hud-in-game-menu-view-1.
+(defmethod relocate ((this hud-in-game-menu-view-1) (offset int))
+  (set! *hud-in-game-menu-view-1-proc* this)
+  (if (nonzero? *hud-in-game-menu-view-1-proc*)
+      (set! *hud-in-game-menu-view-1-proc* (&+ *hud-in-game-menu-view-1-proc* offset))
+      )
+  (the-as hud-in-game-menu-view-1 ((method-of-type in-game-hud relocate) this offset))
+  )
+
+(defmethod init-callback ((this hud-in-game-menu-view-1))
+  (set! (-> this items) *hud-in-game-menu-view-1*)
+  (set! (-> this manager) (new 'static 'basic-manager))
+  (set! *hud-in-game-menu-view-1-proc* this)
+  ((method-of-type in-game-hud init-callback) this)
+  (none)
+  )
+
+;; og:preserve-this
+; (defmethod deactivate ((this hud-in-game-menu-view-1))
+;   "Make a process dead, clean it up, remove it from the active pool, and return to dead pool."
+;   (set! *hud-in-game-menu-view-1-proc* #f)
+;   ((method-of-type in-game-hud deactivate) this)
+;   (none)
+;   )
+
+(defmethod draw ((this hud-in-game-menu-view-1))
+  (when *debug-hud*
+    (set! (-> this real-items) *hud-in-game-menu-view-1*)
+    (init-callback this)
+    )
+  ((method-of-type in-game-hud draw) this)
+  (none)
+  )
+
+;; WARN: Return type mismatch process vs hud-in-game-menu-view-1.
+(defun spawn-hud-in-game-menu-view-1 ()
+  (the-as
+    hud-in-game-menu-view-1
+    (cond
+      (*hud-in-game-menu-view-1-proc*
+        *hud-in-game-menu-view-1-proc*
+        )
+      (*net-game-mgr*
+        (let ((v0-0 (ppointer->process (process-spawn
+                                         hud-in-game-menu-view-1
+                                         :init hud-init-by-other
+                                         :name "hud-in-game-menu-view-1"
+                                         :to *net-game-mgr*
+                                         )
+                                       )
+                    )
+              )
+          (when v0-0
+            (set! (-> (the-as hud-in-game-menu-view-1 v0-0) inited-strings-count) 0)
+            0
+            )
+          v0-0
+          )
+        )
+      (else
+        (the-as process #f)
+        )
+      )
+    )
+  )
+
+(defmethod hide-during-in-game-menu? ((this hud-in-game-menu-view-1))
+  #f
+  )
+
+(defmethod hide-during-letterbox? ((this hud-in-game-menu-view-1))
+  #f
+  )
+
+(defmethod hide-during-cash-stats? ((this hud-in-game-menu-view-1))
+  #f
+  )
+
+(defmethod hide-during-end-game-menu? ((this hud-in-game-menu-view-1))
+  #f
+  )
+
+(defmethod hide-during-finish-mode? ((this hud-in-game-menu-view-1))
+  #f
+  )
+
+(defmethod deactivate ((this hud-in-game-menu-view-1))
+  "Make a process dead, clean it up, remove it from the active pool, and return to dead pool."
+  (set! *hud-in-game-menu-view-1-proc* #f)
+  (set! *in-game-menu-process* (the-as (pointer hud) #f))
+  (call-parent-method this)
+  (none)
+  )
+
+(define *hud-in-game-menu-view-2*
+  (new 'static 'boxed-array :type hud-item (new 'static 'in-game-menu-hud
+                                             :scale #xd9
+                                             :flags (hud-item-flag center-x center-y bit17)
+                                             :items (new 'static 'boxed-array :type hud-item
+                                               (new 'static 'hud-item-string
+                                                 :alpha #xff
+                                                 :width #xc8
+                                                 :height 32
+                                                 :zval #xfff0
+                                                 :scale #xcc
+                                                 :flags (hud-item-flag below-prev center-x)
+                                                 :effect #f
+                                                 :text-id (text-id text-id-526)
+                                                 :font-effect #x2
+                                                 :color (font-color red)
+                                                 :font-flags (hud-string-flag middle)
+                                                 :has-outline #t
+                                                 )
+                                               (new 'static 'hud-item-string
+                                                 :alpha #xff
+                                                 :position-y 20
+                                                 :width #x12c
+                                                 :height 32
+                                                 :zval #xfff0
+                                                 :scale #xcc
+                                                 :flags (hud-item-flag below-prev center-x)
+                                                 :effect #f
+                                                 :text-id (text-id text-id-127)
+                                                 :font-effect #x2
+                                                 :color (font-color red)
+                                                 :font-flags (hud-string-flag middle)
+                                                 :has-outline #t
+                                                 )
+                                               (new 'static 'hud-item-string
+                                                 :alpha #xff
+                                                 :position-y 20
+                                                 :width #x12c
+                                                 :height 32
+                                                 :zval #xfff0
+                                                 :scale #xcc
+                                                 :flags (hud-item-flag below-prev center-x)
+                                                 :effect #f
+                                                 :text-id (text-id text-id-28)
+                                                 :font-effect #x2
+                                                 :color (font-color red)
+                                                 :font-flags (hud-string-flag middle)
+                                                 :has-outline #t
+                                                 )
+                                               (new 'static 'hud-item-string
+                                                 :alpha #xff
+                                                 :position-y 20
+                                                 :width #xc8
+                                                 :height 32
+                                                 :zval #xfff0
+                                                 :scale #xcc
+                                                 :flags (hud-item-flag below-prev center-x)
+                                                 :effect #f
+                                                 :text-id (text-id text-id-1510)
+                                                 :font-effect #x2
+                                                 :color (font-color red)
+                                                 :font-flags (hud-string-flag middle)
+                                                 :has-outline #t
+                                                 )
+                                               )
+                                             )
+                                           )
+  )
+
+(define *hud-in-game-menu-view-2-proc* (the-as hud-in-game-menu-view-2 #f))
+
+(deftype hud-in-game-menu-view-2 (in-game-hud)
+  ()
+  )
+
+
+;; WARN: Return type mismatch in-game-hud vs hud-in-game-menu-view-2.
+(defmethod relocate ((this hud-in-game-menu-view-2) (offset int))
+  (set! *hud-in-game-menu-view-2-proc* this)
+  (if (nonzero? *hud-in-game-menu-view-2-proc*)
+      (set! *hud-in-game-menu-view-2-proc* (&+ *hud-in-game-menu-view-2-proc* offset))
+      )
+  (the-as hud-in-game-menu-view-2 ((method-of-type in-game-hud relocate) this offset))
+  )
+
+(defmethod init-callback ((this hud-in-game-menu-view-2))
+  (set! (-> this items) *hud-in-game-menu-view-2*)
+  (set! (-> this manager) (new 'static 'basic-manager))
+  (set! *hud-in-game-menu-view-2-proc* this)
+  ((method-of-type in-game-hud init-callback) this)
+  (none)
+  )
+
+;; og:preserve-this
+; (defmethod deactivate ((this hud-in-game-menu-view-2))
+;   "Make a process dead, clean it up, remove it from the active pool, and return to dead pool."
+;   (set! *hud-in-game-menu-view-2-proc* #f)
+;   ((method-of-type in-game-hud deactivate) this)
+;   (none)
+;   )
+
+(defmethod draw ((this hud-in-game-menu-view-2))
+  (when *debug-hud*
+    (set! (-> this real-items) *hud-in-game-menu-view-2*)
+    (init-callback this)
+    )
+  ((method-of-type in-game-hud draw) this)
+  (none)
+  )
+
+;; WARN: Return type mismatch process vs hud-in-game-menu-view-2.
+(defun spawn-hud-in-game-menu-view-2 ()
+  (the-as
+    hud-in-game-menu-view-2
+    (cond
+      (*hud-in-game-menu-view-2-proc*
+        *hud-in-game-menu-view-2-proc*
+        )
+      (*net-game-mgr*
+        (let ((v0-0 (ppointer->process (process-spawn
+                                         hud-in-game-menu-view-2
+                                         :init hud-init-by-other
+                                         :name "hud-in-game-menu-view-2"
+                                         :to *net-game-mgr*
+                                         )
+                                       )
+                    )
+              )
+          (when v0-0
+            (set! (-> (the-as hud-in-game-menu-view-2 v0-0) inited-strings-count) 0)
+            0
+            )
+          v0-0
+          )
+        )
+      (else
+        (the-as process #f)
+        )
+      )
+    )
+  )
+
+(defmethod hide-during-in-game-menu? ((this hud-in-game-menu-view-2))
+  #f
+  )
+
+(defmethod hide-during-letterbox? ((this hud-in-game-menu-view-2))
+  #f
+  )
+
+(defmethod hide-during-cash-stats? ((this hud-in-game-menu-view-2))
+  #f
+  )
+
+(defmethod hide-during-end-game-menu? ((this hud-in-game-menu-view-2))
+  #f
+  )
+
+(defmethod hide-during-finish-mode? ((this hud-in-game-menu-view-2))
+  #f
+  )
+
+(defmethod deactivate ((this hud-in-game-menu-view-2))
+  "Make a process dead, clean it up, remove it from the active pool, and return to dead pool."
+  (set! *hud-in-game-menu-view-2-proc* #f)
+  (set! *in-game-menu-process* (the-as (pointer hud) #f))
+  (call-parent-method this)
+  (none)
+  )
+
+(define *hud-in-game-menu-view-shared-0*
+  (new 'static 'boxed-array :type hud-item (new 'static 'in-game-menu-hud
+                                             :scale #x100
+                                             :flags (hud-item-flag fullscreen center-x center-y bit17)
+                                             :items (new 'static 'boxed-array :type hud-item
+                                               (new 'static 'hud-item-string
+                                                 :alpha #xff
+                                                 :width #xc8
+                                                 :height 32
+                                                 :zval #xfff0
+                                                 :scale #xcc
+                                                 :flags (hud-item-flag below-prev center-x)
+                                                 :effect #f
+                                                 :text-id (text-id text-id-526)
+                                                 :font-effect #x2
+                                                 :color (font-color red)
+                                                 :font-flags (hud-string-flag middle)
+                                                 :has-outline #t
+                                                 )
+                                               (new 'static 'hud-item-string
+                                                 :alpha #xff
+                                                 :position-y 20
+                                                 :width #x12c
+                                                 :height 32
+                                                 :zval #xfff0
+                                                 :scale #xcc
+                                                 :flags (hud-item-flag below-prev center-x)
+                                                 :effect #f
+                                                 :text-id (text-id text-id-127)
+                                                 :font-effect #x2
+                                                 :color (font-color red)
+                                                 :font-flags (hud-string-flag middle)
+                                                 :has-outline #t
+                                                 )
+                                               (new 'static 'hud-item-string
+                                                 :alpha #xff
+                                                 :position-y 20
+                                                 :width #x12c
+                                                 :height 32
+                                                 :zval #xfff0
+                                                 :scale #xcc
+                                                 :flags (hud-item-flag below-prev center-x)
+                                                 :effect #f
+                                                 :text-id (text-id text-id-28)
+                                                 :font-effect #x2
+                                                 :color (font-color red)
+                                                 :font-flags (hud-string-flag middle)
+                                                 :has-outline #t
+                                                 )
+                                               (new 'static 'hud-item-string
+                                                 :alpha #xff
+                                                 :position-y 20
+                                                 :width #xc8
+                                                 :height 32
+                                                 :zval #xfff0
+                                                 :scale #xcc
+                                                 :flags (hud-item-flag below-prev center-x)
+                                                 :effect #f
+                                                 :text-id (text-id text-id-1510)
+                                                 :font-effect #x2
+                                                 :color (font-color red)
+                                                 :font-flags (hud-string-flag middle)
+                                                 :has-outline #t
+                                                 )
+                                               (new 'static 'hud-item-string
+                                                 :alpha #xff
+                                                 :position-y 20
+                                                 :width #xc8
+                                                 :height 32
+                                                 :zval #xfff0
+                                                 :scale #xcc
+                                                 :flags (hud-item-flag below-prev center-x)
+                                                 :effect #f
+                                                 :text-id (text-id text-id-52)
+                                                 :font-effect #x2
+                                                 :color (font-color red)
+                                                 :font-flags (hud-string-flag middle)
+                                                 :has-outline #t
+                                                 )
+                                               )
+                                             )
+                                           )
+  )
+
+(define *hud-in-game-menu-view-shared-0-proc* (the-as hud-in-game-menu-view-shared-0 #f))
+
+(deftype hud-in-game-menu-view-shared-0 (in-game-hud)
+  ()
+  )
+
+
+;; WARN: Return type mismatch in-game-hud vs hud-in-game-menu-view-shared-0.
+(defmethod relocate ((this hud-in-game-menu-view-shared-0) (offset int))
+  (set! *hud-in-game-menu-view-shared-0-proc* this)
+  (if (nonzero? *hud-in-game-menu-view-shared-0-proc*)
+      (set! *hud-in-game-menu-view-shared-0-proc* (&+ *hud-in-game-menu-view-shared-0-proc* offset))
+      )
+  (the-as hud-in-game-menu-view-shared-0 ((method-of-type in-game-hud relocate) this offset))
+  )
+
+(defmethod init-callback ((this hud-in-game-menu-view-shared-0))
+  (set! (-> this items) *hud-in-game-menu-view-shared-0*)
+  (set! (-> this manager) (new 'static 'basic-manager))
+  (set! *hud-in-game-menu-view-shared-0-proc* this)
+  ((method-of-type in-game-hud init-callback) this)
+  (none)
+  )
+
+;; og:preserve-this
+; (defmethod deactivate ((this hud-in-game-menu-view-shared-0))
+;   "Make a process dead, clean it up, remove it from the active pool, and return to dead pool."
+;   (set! *hud-in-game-menu-view-shared-0-proc* #f)
+;   ((method-of-type in-game-hud deactivate) this)
+;   (none)
+;   )
+
+(defmethod draw ((this hud-in-game-menu-view-shared-0))
+  (when *debug-hud*
+    (set! (-> this real-items) *hud-in-game-menu-view-shared-0*)
+    (init-callback this)
+    )
+  ((method-of-type in-game-hud draw) this)
+  (none)
+  )
+
+;; WARN: Return type mismatch process vs hud-in-game-menu-view-shared-0.
+(defun spawn-hud-in-game-menu-view-shared-0 ()
+  (the-as
+    hud-in-game-menu-view-shared-0
+    (cond
+      (*hud-in-game-menu-view-shared-0-proc*
+        *hud-in-game-menu-view-shared-0-proc*
+        )
+      (*net-game-mgr*
+        (let ((v0-0 (ppointer->process (process-spawn
+                                         hud-in-game-menu-view-shared-0
+                                         :init hud-init-by-other
+                                         :name "hud-in-game-menu-view-shared-0"
+                                         :to *net-game-mgr*
+                                         )
+                                       )
+                    )
+              )
+          (when v0-0
+            (set! (-> (the-as hud-in-game-menu-view-shared-0 v0-0) inited-strings-count) 0)
+            0
+            )
+          v0-0
+          )
+        )
+      (else
+        (the-as process #f)
+        )
+      )
+    )
+  )
+
+(defmethod hide-during-in-game-menu? ((this hud-in-game-menu-view-shared-0))
+  #f
+  )
+
+(defmethod hide-during-letterbox? ((this hud-in-game-menu-view-shared-0))
+  #f
+  )
+
+(defmethod hide-during-cash-stats? ((this hud-in-game-menu-view-shared-0))
+  #f
+  )
+
+(defmethod hide-during-end-game-menu? ((this hud-in-game-menu-view-shared-0))
+  #f
+  )
+
+(defmethod hide-during-finish-mode? ((this hud-in-game-menu-view-shared-0))
+  #f
+  )
+
+(defmethod deactivate ((this hud-in-game-menu-view-shared-0))
+  "Make a process dead, clean it up, remove it from the active pool, and return to dead pool."
+  (set! *hud-in-game-menu-view-shared-0-proc* #f)
+  (set! *in-game-menu-process* (the-as (pointer hud) #f))
+  (call-parent-method this)
+  (none)
+  )
+
+(define *hud-in-game-menu-view-shared-1*
+  (new 'static 'boxed-array :type hud-item (new 'static 'in-game-menu-hud
+                                             :scale #xd9
+                                             :flags (hud-item-flag center-x center-y bit17)
+                                             :items (new 'static 'boxed-array :type hud-item
+                                               (new 'static 'hud-item-string
+                                                 :alpha #xff
+                                                 :width #xc8
+                                                 :height 32
+                                                 :zval #xfff0
+                                                 :scale #xcc
+                                                 :flags (hud-item-flag below-prev center-x)
+                                                 :effect #f
+                                                 :text-id (text-id text-id-526)
+                                                 :font-effect #x2
+                                                 :color (font-color red)
+                                                 :font-flags (hud-string-flag middle)
+                                                 :has-outline #t
+                                                 )
+                                               (new 'static 'hud-item-string
+                                                 :alpha #xff
+                                                 :position-y 20
+                                                 :width #x12c
+                                                 :height 32
+                                                 :zval #xfff0
+                                                 :scale #xcc
+                                                 :flags (hud-item-flag below-prev center-x)
+                                                 :effect #f
+                                                 :text-id (text-id text-id-127)
+                                                 :font-effect #x2
+                                                 :color (font-color red)
+                                                 :font-flags (hud-string-flag middle)
+                                                 :has-outline #t
+                                                 )
+                                               (new 'static 'hud-item-string
+                                                 :alpha #xff
+                                                 :position-y 20
+                                                 :width #x12c
+                                                 :height 32
+                                                 :zval #xfff0
+                                                 :scale #xcc
+                                                 :flags (hud-item-flag below-prev center-x)
+                                                 :effect #f
+                                                 :text-id (text-id text-id-28)
+                                                 :font-effect #x2
+                                                 :color (font-color red)
+                                                 :font-flags (hud-string-flag middle)
+                                                 :has-outline #t
+                                                 )
+                                               (new 'static 'hud-item-string
+                                                 :alpha #xff
+                                                 :position-y 20
+                                                 :width #xc8
+                                                 :height 32
+                                                 :zval #xfff0
+                                                 :scale #xcc
+                                                 :flags (hud-item-flag below-prev center-x)
+                                                 :effect #f
+                                                 :text-id (text-id text-id-1510)
+                                                 :font-effect #x2
+                                                 :color (font-color red)
+                                                 :font-flags (hud-string-flag middle)
+                                                 :has-outline #t
+                                                 )
+                                               (new 'static 'hud-item-string
+                                                 :alpha #xff
+                                                 :position-y 20
+                                                 :width #xc8
+                                                 :height 32
+                                                 :zval #xfff0
+                                                 :scale #xcc
+                                                 :flags (hud-item-flag below-prev center-x)
+                                                 :effect #f
+                                                 :text-id (text-id text-id-52)
+                                                 :font-effect #x2
+                                                 :color (font-color red)
+                                                 :font-flags (hud-string-flag middle)
+                                                 :has-outline #t
+                                                 )
+                                               )
+                                             )
+                                           )
+  )
+
+(define *hud-in-game-menu-view-shared-1-proc* (the-as hud-in-game-menu-view-shared-1 #f))
+
+(deftype hud-in-game-menu-view-shared-1 (in-game-hud)
+  ()
+  )
+
+
+;; WARN: Return type mismatch in-game-hud vs hud-in-game-menu-view-shared-1.
+(defmethod relocate ((this hud-in-game-menu-view-shared-1) (offset int))
+  (set! *hud-in-game-menu-view-shared-1-proc* this)
+  (if (nonzero? *hud-in-game-menu-view-shared-1-proc*)
+      (set! *hud-in-game-menu-view-shared-1-proc* (&+ *hud-in-game-menu-view-shared-1-proc* offset))
+      )
+  (the-as hud-in-game-menu-view-shared-1 ((method-of-type in-game-hud relocate) this offset))
+  )
+
+(defmethod init-callback ((this hud-in-game-menu-view-shared-1))
+  (set! (-> this items) *hud-in-game-menu-view-shared-1*)
+  (set! (-> this manager) (new 'static 'basic-manager))
+  (set! *hud-in-game-menu-view-shared-1-proc* this)
+  ((method-of-type in-game-hud init-callback) this)
+  (none)
+  )
+
+;; og:preserve-this
+; (defmethod deactivate ((this hud-in-game-menu-view-shared-1))
+;   "Make a process dead, clean it up, remove it from the active pool, and return to dead pool."
+;   (set! *hud-in-game-menu-view-shared-1-proc* #f)
+;   ((method-of-type in-game-hud deactivate) this)
+;   (none)
+;   )
+
+(defmethod draw ((this hud-in-game-menu-view-shared-1))
+  (when *debug-hud*
+    (set! (-> this real-items) *hud-in-game-menu-view-shared-1*)
+    (init-callback this)
+    )
+  ((method-of-type in-game-hud draw) this)
+  (none)
+  )
+
+;; WARN: Return type mismatch process vs hud-in-game-menu-view-shared-1.
+(defun spawn-hud-in-game-menu-view-shared-1 ()
+  (the-as
+    hud-in-game-menu-view-shared-1
+    (cond
+      (*hud-in-game-menu-view-shared-1-proc*
+        *hud-in-game-menu-view-shared-1-proc*
+        )
+      (*net-game-mgr*
+        (let ((v0-0 (ppointer->process (process-spawn
+                                         hud-in-game-menu-view-shared-1
+                                         :init hud-init-by-other
+                                         :name "hud-in-game-menu-view-shared-1"
+                                         :to *net-game-mgr*
+                                         )
+                                       )
+                    )
+              )
+          (when v0-0
+            (set! (-> (the-as hud-in-game-menu-view-shared-1 v0-0) inited-strings-count) 0)
+            0
+            )
+          v0-0
+          )
+        )
+      (else
+        (the-as process #f)
+        )
+      )
+    )
+  )
+
+(defmethod hide-during-in-game-menu? ((this hud-in-game-menu-view-shared-1))
+  #f
+  )
+
+(defmethod hide-during-letterbox? ((this hud-in-game-menu-view-shared-1))
+  #f
+  )
+
+(defmethod hide-during-cash-stats? ((this hud-in-game-menu-view-shared-1))
+  #f
+  )
+
+(defmethod hide-during-end-game-menu? ((this hud-in-game-menu-view-shared-1))
+  #f
+  )
+
+(defmethod hide-during-finish-mode? ((this hud-in-game-menu-view-shared-1))
+  #f
+  )
+
+(defmethod deactivate ((this hud-in-game-menu-view-shared-1))
+  "Make a process dead, clean it up, remove it from the active pool, and return to dead pool."
+  (set! *hud-in-game-menu-view-shared-1-proc* #f)
+  (set! *in-game-menu-process* (the-as (pointer hud) #f))
+  (call-parent-method this)
+  (none)
+  )
+
+(define *hud-in-game-menu-view-shared-2*
+  (new 'static 'boxed-array :type hud-item (new 'static 'in-game-menu-hud
+                                             :scale #xd9
+                                             :flags (hud-item-flag center-x center-y bit17)
+                                             :items (new 'static 'boxed-array :type hud-item
+                                               (new 'static 'hud-item-string
+                                                 :alpha #xff
+                                                 :width #xc8
+                                                 :height 32
+                                                 :zval #xfff0
+                                                 :scale #xcc
+                                                 :flags (hud-item-flag below-prev center-x)
+                                                 :effect #f
+                                                 :text-id (text-id text-id-526)
+                                                 :font-effect #x2
+                                                 :color (font-color red)
+                                                 :font-flags (hud-string-flag middle)
+                                                 :has-outline #t
+                                                 )
+                                               (new 'static 'hud-item-string
+                                                 :alpha #xff
+                                                 :position-y 20
+                                                 :width #x12c
+                                                 :height 32
+                                                 :zval #xfff0
+                                                 :scale #xcc
+                                                 :flags (hud-item-flag below-prev center-x)
+                                                 :effect #f
+                                                 :text-id (text-id text-id-127)
+                                                 :font-effect #x2
+                                                 :color (font-color red)
+                                                 :font-flags (hud-string-flag middle)
+                                                 :has-outline #t
+                                                 )
+                                               (new 'static 'hud-item-string
+                                                 :alpha #xff
+                                                 :position-y 20
+                                                 :width #x12c
+                                                 :height 32
+                                                 :zval #xfff0
+                                                 :scale #xcc
+                                                 :flags (hud-item-flag below-prev center-x)
+                                                 :effect #f
+                                                 :text-id (text-id text-id-28)
+                                                 :font-effect #x2
+                                                 :color (font-color red)
+                                                 :font-flags (hud-string-flag middle)
+                                                 :has-outline #t
+                                                 )
+                                               (new 'static 'hud-item-string
+                                                 :alpha #xff
+                                                 :position-y 20
+                                                 :width #xc8
+                                                 :height 32
+                                                 :zval #xfff0
+                                                 :scale #xcc
+                                                 :flags (hud-item-flag below-prev center-x)
+                                                 :effect #f
+                                                 :text-id (text-id text-id-1510)
+                                                 :font-effect #x2
+                                                 :color (font-color red)
+                                                 :font-flags (hud-string-flag middle)
+                                                 :has-outline #t
+                                                 )
+                                               (new 'static 'hud-item-string
+                                                 :alpha #xff
+                                                 :position-y 20
+                                                 :width #xc8
+                                                 :height 32
+                                                 :zval #xfff0
+                                                 :scale #xcc
+                                                 :flags (hud-item-flag below-prev center-x)
+                                                 :effect #f
+                                                 :text-id (text-id text-id-52)
+                                                 :font-effect #x2
+                                                 :color (font-color red)
+                                                 :font-flags (hud-string-flag middle)
+                                                 :has-outline #t
+                                                 )
+                                               )
+                                             )
+                                           )
+  )
+
+(define *hud-in-game-menu-view-shared-2-proc* (the-as hud-in-game-menu-view-shared-2 #f))
+
+(deftype hud-in-game-menu-view-shared-2 (in-game-hud)
+  ()
+  )
+
+
+;; WARN: Return type mismatch in-game-hud vs hud-in-game-menu-view-shared-2.
+(defmethod relocate ((this hud-in-game-menu-view-shared-2) (offset int))
+  (set! *hud-in-game-menu-view-shared-2-proc* this)
+  (if (nonzero? *hud-in-game-menu-view-shared-2-proc*)
+      (set! *hud-in-game-menu-view-shared-2-proc* (&+ *hud-in-game-menu-view-shared-2-proc* offset))
+      )
+  (the-as hud-in-game-menu-view-shared-2 ((method-of-type in-game-hud relocate) this offset))
+  )
+
+(defmethod init-callback ((this hud-in-game-menu-view-shared-2))
+  (set! (-> this items) *hud-in-game-menu-view-shared-2*)
+  (set! (-> this manager) (new 'static 'basic-manager))
+  (set! *hud-in-game-menu-view-shared-2-proc* this)
+  ((method-of-type in-game-hud init-callback) this)
+  (none)
+  )
+
+;; og:preserve-this
+; (defmethod deactivate ((this hud-in-game-menu-view-shared-2))
+;   "Make a process dead, clean it up, remove it from the active pool, and return to dead pool."
+;   (set! *hud-in-game-menu-view-shared-2-proc* #f)
+;   ((method-of-type in-game-hud deactivate) this)
+;   (none)
+;   )
+
+(defmethod draw ((this hud-in-game-menu-view-shared-2))
+  (when *debug-hud*
+    (set! (-> this real-items) *hud-in-game-menu-view-shared-2*)
+    (init-callback this)
+    )
+  ((method-of-type in-game-hud draw) this)
+  (none)
+  )
+
+;; WARN: Return type mismatch process vs hud-in-game-menu-view-shared-2.
+(defun spawn-hud-in-game-menu-view-shared-2 ()
+  (the-as
+    hud-in-game-menu-view-shared-2
+    (cond
+      (*hud-in-game-menu-view-shared-2-proc*
+        *hud-in-game-menu-view-shared-2-proc*
+        )
+      (*net-game-mgr*
+        (let ((v0-0 (ppointer->process (process-spawn
+                                         hud-in-game-menu-view-shared-2
+                                         :init hud-init-by-other
+                                         :name "hud-in-game-menu-view-shared-2"
+                                         :to *net-game-mgr*
+                                         )
+                                       )
+                    )
+              )
+          (when v0-0
+            (set! (-> (the-as hud-in-game-menu-view-shared-2 v0-0) inited-strings-count) 0)
+            0
+            )
+          v0-0
+          )
+        )
+      (else
+        (the-as process #f)
+        )
+      )
+    )
+  )
+
+(defmethod hide-during-in-game-menu? ((this hud-in-game-menu-view-shared-2))
+  #f
+  )
+
+(defmethod hide-during-letterbox? ((this hud-in-game-menu-view-shared-2))
+  #f
+  )
+
+(defmethod hide-during-cash-stats? ((this hud-in-game-menu-view-shared-2))
+  #f
+  )
+
+(defmethod hide-during-end-game-menu? ((this hud-in-game-menu-view-shared-2))
+  #f
+  )
+
+(defmethod hide-during-finish-mode? ((this hud-in-game-menu-view-shared-2))
+  #f
+  )
+
+(defmethod deactivate ((this hud-in-game-menu-view-shared-2))
+  "Make a process dead, clean it up, remove it from the active pool, and return to dead pool."
+  (set! *hud-in-game-menu-view-shared-2-proc* #f)
+  (set! *in-game-menu-process* (the-as (pointer hud) #f))
+  (call-parent-method this)
+  (none)
+  )
+
+(defun spawn-hud-in-game-menu ()
+  (if (and (!= (-> *net-mgr* game-type) 4) (!= (if *net-world*
+                                                   (the-as int (-> *net-world* task-node-info net-play-mode))
+                                                   18
+                                                   )
+                                               3
+                                               )
+           )
+      (return (spawn-hud-in-game-menu-networked))
+      )
+  (cond
+    ((= *kernel-boot-message* 'demo-shared)
+     (cond
+       ((= (-> *viewport-array* mode) (viewport-mode single))
+        (spawn-hud-in-game-menu-view-shared-0)
+        )
+       ((zero? (view-get-active-index))
+        (spawn-hud-in-game-menu-view-shared-1)
+        )
+       (else
+         (spawn-hud-in-game-menu-view-shared-2)
+         )
+       )
+     )
+    ((= (-> *viewport-array* mode) (viewport-mode single))
+     (spawn-hud-in-game-menu-view-0)
+     )
+    ((zero? (view-get-active-index))
+     (spawn-hud-in-game-menu-view-1)
+     )
+    (else
+      (spawn-hud-in-game-menu-view-2)
+      )
+    )
+  )
+
+(define *hud-in-game-menu-networked-view-0*
+  (new 'static 'boxed-array :type hud-item (new 'static 'in-game-menu-hud
+                                             :scale #x100
+                                             :flags (hud-item-flag center-x center-y bit17)
+                                             :items (new 'static 'boxed-array :type hud-item
+                                               (new 'static 'hud-item-string
+                                                 :alpha #xff
+                                                 :width #xc8
+                                                 :height 32
+                                                 :zval #xfff0
+                                                 :scale #xcc
+                                                 :flags (hud-item-flag below-prev center-x)
+                                                 :effect #f
+                                                 :text-id (text-id text-id-526)
+                                                 :font-effect #x2
+                                                 :color (font-color red)
+                                                 :font-flags (hud-string-flag middle)
+                                                 :has-outline #t
+                                                 )
+                                               (new 'static 'hud-item-string
+                                                 :alpha #xff
+                                                 :position-y 20
+                                                 :width #xc8
+                                                 :height 32
+                                                 :zval #xfff0
+                                                 :scale #xcc
+                                                 :flags (hud-item-flag below-prev center-x)
+                                                 :effect #f
+                                                 :text-id (text-id text-id-28)
+                                                 :font-effect #x2
+                                                 :color (font-color red)
+                                                 :font-flags (hud-string-flag middle)
+                                                 :has-outline #t
+                                                 )
+                                               (new 'static 'hud-item-string
+                                                 :alpha #xff
+                                                 :position-y 20
+                                                 :width #xc8
+                                                 :height 32
+                                                 :zval #xfff0
+                                                 :scale #xcc
+                                                 :flags (hud-item-flag below-prev center-x)
+                                                 :effect #f
+                                                 :text-id (text-id text-id-52)
+                                                 :font-effect #x2
+                                                 :color (font-color red)
+                                                 :font-flags (hud-string-flag middle)
+                                                 :has-outline #t
+                                                 )
+                                               (new 'static 'hud-item-string
+                                                 :alpha #xff
+                                                 :position-y 20
+                                                 :width #xc8
+                                                 :height 32
+                                                 :zval #xfff0
+                                                 :scale #xcc
+                                                 :flags (hud-item-flag below-prev center-x)
+                                                 :effect #f
+                                                 :text-id (text-id text-id-1510)
+                                                 :font-effect #x2
+                                                 :color (font-color red)
+                                                 :font-flags (hud-string-flag middle)
+                                                 :has-outline #t
+                                                 )
+                                               )
+                                             )
+                                           )
+  )
+
+(define *hud-in-game-menu-networked-view-0-proc* (the-as hud-in-game-menu-networked-view-0 #f))
+
+(deftype hud-in-game-menu-networked-view-0 (in-game-hud)
+  ()
+  )
+
+
+;; WARN: Return type mismatch in-game-hud vs hud-in-game-menu-networked-view-0.
+(defmethod relocate ((this hud-in-game-menu-networked-view-0) (offset int))
+  (set! *hud-in-game-menu-networked-view-0-proc* this)
+  (if (nonzero? *hud-in-game-menu-networked-view-0-proc*)
+      (set! *hud-in-game-menu-networked-view-0-proc* (&+ *hud-in-game-menu-networked-view-0-proc* offset))
+      )
+  (the-as hud-in-game-menu-networked-view-0 ((method-of-type in-game-hud relocate) this offset))
+  )
+
+(defmethod init-callback ((this hud-in-game-menu-networked-view-0))
+  (set! (-> this items) *hud-in-game-menu-networked-view-0*)
+  (set! (-> this manager) (new 'static 'basic-manager))
+  (set! *hud-in-game-menu-networked-view-0-proc* this)
+  ((method-of-type in-game-hud init-callback) this)
+  (none)
+  )
+
+;; og:preserve-this
+; (defmethod deactivate ((this hud-in-game-menu-networked-view-0))
+;   "Make a process dead, clean it up, remove it from the active pool, and return to dead pool."
+;   (set! *hud-in-game-menu-networked-view-0-proc* #f)
+;   ((method-of-type in-game-hud deactivate) this)
+;   (none)
+;   )
+
+(defmethod draw ((this hud-in-game-menu-networked-view-0))
+  (when *debug-hud*
+    (set! (-> this real-items) *hud-in-game-menu-networked-view-0*)
+    (init-callback this)
+    )
+  ((method-of-type in-game-hud draw) this)
+  (none)
+  )
+
+;; WARN: Return type mismatch process vs hud-in-game-menu-networked-view-0.
+(defun spawn-hud-in-game-menu-networked-view-0 ()
+  (the-as
+    hud-in-game-menu-networked-view-0
+    (cond
+      (*hud-in-game-menu-networked-view-0-proc*
+        *hud-in-game-menu-networked-view-0-proc*
+        )
+      (*net-game-mgr*
+        (let ((v0-0 (ppointer->process (process-spawn
+                                         hud-in-game-menu-networked-view-0
+                                         :init hud-init-by-other
+                                         :name "hud-in-game-menu-networked-view-0"
+                                         :to *net-game-mgr*
+                                         )
+                                       )
+                    )
+              )
+          (when v0-0
+            (set! (-> (the-as hud-in-game-menu-networked-view-0 v0-0) inited-strings-count) 0)
+            0
+            )
+          v0-0
+          )
+        )
+      (else
+        (the-as process #f)
+        )
+      )
+    )
+  )
+
+(defmethod hide-during-in-game-menu? ((this hud-in-game-menu-networked-view-0))
+  #f
+  )
+
+(defmethod hide-during-letterbox? ((this hud-in-game-menu-networked-view-0))
+  #f
+  )
+
+(defmethod hide-during-cash-stats? ((this hud-in-game-menu-networked-view-0))
+  #f
+  )
+
+(defmethod hide-during-end-game-menu? ((this hud-in-game-menu-networked-view-0))
+  #f
+  )
+
+;; og:preserve-this
+; (defmethod hide-during-finish-mode? ((this hud-in-game-menu-networked-view-0))
+;   #f
+;   )
+
+(defmethod hide-during-finish-mode? ((this hud-in-game-menu-networked-view-0))
+  #f
+  )
+
+(defmethod deactivate ((this hud-in-game-menu-networked-view-0))
+  "Make a process dead, clean it up, remove it from the active pool, and return to dead pool."
+  (set! *hud-in-game-menu-networked-view-0-proc* #f)
+  (set! *in-game-menu-process* (the-as (pointer hud) #f))
+  (call-parent-method this)
+  (none)
+  )
+
+(define *hud-in-game-menu-networked-view-1*
+  (new 'static 'boxed-array :type hud-item (new 'static 'in-game-menu-hud
+                                             :scale #xd9
+                                             :flags (hud-item-flag center-x center-y bit17)
+                                             :items (new 'static 'boxed-array :type hud-item
+                                               (new 'static 'hud-item-string
+                                                 :alpha #xff
+                                                 :width #xc8
+                                                 :height 32
+                                                 :zval #xfff0
+                                                 :scale #xcc
+                                                 :flags (hud-item-flag below-prev center-x)
+                                                 :effect #f
+                                                 :text-id (text-id text-id-526)
+                                                 :font-effect #x2
+                                                 :color (font-color red)
+                                                 :font-flags (hud-string-flag middle)
+                                                 :has-outline #t
+                                                 )
+                                               (new 'static 'hud-item-string
+                                                 :alpha #xff
+                                                 :position-y 20
+                                                 :width #xc8
+                                                 :height 32
+                                                 :zval #xfff0
+                                                 :scale #xcc
+                                                 :flags (hud-item-flag below-prev center-x)
+                                                 :effect #f
+                                                 :text-id (text-id text-id-28)
+                                                 :font-effect #x2
+                                                 :color (font-color red)
+                                                 :font-flags (hud-string-flag middle)
+                                                 :has-outline #t
+                                                 )
+                                               (new 'static 'hud-item-string
+                                                 :alpha #xff
+                                                 :position-y 20
+                                                 :width #xc8
+                                                 :height 32
+                                                 :zval #xfff0
+                                                 :scale #xcc
+                                                 :flags (hud-item-flag below-prev center-x)
+                                                 :effect #f
+                                                 :text-id (text-id text-id-52)
+                                                 :font-effect #x2
+                                                 :color (font-color red)
+                                                 :font-flags (hud-string-flag middle)
+                                                 :has-outline #t
+                                                 )
+                                               (new 'static 'hud-item-string
+                                                 :alpha #xff
+                                                 :position-y 20
+                                                 :width #xc8
+                                                 :height 32
+                                                 :zval #xfff0
+                                                 :scale #xcc
+                                                 :flags (hud-item-flag below-prev center-x)
+                                                 :effect #f
+                                                 :text-id (text-id text-id-1510)
+                                                 :font-effect #x2
+                                                 :color (font-color red)
+                                                 :font-flags (hud-string-flag middle)
+                                                 :has-outline #t
+                                                 )
+                                               )
+                                             )
+                                           )
+  )
+
+(define *hud-in-game-menu-networked-view-1-proc* (the-as hud-in-game-menu-networked-view-1 #f))
+
+(deftype hud-in-game-menu-networked-view-1 (in-game-hud)
+  ()
+  )
+
+
+;; WARN: Return type mismatch in-game-hud vs hud-in-game-menu-networked-view-1.
+(defmethod relocate ((this hud-in-game-menu-networked-view-1) (offset int))
+  (set! *hud-in-game-menu-networked-view-1-proc* this)
+  (if (nonzero? *hud-in-game-menu-networked-view-1-proc*)
+      (set! *hud-in-game-menu-networked-view-1-proc* (&+ *hud-in-game-menu-networked-view-1-proc* offset))
+      )
+  (the-as hud-in-game-menu-networked-view-1 ((method-of-type in-game-hud relocate) this offset))
+  )
+
+(defmethod init-callback ((this hud-in-game-menu-networked-view-1))
+  (set! (-> this items) *hud-in-game-menu-networked-view-1*)
+  (set! (-> this manager) (new 'static 'basic-manager))
+  (set! *hud-in-game-menu-networked-view-1-proc* this)
+  ((method-of-type in-game-hud init-callback) this)
+  (none)
+  )
+
+; (defmethod deactivate ((this hud-in-game-menu-networked-view-1))
+;   "Make a process dead, clean it up, remove it from the active pool, and return to dead pool."
+;   (set! *hud-in-game-menu-networked-view-1-proc* #f)
+;   ((method-of-type in-game-hud deactivate) this)
+;   (none)
+;   )
+
+(defmethod draw ((this hud-in-game-menu-networked-view-1))
+  (when *debug-hud*
+    (set! (-> this real-items) *hud-in-game-menu-networked-view-1*)
+    (init-callback this)
+    )
+  ((method-of-type in-game-hud draw) this)
+  (none)
+  )
+
+;; WARN: Return type mismatch process vs hud-in-game-menu-networked-view-1.
+(defun spawn-hud-in-game-menu-networked-view-1 ()
+  (the-as
+    hud-in-game-menu-networked-view-1
+    (cond
+      (*hud-in-game-menu-networked-view-1-proc*
+        *hud-in-game-menu-networked-view-1-proc*
+        )
+      (*net-game-mgr*
+        (let ((v0-0 (ppointer->process (process-spawn
+                                         hud-in-game-menu-networked-view-1
+                                         :init hud-init-by-other
+                                         :name "hud-in-game-menu-networked-view-1"
+                                         :to *net-game-mgr*
+                                         )
+                                       )
+                    )
+              )
+          (when v0-0
+            (set! (-> (the-as hud-in-game-menu-networked-view-1 v0-0) inited-strings-count) 0)
+            0
+            )
+          v0-0
+          )
+        )
+      (else
+        (the-as process #f)
+        )
+      )
+    )
+  )
+
+(defmethod hide-during-in-game-menu? ((this hud-in-game-menu-networked-view-1))
+  #f
+  )
+
+(defmethod hide-during-letterbox? ((this hud-in-game-menu-networked-view-1))
+  #f
+  )
+
+(defmethod hide-during-cash-stats? ((this hud-in-game-menu-networked-view-1))
+  #f
+  )
+
+(defmethod hide-during-end-game-menu? ((this hud-in-game-menu-networked-view-1))
+  #f
+  )
+
+;; og:preserve-this
+; (defmethod hide-during-finish-mode? ((this hud-in-game-menu-networked-view-1))
+;   #f
+;   )
+
+(defmethod hide-during-finish-mode? ((this hud-in-game-menu-networked-view-1))
+  #f
+  )
+
+(defmethod deactivate ((this hud-in-game-menu-networked-view-1))
+  "Make a process dead, clean it up, remove it from the active pool, and return to dead pool."
+  (set! *hud-in-game-menu-networked-view-1-proc* #f)
+  (set! *in-game-menu-process* (the-as (pointer hud) #f))
+  (call-parent-method this)
+  (none)
+  )
+
+(define *hud-in-game-menu-networked-view-2*
+  (new 'static 'boxed-array :type hud-item (new 'static 'in-game-menu-hud
+                                             :scale #xd9
+                                             :flags (hud-item-flag center-x center-y bit17)
+                                             :items (new 'static 'boxed-array :type hud-item
+                                               (new 'static 'hud-item-string
+                                                 :alpha #xff
+                                                 :width #xc8
+                                                 :height 32
+                                                 :zval #xfff0
+                                                 :scale #xcc
+                                                 :flags (hud-item-flag below-prev center-x)
+                                                 :effect #f
+                                                 :text-id (text-id text-id-526)
+                                                 :font-effect #x2
+                                                 :color (font-color red)
+                                                 :font-flags (hud-string-flag middle)
+                                                 :has-outline #t
+                                                 )
+                                               (new 'static 'hud-item-string
+                                                 :alpha #xff
+                                                 :position-y 20
+                                                 :width #xc8
+                                                 :height 32
+                                                 :zval #xfff0
+                                                 :scale #xcc
+                                                 :flags (hud-item-flag below-prev center-x)
+                                                 :effect #f
+                                                 :text-id (text-id text-id-28)
+                                                 :font-effect #x2
+                                                 :color (font-color red)
+                                                 :font-flags (hud-string-flag middle)
+                                                 :has-outline #t
+                                                 )
+                                               (new 'static 'hud-item-string
+                                                 :alpha #xff
+                                                 :position-y 20
+                                                 :width #xc8
+                                                 :height 32
+                                                 :zval #xfff0
+                                                 :scale #xcc
+                                                 :flags (hud-item-flag below-prev center-x)
+                                                 :effect #f
+                                                 :text-id (text-id text-id-52)
+                                                 :font-effect #x2
+                                                 :color (font-color red)
+                                                 :font-flags (hud-string-flag middle)
+                                                 :has-outline #t
+                                                 )
+                                               (new 'static 'hud-item-string
+                                                 :alpha #xff
+                                                 :position-y 20
+                                                 :width #xc8
+                                                 :height 32
+                                                 :zval #xfff0
+                                                 :scale #xcc
+                                                 :flags (hud-item-flag below-prev center-x)
+                                                 :effect #f
+                                                 :text-id (text-id text-id-1510)
+                                                 :font-effect #x2
+                                                 :color (font-color red)
+                                                 :font-flags (hud-string-flag middle)
+                                                 :has-outline #t
+                                                 )
+                                               )
+                                             )
+                                           )
+  )
+
+(define *hud-in-game-menu-networked-view-2-proc* (the-as hud-in-game-menu-networked-view-2 #f))
+
+(deftype hud-in-game-menu-networked-view-2 (in-game-hud)
+  ()
+  )
+
+
+;; WARN: Return type mismatch in-game-hud vs hud-in-game-menu-networked-view-2.
+(defmethod relocate ((this hud-in-game-menu-networked-view-2) (offset int))
+  (set! *hud-in-game-menu-networked-view-2-proc* this)
+  (if (nonzero? *hud-in-game-menu-networked-view-2-proc*)
+      (set! *hud-in-game-menu-networked-view-2-proc* (&+ *hud-in-game-menu-networked-view-2-proc* offset))
+      )
+  (the-as hud-in-game-menu-networked-view-2 ((method-of-type in-game-hud relocate) this offset))
+  )
+
+(defmethod init-callback ((this hud-in-game-menu-networked-view-2))
+  (set! (-> this items) *hud-in-game-menu-networked-view-2*)
+  (set! (-> this manager) (new 'static 'basic-manager))
+  (set! *hud-in-game-menu-networked-view-2-proc* this)
+  ((method-of-type in-game-hud init-callback) this)
+  (none)
+  )
+
+;; og:preserve-this
+; (defmethod deactivate ((this hud-in-game-menu-networked-view-2))
+;   "Make a process dead, clean it up, remove it from the active pool, and return to dead pool."
+;   (set! *hud-in-game-menu-networked-view-2-proc* #f)
+;   ((method-of-type in-game-hud deactivate) this)
+;   (none)
+;   )
+
+(defmethod draw ((this hud-in-game-menu-networked-view-2))
+  (when *debug-hud*
+    (set! (-> this real-items) *hud-in-game-menu-networked-view-2*)
+    (init-callback this)
+    )
+  ((method-of-type in-game-hud draw) this)
+  (none)
+  )
+
+;; WARN: Return type mismatch process vs hud-in-game-menu-networked-view-2.
+(defun spawn-hud-in-game-menu-networked-view-2 ()
+  (the-as
+    hud-in-game-menu-networked-view-2
+    (cond
+      (*hud-in-game-menu-networked-view-2-proc*
+        *hud-in-game-menu-networked-view-2-proc*
+        )
+      (*net-game-mgr*
+        (let ((v0-0 (ppointer->process (process-spawn
+                                         hud-in-game-menu-networked-view-2
+                                         :init hud-init-by-other
+                                         :name "hud-in-game-menu-networked-view-2"
+                                         :to *net-game-mgr*
+                                         )
+                                       )
+                    )
+              )
+          (when v0-0
+            (set! (-> (the-as hud-in-game-menu-networked-view-2 v0-0) inited-strings-count) 0)
+            0
+            )
+          v0-0
+          )
+        )
+      (else
+        (the-as process #f)
+        )
+      )
+    )
+  )
+
+(defmethod hide-during-in-game-menu? ((this hud-in-game-menu-networked-view-2))
+  #f
+  )
+
+(defmethod hide-during-letterbox? ((this hud-in-game-menu-networked-view-2))
+  #f
+  )
+
+(defmethod hide-during-cash-stats? ((this hud-in-game-menu-networked-view-2))
+  #f
+  )
+
+(defmethod hide-during-end-game-menu? ((this hud-in-game-menu-networked-view-2))
+  #f
+  )
+
+;; og:preserve-this
+; (defmethod hide-during-finish-mode? ((this hud-in-game-menu-networked-view-2))
+;   #f
+;   )
+
+(defmethod hide-during-finish-mode? ((this hud-in-game-menu-networked-view-2))
+  #f
+  )
+
+(defmethod deactivate ((this hud-in-game-menu-networked-view-2))
+  "Make a process dead, clean it up, remove it from the active pool, and return to dead pool."
+  (set! *hud-in-game-menu-networked-view-2-proc* #f)
+  (set! *in-game-menu-process* (the-as (pointer hud) #f))
+  (call-parent-method this)
+  (none)
+  )
+
+(defun spawn-hud-in-game-menu-networked ()
+  (cond
+    ((and (= (if *net-mgr*
+                 (-> *net-mgr* game-state local-machine-idx)
+                 0
+                 )
+             (-> *net-mgr* game-state session-master-idx)
+             )
+          (not (and (is-clan-challenge) (< 6000 (- (- (if *net-mgr*
+                                                          (-> *net-mgr* game-state time)
+                                                          0
+                                                          )
+                                                      (if *net-world*
+                                                          (-> *net-world* net-state game-start-time)
+                                                          0
+                                                          )
+                                                      )
+                                                   (if *net-world*
+                                                       (-> *net-world* net-state total-pause-time)
+                                                       0
+                                                       )
+                                                   )
+                                           )
+                    )
+               )
+          )
+     (set! (-> (the-as hud-item-group (-> *hud-in-game-menu-networked-view-0* 0)) items length) 4)
+     (set! (-> (the-as hud-item-group (-> *hud-in-game-menu-networked-view-1* 0)) items length) 4)
+     (set! (-> (the-as hud-item-group (-> *hud-in-game-menu-networked-view-2* 0)) items length) 4)
+     )
+    (else
+      (set! (-> (the-as hud-item-group (-> *hud-in-game-menu-networked-view-0* 0)) items length) 3)
+      (set! (-> (the-as hud-item-group (-> *hud-in-game-menu-networked-view-1* 0)) items length) 3)
+      (set! (-> (the-as hud-item-group (-> *hud-in-game-menu-networked-view-2* 0)) items length) 3)
+      )
+    )
+  (cond
+    ((= (-> *viewport-array* mode) (viewport-mode single))
+     (spawn-hud-in-game-menu-networked-view-0)
+     )
+    ((zero? (view-get-active-index))
+     (spawn-hud-in-game-menu-networked-view-1)
+     )
+    (else
+      (spawn-hud-in-game-menu-networked-view-2)
+      )
+    )
+  )

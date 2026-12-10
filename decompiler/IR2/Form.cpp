@@ -2009,14 +2009,14 @@ goos::Object CastElement::to_form_internal(const Env& env) const {
       return m_source->to_form(env);
     }
   }
+  auto type_name = m_type.base_type() == "handle" ? "handle" : m_type.print();
   auto atom = form_as_atom(m_source);
   if (atom && atom->is_var()) {
     return pretty_print::build_list(
-        m_numeric ? "the" : "the-as", m_type.print(),
+        m_numeric ? "the" : "the-as", type_name,
         atom->var().to_form(env, RegisterAccess::Print::AS_VARIABLE_NO_CAST));
   }
-  return pretty_print::build_list(m_numeric ? "the" : "the-as", m_type.print(),
-                                  m_source->to_form(env));
+  return pretty_print::build_list(m_numeric ? "the" : "the-as", type_name, m_source->to_form(env));
 }
 
 void CastElement::apply(const std::function<void(FormElement*)>& f) {

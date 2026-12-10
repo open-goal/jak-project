@@ -200,12 +200,22 @@ void Shadow2::render(DmaFollower& dma, SharedRenderState* render_state, ScopedPr
           ASSERT_NOT_REACHED();
       }
     } else if (vif0.kind == VifCode::Kind::FLUSHA && vif1.kind == VifCode::Kind::DIRECT) {
-      if (transfer.size_bytes == 560) {
+      if (render_state->version == GameVersion::JakX) {
+        constexpr u32 RGBAQ_OFFSET = 16 + 7 * 16;
+        if (transfer.size_bytes == 16 + 8 * 16 &&
+            transfer.data[RGBAQ_OFFSET + 8] == (u8)GsRegisterAddress::RGBAQ) {
+          have_color = true;
+          memcpy(m_color, transfer.data + RGBAQ_OFFSET, 4);
+        }
+      } else if (transfer.size_bytes == 560) {
         have_color = true;
         memcpy(m_color, transfer.data + 8 * 3, 4);
       }
       // ignore
     } else if (vif0.kind == VifCode::Kind::NOP && vif1.kind == VifCode::Kind::NOP) {
+      // ignore
+    } else if (render_state->version == GameVersion::JakX && vif0.kind == VifCode::Kind::NOP &&
+               vif1.kind == VifCode::Kind::DIRECT) {
       // ignore
     }
 

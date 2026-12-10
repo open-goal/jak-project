@@ -1,5 +1,5 @@
 ("SNAKL.DGO"
- ("snake-chassis-ag.o"
+ ("snake-chassis-ag.go"
   "snake-door-a-ag.go"
   "snake-f-bumper-a-ag.go"
   "snake-hood-a-ag.go"
@@ -26,5 +26,5 @@
   "wheel-t-ag.go"
   "wheel-u-ag.go"
   "wheel-v-ag.go"
-  "snakl.o"
+  "snakl.go"
  ))

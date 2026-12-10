@@ -1,5 +1,5 @@
 ("SWC.DGO"
- ("tpage-1923.o"
+ ("tpage-1923.go"
   "tpage-1922.go"
-  "sewerc-vis.o"
+  "sewerc-vis.go"
  ))

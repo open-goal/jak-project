@@ -7,5 +7,5 @@
   "tpage-3818.go"
   "fuel-cell-ag.go"
   "fuel-cell-shield-ag.go"
-  "kratfoot.o"
+  "kratfoot.go"
  ))

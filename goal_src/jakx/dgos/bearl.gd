@@ -1,5 +1,5 @@
 ("BEARL.DGO"
- ("bear-chassis-ag.o"
+ ("bear-chassis-ag.go"
   "bear-door-a-ag.go"
   "bear-door-b-ag.go"
   "bear-door-c-ag.go"
@@ -47,5 +47,5 @@
   "wheel-t-ag.go"
   "wheel-u-ag.go"
   "wheel-v-ag.go"
-  "bearl.o"
+  "bearl.go"
  ))

@@ -236,7 +236,7 @@
                          (set! (-> s0-0 mesh-cache-id) (the-as uint 0))
                          (set! (-> s0-0 mesh-id) s4-0)
                          (collision-editor-add-mesh-to-ccache (the-as collide-shape-prim-group s0-0) *collide-cache*)
-                         (let ((a0-25 (-> *collide-cache* tris))
+                         (let ((a0-25 (the-as collide-cache-tri (-> *collide-cache* tris)))
                                (v1-41 (new 'stack-no-clear 'vector))
                                (s2-0 (new 'stack-no-clear 'vector))
                                (s3-0 (new 'stack-no-clear 'vector))
@@ -808,7 +808,7 @@
               ((= v1-115 1)
                (collision-editor-add-mesh-to-ccache (the-as collide-shape-prim-group s5-1) *collide-cache*)
                (debug-draw *collide-cache*)
-               (let ((s4-3 (-> *collide-cache* tris)))
+               (let ((s4-3 (the-as collide-cache-tri (-> *collide-cache* tris))))
                  (countdown (s3-2 (-> *collide-cache* num-tris))
                    (when (< (-> s5-1 prim-core world-sphere w)
                             (vector-vector-distance (-> s5-1 prim-core world-sphere) (-> s4-3 vertex 0))
@@ -897,24 +897,11 @@
 ;; definition for function collision-edit
 (defun collision-edit ((arg0 process))
   (stop-collision-edit)
-  (when (not arg0)
-    (let ((gp-1 (get-process *default-dead-pool* collision-editor-edited-proc #x4000 1)))
-      (set! arg0 (ppointer->process (when gp-1
-                                      (let ((t9-2 (method-of-type collision-editor-edited-proc activate)))
-                                        (t9-2
-                                          (the-as collision-editor-edited-proc gp-1)
-                                          *default-pool*
-                                          "collision-editor-edited-proc"
-                                          (the-as pointer #x70004000)
-                                          )
-                                        )
-                                      (run-now-in-process gp-1 collision-editor-edited-proc-init-by-other)
-                                      (-> gp-1 ppointer)
-                                      )
-                                    )
+  (if (not arg0)
+      (set! arg0
+            (ppointer->process (process-spawn collision-editor-edited-proc :name "collision-editor-edited-proc"))
             )
       )
-    )
   (let ((gp-2 (process->handle arg0)))
     (process-spawn collision-editor gp-2 :name "collision-editor")
     )

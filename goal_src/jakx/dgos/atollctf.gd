@@ -6,5 +6,5 @@
   "tpage-2761.go"
   "ctf-base-ag.go"
   "fuel-cell-ag.go"
-  "atollctf.o"
+  "atollctf.go"
  ))

@@ -9,5 +9,5 @@
   "kras-pump-break-ag.go"
   "crate-ag.go"
   "kras-fireworks-ship-a-ag.go"
-  "krasw.o"
+  "krasw.go"
  ))

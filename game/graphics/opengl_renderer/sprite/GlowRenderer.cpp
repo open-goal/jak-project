@@ -501,6 +501,10 @@ void GlowRenderer::add_sprite_pass_3(const SpriteGlowOutput& data, int sprite_id
   if (GsRegisterAddress(data.adgif.clamp_addr) == GsRegisterAddress::ZBUF_1) {
     GsZbuf x(data.adgif.clamp_data);
     record.draw_mode.set_depth_write_enable(!x.zmsk());
+  } else if (GsRegisterAddress(data.adgif.clamp_addr) == GsRegisterAddress::TEST_1) {
+    GsTest x(data.adgif.clamp_data);
+    record.draw_mode.set_depth_write_enable(
+        !(x.alpha_test_enable() && x.alpha_test() == GsTest::AlphaTest::NEVER));
   } else if (GsRegisterAddress(data.adgif.clamp_addr) == GsRegisterAddress::CLAMP_1) {
     u32 val = data.adgif.clamp_data;
     if (!(val == 0b101 || val == 0 || val == 1 || val == 0b100)) {

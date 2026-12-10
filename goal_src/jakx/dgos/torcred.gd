@@ -1,5 +1,5 @@
 ("TORCRED.DGO"
- ("tpage-3949.o"
+ ("tpage-3949.go"
   "tor-hr-cred-ag.go"
-  "torcred.o"
+  "torcred.go"
  ))

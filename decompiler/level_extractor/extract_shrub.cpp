@@ -193,6 +193,11 @@ DrawSettings adgif_to_draw_mode(const AdGifData& ad,
   u32 tpage = new_tex >> 20;
   u32 tidx = (new_tex >> 8) & 0b1111'1111'1111;
   u32 tex_combo = (((u32)tpage) << 16) | tidx;
+  if (tex_combo == 0) {
+    // untextured
+    tex_combo = (((u32)TextureDB::kPlaceholderWhiteTexturePage) << 16) |
+                TextureDB::kPlaceholderWhiteTextureId;
+  }
   // look up the texture to make sure it's valid
   auto tex = tdb.textures.find(tex_combo);
   ASSERT(tex != tdb.textures.end());

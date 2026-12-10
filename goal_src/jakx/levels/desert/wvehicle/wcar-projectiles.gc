@@ -7,3 +7,442 @@
 
 ;; DECOMP BEGINS
 
+(deftype v-toad-shot (net-projectile)
+  ((trail-tracker     handle)
+   (blast-radius      float)
+   (powerup-level     uint8)
+   (initial-velocity  vector  :inline)
+   (vehicle-perigee   float)
+   )
+  (:methods
+    (ballistic-update-velocity (_type_) none)
+    )
+  )
+
+
+;; WARN: Return type mismatch int vs object.
+(defbehavior v-toad-shot-init-remote v-toad-shot ((arg0 mem-buffer))
+  (register self -1 #xffff)
+  (init-remote self arg0)
+  (post-init-remote self)
+  0
+  )
+
+(defmethod spawn-remote ((this v-toad-shot) (arg0 mem-buffer))
+  (ppointer->process (process-spawn v-toad-shot :init v-toad-shot-init-remote arg0 :name "v-toad-shot"))
+  )
+
+(defmethod write-msg-map ((this v-toad-shot) (arg0 net-process-class-info))
+  0
+  (none)
+  )
+
+(define *msg-map-v-toad-shot* (new 'static 'boxed-array :type symbol :length 0 :allocated-length 64))
+
+(define *net-process-class-info-v-toad-shot* (new 'static 'net-process-class-info))
+
+(set! (-> *net-process-class-info-v-toad-shot* msg-map) *msg-map-v-toad-shot*)
+
+(write-msg-map-rec v-toad-shot *net-process-class-info-v-toad-shot*)
+
+(set! (-> *net-process-class-info-v-toad-shot* owner-type) v-toad-shot)
+
+(net-process-class-register *net-process-class-info-v-toad-shot*)
+
+(defmethod get-class-info ((this v-toad-shot))
+  *net-process-class-info-v-toad-shot*
+  )
+
+(defskelgroup skel-v-toad-shot grenade grenade-lod0-jg grenade-idle-ja
+              ((grenade-lod0-mg (meters 999999)))
+              :bounds (static-spherem 0 0 0 1.15)
+              :texture-level 18
+              )
+
+(defmethod play-impact-sound ((this v-toad-shot) (arg0 projectile-options))
+  (let ((v1-0 arg0))
+    (cond
+      ((zero? v1-0)
+       )
+      ((= v1-0 (projectile-options po0))
+       (let ((a0-7 (as-type (handle->process (-> this owner-handle)) process-focusable)))
+         (cond
+           ((and a0-7 (focus-test? (the-as process-focusable a0-7) fs35))
+            (cond
+              ((= (-> this damage) 8.5)
+               (let ((v1-10 (make-sound-instance snd-grenade-explo-2-645 (new 'static 'sound-id) (the-as handle #f))))
+                 (if v1-10
+                     (-> v1-10 id)
+                     0
+                     )
+                 )
+               )
+              (else
+                (let ((v1-14 (make-sound-instance snd-grenade-explo-644 (new 'static 'sound-id) (the-as handle #f))))
+                  (if v1-14
+                      (-> v1-14 id)
+                      0
+                      )
+                  )
+                )
+              )
+            )
+           ((= (-> this damage) 8.5)
+            (let ((v1-19 (make-sound-instance snd-grenade-explo-2 (new 'static 'sound-id) (the-as handle #f))))
+              (if v1-19
+                  (-> v1-19 id)
+                  0
+                  )
+              )
+            )
+           (else
+             (let ((v1-23 (make-sound-instance snd-grenade-explo (new 'static 'sound-id) (the-as handle #f))))
+               (if v1-23
+                   (-> v1-23 id)
+                   0
+                   )
+               )
+             )
+           )
+         )
+       )
+      )
+    )
+  0
+  (none)
+  )
+
+;; WARN: Return type mismatch float vs none.
+(defmethod ballistic-update-velocity ((this v-toad-shot))
+  (set! (-> this root transv quad) (-> this initial-velocity quad))
+  (+! (-> this root transv y) (* -546.13336 (the float (- (current-time) (-> this spawn-time)))))
+  (none)
+  )
+
+;; WARN: Return type mismatch float vs none.
+(defmethod setup-collision! ((this v-toad-shot))
+  (let ((s5-0 (new 'process 'collide-shape-moving this (collide-list-enum hit-by-player))))
+    (set! (-> s5-0 dynam) (copy *standard-dynamics* 'process))
+    (set! (-> s5-0 reaction) cshape-reaction-default)
+    (set! (-> s5-0 no-reaction)
+          (the-as (function collide-shape-moving collide-query vector vector object) nothing)
+          )
+    (set! (-> s5-0 penetrate-using) (penetrate explode))
+    (let ((s4-0 (new 'process 'collide-shape-prim-group s5-0 (the-as uint 1) 0)))
+      (set! (-> s5-0 total-prims) (the-as uint 2))
+      (set! (-> s4-0 prim-core collide-as) (collide-spec projectile))
+      (set! (-> s4-0 prim-core collide-with) (collide-spec
+                                               backgnd
+                                               bot
+                                               crate
+                                               civilian
+                                               enemy
+                                               obstacle
+                                               vehicle-sphere
+                                               hit-by-player-list
+                                               hit-by-others-list
+                                               collectable
+                                               pusher
+                                               shield
+                                               vehicle-sphere-no-probe
+                                               )
+            )
+      (set-vector! (-> s4-0 local-sphere) 0.0 0.0 0.0 102400.0)
+      (set! (-> s5-0 root-prim) s4-0)
+      )
+    (let ((v1-12 (new 'process 'collide-shape-prim-sphere s5-0 (the-as uint 1))))
+      (set! (-> v1-12 prim-core collide-as) (collide-spec projectile))
+      (set! (-> v1-12 prim-core collide-with) (collide-spec
+                                                backgnd
+                                                bot
+                                                crate
+                                                civilian
+                                                enemy
+                                                obstacle
+                                                vehicle-sphere
+                                                hit-by-player-list
+                                                hit-by-others-list
+                                                collectable
+                                                pusher
+                                                shield
+                                                vehicle-sphere-no-probe
+                                                )
+            )
+      (set! (-> v1-12 prim-core action) (collide-action solid))
+      (set-vector! (-> v1-12 local-sphere) 0.0 0.0 0.0 819.2)
+      )
+    (set! (-> s5-0 nav-radius) (* 0.75 (-> s5-0 root-prim local-sphere w)))
+    (let ((v1-15 (-> s5-0 root-prim)))
+      (set! (-> s5-0 backup-collide-as) (-> v1-15 prim-core collide-as))
+      (set! (-> s5-0 backup-collide-with) (-> v1-15 prim-core collide-with))
+      )
+    (set! (-> s5-0 event-self) 'touched)
+    (set! (-> this root) s5-0)
+    )
+  (set! (-> this root pat-ignore-mask) (new 'static 'pat-surface
+                                         :noentity #x1
+                                         :nogrind #x1
+                                         :nojak #x1
+                                         :probe #x1
+                                         :noproj #x1
+                                         :noendlessfall #x1
+                                         :board #x1
+                                         )
+        )
+  (set! (-> this vehicle-perigee) 40960000.0)
+  (none)
+  )
+
+;; WARN: Return type mismatch object vs none.
+(defmethod handle-proj-hit! ((this v-toad-shot) (arg0 process) (arg1 event-message-block))
+  (local-vars (v1-0 symbol))
+  (let ((s4-0 (the-as object (-> arg1 param 0))))
+    (set! v1-0
+          (when (the-as touching-shapes-entry s4-0)
+            (let ((s3-0 (-> (the-as touching-shapes-entry s4-0) head)))
+              (while s3-0
+                (let ((v1-3 (get-touched-prim s3-0 (-> this root) (the-as touching-shapes-entry s4-0))))
+                  (cond
+                    ((and v1-3 (= (-> v1-3 prim-id) 2))
+                     (when (owner-is-local? (the-as process-nettable arg0))
+                       (let ((f0-0 (vector-vector-distance (-> this root trans) (-> (the-as process-drawable arg0) root trans))))
+                         (cond
+                           ((< (-> this vehicle-perigee) f0-0)
+                            (set! v1-0 #t)
+                            (goto cfg-24)
+                            )
+                           (else
+                             (set! (-> this vehicle-perigee) f0-0)
+                             )
+                           )
+                         )
+                       )
+                     )
+                    (else
+                      (when (or (not arg0) (let ((a0-6 (as-type arg0 process-nettable)))
+                                             (if a0-6
+                                                 (owner-is-local? (the-as process-drawable a0-6))
+                                                 )
+                                             )
+                                )
+                        (set! v1-0 #t)
+                        (goto cfg-24)
+                        )
+                      )
+                    )
+                  )
+                (set! s3-0 (-> s3-0 next))
+                )
+              )
+            #f
+            )
+          )
+    )
+  (label cfg-24)
+  (when v1-0
+    (if (not (and (-> this next-state) (let ((v1-25 (-> this next-state name)))
+                                         (or (= v1-25 'impact) (= v1-25 'die))
+                                         )
+                  )
+             )
+        (go (method-of-object this impact))
+        )
+    )
+  (none)
+  )
+
+(defmethod get-stack-size ((this v-toad-shot))
+  256
+  )
+
+(defmethod init-proj-settings! ((this v-toad-shot))
+  (set! (-> this attack-mode) 'explode)
+  (initialize-skeleton this (art-group-get-by-name *level* "skel-v-toad-shot" (the-as (pointer level) #f)) 0)
+  (let ((t9-2 (method-of-type projectile init-proj-settings!)))
+    (t9-2 this)
+    )
+  (set! (-> this part) (create-launch-control (-> *part-group-id-table* 249) this))
+  (set! (-> this blast-radius) 102400.0)
+  (set! (-> this max-speed) 90112.0)
+  (set! (-> this timeout) (seconds 4))
+  (set! (-> this update-velocity) (method-of-object this ballistic-update-velocity))
+  (let ((v1-13 (new 'stack-no-clear 'vector)))
+    (set! (-> v1-13 x) 2.0)
+    (set! (-> v1-13 y) 2.0)
+    (set! (-> v1-13 z) 2.0)
+    (set! (-> v1-13 w) 1.0)
+    (set! (-> this root scale quad) (-> v1-13 quad))
+    )
+  (let ((s5-1 (new 'stack-no-clear 'light-trail-tracker-spawn-params)))
+    (set! (-> s5-1 tracked-obj) (process->handle this))
+    (set! (-> s5-1 appearance) (if (= (-> this damage) 8.5)
+                                   *grenade-2-trail*
+                                   *grenade-1-trail*
+                                   )
+          )
+    (set! (-> s5-1 max-num-crumbs) (the int (* 0.25 (the float (-> s5-1 appearance max-age)))))
+    (set! (-> s5-1 track-immediately?) #t)
+    (let ((v1-27 (estimate-light-trail-mem-usage
+                   (the-as uint (-> s5-1 max-num-crumbs))
+                   (the-as uint (= (-> s5-1 appearance lie-mode) (lie-mode use-two-strips)))
+                   )
+                 )
+          )
+      (set! (-> this trail-tracker) (ppointer->handle (process-spawn
+                                                        light-trail-tracker-projectile
+                                                        :init light-trail-tracker-init-by-other
+                                                        s5-1
+                                                        :name "light-trail"
+                                                        :to this
+                                                        :stack-size (+ v1-27 8192)
+                                                        :runtime #t
+                                                        )
+                                                      )
+            )
+      )
+    )
+  (set! (-> this initial-velocity quad) (-> this root transv quad))
+  0
+  (none)
+  )
+
+(defmethod net-projectile-method-72 ((this v-toad-shot)
+                                    (arg0 vector)
+                                    (arg1 vector)
+                                    (arg2 vector)
+                                    (arg3 vector)
+                                    (arg4 time-frame)
+                                    (arg5 time-frame)
+                                    )
+  (let ((f30-0 (* 0.0033333334 (the float (- (current-time) arg4)))))
+    (vector-xz-normalize-copy! arg0 arg3 f30-0)
+    (vector+! arg0 arg0 arg2)
+    (+! (-> arg0 y) (* f30-0 (+ (-> arg3 y) (* -81920.0 f30-0))))
+    (set! (-> arg1 quad) (-> arg3 quad))
+    (set! (-> arg1 y) (- (-> arg1 y) (* -163840.0 f30-0)))
+    )
+  arg0
+  )
+
+(defmethod draw-laser-sight ((this v-toad-shot))
+  (draw-beam (-> *part-id-table* 897) (-> this root trans) (-> this starting-dir) #f)
+  (none)
+  )
+
+(defmethod spawn-impact-particles ((this v-toad-shot))
+  (if (>= (-> this damage) 8.5)
+      (spawn (-> this part) (-> this root trans))
+      )
+  (ja-post)
+  0
+  (none)
+  )
+
+;; WARN: Return type mismatch object vs none.
+(defmethod check-impact! ((this v-toad-shot))
+  (when (logtest? (-> this root status) (collide-status impact-surface))
+    (if (not (and (-> this next-state) (let ((v1-6 (-> this next-state name)))
+                                         (or (= v1-6 'impact) (= v1-6 'die))
+                                         )
+                  )
+             )
+        (go (method-of-object this impact))
+        )
+    )
+  (none)
+  )
+
+;; WARN: Return type mismatch object vs none.
+(defmethod on-destroy ((this v-toad-shot) (arg0 mem-buffer))
+  (when (registered? this)
+    (when (not (and (-> this next-state) (let ((v1-5 (-> this next-state name)))
+                                           (or (= v1-5 'impact) (= v1-5 'die))
+                                           )
+                    )
+               )
+      (read-vector arg0 (-> this root trans))
+      (add-debug-sphere #t (bucket-id debug) (-> this root trans) (meters 2) *color-magenta*)
+      (go (method-of-object this impact))
+      )
+    (unregister this #f (the-as mem-buffer #f))
+    )
+  (none)
+  )
+
+(defstate impact (v-toad-shot)
+  :virtual #t
+  :code (behavior ()
+    (let ((gp-0 (new 'stack-no-clear 'explosion-init-params)))
+      (set! (-> gp-0 spawn-point quad) (-> self root trans quad))
+      (quaternion-identity! (-> gp-0 spawn-quat))
+      (set! (-> gp-0 radius) (-> self blast-radius))
+      (set! (-> gp-0 scale) 2.0)
+      (set! (-> gp-0 group) (if (= (-> self damage) 8.5)
+                                (-> *part-group-id-table* 259)
+                                (-> *part-group-id-table* 258)
+                                )
+            )
+      (set! (-> gp-0 group-on-kill) #f)
+      (set! (-> gp-0 collide-with)
+            (collide-spec backgnd jak crate civilian enemy obstacle vehicle-sphere hit-by-others-list player-list pusher)
+            )
+      (set! (-> gp-0 damage) (-> self damage))
+      (set! (-> gp-0 damage-scale) 1.0)
+      (set! (-> gp-0 vehicle-damage-factor) 1.0)
+      (set! (-> gp-0 vehicle-impulse-factor) 2.0)
+      (set! (-> gp-0 ignore-proc) (process->handle (handle->process (-> self ignore-handle))))
+      (set! (-> gp-0 attacker) (process->handle (handle->process (-> self owner-handle))))
+      (set! (-> gp-0 collide-lof-check?) #f)
+      (set! (-> gp-0 velocity quad) (the-as uint128 0))
+      (set! (-> gp-0 wpn-type) (logior (if (= (if (= (-> self damage) 8.5)
+                                                  2
+                                                  1
+                                                  )
+                                              2
+                                              )
+                                           128
+                                           0
+                                           )
+                                       3
+                                       )
+            )
+      (explosion-spawn gp-0 (the-as process-drawable *default-pool*))
+      )
+    (logior! (-> self draw status) (draw-control-status no-draw))
+    (let ((v1-33 (-> self root root-prim)))
+      (set! (-> v1-33 prim-core collide-as) (collide-spec))
+      (set! (-> v1-33 prim-core collide-with) (collide-spec))
+      )
+    0
+    (send-event (handle->process (-> self trail-tracker)) 'notice 'die)
+    (when (registered? self)
+      (let ((gp-1 (alloc-msg-buffer)))
+        (write-vector gp-1 (-> self root trans))
+        (unregister self #t gp-1)
+        (free-msg-buffer gp-1)
+        )
+      )
+    (let ((gp-2 (-> *display* real-clock frame-counter)))
+      (while (and (-> self child) (< (-> *display* real-clock frame-counter) (+ gp-2 (seconds 3))))
+        (suspend)
+        )
+      )
+    (go-virtual die)
+    )
+  )
+
+(defstate die (v-toad-shot)
+  :virtual #t
+  :code (behavior ()
+    (let ((v1-0 (-> self notify-handle)))
+      (send-event (handle->process v1-0) 'notify 'die)
+      )
+    (send-event (handle->process (-> self trail-tracker)) 'notice 'die)
+    (let ((gp-0 (-> *display* real-clock frame-counter)))
+      (while (and (-> self child) (< (-> *display* real-clock frame-counter) (+ gp-0 (seconds 4))))
+        (suspend)
+        )
+      )
+    (cleanup-for-death self)
+    )
+  )

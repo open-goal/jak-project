@@ -1,5 +1,5 @@
 ("GTBLEV.DGO"
- ("tpage-3693.o"
+ ("tpage-3693.go"
   "raceblitz-ag.go"
-  "gtblev.o"
+  "gtblev.go"
  ))

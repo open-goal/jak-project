@@ -1,5 +1,5 @@
 ("DAXCRED.DGO"
- ("tpage-3959.o"
+ ("tpage-3959.go"
   "dax-hr-cred-ag.go"
-  "daxcred.o"
+  "daxcred.go"
  ))

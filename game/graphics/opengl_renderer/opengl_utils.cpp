@@ -176,6 +176,14 @@ FullScreenTexDraw::~FullScreenTexDraw() {
   glDeleteBuffers(1, &m_vertex_buffer);
 }
 
+void FullScreenTexDraw::draw_bound_shader(ScopedProfilerNode& prof) {
+  glBindVertexArray(m_vao);
+  glBindBuffer(GL_ARRAY_BUFFER, m_vertex_buffer);
+  prof.add_tri(2);
+  prof.add_draw_call();
+  glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+}
+
 void FullScreenTexDraw::draw(const math::Vector4f& color,
                              const math::Vector2f& tex0,
                              const math::Vector2f& tex1,

@@ -1,0 +1,3565 @@
+;;-*-Lisp-*-
+(in-package goal)
+
+;; definition of type damage-record
+(deftype damage-record (structure)
+  ((player-id   int32)
+   (part        basic)
+   (start-time  int32)
+   )
+  :allow-misaligned
+  )
+
+;; definition for method 3 of type damage-record
+(defmethod inspect ((this damage-record))
+  (when (not this)
+    (set! this this)
+    (goto cfg-4)
+    )
+  (format #t "[~8x] ~A~%" this 'damage-record)
+  (format #t "~1Tplayer-id: ~D~%" (-> this player-id))
+  (format #t "~1Tpart: ~A~%" (-> this part))
+  (format #t "~1Tstart-time: ~D~%" (-> this start-time))
+  (label cfg-4)
+  this
+  )
+
+;; definition of type rotation-record
+(deftype rotation-record (structure)
+  ((index1      int32)
+   (index2      int32)
+   (start-time  int32)
+   )
+  :allow-misaligned
+  )
+
+;; definition for method 3 of type rotation-record
+(defmethod inspect ((this rotation-record))
+  (when (not this)
+    (set! this this)
+    (goto cfg-4)
+    )
+  (format #t "[~8x] ~A~%" this 'rotation-record)
+  (format #t "~1Tindex1: ~D~%" (-> this index1))
+  (format #t "~1Tindex2: ~D~%" (-> this index2))
+  (format #t "~1Tstart-time: ~D~%" (-> this start-time))
+  (label cfg-4)
+  this
+  )
+
+;; definition of type hud-player-positions
+(deftype hud-player-positions (hud-item-group)
+  ((player-position-list  int32            6)
+   (player-count          int32)
+   (rotations             rotation-record  3 :inline)
+   (used-rotations        int32)
+   (damage-records        damage-record    6 :inline)
+   (used-damage-records   int32)
+   (horizontal            symbol)
+   )
+  (:methods
+    (update-damage-records (_type_) none)
+    (has-damage-record? (_type_ int) symbol)
+    (finish-rotation! (_type_ int symbol) none)
+    (get-sorted-ids! (_type_ (pointer int32)) none)
+    (assign-player-ids! (_type_) none)
+    (update-rotations (_type_) none)
+    (get-list-position (_type_ int) int)
+    (start-rotations! (_type_ (pointer int32)) symbol)
+    (find-in-list (_type_ (pointer int32) int) int)
+    (find-rotation (_type_ int) int)
+    (hud-player-positions-method-34 (_type_ hud-player-icon-name) symbol)
+    (get-icon-for-player (_type_ int) hud-player-icon-name)
+    )
+  )
+
+;; definition for method 3 of type hud-player-positions
+(defmethod inspect ((this hud-player-positions))
+  (when (not this)
+    (set! this this)
+    (goto cfg-4)
+    )
+  (format #t "[~8x] ~A~%" this (-> this type))
+  (format #t "~1Talpha: ~D~%" (-> this alpha))
+  (format #t "~1Treal-alpha: ~D~%" (-> this real-alpha))
+  (format #t "~1Tposition-x: ~D~%" (-> this position-x))
+  (format #t "~1Tposition-y: ~D~%" (-> this position-y))
+  (format #t "~1Treal-position-x: ~D~%" (-> this real-position-x))
+  (format #t "~1Treal-position-y: ~D~%" (-> this real-position-y))
+  (format #t "~1Twidth: ~D~%" (-> this width))
+  (format #t "~1Theight: ~D~%" (-> this height))
+  (format #t "~1Treal-width: ~D~%" (-> this real-width))
+  (format #t "~1Treal-height: ~D~%" (-> this real-height))
+  (format #t "~1Tzval: ~D~%" (-> this zval))
+  (format #t "~1Treal-scale: ~D~%" (-> this real-scale))
+  (format #t "~1Tscale: ~D~%" (-> this scale))
+  (format #t "~1Tflags: ~D~%" (-> this flags))
+  (format #t "~1Teffect: ~A~%" (-> this effect))
+  (format #t "~1Tparent: ~A~%" (-> this parent))
+  (format #t "~1Titems: ~A~%" (-> this items))
+  (format #t "~1Tplayer-position-list[6] @ #x~X~%" (-> this player-position-list))
+  (format #t "~1Tplayer-count: ~D~%" (-> this player-count))
+  (format #t "~1Trotations[3] @ #x~X~%" (-> this rotations))
+  (format #t "~1Tused-rotations: ~D~%" (-> this used-rotations))
+  (format #t "~1Tdamage-records[6] @ #x~X~%" (-> this damage-records))
+  (format #t "~1Tused-damage-records: ~D~%" (-> this used-damage-records))
+  (format #t "~1Thorizontal: ~A~%" (-> this horizontal))
+  (label cfg-4)
+  this
+  )
+
+;; definition for method 27 of type hud-player-positions
+;; WARN: Return type mismatch symbol vs none.
+(defmethod get-sorted-ids! ((this hud-player-positions) (arg0 (pointer int32)))
+  (sort-players *net-game-mgr* #f)
+  (let ((v1-2 (-> this player-count)))
+    (dotimes (a0-2 v1-2)
+      (set! (-> arg0 a0-2) (-> *net-game-mgr* sorted-ids-s8 a0-2))
+      )
+    )
+  (none)
+  )
+
+;; definition for method 33 of type hud-player-positions
+(defmethod find-rotation ((this hud-player-positions) (arg0 int))
+  (dotimes (v1-0 (-> this used-rotations))
+    (if (or (= arg0 (-> this rotations v1-0 index1)) (= arg0 (-> this rotations v1-0 index2)))
+        (return v1-0)
+        )
+    )
+  -1
+  )
+
+;; definition for method 32 of type hud-player-positions
+(defmethod find-in-list ((this hud-player-positions) (arg0 (pointer int32)) (arg1 int))
+  (dotimes (v1-0 (min 6 (-> this player-count)))
+    (if (= arg1 (-> arg0 v1-0))
+        (return v1-0)
+        )
+    )
+  -1
+  )
+
+;; definition for method 31 of type hud-player-positions
+(defmethod start-rotations! ((this hud-player-positions) (arg0 (pointer int32)))
+  (when (< (-> this used-rotations) 3)
+    (dotimes (s4-0 (min 5 (+ *active-net-non-spectator-count* -1)))
+      (when (< (-> this used-rotations) 3)
+        (let ((s3-0 (-> this player-position-list s4-0))
+              (s2-0 (-> this player-position-list (+ s4-0 1)))
+              )
+          (when (and (= -1 (find-rotation this s3-0)) (= -1 (find-rotation this s2-0)))
+            (let ((s1-2 (find-in-list this arg0 s3-0))
+                  (v1-15 (find-in-list this arg0 s2-0))
+                  )
+              (cond
+                ((and (!= -1 s1-2) (!= -1 v1-15))
+                 (when (< v1-15 s1-2)
+                   (let ((v1-19 (-> this rotations (-> this used-rotations))))
+                     (+! (-> this used-rotations) 1)
+                     (set! (-> v1-19 index1) s3-0)
+                     (set! (-> v1-19 index2) s2-0)
+                     (set! (-> v1-19 start-time) (- (- (if *net-mgr*
+                                                           (-> *net-mgr* game-state time)
+                                                           0
+                                                           )
+                                                       (if *net-world*
+                                                           (-> *net-world* net-state game-start-time)
+                                                           0
+                                                           )
+                                                       )
+                                                    (if *net-world*
+                                                        (-> *net-world* net-state total-pause-time)
+                                                        0
+                                                        )
+                                                    )
+                           )
+                     )
+                   )
+                 )
+                ((or (= -1 s1-2) (= -1 v1-15))
+                 (get-sorted-ids! this (-> this player-position-list))
+                 (set! (-> this used-rotations) 0)
+                 (set! (-> this used-damage-records) 0)
+                 0
+                 )
+                )
+              )
+            )
+          )
+        )
+      )
+    #f
+    )
+  )
+
+;; definition for method 28 of type hud-player-positions
+;; WARN: Return type mismatch symbol vs none.
+(defmethod assign-player-ids! ((this hud-player-positions))
+  (let ((s5-0 (-> this player-count)))
+    (dotimes (s4-0 s5-0)
+      (let ((a1-0 (-> *active-net-non-spectators* s4-0 player-id)))
+        (set-player-id! (the-as hud-player-icon-name (-> (the-as hud-item-group (-> this items 1)) items s4-0)) a1-0)
+        )
+      )
+    )
+  (none)
+  )
+
+;; definition for method 30 of type hud-player-positions
+(defmethod get-list-position ((this hud-player-positions) (arg0 int))
+  (dotimes (v1-0 (-> this player-count))
+    (if (= (-> this player-position-list v1-0) arg0)
+        (return v1-0)
+        )
+    )
+  -1
+  )
+
+;; definition for method 34 of type hud-player-positions
+;; WARN: Return type mismatch int vs symbol.
+(defmethod hud-player-positions-method-34 ((this hud-player-positions) (arg0 hud-player-icon-name))
+  (local-vars (v0-2 int))
+  (let* ((s3-0 (-> arg0 player-id))
+         (s2-0 (find-rotation this s3-0))
+         (s4-0 (get-list-position this s3-0))
+         )
+    (-> arg0 items 0)
+    (-> arg0 items 1)
+    (when (>= -1 s4-0)
+      (set! (-> arg0 position-x) 2000)
+      (return (the-as symbol #f))
+      )
+    (if (< s4-0 4)
+        (set-real-alpha! arg0 1.0)
+        (set-real-alpha! arg0 0.0)
+        )
+    (cond
+      ((!= s2-0 -1)
+       (let* ((v1-17 (-> this rotations s2-0))
+              (f30-0 (fmin 1.0 (* 0.011111111 (the float (- (- (- (if *net-mgr*
+                                                                      (-> *net-mgr* game-state time)
+                                                                      0
+                                                                      )
+                                                                  (if *net-world*
+                                                                      (-> *net-world* net-state game-start-time)
+                                                                      0
+                                                                      )
+                                                                  )
+                                                               (if *net-world*
+                                                                   (-> *net-world* net-state total-pause-time)
+                                                                   0
+                                                                   )
+                                                               )
+                                                            (-> v1-17 start-time)
+                                                            )
+                                                   )
+                                  )
+                           )
+                     )
+              )
+         (cond
+           ((!= s3-0 (-> v1-17 index1))
+            (if (= s4-0 4)
+                (set-real-alpha! arg0 (fmax 0.0 (+ -1.0 (* 2.0 f30-0))))
+                )
+            (let ((f0-9 (* 48.0 (+ -0.5 (* 0.5 (cos-rad (* 3.1415925 f30-0))) (the float s4-0)))))
+              (set! (-> arg0 position-y) (the int (the float (the int (+ 0.5 f0-9)))))
+              )
+            (let ((f0-18 (* 8.0 (sin-rad (* 3.1415925 f30-0)))))
+              (set! (-> arg0 position-x) (the int (the float (the int (+ 0.5 f0-18)))))
+              )
+            (if (not (logtest? s4-0 1))
+                (set! (-> arg0 position-x) (-> arg0 position-x))
+                )
+            )
+           (else
+             (if (= s4-0 3)
+                 (set-real-alpha! arg0 (fmax 0.0 (- 1.0 (* 2.0 f30-0))))
+                 )
+             (let ((f0-33 (* 48.0 (- (the float s4-0) (+ -0.5 (* 0.5 (cos-rad (* 3.1415925 f30-0))))))))
+               (set! (-> arg0 position-y) (the int (the float (the int (+ 0.5 f0-33)))))
+               )
+             (let ((f0-42 (* 8.0 (sin-rad (* 3.1415925 f30-0)))))
+               (set! (-> arg0 position-x) (the int (the float (the int (+ 0.5 f0-42)))))
+               )
+             (if (not (logtest? s4-0 1))
+                 (set! (-> arg0 position-x) (- (-> arg0 position-x)))
+                 )
+             )
+           )
+         )
+       )
+      (else
+        (set! (-> arg0 position-y) (* 48 s4-0))
+        (set! (-> arg0 position-x) 0)
+        0
+        )
+      )
+    )
+  (cond
+    ((-> this horizontal)
+     (set! v0-2 (-> arg0 position-y))
+     (set! (-> arg0 position-y) (+ (-> arg0 position-x) -30))
+     (set! (-> arg0 position-x) v0-2)
+     )
+    (else
+      (set! v0-2 (+ (-> arg0 position-x) -30))
+      (set! (-> arg0 position-x) v0-2)
+      )
+    )
+  (the-as symbol v0-2)
+  )
+
+;; definition for method 26 of type hud-player-positions
+;; WARN: Return type mismatch pointer vs none.
+(defmethod finish-rotation! ((this hud-player-positions) (arg0 int) (arg1 symbol))
+  (let* ((s2-0 (-> this rotations arg0))
+         (s4-0 (find-in-list this (-> this player-position-list) (-> s2-0 index1)))
+         (v1-4 (find-in-list this (-> this player-position-list) (-> s2-0 index2)))
+         )
+    (when arg1
+      (let ((a0-4 (new 'stack-no-clear 'array 'int32 1)))
+        (set! (-> a0-4 0) (-> this player-position-list s4-0))
+        (set! (-> this player-position-list s4-0) (-> this player-position-list v1-4))
+        (set! (-> this player-position-list v1-4) (-> a0-4 0))
+        )
+      )
+    )
+  (+! (-> this used-rotations) -1)
+  (if (> (-> this used-rotations) 0)
+      (mem-copy!
+        (the-as pointer (-> this rotations arg0))
+        (the-as pointer (-> this rotations (-> this used-rotations)))
+        12
+        )
+      )
+  (none)
+  )
+
+;; definition for method 29 of type hud-player-positions
+;; WARN: Return type mismatch symbol vs none.
+(defmethod update-rotations ((this hud-player-positions))
+  (dotimes (s5-0 (-> this used-rotations))
+    (when (< 390 (- (- (- (if *net-mgr*
+                              (-> *net-mgr* game-state time)
+                              0
+                              )
+                          (if *net-world*
+                              (-> *net-world* net-state game-start-time)
+                              0
+                              )
+                          )
+                       (if *net-world*
+                           (-> *net-world* net-state total-pause-time)
+                           0
+                           )
+                       )
+                    (-> this rotations s5-0 start-time)
+                    )
+             )
+      (finish-rotation! this s5-0 #t)
+      (+! s5-0 -1)
+      )
+    )
+  (let ((s5-1 (-> this player-count)))
+    (dotimes (s4-0 6)
+      (cond
+        ((< s4-0 s5-1)
+         (show (-> (the-as hud-item-group (-> this items 1)) items s4-0))
+         (if (>= (-> this player-position-list s4-0) 0)
+             (hud-player-positions-method-34
+               this
+               (the-as hud-player-icon-name (-> (the-as hud-item-group (-> this items 1)) items s4-0))
+               )
+             )
+         )
+        (else
+          (hide (-> (the-as hud-item-group (-> this items 1)) items s4-0))
+          )
+        )
+      )
+    )
+  (dotimes (s5-2 4)
+    (if (< s5-2 *active-net-non-spectator-count*)
+        (show (-> (the-as hud-item-group (-> this items 0)) items s5-2))
+        (hide (-> (the-as hud-item-group (-> this items 0)) items s5-2))
+        )
+    )
+  (none)
+  )
+
+;; failed to figure out what this is:
+(defpartgroup group-player-damage-hud
+  :id 481
+  :flags (sp0 sp2)
+  :bounds (static-bspherem 0 0 0 20)
+  :parts ((sp-item 1541 :period (seconds 10) :length (seconds 0.1)))
+  )
+
+;; failed to figure out what this is:
+(defpart 1541
+  :init-specs ((:texture (explosion-nebula level-default-sprite))
+    (:num 8.0)
+    (:scale-x (meters 0.5) (meters 0.5))
+    (:rot-z (degrees 0) (degrees 360))
+    (:scale-y :copy scale-x)
+    (:r 255.0)
+    (:g 80.0)
+    (:b 0.0)
+    (:a 128.0)
+    (:vel-y (meters 0.006666667) (meters 0.0033333334))
+    (:scalevel-x (meters 0.0033333334))
+    (:scalevel-y :copy scalevel-x)
+    (:fade-a -0.42666668 -0.42666668)
+    (:friction 0.8)
+    (:timer (seconds 1))
+    (:flags (sp-cpuinfo-flag-2 sp-cpuinfo-flag-3))
+    (:rotate-y (degrees 0))
+    (:rotate-z (degrees 0) (degrees 3600))
+    )
+  )
+
+;; definition for method 9 of type hud-player-positions
+;; WARN: Return type mismatch none vs object.
+(defmethod init ((this hud-player-positions))
+  (set! (-> this player-count) *active-net-non-spectator-count*)
+  (let ((v1-2 (-> this items 0)))
+    (cond
+      ((-> this horizontal)
+       (dotimes (a0-2 3)
+         (logior! (-> (the-as hud-item-group v1-2) items (+ a0-2 1) flags) (hud-item-flag right-of-prev bit10))
+         (logclear! (-> (the-as hud-item-group v1-2) items (+ a0-2 1) flags) (hud-item-flag below-prev))
+         )
+       (set! (-> (the-as hud-item-group v1-2) items 0 position-x) 20)
+       (set! (-> (the-as hud-item-group v1-2) items 0 position-y) 50)
+       (set! (-> (the-as hud-item-group v1-2) items 1 position-x) 50)
+       (set! (-> (the-as hud-item-group v1-2) items 1 position-y) 50)
+       (set! (-> (the-as hud-item-group v1-2) items 2 position-x) 50)
+       (set! (-> (the-as hud-item-group v1-2) items 2 position-y) 50)
+       (set! (-> (the-as hud-item-group v1-2) items 3 position-x) 50)
+       (set! (-> (the-as hud-item-group v1-2) items 3 position-y) 50)
+       (logior! (-> this items 1 flags) (hud-item-flag below-prev))
+       (logclear! (-> this items 1 flags) (hud-item-flag right-of-prev))
+       )
+      (else
+        (dotimes (a0-19 3)
+          (logclear! (-> (the-as hud-item-group v1-2) items (+ a0-19 1) flags) (hud-item-flag right-of-prev))
+          (logior! (-> (the-as hud-item-group v1-2) items (+ a0-19 1) flags) (hud-item-flag below-prev))
+          )
+        (set! (-> (the-as hud-item-group v1-2) items 1 position-x) 0)
+        (set! (-> (the-as hud-item-group v1-2) items 1 position-y) 85)
+        (set! (-> (the-as hud-item-group v1-2) items 2 position-x) 0)
+        (set! (-> (the-as hud-item-group v1-2) items 2 position-y) 80)
+        (set! (-> (the-as hud-item-group v1-2) items 3 position-x) 0)
+        (set! (-> (the-as hud-item-group v1-2) items 3 position-y) 70)
+        )
+      )
+    )
+  (let ((t9-0 (method-of-type hud-item-group init)))
+    (t9-0 this)
+    )
+  (set! (-> this used-rotations) 0)
+  (set! (-> this used-damage-records) 0)
+  (when (logtest? (-> this flags) (hud-item-flag visible))
+    (assign-player-ids! this)
+    (get-sorted-ids! this (-> this player-position-list))
+    )
+  )
+
+;; definition for method 25 of type hud-player-positions
+(defmethod has-damage-record? ((this hud-player-positions) (arg0 int))
+  (dotimes (v1-0 (-> this used-damage-records))
+    (if (= arg0 (-> this damage-records v1-0 player-id))
+        (return #t)
+        )
+    )
+  #f
+  )
+
+;; definition for method 7 of type hud-player-positions
+;; WARN: Return type mismatch hud-item-group vs hud-player-positions.
+(defmethod relocate ((this hud-player-positions) (offset int))
+  (the-as hud-player-positions ((method-of-type hud-item-group relocate) this offset))
+  )
+
+;; definition for method 11 of type hud-player-positions
+(defmethod cleanup ((this hud-player-positions))
+  ((method-of-type hud-item-group cleanup) this)
+  (none)
+  )
+
+;; definition for method 35 of type hud-player-positions
+;; WARN: Return type mismatch hud-item vs hud-player-icon-name.
+(defmethod get-icon-for-player ((this hud-player-positions) (arg0 int))
+  (dotimes (v1-0 (-> this player-count))
+    (let ((a2-2 (-> (the-as hud-item-group (-> this items 1)) items v1-0)))
+      (if (= (-> (the-as hud-player-icon-name a2-2) player-id) arg0)
+          (return (the-as hud-player-icon-name a2-2))
+          )
+      )
+    )
+  (the-as hud-player-icon-name #f)
+  )
+
+;; definition for method 24 of type hud-player-positions
+;; WARN: Return type mismatch symbol vs none.
+;; WARN: Function (method 24 hud-player-positions) has a return type of none, but the expression builder found a return statement.
+(defmethod update-damage-records ((this hud-player-positions))
+  (dotimes (s5-0 (-> this used-damage-records))
+    (when (< (+ (-> this damage-records s5-0 start-time) 300) (- (- (if *net-mgr*
+                                                                        (-> *net-mgr* game-state time)
+                                                                        0
+                                                                        )
+                                                                    (if *net-world*
+                                                                        (-> *net-world* net-state game-start-time)
+                                                                        0
+                                                                        )
+                                                                    )
+                                                                 (if *net-world*
+                                                                     (-> *net-world* net-state total-pause-time)
+                                                                     0
+                                                                     )
+                                                                 )
+             )
+      (let ((a0-7 (-> *net-players* (-> this damage-records s5-0 player-id))))
+        (when a0-7
+          (let ((a0-8 (get-vehicle a0-7)))
+            (when (and a0-8 (not (logtest? (-> a0-8 v-flags) (vehicle-flag dead))))
+              (+! (-> this used-damage-records) -1)
+              (mem-copy!
+                (the-as pointer (-> this damage-records s5-0))
+                (the-as pointer (-> this damage-records (-> this used-damage-records)))
+                12
+                )
+              (+! s5-0 -1)
+              )
+            )
+          )
+        )
+      )
+    )
+  (dotimes (s5-1 *active-net-non-spectator-count*)
+    (let ((s4-0 (-> *active-net-non-spectators* s5-1)))
+      (when s4-0
+        (let ((a0-15 (get-vehicle s4-0)))
+          (when (or (not a0-15) (logtest? (-> a0-15 v-flags) (vehicle-flag dead)))
+            (let ((s4-1 (-> s4-0 player-id)))
+              (when (not (has-damage-record? this s4-1))
+                (let ((v1-36 (-> this damage-records (-> this used-damage-records))))
+                  (+! (-> this used-damage-records) 1)
+                  (set! (-> v1-36 player-id) s4-1)
+                  (set! (-> v1-36 start-time) (- (- (if *net-mgr*
+                                                        (-> *net-mgr* game-state time)
+                                                        0
+                                                        )
+                                                    (if *net-world*
+                                                        (-> *net-world* net-state game-start-time)
+                                                        0
+                                                        )
+                                                    )
+                                                 (if *net-world*
+                                                     (-> *net-world* net-state total-pause-time)
+                                                     0
+                                                     )
+                                                 )
+                        )
+                  )
+                )
+              )
+            )
+          )
+        )
+      )
+    )
+  (dotimes (s5-2 (-> this used-damage-records))
+    (let* ((s3-0 (-> this damage-records s5-2 player-id))
+           (s4-2 (get-icon-for-player this s3-0))
+           (s2-0 (get-list-position this s3-0))
+           (s3-1 (- (- (- (if *net-mgr*
+                              (-> *net-mgr* game-state time)
+                              0
+                              )
+                          (if *net-world*
+                              (-> *net-world* net-state game-start-time)
+                              0
+                              )
+                          )
+                       (if *net-world*
+                           (-> *net-world* net-state total-pause-time)
+                           0
+                           )
+                       )
+                    (-> this damage-records s5-2 start-time)
+                    )
+                 )
+           (f30-0 (lerp-scale 1.0 0.0 (* 0.0033333334 (the float s3-1)) 0.0 1.0))
+           (f28-0 (* 0.06666667 (the float (mod s3-1 15))))
+           )
+      (when (not s4-2)
+        (get-sorted-ids! this (-> this player-position-list))
+        (set! (-> this used-rotations) 0)
+        (set! (-> this used-damage-records) 0)
+        (return #f)
+        )
+      (when (and (< s2-0 4) s4-2)
+        (let ((v1-60 (new 'stack-no-clear 'vector)))
+          (let ((a1-18 (-> s4-2 real-position-x))
+                (a0-42 (-> s4-2 real-position-y))
+                (f3-0 (the float (-> s4-2 real-width)))
+                (f0-5 (the float (-> s4-2 real-height)))
+                )
+            (set! (-> v1-60 x) (+ -15300.0 (* 60.0 (the float (+ a1-18 (the int (/ f3-0 2)))))))
+            (set! (-> v1-60 y) (- 11500.0 (* 55.0 (the float (+ a0-42 (the int (/ f0-5 2)))))))
+            )
+          (set! (-> v1-60 z) 0.0)
+          (set! (-> v1-60 w) 1.0)
+          )
+        (let ((f26-0 (lerp-scale 1.0 0.3 (* 0.0033333334 (the float s3-1)) 0.0 0.25))
+              (f0-18 (lerp-scale 1.0 3.3333333 (* 0.0033333334 (the float s3-1)) 0.75 1.0))
+              )
+          (set-real-alpha! s4-2 (* (/ f0-18 255) f26-0 (the float (-> s4-2 items 1 real-alpha))))
+          )
+        (+! (-> s4-2 position-x) (the int (* 5.0 (cos-rad (* 6.283185 (+ -0.5 f28-0))) f30-0)))
+        )
+      )
+    )
+  (none)
+  )
+
+;; definition for method 18 of type hud-player-positions
+;; WARN: Return type mismatch none vs symbol.
+(defmethod update-position ((this hud-player-positions) (arg0 hud-item) (arg1 vector) (arg2 float))
+  (update-rotations this)
+  (update-damage-records this)
+  (let ((t9-2 (method-of-type hud-item-group update-position)))
+    (t9-2 this arg0 arg1 arg2)
+    )
+  (the-as symbol (mark-position-dirty (-> this items 1)))
+  )
+
+;; definition for method 19 of type hud-player-positions
+(defmethod update ((this hud-player-positions))
+  (let ((s5-0 (new 'stack-no-clear 'array 'int32 6))
+        (v1-0 *active-net-non-spectator-count*)
+        )
+    (cond
+      ((!= (-> this player-count) v1-0)
+       (set! (-> this player-count) v1-0)
+       (assign-player-ids! this)
+       (get-sorted-ids! this (-> this player-position-list))
+       (set! (-> this used-rotations) 0)
+       (set! (-> this used-damage-records) 0)
+       0
+       )
+      (else
+        (get-sorted-ids! this s5-0)
+        (start-rotations! this s5-0)
+        )
+      )
+    )
+  ((method-of-type hud-item-group update) this)
+  (none)
+  )
+
+;; definition of type hud-player-progress
+(deftype hud-player-progress (hud-item-group)
+  ()
+  (:methods
+    (update-icons (_type_) none)
+    (update-icon-position (_type_ hud-player-icon int) none)
+    )
+  )
+
+;; definition for method 3 of type hud-player-progress
+(defmethod inspect ((this hud-player-progress))
+  (when (not this)
+    (set! this this)
+    (goto cfg-4)
+    )
+  (format #t "[~8x] ~A~%" this (-> this type))
+  (format #t "~1Talpha: ~D~%" (-> this alpha))
+  (format #t "~1Treal-alpha: ~D~%" (-> this real-alpha))
+  (format #t "~1Tposition-x: ~D~%" (-> this position-x))
+  (format #t "~1Tposition-y: ~D~%" (-> this position-y))
+  (format #t "~1Treal-position-x: ~D~%" (-> this real-position-x))
+  (format #t "~1Treal-position-y: ~D~%" (-> this real-position-y))
+  (format #t "~1Twidth: ~D~%" (-> this width))
+  (format #t "~1Theight: ~D~%" (-> this height))
+  (format #t "~1Treal-width: ~D~%" (-> this real-width))
+  (format #t "~1Treal-height: ~D~%" (-> this real-height))
+  (format #t "~1Tzval: ~D~%" (-> this zval))
+  (format #t "~1Treal-scale: ~D~%" (-> this real-scale))
+  (format #t "~1Tscale: ~D~%" (-> this scale))
+  (format #t "~1Tflags: ~D~%" (-> this flags))
+  (format #t "~1Teffect: ~A~%" (-> this effect))
+  (format #t "~1Tparent: ~A~%" (-> this parent))
+  (format #t "~1Titems: ~A~%" (-> this items))
+  (label cfg-4)
+  this
+  )
+
+;; definition for method 25 of type hud-player-progress
+;; WARN: Return type mismatch int vs none.
+(defmethod update-icon-position ((this hud-player-progress) (arg0 hud-player-icon) (arg1 int))
+  (cond
+    ((< arg1 -1)
+     (set! (-> arg0 position-x) 2000)
+     )
+    (else
+      (let ((v1-0 (-> arg0 player-id)))
+        (when (!= v1-0 -1)
+          (let ((v1-3 (-> *net-players* v1-0)))
+            (cond
+              (v1-3
+                (let ((f0-0 (-> (the-as net-player-race v1-3) rstate lap-distance)))
+                  (if (logtest? (-> (the-as net-player-race v1-3) rstate flags) (racer-state-flag pre-start))
+                      (set! f0-0 0.0)
+                      )
+                  (let ((f0-1 (* 472.0 f0-0)))
+                    (set! (-> arg0 position-x) (+ (the int (the float (the int (+ 0.5 f0-1)))) -12))
+                    )
+                  )
+                )
+              (else
+                (set! (-> arg0 position-x) 2000)
+                )
+              )
+            )
+          )
+        )
+      )
+    )
+  (none)
+  )
+
+;; definition for method 24 of type hud-player-progress
+;; WARN: Return type mismatch symbol vs none.
+(defmethod update-icons ((this hud-player-progress))
+  (let ((s5-0 *active-net-non-spectator-count*))
+    (dotimes (s4-0 s5-0)
+      (show (-> this items s4-0))
+      (set-player-id! (the-as hud-player-icon (-> this items s4-0)) (-> *active-net-non-spectators* s4-0 player-id))
+      (update-icon-position this (the-as hud-player-icon (-> this items s4-0)) s4-0)
+      )
+    (dotimes (s4-1 (- 6 s5-0))
+      (hide (-> this items (- 5 s4-1)))
+      )
+    )
+  (none)
+  )
+
+;; definition for method 18 of type hud-player-progress
+(defmethod update-position ((this hud-player-progress) (arg0 hud-item) (arg1 vector) (arg2 float))
+  (update-icons this)
+  (let ((t9-1 (method-of-type hud-item-group update-position)))
+    (t9-1 this arg0 arg1 arg2)
+    )
+  (dotimes (s5-1 6)
+    (mark-position-dirty (-> this items s5-1))
+    )
+  #f
+  )
+
+;; definition for symbol *hud-race-stats-single*, type (array hud-item)
+(define *hud-race-stats-single*
+  (new 'static 'boxed-array :type hud-item
+    (new 'static 'hud-player-positions
+      :position-x -15
+      :position-y 100
+      :width 80
+      :scale #x100
+      :flags (hud-item-flag bit8 bit10 bit17)
+      :effect (new 'static 'hud-effect-slide :message 'enter :slide-type #x1 :slide-time 150.0 :message-is-enter #f)
+      :items (new 'static 'boxed-array :type hud-item
+        (new 'static 'hud-item-group
+          :scale 89
+          :flags (hud-item-flag bit8 bit10)
+          :effect #f
+          :items (new 'static 'boxed-array :type hud-item
+            (new 'static 'hud-position
+              :position-y 40
+              :height 70
+              :scale #x100
+              :effect #f
+              :items (new 'static 'boxed-array :type hud-item
+                (new 'static 'hud-item-group
+                  :scale #x100
+                  :flags (hud-item-flag align-right)
+                  :effect #f
+                  :items (new 'static 'boxed-array :type hud-item
+                    (new 'static 'hud-item-string
+                      :alpha #xff
+                      :width 30
+                      :height 32
+                      :zval #xf000
+                      :scale #x200
+                      :effect #f
+                      :font-effect #x8
+                      :color (font-color font-color-63)
+                      :font-flags (hud-string-flag right italic)
+                      :has-outline #t
+                      )
+                    (new 'static 'hud-item-string
+                      :alpha #xff
+                      :width 40
+                      :height 32
+                      :zval #xf000
+                      :scale #x100
+                      :flags (hud-item-flag right-of-prev)
+                      :effect #f
+                      :font-effect #x8
+                      :color (font-color font-color-63)
+                      :font-flags (hud-string-flag italic)
+                      :has-outline #t
+                      )
+                    )
+                  )
+                )
+              )
+            (new 'static 'hud-position
+              :height 70
+              :scale #x100
+              :flags (hud-item-flag below-prev)
+              :effect #f
+              :items (new 'static 'boxed-array :type hud-item
+                (new 'static 'hud-item-group
+                  :scale #x100
+                  :flags (hud-item-flag align-right)
+                  :effect #f
+                  :items (new 'static 'boxed-array :type hud-item
+                    (new 'static 'hud-item-string
+                      :alpha #xff
+                      :width 30
+                      :height 32
+                      :zval #xf000
+                      :scale #x200
+                      :effect #f
+                      :font-effect #x8
+                      :color (font-color font-color-63)
+                      :font-flags (hud-string-flag right italic)
+                      :has-outline #t
+                      )
+                    (new 'static 'hud-item-string
+                      :alpha #xff
+                      :width 40
+                      :height 32
+                      :zval #xf000
+                      :scale #x100
+                      :flags (hud-item-flag right-of-prev)
+                      :effect #f
+                      :font-effect #x8
+                      :color (font-color font-color-63)
+                      :font-flags (hud-string-flag italic)
+                      :has-outline #t
+                      )
+                    )
+                  )
+                )
+              :race-position 1
+              )
+            (new 'static 'hud-position
+              :height 70
+              :scale #x100
+              :flags (hud-item-flag below-prev)
+              :effect #f
+              :items (new 'static 'boxed-array :type hud-item
+                (new 'static 'hud-item-group
+                  :scale #x100
+                  :flags (hud-item-flag align-right)
+                  :effect #f
+                  :items (new 'static 'boxed-array :type hud-item
+                    (new 'static 'hud-item-string
+                      :alpha #xff
+                      :width 30
+                      :height 32
+                      :zval #xf000
+                      :scale #x200
+                      :effect #f
+                      :font-effect #x8
+                      :color (font-color font-color-63)
+                      :font-flags (hud-string-flag right italic)
+                      :has-outline #t
+                      )
+                    (new 'static 'hud-item-string
+                      :alpha #xff
+                      :width 40
+                      :height 32
+                      :zval #xf000
+                      :scale #x100
+                      :flags (hud-item-flag right-of-prev)
+                      :effect #f
+                      :font-effect #x8
+                      :color (font-color font-color-63)
+                      :font-flags (hud-string-flag italic)
+                      :has-outline #t
+                      )
+                    )
+                  )
+                )
+              :race-position 2
+              )
+            (new 'static 'hud-position
+              :height 70
+              :scale #x100
+              :flags (hud-item-flag below-prev)
+              :effect #f
+              :items (new 'static 'boxed-array :type hud-item
+                (new 'static 'hud-item-group
+                  :scale #x100
+                  :flags (hud-item-flag align-right)
+                  :effect #f
+                  :items (new 'static 'boxed-array :type hud-item
+                    (new 'static 'hud-item-string
+                      :alpha #xff
+                      :width 30
+                      :height 32
+                      :zval #xf000
+                      :scale #x200
+                      :effect #f
+                      :font-effect #x8
+                      :color (font-color font-color-63)
+                      :font-flags (hud-string-flag right italic)
+                      :has-outline #t
+                      )
+                    (new 'static 'hud-item-string
+                      :alpha #xff
+                      :width 40
+                      :height 32
+                      :zval #xf000
+                      :scale #x100
+                      :flags (hud-item-flag right-of-prev)
+                      :effect #f
+                      :font-effect #x8
+                      :color (font-color font-color-63)
+                      :font-flags (hud-string-flag italic)
+                      :has-outline #t
+                      )
+                    )
+                  )
+                )
+              :race-position 3
+              )
+            )
+          )
+        (new 'static 'hud-item-group
+          :position-x -10
+          :scale #x100
+          :flags (hud-item-flag right-of-prev)
+          :effect #f
+          :items (new 'static 'boxed-array :type hud-item
+            (new 'static 'hud-player-icon-name
+              :position-x -160
+              :scale #x100
+              :flags (hud-item-flag bit16 bit17)
+              :effect #f
+              :items (new 'static 'boxed-array :type hud-item
+                (new 'static 'hud-item-string
+                  :alpha #xff
+                  :width #x172
+                  :height 32
+                  :zval #xfff0
+                  :scale 89
+                  :flags (hud-item-flag center-x)
+                  :effect #f
+                  :font-effect #x8
+                  :color (font-color white)
+                  :font-flags (hud-string-flag middle)
+                  :has-outline #t
+                  )
+                (new 'static 'hud-item-sprite
+                  :alpha #x99
+                  :position-x 2
+                  :position-y -4
+                  :width 64
+                  :height 32
+                  :zval #xf000
+                  :scale #xd9
+                  :flags (hud-item-flag below-prev center-x)
+                  :effect #f
+                  :scale-y #xd9
+                  :tex-id (new 'static 'texture-id :index #x3 :page #x1)
+                  :sprite-flags (hud-sprite-flags alpha-test)
+                  )
+                (new 'static 'hud-item-sprite
+                  :alpha #xff
+                  :position-x -2
+                  :position-y -2
+                  :width 64
+                  :height 32
+                  :zval #xff00
+                  :scale #xd9
+                  :flags (hud-item-flag at-prev)
+                  :effect #f
+                  :scale-y #xd9
+                  :color (new 'static 'vector4w :x #x80 :y #x80 :z #x80 :w #x80)
+                  :tex-id (new 'static 'texture-id :index #x3 :page #x1)
+                  :sprite-flags (hud-sprite-flags alpha-test)
+                  )
+                (new 'static 'hud-item-sprite
+                  :alpha #x99
+                  :position-x 2
+                  :position-y 2
+                  :width 64
+                  :height 16
+                  :zval #xf000
+                  :scale #xd9
+                  :flags (hud-item-flag below-prev center-x)
+                  :effect #f
+                  :scale-y #xd9
+                  :tex-id (new 'static 'texture-id :index #x3 :page #x1)
+                  :sprite-flags (hud-sprite-flags alpha-test)
+                  )
+                (new 'static 'hud-item-sprite
+                  :alpha #xff
+                  :position-x -2
+                  :position-y -2
+                  :width 64
+                  :height 16
+                  :zval #xff00
+                  :scale #xd9
+                  :flags (hud-item-flag at-prev)
+                  :effect #f
+                  :scale-y #xd9
+                  :color (new 'static 'vector4w :x #x80 :y #x80 :z #x80 :w #x80)
+                  :tex-id (new 'static 'texture-id :index #x3 :page #x1)
+                  :sprite-flags (hud-sprite-flags alpha-test)
+                  )
+                )
+              :player-id -1
+              )
+            (new 'static 'hud-player-icon-name
+              :position-x -160
+              :scale #x100
+              :flags (hud-item-flag bit16 bit17)
+              :effect #f
+              :items (new 'static 'boxed-array :type hud-item
+                (new 'static 'hud-item-string
+                  :alpha #xff
+                  :width #x172
+                  :height 32
+                  :zval #xfff0
+                  :scale 89
+                  :flags (hud-item-flag center-x)
+                  :effect #f
+                  :font-effect #x8
+                  :color (font-color white)
+                  :font-flags (hud-string-flag middle)
+                  :has-outline #t
+                  )
+                (new 'static 'hud-item-sprite
+                  :alpha #x99
+                  :position-x 2
+                  :position-y -4
+                  :width 64
+                  :height 32
+                  :zval #xf000
+                  :scale #xd9
+                  :flags (hud-item-flag below-prev center-x)
+                  :effect #f
+                  :scale-y #xd9
+                  :tex-id (new 'static 'texture-id :index #x3 :page #x1)
+                  :sprite-flags (hud-sprite-flags alpha-test)
+                  )
+                (new 'static 'hud-item-sprite
+                  :alpha #xff
+                  :position-x -2
+                  :position-y -2
+                  :width 64
+                  :height 32
+                  :zval #xff00
+                  :scale #xd9
+                  :flags (hud-item-flag at-prev)
+                  :effect #f
+                  :scale-y #xd9
+                  :color (new 'static 'vector4w :x #x80 :y #x80 :z #x80 :w #x80)
+                  :tex-id (new 'static 'texture-id :index #x3 :page #x1)
+                  :sprite-flags (hud-sprite-flags alpha-test)
+                  )
+                (new 'static 'hud-item-sprite
+                  :alpha #x99
+                  :position-x 2
+                  :position-y 2
+                  :width 64
+                  :height 16
+                  :zval #xf000
+                  :scale #xd9
+                  :flags (hud-item-flag below-prev center-x)
+                  :effect #f
+                  :scale-y #xd9
+                  :tex-id (new 'static 'texture-id :index #x3 :page #x1)
+                  :sprite-flags (hud-sprite-flags alpha-test)
+                  )
+                (new 'static 'hud-item-sprite
+                  :alpha #xff
+                  :position-x -2
+                  :position-y -2
+                  :width 64
+                  :height 16
+                  :zval #xff00
+                  :scale #xd9
+                  :flags (hud-item-flag at-prev)
+                  :effect #f
+                  :scale-y #xd9
+                  :color (new 'static 'vector4w :x #x80 :y #x80 :z #x80 :w #x80)
+                  :tex-id (new 'static 'texture-id :index #x3 :page #x1)
+                  :sprite-flags (hud-sprite-flags alpha-test)
+                  )
+                )
+              :player-id -1
+              )
+            (new 'static 'hud-player-icon-name
+              :position-x -160
+              :scale #x100
+              :flags (hud-item-flag bit16 bit17)
+              :effect #f
+              :items (new 'static 'boxed-array :type hud-item
+                (new 'static 'hud-item-string
+                  :alpha #xff
+                  :width #x172
+                  :height 32
+                  :zval #xfff0
+                  :scale 89
+                  :flags (hud-item-flag center-x)
+                  :effect #f
+                  :font-effect #x8
+                  :color (font-color white)
+                  :font-flags (hud-string-flag middle)
+                  :has-outline #t
+                  )
+                (new 'static 'hud-item-sprite
+                  :alpha #x99
+                  :position-x 2
+                  :position-y -4
+                  :width 64
+                  :height 32
+                  :zval #xf000
+                  :scale #xd9
+                  :flags (hud-item-flag below-prev center-x)
+                  :effect #f
+                  :scale-y #xd9
+                  :tex-id (new 'static 'texture-id :index #x3 :page #x1)
+                  :sprite-flags (hud-sprite-flags alpha-test)
+                  )
+                (new 'static 'hud-item-sprite
+                  :alpha #xff
+                  :position-x -2
+                  :position-y -2
+                  :width 64
+                  :height 32
+                  :zval #xff00
+                  :scale #xd9
+                  :flags (hud-item-flag at-prev)
+                  :effect #f
+                  :scale-y #xd9
+                  :color (new 'static 'vector4w :x #x80 :y #x80 :z #x80 :w #x80)
+                  :tex-id (new 'static 'texture-id :index #x3 :page #x1)
+                  :sprite-flags (hud-sprite-flags alpha-test)
+                  )
+                (new 'static 'hud-item-sprite
+                  :alpha #x99
+                  :position-x 2
+                  :position-y 2
+                  :width 64
+                  :height 16
+                  :zval #xf000
+                  :scale #xd9
+                  :flags (hud-item-flag below-prev center-x)
+                  :effect #f
+                  :scale-y #xd9
+                  :tex-id (new 'static 'texture-id :index #x3 :page #x1)
+                  :sprite-flags (hud-sprite-flags alpha-test)
+                  )
+                (new 'static 'hud-item-sprite
+                  :alpha #xff
+                  :position-x -2
+                  :position-y -2
+                  :width 64
+                  :height 16
+                  :zval #xff00
+                  :scale #xd9
+                  :flags (hud-item-flag at-prev)
+                  :effect #f
+                  :scale-y #xd9
+                  :color (new 'static 'vector4w :x #x80 :y #x80 :z #x80 :w #x80)
+                  :tex-id (new 'static 'texture-id :index #x3 :page #x1)
+                  :sprite-flags (hud-sprite-flags alpha-test)
+                  )
+                )
+              :player-id -1
+              )
+            (new 'static 'hud-player-icon-name
+              :position-x -160
+              :scale #x100
+              :flags (hud-item-flag bit16 bit17)
+              :effect #f
+              :items (new 'static 'boxed-array :type hud-item
+                (new 'static 'hud-item-string
+                  :alpha #xff
+                  :width #x172
+                  :height 32
+                  :zval #xfff0
+                  :scale 89
+                  :flags (hud-item-flag center-x)
+                  :effect #f
+                  :font-effect #x8
+                  :color (font-color white)
+                  :font-flags (hud-string-flag middle)
+                  :has-outline #t
+                  )
+                (new 'static 'hud-item-sprite
+                  :alpha #x99
+                  :position-x 2
+                  :position-y -4
+                  :width 64
+                  :height 32
+                  :zval #xf000
+                  :scale #xd9
+                  :flags (hud-item-flag below-prev center-x)
+                  :effect #f
+                  :scale-y #xd9
+                  :tex-id (new 'static 'texture-id :index #x3 :page #x1)
+                  :sprite-flags (hud-sprite-flags alpha-test)
+                  )
+                (new 'static 'hud-item-sprite
+                  :alpha #xff
+                  :position-x -2
+                  :position-y -2
+                  :width 64
+                  :height 32
+                  :zval #xff00
+                  :scale #xd9
+                  :flags (hud-item-flag at-prev)
+                  :effect #f
+                  :scale-y #xd9
+                  :color (new 'static 'vector4w :x #x80 :y #x80 :z #x80 :w #x80)
+                  :tex-id (new 'static 'texture-id :index #x3 :page #x1)
+                  :sprite-flags (hud-sprite-flags alpha-test)
+                  )
+                (new 'static 'hud-item-sprite
+                  :alpha #x99
+                  :position-x 2
+                  :position-y 2
+                  :width 64
+                  :height 16
+                  :zval #xf000
+                  :scale #xd9
+                  :flags (hud-item-flag below-prev center-x)
+                  :effect #f
+                  :scale-y #xd9
+                  :tex-id (new 'static 'texture-id :index #x3 :page #x1)
+                  :sprite-flags (hud-sprite-flags alpha-test)
+                  )
+                (new 'static 'hud-item-sprite
+                  :alpha #xff
+                  :position-x -2
+                  :position-y -2
+                  :width 64
+                  :height 16
+                  :zval #xff00
+                  :scale #xd9
+                  :flags (hud-item-flag at-prev)
+                  :effect #f
+                  :scale-y #xd9
+                  :color (new 'static 'vector4w :x #x80 :y #x80 :z #x80 :w #x80)
+                  :tex-id (new 'static 'texture-id :index #x3 :page #x1)
+                  :sprite-flags (hud-sprite-flags alpha-test)
+                  )
+                )
+              :player-id -1
+              )
+            (new 'static 'hud-player-icon-name
+              :position-x -160
+              :scale #x100
+              :flags (hud-item-flag bit16 bit17)
+              :effect #f
+              :items (new 'static 'boxed-array :type hud-item
+                (new 'static 'hud-item-string
+                  :alpha #xff
+                  :width #x172
+                  :height 32
+                  :zval #xfff0
+                  :scale 89
+                  :flags (hud-item-flag center-x)
+                  :effect #f
+                  :font-effect #x8
+                  :color (font-color white)
+                  :font-flags (hud-string-flag middle)
+                  :has-outline #t
+                  )
+                (new 'static 'hud-item-sprite
+                  :alpha #x99
+                  :position-x 2
+                  :position-y -4
+                  :width 64
+                  :height 32
+                  :zval #xf000
+                  :scale #xd9
+                  :flags (hud-item-flag below-prev center-x)
+                  :effect #f
+                  :scale-y #xd9
+                  :tex-id (new 'static 'texture-id :index #x3 :page #x1)
+                  :sprite-flags (hud-sprite-flags alpha-test)
+                  )
+                (new 'static 'hud-item-sprite
+                  :alpha #xff
+                  :position-x -2
+                  :position-y -2
+                  :width 64
+                  :height 32
+                  :zval #xff00
+                  :scale #xd9
+                  :flags (hud-item-flag at-prev)
+                  :effect #f
+                  :scale-y #xd9
+                  :color (new 'static 'vector4w :x #x80 :y #x80 :z #x80 :w #x80)
+                  :tex-id (new 'static 'texture-id :index #x3 :page #x1)
+                  :sprite-flags (hud-sprite-flags alpha-test)
+                  )
+                (new 'static 'hud-item-sprite
+                  :alpha #x99
+                  :position-x 2
+                  :position-y 2
+                  :width 64
+                  :height 16
+                  :zval #xf000
+                  :scale #xd9
+                  :flags (hud-item-flag below-prev center-x)
+                  :effect #f
+                  :scale-y #xd9
+                  :tex-id (new 'static 'texture-id :index #x3 :page #x1)
+                  :sprite-flags (hud-sprite-flags alpha-test)
+                  )
+                (new 'static 'hud-item-sprite
+                  :alpha #xff
+                  :position-x -2
+                  :position-y -2
+                  :width 64
+                  :height 16
+                  :zval #xff00
+                  :scale #xd9
+                  :flags (hud-item-flag at-prev)
+                  :effect #f
+                  :scale-y #xd9
+                  :color (new 'static 'vector4w :x #x80 :y #x80 :z #x80 :w #x80)
+                  :tex-id (new 'static 'texture-id :index #x3 :page #x1)
+                  :sprite-flags (hud-sprite-flags alpha-test)
+                  )
+                )
+              :player-id -1
+              )
+            (new 'static 'hud-player-icon-name
+              :position-x -160
+              :scale #x100
+              :flags (hud-item-flag bit16 bit17)
+              :effect #f
+              :items (new 'static 'boxed-array :type hud-item
+                (new 'static 'hud-item-string
+                  :alpha #xff
+                  :width #x172
+                  :height 32
+                  :zval #xfff0
+                  :scale 89
+                  :flags (hud-item-flag center-x)
+                  :effect #f
+                  :font-effect #x8
+                  :color (font-color white)
+                  :font-flags (hud-string-flag middle)
+                  :has-outline #t
+                  )
+                (new 'static 'hud-item-sprite
+                  :alpha #x99
+                  :position-x 2
+                  :position-y -4
+                  :width 64
+                  :height 32
+                  :zval #xf000
+                  :scale #xd9
+                  :flags (hud-item-flag below-prev center-x)
+                  :effect #f
+                  :scale-y #xd9
+                  :tex-id (new 'static 'texture-id :index #x3 :page #x1)
+                  :sprite-flags (hud-sprite-flags alpha-test)
+                  )
+                (new 'static 'hud-item-sprite
+                  :alpha #xff
+                  :position-x -2
+                  :position-y -2
+                  :width 64
+                  :height 32
+                  :zval #xff00
+                  :scale #xd9
+                  :flags (hud-item-flag at-prev)
+                  :effect #f
+                  :scale-y #xd9
+                  :color (new 'static 'vector4w :x #x80 :y #x80 :z #x80 :w #x80)
+                  :tex-id (new 'static 'texture-id :index #x3 :page #x1)
+                  :sprite-flags (hud-sprite-flags alpha-test)
+                  )
+                (new 'static 'hud-item-sprite
+                  :alpha #x99
+                  :position-x 2
+                  :position-y 2
+                  :width 64
+                  :height 16
+                  :zval #xf000
+                  :scale #xd9
+                  :flags (hud-item-flag below-prev center-x)
+                  :effect #f
+                  :scale-y #xd9
+                  :tex-id (new 'static 'texture-id :index #x3 :page #x1)
+                  :sprite-flags (hud-sprite-flags alpha-test)
+                  )
+                (new 'static 'hud-item-sprite
+                  :alpha #xff
+                  :position-x -2
+                  :position-y -2
+                  :width 64
+                  :height 16
+                  :zval #xff00
+                  :scale #xd9
+                  :flags (hud-item-flag at-prev)
+                  :effect #f
+                  :scale-y #xd9
+                  :color (new 'static 'vector4w :x #x80 :y #x80 :z #x80 :w #x80)
+                  :tex-id (new 'static 'texture-id :index #x3 :page #x1)
+                  :sprite-flags (hud-sprite-flags alpha-test)
+                  )
+                )
+              :player-id -1
+              )
+            )
+          )
+        )
+      :horizontal #f
+      )
+    (new 'static 'hud-position
+      :height 70
+      :scale #xe6
+      :flags (hud-item-flag align-right bit10 bit17)
+      :effect (new 'static 'hud-effect-slide :message 'enter :slide-time 150.0 :message-is-enter #f)
+      :items (new 'static 'boxed-array :type hud-item (new 'static 'hud-item-group
+                                                 :scale #x100
+                                                 :flags (hud-item-flag align-right)
+                                                 :effect #f
+                                                 :items (new 'static 'boxed-array :type hud-item
+                                                   (new 'static 'hud-item-string
+                                                     :alpha #xff
+                                                     :width 30
+                                                     :height 32
+                                                     :zval #xfff0
+                                                     :scale #x200
+                                                     :effect #f
+                                                     :font-effect #x8
+                                                     :color (font-color font-color-63)
+                                                     :font-flags (hud-string-flag right italic)
+                                                     :has-outline #t
+                                                     )
+                                                   (new 'static 'hud-item-string
+                                                     :alpha #xff
+                                                     :width 40
+                                                     :height 32
+                                                     :zval #xfff0
+                                                     :scale #x100
+                                                     :flags (hud-item-flag right-of-prev)
+                                                     :effect #f
+                                                     :font-effect #x8
+                                                     :color (font-color font-color-63)
+                                                     :font-flags (hud-string-flag italic)
+                                                     :has-outline #t
+                                                     )
+                                                   )
+                                                 )
+                                               )
+      :race-position -1
+      )
+    (new 'static 'hud-lap
+      :position-y -8
+      :scale #x100
+      :flags (hud-item-flag below-prev align-right bit17)
+      :effect (new 'static 'hud-effect-slide :message 'enter :slide-time 150.0 :message-is-enter #f)
+      :items (new 'static 'boxed-array :type hud-item
+        (new 'static 'hud-item-string
+          :alpha #xff
+          :width 80
+          :height 30
+          :zval #xfff0
+          :scale #x73
+          :flags (hud-item-flag align-right)
+          :effect #f
+          :text-id (text-id text-id-1609)
+          :font-effect #x8
+          :color (font-color yellow)
+          :font-flags (hud-string-flag right)
+          :has-outline #t
+          )
+        (new 'static 'hud-item-group
+          :scale #x100
+          :flags (hud-item-flag below-prev align-right)
+          :effect #f
+          :items (new 'static 'boxed-array :type hud-item
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :position-y 5
+              :width 50
+              :height 30
+              :zval #xfff0
+              :scale #xe6
+              :effect #f
+              :font-effect #x8
+              :color (font-color green)
+              :font-flags (hud-string-flag right)
+              :has-outline #t
+              )
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :position-y 5
+              :width 18
+              :height 30
+              :zval #xfff0
+              :scale #x80
+              :flags (hud-item-flag right-of-prev)
+              :effect #f
+              :font-effect #x8
+              :color (font-color green)
+              :font-flags (hud-string-flag right)
+              :has-outline #t
+              )
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :position-y 5
+              :width 22
+              :height 30
+              :zval #xfff0
+              :scale #x99
+              :flags (hud-item-flag right-of-prev)
+              :effect #f
+              :font-effect #x8
+              :color (font-color green)
+              :font-flags (hud-string-flag right)
+              :has-outline #t
+              )
+            )
+          )
+        )
+      :show-total-laps #t
+      :is-net-player-race #t
+      )
+    (new 'static 'hud-clock
+      :position-y 3
+      :scale #xcc
+      :flags (hud-item-flag below-prev align-right)
+      :effect (new 'static 'hud-effect-slide :message 'enter :slide-time 150.0 :message-is-enter #f)
+      :items (new 'static 'boxed-array :type hud-item
+        (new 'static 'hud-item-string
+          :alpha #xff
+          :width #xc8
+          :height 30
+          :zval #xfff0
+          :scale #x80
+          :flags (hud-item-flag align-right)
+          :effect #f
+          :font-effect #x8
+          :color (font-color yellow)
+          :font-flags (hud-string-flag right)
+          :has-outline #t
+          )
+        (new 'static 'hud-item-group
+          :position-y 5
+          :scale #x100
+          :flags (hud-item-flag below-prev align-right)
+          :effect #f
+          :items (new 'static 'boxed-array :type hud-item
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :width 50
+              :height 30
+              :zval #xfff0
+              :scale #xd9
+              :effect #f
+              :font-effect #x8
+              :color (font-color white)
+              :font-flags (hud-string-flag right)
+              :has-outline #t
+              )
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :width 20
+              :height 30
+              :zval #xfff0
+              :scale #xa6
+              :flags (hud-item-flag right-of-prev)
+              :effect #f
+              :font-effect #x8
+              :color (font-color white)
+              :font-flags (hud-string-flag middle)
+              :has-outline #t
+              )
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :width 50
+              :height 30
+              :zval #xfff0
+              :scale #xa6
+              :flags (hud-item-flag right-of-prev)
+              :effect #f
+              :font-effect #x8
+              :color (font-color white)
+              :font-flags (hud-string-flag middle)
+              :has-outline #t
+              )
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :width 20
+              :height 30
+              :zval #xfff0
+              :scale #x73
+              :flags (hud-item-flag right-of-prev)
+              :effect #f
+              :font-effect #x8
+              :color (font-color white)
+              :font-flags (hud-string-flag middle)
+              :has-outline #t
+              )
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :width 50
+              :height 30
+              :zval #xfff0
+              :scale #x73
+              :flags (hud-item-flag right-of-prev)
+              :effect #f
+              :font-effect #x8
+              :color (font-color white)
+              :font-flags (hud-string-flag middle)
+              :has-outline #t
+              )
+            )
+          )
+        )
+      :count-up #t
+      :fixed-time? #f
+      :show-before-red #t
+      :text-id (text-id text-id-1614)
+      )
+    )
+  )
+
+;; definition for symbol *hud-race-stats-single-proc*, type hud-race-stats-single
+(define *hud-race-stats-single-proc* (the-as hud-race-stats-single #f))
+
+;; definition of type hud-race-stats-single
+(deftype hud-race-stats-single (in-game-hud)
+  ()
+  )
+
+;; definition for method 3 of type hud-race-stats-single
+(defmethod inspect ((this hud-race-stats-single))
+  (when (not this)
+    (set! this this)
+    (goto cfg-4)
+    )
+  (let ((t9-0 (method-of-type in-game-hud inspect)))
+    (t9-0 this)
+    )
+  (label cfg-4)
+  this
+  )
+
+;; definition for method 7 of type hud-race-stats-single
+;; WARN: Return type mismatch in-game-hud vs hud-race-stats-single.
+(defmethod relocate ((this hud-race-stats-single) (offset int))
+  (set! *hud-race-stats-single-proc* this)
+  (if (nonzero? *hud-race-stats-single-proc*)
+      (set! *hud-race-stats-single-proc* (&+ *hud-race-stats-single-proc* offset))
+      )
+  (the-as hud-race-stats-single ((method-of-type in-game-hud relocate) this offset))
+  )
+
+;; definition for method 26 of type hud-race-stats-single
+(defmethod init-callback ((this hud-race-stats-single))
+  (set! (-> this items) *hud-race-stats-single*)
+  (set! (-> this manager) (new 'static 'basic-manager))
+  (set! *hud-race-stats-single-proc* this)
+  ((method-of-type in-game-hud init-callback) this)
+  (none)
+  )
+
+;; definition for method 10 of type hud-race-stats-single
+(defmethod deactivate ((this hud-race-stats-single))
+  "Make a process dead, clean it up, remove it from the active pool, and return to dead pool."
+  (set! *hud-race-stats-single-proc* #f)
+  ((method-of-type in-game-hud deactivate) this)
+  (none)
+  )
+
+;; definition for method 24 of type hud-race-stats-single
+(defmethod draw ((this hud-race-stats-single))
+  (when *debug-hud*
+    (set! (-> this real-items) *hud-race-stats-single*)
+    (init-callback this)
+    )
+  ((method-of-type in-game-hud draw) this)
+  (none)
+  )
+
+;; definition for function spawn-hud-race-stats-single
+;; WARN: Return type mismatch process vs hud-race-stats-single.
+(defun spawn-hud-race-stats-single ()
+  (the-as
+    hud-race-stats-single
+    (cond
+      (*hud-race-stats-single-proc*
+        *hud-race-stats-single-proc*
+        )
+      (*net-game-mgr*
+        (let ((v0-0
+                (ppointer->process
+                  (process-spawn hud-race-stats-single :init hud-init-by-other :name "hud-race-stats-single" :to *net-game-mgr*)
+                  )
+                )
+              )
+          (when v0-0
+            (set! (-> (the-as hud-race-stats-single v0-0) inited-strings-count) 0)
+            0
+            )
+          v0-0
+          )
+        )
+      (else
+        (the-as process #f)
+        )
+      )
+    )
+  )
+
+;; definition for symbol *hud-race-stats-top-view-0*, type (array hud-item)
+(define *hud-race-stats-top-view-0*
+  (new 'static 'boxed-array :type hud-item
+    (new 'static 'hud-player-progress
+      :width #x200
+      :scale #x100
+      :flags (hud-item-flag fullscreen center-x center-y bit17)
+      :effect (new 'static 'hud-effect-slide :message 'enter :slide-type #x1 :slide-time 150.0 :message-is-enter #f)
+      :items (new 'static 'boxed-array :type hud-item
+        (new 'static 'hud-player-icon
+          :scale #xcc
+          :flags (hud-item-flag bit16 bit17)
+          :effect #f
+          :items (new 'static 'boxed-array :type hud-item
+            (new 'static 'hud-item-sprite
+              :alpha #xff
+              :width 64
+              :height 32
+              :zval #xffff
+              :scale #x100
+              :effect #f
+              :scale-y #x100
+              :color (new 'static 'vector4w :x #x80 :y #x80 :z #x80 :w #x80)
+              :tex-id (new 'static 'texture-id :index #x3 :page #x1)
+              :sprite-flags (hud-sprite-flags alpha-test)
+              )
+            (new 'static 'hud-item-sprite
+              :alpha #xff
+              :width 64
+              :height 16
+              :zval #xffff
+              :scale #x100
+              :flags (hud-item-flag below-prev)
+              :effect #f
+              :scale-y #x100
+              :color (new 'static 'vector4w :x #x80 :y #x80 :z #x80 :w #x80)
+              :tex-id (new 'static 'texture-id :index #x3 :page #x1)
+              :sprite-flags (hud-sprite-flags alpha-test)
+              )
+            )
+          :player-id -1
+          )
+        (new 'static 'hud-player-icon
+          :scale #xcc
+          :flags (hud-item-flag bit16 bit17)
+          :effect #f
+          :items (new 'static 'boxed-array :type hud-item
+            (new 'static 'hud-item-sprite
+              :alpha #xff
+              :width 64
+              :height 32
+              :zval #xffff
+              :scale #x100
+              :effect #f
+              :scale-y #x100
+              :color (new 'static 'vector4w :x #x80 :y #x80 :z #x80 :w #x80)
+              :tex-id (new 'static 'texture-id :index #x3 :page #x1)
+              :sprite-flags (hud-sprite-flags alpha-test)
+              )
+            (new 'static 'hud-item-sprite
+              :alpha #xff
+              :width 64
+              :height 16
+              :zval #xffff
+              :scale #x100
+              :flags (hud-item-flag below-prev)
+              :effect #f
+              :scale-y #x100
+              :color (new 'static 'vector4w :x #x80 :y #x80 :z #x80 :w #x80)
+              :tex-id (new 'static 'texture-id :index #x3 :page #x1)
+              :sprite-flags (hud-sprite-flags alpha-test)
+              )
+            )
+          :player-id -1
+          )
+        (new 'static 'hud-player-icon
+          :scale #xcc
+          :flags (hud-item-flag bit16 bit17)
+          :effect #f
+          :items (new 'static 'boxed-array :type hud-item
+            (new 'static 'hud-item-sprite
+              :alpha #xff
+              :width 64
+              :height 32
+              :zval #xffff
+              :scale #x100
+              :effect #f
+              :scale-y #x100
+              :color (new 'static 'vector4w :x #x80 :y #x80 :z #x80 :w #x80)
+              :tex-id (new 'static 'texture-id :index #x3 :page #x1)
+              :sprite-flags (hud-sprite-flags alpha-test)
+              )
+            (new 'static 'hud-item-sprite
+              :alpha #xff
+              :width 64
+              :height 16
+              :zval #xffff
+              :scale #x100
+              :flags (hud-item-flag below-prev)
+              :effect #f
+              :scale-y #x100
+              :color (new 'static 'vector4w :x #x80 :y #x80 :z #x80 :w #x80)
+              :tex-id (new 'static 'texture-id :index #x3 :page #x1)
+              :sprite-flags (hud-sprite-flags alpha-test)
+              )
+            )
+          :player-id -1
+          )
+        (new 'static 'hud-player-icon
+          :scale #xcc
+          :flags (hud-item-flag bit16 bit17)
+          :effect #f
+          :items (new 'static 'boxed-array :type hud-item
+            (new 'static 'hud-item-sprite
+              :alpha #xff
+              :width 64
+              :height 32
+              :zval #xffff
+              :scale #x100
+              :effect #f
+              :scale-y #x100
+              :color (new 'static 'vector4w :x #x80 :y #x80 :z #x80 :w #x80)
+              :tex-id (new 'static 'texture-id :index #x3 :page #x1)
+              :sprite-flags (hud-sprite-flags alpha-test)
+              )
+            (new 'static 'hud-item-sprite
+              :alpha #xff
+              :width 64
+              :height 16
+              :zval #xffff
+              :scale #x100
+              :flags (hud-item-flag below-prev)
+              :effect #f
+              :scale-y #x100
+              :color (new 'static 'vector4w :x #x80 :y #x80 :z #x80 :w #x80)
+              :tex-id (new 'static 'texture-id :index #x3 :page #x1)
+              :sprite-flags (hud-sprite-flags alpha-test)
+              )
+            )
+          :player-id -1
+          )
+        (new 'static 'hud-player-icon
+          :scale #xcc
+          :flags (hud-item-flag bit16 bit17)
+          :effect #f
+          :items (new 'static 'boxed-array :type hud-item
+            (new 'static 'hud-item-sprite
+              :alpha #xff
+              :width 64
+              :height 32
+              :zval #xffff
+              :scale #x100
+              :effect #f
+              :scale-y #x100
+              :color (new 'static 'vector4w :x #x80 :y #x80 :z #x80 :w #x80)
+              :tex-id (new 'static 'texture-id :index #x3 :page #x1)
+              :sprite-flags (hud-sprite-flags alpha-test)
+              )
+            (new 'static 'hud-item-sprite
+              :alpha #xff
+              :width 64
+              :height 16
+              :zval #xffff
+              :scale #x100
+              :flags (hud-item-flag below-prev)
+              :effect #f
+              :scale-y #x100
+              :color (new 'static 'vector4w :x #x80 :y #x80 :z #x80 :w #x80)
+              :tex-id (new 'static 'texture-id :index #x3 :page #x1)
+              :sprite-flags (hud-sprite-flags alpha-test)
+              )
+            )
+          :player-id -1
+          )
+        (new 'static 'hud-player-icon
+          :scale #xcc
+          :flags (hud-item-flag bit16 bit17)
+          :effect #f
+          :items (new 'static 'boxed-array :type hud-item
+            (new 'static 'hud-item-sprite
+              :alpha #xff
+              :width 64
+              :height 32
+              :zval #xffff
+              :scale #x100
+              :effect #f
+              :scale-y #x100
+              :color (new 'static 'vector4w :x #x80 :y #x80 :z #x80 :w #x80)
+              :tex-id (new 'static 'texture-id :index #x3 :page #x1)
+              :sprite-flags (hud-sprite-flags alpha-test)
+              )
+            (new 'static 'hud-item-sprite
+              :alpha #xff
+              :width 64
+              :height 16
+              :zval #xffff
+              :scale #x100
+              :flags (hud-item-flag below-prev)
+              :effect #f
+              :scale-y #x100
+              :color (new 'static 'vector4w :x #x80 :y #x80 :z #x80 :w #x80)
+              :tex-id (new 'static 'texture-id :index #x3 :page #x1)
+              :sprite-flags (hud-sprite-flags alpha-test)
+              )
+            )
+          :player-id -1
+          )
+        )
+      )
+    (new 'static 'hud-position
+      :height 70
+      :scale #xe6
+      :flags (hud-item-flag align-right bit10 bit17)
+      :effect (new 'static 'hud-effect-slide :message 'enter :slide-time 150.0 :message-is-enter #f)
+      :items (new 'static 'boxed-array :type hud-item (new 'static 'hud-item-group
+                                                 :scale #x100
+                                                 :flags (hud-item-flag align-right)
+                                                 :effect #f
+                                                 :items (new 'static 'boxed-array :type hud-item
+                                                   (new 'static 'hud-item-string
+                                                     :alpha #xff
+                                                     :width 30
+                                                     :height 32
+                                                     :zval #xfff0
+                                                     :scale #x200
+                                                     :effect #f
+                                                     :font-effect #x8
+                                                     :color (font-color font-color-63)
+                                                     :font-flags (hud-string-flag right italic)
+                                                     :has-outline #t
+                                                     )
+                                                   (new 'static 'hud-item-string
+                                                     :alpha #xff
+                                                     :width 40
+                                                     :height 32
+                                                     :zval #xfff0
+                                                     :scale #x100
+                                                     :flags (hud-item-flag right-of-prev)
+                                                     :effect #f
+                                                     :font-effect #x8
+                                                     :color (font-color font-color-63)
+                                                     :font-flags (hud-string-flag italic)
+                                                     :has-outline #t
+                                                     )
+                                                   )
+                                                 )
+                                               )
+      :race-position -1
+      )
+    (new 'static 'hud-lap
+      :position-y -8
+      :scale #x100
+      :flags (hud-item-flag below-prev align-right bit17)
+      :effect (new 'static 'hud-effect-slide :message 'enter :slide-time 150.0 :message-is-enter #f)
+      :items (new 'static 'boxed-array :type hud-item
+        (new 'static 'hud-item-string
+          :alpha #xff
+          :width 80
+          :height 30
+          :zval #xfff0
+          :scale #x73
+          :flags (hud-item-flag align-right)
+          :effect #f
+          :text-id (text-id text-id-1609)
+          :font-effect #x8
+          :color (font-color yellow)
+          :font-flags (hud-string-flag right)
+          :has-outline #t
+          )
+        (new 'static 'hud-item-group
+          :scale #x100
+          :flags (hud-item-flag below-prev align-right)
+          :effect #f
+          :items (new 'static 'boxed-array :type hud-item
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :position-y 5
+              :width 50
+              :height 30
+              :zval #xfff0
+              :scale #xe6
+              :effect #f
+              :font-effect #x8
+              :color (font-color green)
+              :font-flags (hud-string-flag right)
+              :has-outline #t
+              )
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :position-y 5
+              :width 18
+              :height 30
+              :zval #xfff0
+              :scale #x80
+              :flags (hud-item-flag right-of-prev)
+              :effect #f
+              :font-effect #x8
+              :color (font-color green)
+              :font-flags (hud-string-flag right)
+              :has-outline #t
+              )
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :position-y 5
+              :width 22
+              :height 30
+              :zval #xfff0
+              :scale #x99
+              :flags (hud-item-flag right-of-prev)
+              :effect #f
+              :font-effect #x8
+              :color (font-color green)
+              :font-flags (hud-string-flag right)
+              :has-outline #t
+              )
+            )
+          )
+        )
+      :show-total-laps #t
+      :is-net-player-race #t
+      )
+    (new 'static 'hud-clock
+      :position-y 3
+      :scale #xcc
+      :flags (hud-item-flag below-prev align-right)
+      :effect (new 'static 'hud-effect-slide :message 'enter :slide-time 150.0 :message-is-enter #f)
+      :items (new 'static 'boxed-array :type hud-item
+        (new 'static 'hud-item-string
+          :alpha #xff
+          :width #xc8
+          :height 30
+          :zval #xfff0
+          :scale #x80
+          :flags (hud-item-flag align-right)
+          :effect #f
+          :font-effect #x8
+          :color (font-color yellow)
+          :font-flags (hud-string-flag right)
+          :has-outline #t
+          )
+        (new 'static 'hud-item-group
+          :position-y 5
+          :scale #x100
+          :flags (hud-item-flag below-prev align-right)
+          :effect #f
+          :items (new 'static 'boxed-array :type hud-item
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :width 50
+              :height 30
+              :zval #xfff0
+              :scale #xd9
+              :effect #f
+              :font-effect #x8
+              :color (font-color white)
+              :font-flags (hud-string-flag right)
+              :has-outline #t
+              )
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :width 20
+              :height 30
+              :zval #xfff0
+              :scale #xa6
+              :flags (hud-item-flag right-of-prev)
+              :effect #f
+              :font-effect #x8
+              :color (font-color white)
+              :font-flags (hud-string-flag middle)
+              :has-outline #t
+              )
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :width 50
+              :height 30
+              :zval #xfff0
+              :scale #xa6
+              :flags (hud-item-flag right-of-prev)
+              :effect #f
+              :font-effect #x8
+              :color (font-color white)
+              :font-flags (hud-string-flag middle)
+              :has-outline #t
+              )
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :width 20
+              :height 30
+              :zval #xfff0
+              :scale #x73
+              :flags (hud-item-flag right-of-prev)
+              :effect #f
+              :font-effect #x8
+              :color (font-color white)
+              :font-flags (hud-string-flag middle)
+              :has-outline #t
+              )
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :width 50
+              :height 30
+              :zval #xfff0
+              :scale #x73
+              :flags (hud-item-flag right-of-prev)
+              :effect #f
+              :font-effect #x8
+              :color (font-color white)
+              :font-flags (hud-string-flag middle)
+              :has-outline #t
+              )
+            )
+          )
+        )
+      :count-up #t
+      :fixed-time? #f
+      :show-before-red #t
+      :text-id (text-id text-id-1614)
+      )
+    )
+  )
+
+;; definition for symbol *hud-race-stats-top-view-0-proc*, type hud-race-stats-top-view-0
+(define *hud-race-stats-top-view-0-proc* (the-as hud-race-stats-top-view-0 #f))
+
+;; definition of type hud-race-stats-top-view-0
+(deftype hud-race-stats-top-view-0 (in-game-hud)
+  ()
+  )
+
+;; definition for method 3 of type hud-race-stats-top-view-0
+(defmethod inspect ((this hud-race-stats-top-view-0))
+  (when (not this)
+    (set! this this)
+    (goto cfg-4)
+    )
+  (let ((t9-0 (method-of-type in-game-hud inspect)))
+    (t9-0 this)
+    )
+  (label cfg-4)
+  this
+  )
+
+;; definition for method 7 of type hud-race-stats-top-view-0
+;; WARN: Return type mismatch in-game-hud vs hud-race-stats-top-view-0.
+(defmethod relocate ((this hud-race-stats-top-view-0) (offset int))
+  (set! *hud-race-stats-top-view-0-proc* this)
+  (if (nonzero? *hud-race-stats-top-view-0-proc*)
+      (set! *hud-race-stats-top-view-0-proc* (&+ *hud-race-stats-top-view-0-proc* offset))
+      )
+  (the-as hud-race-stats-top-view-0 ((method-of-type in-game-hud relocate) this offset))
+  )
+
+;; definition for method 26 of type hud-race-stats-top-view-0
+(defmethod init-callback ((this hud-race-stats-top-view-0))
+  (set! (-> this items) *hud-race-stats-top-view-0*)
+  (set! (-> this manager) (new 'static 'basic-manager))
+  (set! *hud-race-stats-top-view-0-proc* this)
+  ((method-of-type in-game-hud init-callback) this)
+  (none)
+  )
+
+;; definition for method 10 of type hud-race-stats-top-view-0
+(defmethod deactivate ((this hud-race-stats-top-view-0))
+  "Make a process dead, clean it up, remove it from the active pool, and return to dead pool."
+  (set! *hud-race-stats-top-view-0-proc* #f)
+  ((method-of-type in-game-hud deactivate) this)
+  (none)
+  )
+
+;; definition for method 24 of type hud-race-stats-top-view-0
+(defmethod draw ((this hud-race-stats-top-view-0))
+  (when *debug-hud*
+    (set! (-> this real-items) *hud-race-stats-top-view-0*)
+    (init-callback this)
+    )
+  ((method-of-type in-game-hud draw) this)
+  (none)
+  )
+
+;; definition for function spawn-hud-race-stats-top-view-0
+;; WARN: Return type mismatch process vs hud-race-stats-top-view-0.
+(defun spawn-hud-race-stats-top-view-0 ()
+  (the-as
+    hud-race-stats-top-view-0
+    (cond
+      (*hud-race-stats-top-view-0-proc*
+        *hud-race-stats-top-view-0-proc*
+        )
+      (*net-game-mgr*
+        (let ((v0-0 (ppointer->process (process-spawn
+                                         hud-race-stats-top-view-0
+                                         :init hud-init-by-other
+                                         :name "hud-race-stats-top-view-0"
+                                         :to *net-game-mgr*
+                                         )
+                                       )
+                    )
+              )
+          (when v0-0
+            (set! (-> (the-as hud-race-stats-top-view-0 v0-0) inited-strings-count) 0)
+            0
+            )
+          v0-0
+          )
+        )
+      (else
+        (the-as process #f)
+        )
+      )
+    )
+  )
+
+;; definition for symbol *hud-race-stats-side-view-0*, type (array hud-item)
+(define *hud-race-stats-side-view-0*
+  (new 'static 'boxed-array :type hud-item
+    (new 'static 'hud-player-positions
+      :position-x -15
+      :position-y #x96
+      :width 80
+      :scale #xe6
+      :flags (hud-item-flag bit8 bit10 bit17)
+      :effect (new 'static 'hud-effect-slide :message 'enter :slide-type #x1 :slide-time 150.0 :message-is-enter #f)
+      :items (new 'static 'boxed-array :type hud-item
+        (new 'static 'hud-item-group
+          :scale 89
+          :flags (hud-item-flag bit8 bit10)
+          :effect #f
+          :items (new 'static 'boxed-array :type hud-item
+            (new 'static 'hud-position
+              :position-y 40
+              :height 70
+              :scale #x100
+              :effect #f
+              :items (new 'static 'boxed-array :type hud-item
+                (new 'static 'hud-item-group
+                  :scale #x100
+                  :flags (hud-item-flag align-right)
+                  :effect #f
+                  :items (new 'static 'boxed-array :type hud-item
+                    (new 'static 'hud-item-string
+                      :alpha #xff
+                      :width 30
+                      :height 32
+                      :zval #xf000
+                      :scale #x200
+                      :effect #f
+                      :font-effect #x8
+                      :color (font-color font-color-63)
+                      :font-flags (hud-string-flag right italic)
+                      :has-outline #t
+                      )
+                    (new 'static 'hud-item-string
+                      :alpha #xff
+                      :width 40
+                      :height 32
+                      :zval #xf000
+                      :scale #x100
+                      :flags (hud-item-flag right-of-prev)
+                      :effect #f
+                      :font-effect #x8
+                      :color (font-color font-color-63)
+                      :font-flags (hud-string-flag italic)
+                      :has-outline #t
+                      )
+                    )
+                  )
+                )
+              )
+            (new 'static 'hud-position
+              :height 70
+              :scale #x100
+              :flags (hud-item-flag below-prev)
+              :effect #f
+              :items (new 'static 'boxed-array :type hud-item
+                (new 'static 'hud-item-group
+                  :scale #x100
+                  :flags (hud-item-flag align-right)
+                  :effect #f
+                  :items (new 'static 'boxed-array :type hud-item
+                    (new 'static 'hud-item-string
+                      :alpha #xff
+                      :width 30
+                      :height 32
+                      :zval #xf000
+                      :scale #x200
+                      :effect #f
+                      :font-effect #x8
+                      :color (font-color font-color-63)
+                      :font-flags (hud-string-flag right italic)
+                      :has-outline #t
+                      )
+                    (new 'static 'hud-item-string
+                      :alpha #xff
+                      :width 40
+                      :height 32
+                      :zval #xf000
+                      :scale #x100
+                      :flags (hud-item-flag right-of-prev)
+                      :effect #f
+                      :font-effect #x8
+                      :color (font-color font-color-63)
+                      :font-flags (hud-string-flag italic)
+                      :has-outline #t
+                      )
+                    )
+                  )
+                )
+              :race-position 1
+              )
+            (new 'static 'hud-position
+              :height 70
+              :scale #x100
+              :flags (hud-item-flag below-prev)
+              :effect #f
+              :items (new 'static 'boxed-array :type hud-item
+                (new 'static 'hud-item-group
+                  :scale #x100
+                  :flags (hud-item-flag align-right)
+                  :effect #f
+                  :items (new 'static 'boxed-array :type hud-item
+                    (new 'static 'hud-item-string
+                      :alpha #xff
+                      :width 30
+                      :height 32
+                      :zval #xf000
+                      :scale #x200
+                      :effect #f
+                      :font-effect #x8
+                      :color (font-color font-color-63)
+                      :font-flags (hud-string-flag right italic)
+                      :has-outline #t
+                      )
+                    (new 'static 'hud-item-string
+                      :alpha #xff
+                      :width 40
+                      :height 32
+                      :zval #xf000
+                      :scale #x100
+                      :flags (hud-item-flag right-of-prev)
+                      :effect #f
+                      :font-effect #x8
+                      :color (font-color font-color-63)
+                      :font-flags (hud-string-flag italic)
+                      :has-outline #t
+                      )
+                    )
+                  )
+                )
+              :race-position 2
+              )
+            (new 'static 'hud-position
+              :height 70
+              :scale #x100
+              :flags (hud-item-flag below-prev)
+              :effect #f
+              :items (new 'static 'boxed-array :type hud-item
+                (new 'static 'hud-item-group
+                  :scale #x100
+                  :flags (hud-item-flag align-right)
+                  :effect #f
+                  :items (new 'static 'boxed-array :type hud-item
+                    (new 'static 'hud-item-string
+                      :alpha #xff
+                      :width 30
+                      :height 32
+                      :zval #xf000
+                      :scale #x200
+                      :effect #f
+                      :font-effect #x8
+                      :color (font-color font-color-63)
+                      :font-flags (hud-string-flag right italic)
+                      :has-outline #t
+                      )
+                    (new 'static 'hud-item-string
+                      :alpha #xff
+                      :width 40
+                      :height 32
+                      :zval #xf000
+                      :scale #x100
+                      :flags (hud-item-flag right-of-prev)
+                      :effect #f
+                      :font-effect #x8
+                      :color (font-color font-color-63)
+                      :font-flags (hud-string-flag italic)
+                      :has-outline #t
+                      )
+                    )
+                  )
+                )
+              :race-position 3
+              )
+            )
+          )
+        (new 'static 'hud-item-group
+          :position-x -10
+          :scale #x100
+          :flags (hud-item-flag right-of-prev)
+          :effect #f
+          :items (new 'static 'boxed-array :type hud-item
+            (new 'static 'hud-player-icon-name
+              :position-x -160
+              :scale #x100
+              :flags (hud-item-flag bit16 bit17)
+              :effect #f
+              :items (new 'static 'boxed-array :type hud-item
+                (new 'static 'hud-item-string
+                  :alpha #xff
+                  :width #x172
+                  :height 32
+                  :zval #xfff0
+                  :scale 89
+                  :flags (hud-item-flag center-x)
+                  :effect #f
+                  :font-effect #x8
+                  :color (font-color white)
+                  :font-flags (hud-string-flag middle)
+                  :has-outline #t
+                  )
+                (new 'static 'hud-item-sprite
+                  :alpha #x99
+                  :position-x 2
+                  :position-y -4
+                  :width 64
+                  :height 32
+                  :zval #xf000
+                  :scale #xd9
+                  :flags (hud-item-flag below-prev center-x)
+                  :effect #f
+                  :scale-y #xd9
+                  :tex-id (new 'static 'texture-id :index #x3 :page #x1)
+                  :sprite-flags (hud-sprite-flags alpha-test)
+                  )
+                (new 'static 'hud-item-sprite
+                  :alpha #xff
+                  :position-x -2
+                  :position-y -2
+                  :width 64
+                  :height 32
+                  :zval #xff00
+                  :scale #xd9
+                  :flags (hud-item-flag at-prev)
+                  :effect #f
+                  :scale-y #xd9
+                  :color (new 'static 'vector4w :x #x80 :y #x80 :z #x80 :w #x80)
+                  :tex-id (new 'static 'texture-id :index #x3 :page #x1)
+                  :sprite-flags (hud-sprite-flags alpha-test)
+                  )
+                (new 'static 'hud-item-sprite
+                  :alpha #x99
+                  :position-x 2
+                  :position-y 2
+                  :width 64
+                  :height 16
+                  :zval #xf000
+                  :scale #xd9
+                  :flags (hud-item-flag below-prev center-x)
+                  :effect #f
+                  :scale-y #xd9
+                  :tex-id (new 'static 'texture-id :index #x3 :page #x1)
+                  :sprite-flags (hud-sprite-flags alpha-test)
+                  )
+                (new 'static 'hud-item-sprite
+                  :alpha #xff
+                  :position-x -2
+                  :position-y -2
+                  :width 64
+                  :height 16
+                  :zval #xff00
+                  :scale #xd9
+                  :flags (hud-item-flag at-prev)
+                  :effect #f
+                  :scale-y #xd9
+                  :color (new 'static 'vector4w :x #x80 :y #x80 :z #x80 :w #x80)
+                  :tex-id (new 'static 'texture-id :index #x3 :page #x1)
+                  :sprite-flags (hud-sprite-flags alpha-test)
+                  )
+                )
+              :player-id -1
+              )
+            (new 'static 'hud-player-icon-name
+              :position-x -160
+              :scale #x100
+              :flags (hud-item-flag bit16 bit17)
+              :effect #f
+              :items (new 'static 'boxed-array :type hud-item
+                (new 'static 'hud-item-string
+                  :alpha #xff
+                  :width #x172
+                  :height 32
+                  :zval #xfff0
+                  :scale 89
+                  :flags (hud-item-flag center-x)
+                  :effect #f
+                  :font-effect #x8
+                  :color (font-color white)
+                  :font-flags (hud-string-flag middle)
+                  :has-outline #t
+                  )
+                (new 'static 'hud-item-sprite
+                  :alpha #x99
+                  :position-x 2
+                  :position-y -4
+                  :width 64
+                  :height 32
+                  :zval #xf000
+                  :scale #xd9
+                  :flags (hud-item-flag below-prev center-x)
+                  :effect #f
+                  :scale-y #xd9
+                  :tex-id (new 'static 'texture-id :index #x3 :page #x1)
+                  :sprite-flags (hud-sprite-flags alpha-test)
+                  )
+                (new 'static 'hud-item-sprite
+                  :alpha #xff
+                  :position-x -2
+                  :position-y -2
+                  :width 64
+                  :height 32
+                  :zval #xff00
+                  :scale #xd9
+                  :flags (hud-item-flag at-prev)
+                  :effect #f
+                  :scale-y #xd9
+                  :color (new 'static 'vector4w :x #x80 :y #x80 :z #x80 :w #x80)
+                  :tex-id (new 'static 'texture-id :index #x3 :page #x1)
+                  :sprite-flags (hud-sprite-flags alpha-test)
+                  )
+                (new 'static 'hud-item-sprite
+                  :alpha #x99
+                  :position-x 2
+                  :position-y 2
+                  :width 64
+                  :height 16
+                  :zval #xf000
+                  :scale #xd9
+                  :flags (hud-item-flag below-prev center-x)
+                  :effect #f
+                  :scale-y #xd9
+                  :tex-id (new 'static 'texture-id :index #x3 :page #x1)
+                  :sprite-flags (hud-sprite-flags alpha-test)
+                  )
+                (new 'static 'hud-item-sprite
+                  :alpha #xff
+                  :position-x -2
+                  :position-y -2
+                  :width 64
+                  :height 16
+                  :zval #xff00
+                  :scale #xd9
+                  :flags (hud-item-flag at-prev)
+                  :effect #f
+                  :scale-y #xd9
+                  :color (new 'static 'vector4w :x #x80 :y #x80 :z #x80 :w #x80)
+                  :tex-id (new 'static 'texture-id :index #x3 :page #x1)
+                  :sprite-flags (hud-sprite-flags alpha-test)
+                  )
+                )
+              :player-id -1
+              )
+            (new 'static 'hud-player-icon-name
+              :position-x -160
+              :scale #x100
+              :flags (hud-item-flag bit16 bit17)
+              :effect #f
+              :items (new 'static 'boxed-array :type hud-item
+                (new 'static 'hud-item-string
+                  :alpha #xff
+                  :width #x172
+                  :height 32
+                  :zval #xfff0
+                  :scale 89
+                  :flags (hud-item-flag center-x)
+                  :effect #f
+                  :font-effect #x8
+                  :color (font-color white)
+                  :font-flags (hud-string-flag middle)
+                  :has-outline #t
+                  )
+                (new 'static 'hud-item-sprite
+                  :alpha #x99
+                  :position-x 2
+                  :position-y -4
+                  :width 64
+                  :height 32
+                  :zval #xf000
+                  :scale #xd9
+                  :flags (hud-item-flag below-prev center-x)
+                  :effect #f
+                  :scale-y #xd9
+                  :tex-id (new 'static 'texture-id :index #x3 :page #x1)
+                  :sprite-flags (hud-sprite-flags alpha-test)
+                  )
+                (new 'static 'hud-item-sprite
+                  :alpha #xff
+                  :position-x -2
+                  :position-y -2
+                  :width 64
+                  :height 32
+                  :zval #xff00
+                  :scale #xd9
+                  :flags (hud-item-flag at-prev)
+                  :effect #f
+                  :scale-y #xd9
+                  :color (new 'static 'vector4w :x #x80 :y #x80 :z #x80 :w #x80)
+                  :tex-id (new 'static 'texture-id :index #x3 :page #x1)
+                  :sprite-flags (hud-sprite-flags alpha-test)
+                  )
+                (new 'static 'hud-item-sprite
+                  :alpha #x99
+                  :position-x 2
+                  :position-y 2
+                  :width 64
+                  :height 16
+                  :zval #xf000
+                  :scale #xd9
+                  :flags (hud-item-flag below-prev center-x)
+                  :effect #f
+                  :scale-y #xd9
+                  :tex-id (new 'static 'texture-id :index #x3 :page #x1)
+                  :sprite-flags (hud-sprite-flags alpha-test)
+                  )
+                (new 'static 'hud-item-sprite
+                  :alpha #xff
+                  :position-x -2
+                  :position-y -2
+                  :width 64
+                  :height 16
+                  :zval #xff00
+                  :scale #xd9
+                  :flags (hud-item-flag at-prev)
+                  :effect #f
+                  :scale-y #xd9
+                  :color (new 'static 'vector4w :x #x80 :y #x80 :z #x80 :w #x80)
+                  :tex-id (new 'static 'texture-id :index #x3 :page #x1)
+                  :sprite-flags (hud-sprite-flags alpha-test)
+                  )
+                )
+              :player-id -1
+              )
+            (new 'static 'hud-player-icon-name
+              :position-x -160
+              :scale #x100
+              :flags (hud-item-flag bit16 bit17)
+              :effect #f
+              :items (new 'static 'boxed-array :type hud-item
+                (new 'static 'hud-item-string
+                  :alpha #xff
+                  :width #x172
+                  :height 32
+                  :zval #xfff0
+                  :scale 89
+                  :flags (hud-item-flag center-x)
+                  :effect #f
+                  :font-effect #x8
+                  :color (font-color white)
+                  :font-flags (hud-string-flag middle)
+                  :has-outline #t
+                  )
+                (new 'static 'hud-item-sprite
+                  :alpha #x99
+                  :position-x 2
+                  :position-y -4
+                  :width 64
+                  :height 32
+                  :zval #xf000
+                  :scale #xd9
+                  :flags (hud-item-flag below-prev center-x)
+                  :effect #f
+                  :scale-y #xd9
+                  :tex-id (new 'static 'texture-id :index #x3 :page #x1)
+                  :sprite-flags (hud-sprite-flags alpha-test)
+                  )
+                (new 'static 'hud-item-sprite
+                  :alpha #xff
+                  :position-x -2
+                  :position-y -2
+                  :width 64
+                  :height 32
+                  :zval #xff00
+                  :scale #xd9
+                  :flags (hud-item-flag at-prev)
+                  :effect #f
+                  :scale-y #xd9
+                  :color (new 'static 'vector4w :x #x80 :y #x80 :z #x80 :w #x80)
+                  :tex-id (new 'static 'texture-id :index #x3 :page #x1)
+                  :sprite-flags (hud-sprite-flags alpha-test)
+                  )
+                (new 'static 'hud-item-sprite
+                  :alpha #x99
+                  :position-x 2
+                  :position-y 2
+                  :width 64
+                  :height 16
+                  :zval #xf000
+                  :scale #xd9
+                  :flags (hud-item-flag below-prev center-x)
+                  :effect #f
+                  :scale-y #xd9
+                  :tex-id (new 'static 'texture-id :index #x3 :page #x1)
+                  :sprite-flags (hud-sprite-flags alpha-test)
+                  )
+                (new 'static 'hud-item-sprite
+                  :alpha #xff
+                  :position-x -2
+                  :position-y -2
+                  :width 64
+                  :height 16
+                  :zval #xff00
+                  :scale #xd9
+                  :flags (hud-item-flag at-prev)
+                  :effect #f
+                  :scale-y #xd9
+                  :color (new 'static 'vector4w :x #x80 :y #x80 :z #x80 :w #x80)
+                  :tex-id (new 'static 'texture-id :index #x3 :page #x1)
+                  :sprite-flags (hud-sprite-flags alpha-test)
+                  )
+                )
+              :player-id -1
+              )
+            (new 'static 'hud-player-icon-name
+              :position-x -160
+              :scale #x100
+              :flags (hud-item-flag bit16 bit17)
+              :effect #f
+              :items (new 'static 'boxed-array :type hud-item
+                (new 'static 'hud-item-string
+                  :alpha #xff
+                  :width #x172
+                  :height 32
+                  :zval #xfff0
+                  :scale 89
+                  :flags (hud-item-flag center-x)
+                  :effect #f
+                  :font-effect #x8
+                  :color (font-color white)
+                  :font-flags (hud-string-flag middle)
+                  :has-outline #t
+                  )
+                (new 'static 'hud-item-sprite
+                  :alpha #x99
+                  :position-x 2
+                  :position-y -4
+                  :width 64
+                  :height 32
+                  :zval #xf000
+                  :scale #xd9
+                  :flags (hud-item-flag below-prev center-x)
+                  :effect #f
+                  :scale-y #xd9
+                  :tex-id (new 'static 'texture-id :index #x3 :page #x1)
+                  :sprite-flags (hud-sprite-flags alpha-test)
+                  )
+                (new 'static 'hud-item-sprite
+                  :alpha #xff
+                  :position-x -2
+                  :position-y -2
+                  :width 64
+                  :height 32
+                  :zval #xff00
+                  :scale #xd9
+                  :flags (hud-item-flag at-prev)
+                  :effect #f
+                  :scale-y #xd9
+                  :color (new 'static 'vector4w :x #x80 :y #x80 :z #x80 :w #x80)
+                  :tex-id (new 'static 'texture-id :index #x3 :page #x1)
+                  :sprite-flags (hud-sprite-flags alpha-test)
+                  )
+                (new 'static 'hud-item-sprite
+                  :alpha #x99
+                  :position-x 2
+                  :position-y 2
+                  :width 64
+                  :height 16
+                  :zval #xf000
+                  :scale #xd9
+                  :flags (hud-item-flag below-prev center-x)
+                  :effect #f
+                  :scale-y #xd9
+                  :tex-id (new 'static 'texture-id :index #x3 :page #x1)
+                  :sprite-flags (hud-sprite-flags alpha-test)
+                  )
+                (new 'static 'hud-item-sprite
+                  :alpha #xff
+                  :position-x -2
+                  :position-y -2
+                  :width 64
+                  :height 16
+                  :zval #xff00
+                  :scale #xd9
+                  :flags (hud-item-flag at-prev)
+                  :effect #f
+                  :scale-y #xd9
+                  :color (new 'static 'vector4w :x #x80 :y #x80 :z #x80 :w #x80)
+                  :tex-id (new 'static 'texture-id :index #x3 :page #x1)
+                  :sprite-flags (hud-sprite-flags alpha-test)
+                  )
+                )
+              :player-id -1
+              )
+            (new 'static 'hud-player-icon-name
+              :position-x -160
+              :scale #x100
+              :flags (hud-item-flag bit16 bit17)
+              :effect #f
+              :items (new 'static 'boxed-array :type hud-item
+                (new 'static 'hud-item-string
+                  :alpha #xff
+                  :width #x172
+                  :height 32
+                  :zval #xfff0
+                  :scale 89
+                  :flags (hud-item-flag center-x)
+                  :effect #f
+                  :font-effect #x8
+                  :color (font-color white)
+                  :font-flags (hud-string-flag middle)
+                  :has-outline #t
+                  )
+                (new 'static 'hud-item-sprite
+                  :alpha #x99
+                  :position-x 2
+                  :position-y -4
+                  :width 64
+                  :height 32
+                  :zval #xf000
+                  :scale #xd9
+                  :flags (hud-item-flag below-prev center-x)
+                  :effect #f
+                  :scale-y #xd9
+                  :tex-id (new 'static 'texture-id :index #x3 :page #x1)
+                  :sprite-flags (hud-sprite-flags alpha-test)
+                  )
+                (new 'static 'hud-item-sprite
+                  :alpha #xff
+                  :position-x -2
+                  :position-y -2
+                  :width 64
+                  :height 32
+                  :zval #xff00
+                  :scale #xd9
+                  :flags (hud-item-flag at-prev)
+                  :effect #f
+                  :scale-y #xd9
+                  :color (new 'static 'vector4w :x #x80 :y #x80 :z #x80 :w #x80)
+                  :tex-id (new 'static 'texture-id :index #x3 :page #x1)
+                  :sprite-flags (hud-sprite-flags alpha-test)
+                  )
+                (new 'static 'hud-item-sprite
+                  :alpha #x99
+                  :position-x 2
+                  :position-y 2
+                  :width 64
+                  :height 16
+                  :zval #xf000
+                  :scale #xd9
+                  :flags (hud-item-flag below-prev center-x)
+                  :effect #f
+                  :scale-y #xd9
+                  :tex-id (new 'static 'texture-id :index #x3 :page #x1)
+                  :sprite-flags (hud-sprite-flags alpha-test)
+                  )
+                (new 'static 'hud-item-sprite
+                  :alpha #xff
+                  :position-x -2
+                  :position-y -2
+                  :width 64
+                  :height 16
+                  :zval #xff00
+                  :scale #xd9
+                  :flags (hud-item-flag at-prev)
+                  :effect #f
+                  :scale-y #xd9
+                  :color (new 'static 'vector4w :x #x80 :y #x80 :z #x80 :w #x80)
+                  :tex-id (new 'static 'texture-id :index #x3 :page #x1)
+                  :sprite-flags (hud-sprite-flags alpha-test)
+                  )
+                )
+              :player-id -1
+              )
+            )
+          )
+        )
+      :horizontal #f
+      )
+    (new 'static 'hud-position
+      :height 70
+      :scale #xe6
+      :flags (hud-item-flag align-right bit10 bit17)
+      :effect (new 'static 'hud-effect-slide :message 'enter :slide-time 150.0 :message-is-enter #f)
+      :items (new 'static 'boxed-array :type hud-item (new 'static 'hud-item-group
+                                                 :scale #x100
+                                                 :flags (hud-item-flag align-right)
+                                                 :effect #f
+                                                 :items (new 'static 'boxed-array :type hud-item
+                                                   (new 'static 'hud-item-string
+                                                     :alpha #xff
+                                                     :width 30
+                                                     :height 32
+                                                     :zval #xfff0
+                                                     :scale #x200
+                                                     :effect #f
+                                                     :font-effect #x8
+                                                     :color (font-color font-color-63)
+                                                     :font-flags (hud-string-flag right italic)
+                                                     :has-outline #t
+                                                     )
+                                                   (new 'static 'hud-item-string
+                                                     :alpha #xff
+                                                     :width 40
+                                                     :height 32
+                                                     :zval #xfff0
+                                                     :scale #x100
+                                                     :flags (hud-item-flag right-of-prev)
+                                                     :effect #f
+                                                     :font-effect #x8
+                                                     :color (font-color font-color-63)
+                                                     :font-flags (hud-string-flag italic)
+                                                     :has-outline #t
+                                                     )
+                                                   )
+                                                 )
+                                               )
+      :race-position -1
+      )
+    (new 'static 'hud-lap
+      :position-y -8
+      :scale #x100
+      :flags (hud-item-flag below-prev align-right bit17)
+      :effect (new 'static 'hud-effect-slide :message 'enter :slide-time 150.0 :message-is-enter #f)
+      :items (new 'static 'boxed-array :type hud-item
+        (new 'static 'hud-item-string
+          :alpha #xff
+          :width 80
+          :height 30
+          :zval #xfff0
+          :scale #x73
+          :flags (hud-item-flag align-right)
+          :effect #f
+          :text-id (text-id text-id-1609)
+          :font-effect #x8
+          :color (font-color yellow)
+          :font-flags (hud-string-flag right)
+          :has-outline #t
+          )
+        (new 'static 'hud-item-group
+          :scale #x100
+          :flags (hud-item-flag below-prev align-right)
+          :effect #f
+          :items (new 'static 'boxed-array :type hud-item
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :position-y 5
+              :width 50
+              :height 30
+              :zval #xfff0
+              :scale #xe6
+              :effect #f
+              :font-effect #x8
+              :color (font-color green)
+              :font-flags (hud-string-flag right)
+              :has-outline #t
+              )
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :position-y 5
+              :width 18
+              :height 30
+              :zval #xfff0
+              :scale #x80
+              :flags (hud-item-flag right-of-prev)
+              :effect #f
+              :font-effect #x8
+              :color (font-color green)
+              :font-flags (hud-string-flag right)
+              :has-outline #t
+              )
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :position-y 5
+              :width 22
+              :height 30
+              :zval #xfff0
+              :scale #x99
+              :flags (hud-item-flag right-of-prev)
+              :effect #f
+              :font-effect #x8
+              :color (font-color green)
+              :font-flags (hud-string-flag right)
+              :has-outline #t
+              )
+            )
+          )
+        )
+      :show-total-laps #t
+      :is-net-player-race #t
+      )
+    (new 'static 'hud-clock
+      :position-y 3
+      :scale #xcc
+      :flags (hud-item-flag below-prev align-right)
+      :effect (new 'static 'hud-effect-slide :message 'enter :slide-time 150.0 :message-is-enter #f)
+      :items (new 'static 'boxed-array :type hud-item
+        (new 'static 'hud-item-string
+          :alpha #xff
+          :width #xc8
+          :height 30
+          :zval #xfff0
+          :scale #x80
+          :flags (hud-item-flag align-right)
+          :effect #f
+          :font-effect #x8
+          :color (font-color yellow)
+          :font-flags (hud-string-flag right)
+          :has-outline #t
+          )
+        (new 'static 'hud-item-group
+          :position-y 5
+          :scale #x100
+          :flags (hud-item-flag below-prev align-right)
+          :effect #f
+          :items (new 'static 'boxed-array :type hud-item
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :width 50
+              :height 30
+              :zval #xfff0
+              :scale #xd9
+              :effect #f
+              :font-effect #x8
+              :color (font-color white)
+              :font-flags (hud-string-flag right)
+              :has-outline #t
+              )
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :width 20
+              :height 30
+              :zval #xfff0
+              :scale #xa6
+              :flags (hud-item-flag right-of-prev)
+              :effect #f
+              :font-effect #x8
+              :color (font-color white)
+              :font-flags (hud-string-flag middle)
+              :has-outline #t
+              )
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :width 50
+              :height 30
+              :zval #xfff0
+              :scale #xa6
+              :flags (hud-item-flag right-of-prev)
+              :effect #f
+              :font-effect #x8
+              :color (font-color white)
+              :font-flags (hud-string-flag middle)
+              :has-outline #t
+              )
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :width 20
+              :height 30
+              :zval #xfff0
+              :scale #x73
+              :flags (hud-item-flag right-of-prev)
+              :effect #f
+              :font-effect #x8
+              :color (font-color white)
+              :font-flags (hud-string-flag middle)
+              :has-outline #t
+              )
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :width 50
+              :height 30
+              :zval #xfff0
+              :scale #x73
+              :flags (hud-item-flag right-of-prev)
+              :effect #f
+              :font-effect #x8
+              :color (font-color white)
+              :font-flags (hud-string-flag middle)
+              :has-outline #t
+              )
+            )
+          )
+        )
+      :count-up #t
+      :fixed-time? #f
+      :show-before-red #t
+      :text-id (text-id text-id-1614)
+      )
+    )
+  )
+
+;; definition for symbol *hud-race-stats-side-view-0-proc*, type hud-race-stats-side-view-0
+(define *hud-race-stats-side-view-0-proc* (the-as hud-race-stats-side-view-0 #f))
+
+;; definition of type hud-race-stats-side-view-0
+(deftype hud-race-stats-side-view-0 (in-game-hud)
+  ()
+  )
+
+;; definition for method 3 of type hud-race-stats-side-view-0
+(defmethod inspect ((this hud-race-stats-side-view-0))
+  (when (not this)
+    (set! this this)
+    (goto cfg-4)
+    )
+  (let ((t9-0 (method-of-type in-game-hud inspect)))
+    (t9-0 this)
+    )
+  (label cfg-4)
+  this
+  )
+
+;; definition for method 7 of type hud-race-stats-side-view-0
+;; WARN: Return type mismatch in-game-hud vs hud-race-stats-side-view-0.
+(defmethod relocate ((this hud-race-stats-side-view-0) (offset int))
+  (set! *hud-race-stats-side-view-0-proc* this)
+  (if (nonzero? *hud-race-stats-side-view-0-proc*)
+      (set! *hud-race-stats-side-view-0-proc* (&+ *hud-race-stats-side-view-0-proc* offset))
+      )
+  (the-as hud-race-stats-side-view-0 ((method-of-type in-game-hud relocate) this offset))
+  )
+
+;; definition for method 26 of type hud-race-stats-side-view-0
+(defmethod init-callback ((this hud-race-stats-side-view-0))
+  (set! (-> this items) *hud-race-stats-side-view-0*)
+  (set! (-> this manager) (new 'static 'basic-manager))
+  (set! *hud-race-stats-side-view-0-proc* this)
+  ((method-of-type in-game-hud init-callback) this)
+  (none)
+  )
+
+;; definition for method 10 of type hud-race-stats-side-view-0
+(defmethod deactivate ((this hud-race-stats-side-view-0))
+  "Make a process dead, clean it up, remove it from the active pool, and return to dead pool."
+  (set! *hud-race-stats-side-view-0-proc* #f)
+  ((method-of-type in-game-hud deactivate) this)
+  (none)
+  )
+
+;; definition for method 24 of type hud-race-stats-side-view-0
+(defmethod draw ((this hud-race-stats-side-view-0))
+  (when *debug-hud*
+    (set! (-> this real-items) *hud-race-stats-side-view-0*)
+    (init-callback this)
+    )
+  ((method-of-type in-game-hud draw) this)
+  (none)
+  )
+
+;; definition for function spawn-hud-race-stats-side-view-0
+;; WARN: Return type mismatch process vs hud-race-stats-side-view-0.
+(defun spawn-hud-race-stats-side-view-0 ()
+  (the-as
+    hud-race-stats-side-view-0
+    (cond
+      (*hud-race-stats-side-view-0-proc*
+        *hud-race-stats-side-view-0-proc*
+        )
+      (*net-game-mgr*
+        (let ((v0-0 (ppointer->process (process-spawn
+                                         hud-race-stats-side-view-0
+                                         :init hud-init-by-other
+                                         :name "hud-race-stats-side-view-0"
+                                         :to *net-game-mgr*
+                                         )
+                                       )
+                    )
+              )
+          (when v0-0
+            (set! (-> (the-as hud-race-stats-side-view-0 v0-0) inited-strings-count) 0)
+            0
+            )
+          v0-0
+          )
+        )
+      (else
+        (the-as process #f)
+        )
+      )
+    )
+  )
+
+;; definition for symbol *hud-race-stats-view-1*, type (array hud-item)
+(define *hud-race-stats-view-1*
+  (new 'static 'boxed-array :type hud-item
+    (new 'static 'hud-position
+      :height 70
+      :scale #xe6
+      :flags (hud-item-flag align-right bit10 bit17)
+      :effect (new 'static 'hud-effect-slide :message 'enter :slide-time 150.0 :message-is-enter #f)
+      :items (new 'static 'boxed-array :type hud-item (new 'static 'hud-item-group
+                                                 :scale #x100
+                                                 :flags (hud-item-flag align-right)
+                                                 :effect #f
+                                                 :items (new 'static 'boxed-array :type hud-item
+                                                   (new 'static 'hud-item-string
+                                                     :alpha #xff
+                                                     :width 30
+                                                     :height 32
+                                                     :zval #xfff0
+                                                     :scale #x200
+                                                     :effect #f
+                                                     :font-effect #x8
+                                                     :color (font-color font-color-63)
+                                                     :font-flags (hud-string-flag right italic)
+                                                     :has-outline #t
+                                                     )
+                                                   (new 'static 'hud-item-string
+                                                     :alpha #xff
+                                                     :width 40
+                                                     :height 32
+                                                     :zval #xfff0
+                                                     :scale #x100
+                                                     :flags (hud-item-flag right-of-prev)
+                                                     :effect #f
+                                                     :font-effect #x8
+                                                     :color (font-color font-color-63)
+                                                     :font-flags (hud-string-flag italic)
+                                                     :has-outline #t
+                                                     )
+                                                   )
+                                                 )
+                                               )
+      :race-position -1
+      )
+    (new 'static 'hud-lap
+      :position-y -8
+      :scale #x100
+      :flags (hud-item-flag below-prev align-right bit17)
+      :effect (new 'static 'hud-effect-slide :message 'enter :slide-time 150.0 :message-is-enter #f)
+      :items (new 'static 'boxed-array :type hud-item
+        (new 'static 'hud-item-string
+          :alpha #xff
+          :width 80
+          :height 30
+          :zval #xfff0
+          :scale #x73
+          :flags (hud-item-flag align-right)
+          :effect #f
+          :text-id (text-id text-id-1609)
+          :font-effect #x8
+          :color (font-color yellow)
+          :font-flags (hud-string-flag right)
+          :has-outline #t
+          )
+        (new 'static 'hud-item-group
+          :scale #x100
+          :flags (hud-item-flag below-prev align-right)
+          :effect #f
+          :items (new 'static 'boxed-array :type hud-item
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :position-y 5
+              :width 50
+              :height 30
+              :zval #xfff0
+              :scale #xe6
+              :effect #f
+              :font-effect #x8
+              :color (font-color green)
+              :font-flags (hud-string-flag right)
+              :has-outline #t
+              )
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :position-y 5
+              :width 18
+              :height 30
+              :zval #xfff0
+              :scale #x80
+              :flags (hud-item-flag right-of-prev)
+              :effect #f
+              :font-effect #x8
+              :color (font-color green)
+              :font-flags (hud-string-flag right)
+              :has-outline #t
+              )
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :position-y 5
+              :width 22
+              :height 30
+              :zval #xfff0
+              :scale #x99
+              :flags (hud-item-flag right-of-prev)
+              :effect #f
+              :font-effect #x8
+              :color (font-color green)
+              :font-flags (hud-string-flag right)
+              :has-outline #t
+              )
+            )
+          )
+        )
+      :show-total-laps #t
+      :is-net-player-race #t
+      )
+    (new 'static 'hud-clock
+      :position-y 3
+      :scale #xcc
+      :flags (hud-item-flag below-prev align-right)
+      :effect (new 'static 'hud-effect-slide :message 'enter :slide-time 150.0 :message-is-enter #f)
+      :items (new 'static 'boxed-array :type hud-item
+        (new 'static 'hud-item-string
+          :alpha #xff
+          :width #xc8
+          :height 30
+          :zval #xfff0
+          :scale #x80
+          :flags (hud-item-flag align-right)
+          :effect #f
+          :font-effect #x8
+          :color (font-color yellow)
+          :font-flags (hud-string-flag right)
+          :has-outline #t
+          )
+        (new 'static 'hud-item-group
+          :position-y 5
+          :scale #x100
+          :flags (hud-item-flag below-prev align-right)
+          :effect #f
+          :items (new 'static 'boxed-array :type hud-item
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :width 50
+              :height 30
+              :zval #xfff0
+              :scale #xd9
+              :effect #f
+              :font-effect #x8
+              :color (font-color white)
+              :font-flags (hud-string-flag right)
+              :has-outline #t
+              )
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :width 20
+              :height 30
+              :zval #xfff0
+              :scale #xa6
+              :flags (hud-item-flag right-of-prev)
+              :effect #f
+              :font-effect #x8
+              :color (font-color white)
+              :font-flags (hud-string-flag middle)
+              :has-outline #t
+              )
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :width 50
+              :height 30
+              :zval #xfff0
+              :scale #xa6
+              :flags (hud-item-flag right-of-prev)
+              :effect #f
+              :font-effect #x8
+              :color (font-color white)
+              :font-flags (hud-string-flag middle)
+              :has-outline #t
+              )
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :width 20
+              :height 30
+              :zval #xfff0
+              :scale #x73
+              :flags (hud-item-flag right-of-prev)
+              :effect #f
+              :font-effect #x8
+              :color (font-color white)
+              :font-flags (hud-string-flag middle)
+              :has-outline #t
+              )
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :width 50
+              :height 30
+              :zval #xfff0
+              :scale #x73
+              :flags (hud-item-flag right-of-prev)
+              :effect #f
+              :font-effect #x8
+              :color (font-color white)
+              :font-flags (hud-string-flag middle)
+              :has-outline #t
+              )
+            )
+          )
+        )
+      :count-up #t
+      :fixed-time? #f
+      :show-before-red #t
+      :text-id (text-id text-id-1614)
+      )
+    )
+  )
+
+;; definition for symbol *hud-race-stats-view-1-proc*, type hud-race-stats-view-1
+(define *hud-race-stats-view-1-proc* (the-as hud-race-stats-view-1 #f))
+
+;; definition of type hud-race-stats-view-1
+(deftype hud-race-stats-view-1 (in-game-hud)
+  ()
+  )
+
+;; definition for method 3 of type hud-race-stats-view-1
+(defmethod inspect ((this hud-race-stats-view-1))
+  (when (not this)
+    (set! this this)
+    (goto cfg-4)
+    )
+  (let ((t9-0 (method-of-type in-game-hud inspect)))
+    (t9-0 this)
+    )
+  (label cfg-4)
+  this
+  )
+
+;; definition for method 7 of type hud-race-stats-view-1
+;; WARN: Return type mismatch in-game-hud vs hud-race-stats-view-1.
+(defmethod relocate ((this hud-race-stats-view-1) (offset int))
+  (set! *hud-race-stats-view-1-proc* this)
+  (if (nonzero? *hud-race-stats-view-1-proc*)
+      (set! *hud-race-stats-view-1-proc* (&+ *hud-race-stats-view-1-proc* offset))
+      )
+  (the-as hud-race-stats-view-1 ((method-of-type in-game-hud relocate) this offset))
+  )
+
+;; definition for method 26 of type hud-race-stats-view-1
+(defmethod init-callback ((this hud-race-stats-view-1))
+  (set! (-> this items) *hud-race-stats-view-1*)
+  (set! (-> this manager) (new 'static 'basic-manager))
+  (set! *hud-race-stats-view-1-proc* this)
+  ((method-of-type in-game-hud init-callback) this)
+  (none)
+  )
+
+;; definition for method 10 of type hud-race-stats-view-1
+(defmethod deactivate ((this hud-race-stats-view-1))
+  "Make a process dead, clean it up, remove it from the active pool, and return to dead pool."
+  (set! *hud-race-stats-view-1-proc* #f)
+  ((method-of-type in-game-hud deactivate) this)
+  (none)
+  )
+
+;; definition for method 24 of type hud-race-stats-view-1
+(defmethod draw ((this hud-race-stats-view-1))
+  (when *debug-hud*
+    (set! (-> this real-items) *hud-race-stats-view-1*)
+    (init-callback this)
+    )
+  ((method-of-type in-game-hud draw) this)
+  (none)
+  )
+
+;; definition for function spawn-hud-race-stats-view-1
+;; WARN: Return type mismatch process vs hud-race-stats-view-1.
+(defun spawn-hud-race-stats-view-1 ()
+  (the-as
+    hud-race-stats-view-1
+    (cond
+      (*hud-race-stats-view-1-proc*
+        *hud-race-stats-view-1-proc*
+        )
+      (*net-game-mgr*
+        (let ((v0-0
+                (ppointer->process
+                  (process-spawn hud-race-stats-view-1 :init hud-init-by-other :name "hud-race-stats-view-1" :to *net-game-mgr*)
+                  )
+                )
+              )
+          (when v0-0
+            (set! (-> (the-as hud-race-stats-view-1 v0-0) inited-strings-count) 0)
+            0
+            )
+          v0-0
+          )
+        )
+      (else
+        (the-as process #f)
+        )
+      )
+    )
+  )
+
+;; definition for function spawn-hud-race-stats
+(defun spawn-hud-race-stats ()
+  (let ((v1-1 (-> *viewport-array* mode)))
+    (cond
+      ((= v1-1 (viewport-mode single))
+       (spawn-hud-race-stats-single)
+       )
+      ((= v1-1 (viewport-mode split-horizontal))
+       (if (zero? (view-get-active-index))
+           (spawn-hud-race-stats-top-view-0)
+           (spawn-hud-race-stats-view-1)
+           )
+       )
+      ((zero? (view-get-active-index))
+       (spawn-hud-race-stats-side-view-0)
+       )
+      (else
+        (spawn-hud-race-stats-view-1)
+        )
+      )
+    )
+  )
+
+;; definition for method 58 of type net-game-mgr-race
+;; WARN: Return type mismatch symbol vs none.
+(defmethod spawn-huds ((this net-game-mgr-race))
+  (let ((t9-0 (method-of-type net-game-mgr spawn-huds)))
+    (t9-0 this)
+    )
+  (dotimes (s5-0 (if (= (-> *viewport-array* mode) (viewport-mode single))
+                     1
+                     2
+                     )
+                 )
+    (view-push-context s5-0)
+    (set! (-> this stats-hud s5-0) (process->handle (spawn-hud-race-stats)))
+    (view-pop-context)
+    )
+  (none)
+  )

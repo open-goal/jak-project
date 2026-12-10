@@ -1448,21 +1448,16 @@
       (when (not (paused?))
         (let ((a0-1 (the-as process-focusable (handle->process (-> *camera* focus handle)))))
           (when a0-1
-            (let ((a1-1 (new 'stack-no-clear 'event-message-block)))
-              (set! (-> a1-1 from) (process->ppointer self))
-              (set! (-> a1-1 num-params) 0)
-              (set! (-> a1-1 message) 'get-turret)
-              (let ((a0-5 (handle->process (send-event-function a0-1 a1-1))))
-                (when a0-5
-                  (let ((gp-0 (new 'stack-no-clear 'quaternion)))
-                    (if (send-event a0-5 'get-cam-info (-> self trans) gp-0)
-                        (forward-up->inv-matrix
-                          (-> self tracking inv-mat)
-                          (vector-z-quaternion! (new 'stack-no-clear 'vector) gp-0)
-                          (vector-y-quaternion! (new 'stack-no-clear 'vector) gp-0)
-                          )
+            (let ((a0-5 (handle->process (send-event a0-1 'get-turret))))
+              (when a0-5
+                (let ((gp-0 (new 'stack-no-clear 'quaternion)))
+                  (if (send-event a0-5 'get-cam-info (-> self trans) gp-0)
+                      (forward-up->inv-matrix
+                        (-> self tracking inv-mat)
+                        (vector-z-quaternion! (new 'stack-no-clear 'vector) gp-0)
+                        (vector-y-quaternion! (new 'stack-no-clear 'vector) gp-0)
                         )
-                    )
+                      )
                   )
                 )
               )
@@ -3902,22 +3897,13 @@
           (set! (-> s4-5 path node 0 nav-mesh-id) (the-as uint -1))
           (set! (-> s4-5 path node 1 nav-mesh-id) (the-as uint -1))
           (quaternion-identity! (-> s4-5 quat))
-          (let ((s3-8 (get-process *default-dead-pool* kg-bombbot #x4000 1)))
-            (set! (-> this bombbot-records (-> this bombbot-record-index) hand)
-                  (ppointer->handle
-                    (-> (ppointer->handle (when s3-8
-                                            (let ((t9-41 (method-of-type kg-bombbot activate)))
-                                              (t9-41 (the-as kg-bombbot s3-8) this "kg-bombbot" (the-as pointer #x70004000))
-                                              )
-                                            (run-now-in-process s3-8 bombbot-init-by-other s4-5)
-                                            (-> s3-8 ppointer)
-                                            )
-                                          )
-                        process
-                        )
-                    )
+          (set! (-> this bombbot-records (-> this bombbot-record-index) hand)
+                (ppointer->handle
+                  (-> (ppointer->handle (process-spawn kg-bombbot :init bombbot-init-by-other s4-5 :name "kg-bombbot" :to this))
+                      process
+                      )
                   )
-            )
+                )
           )
         (set! (-> this bombbot-records (-> this bombbot-record-index) ent-name) (-> arg0 entity-name))
         (set! v0-3 (mod (+ (-> this bombbot-record-index) 1) 3))

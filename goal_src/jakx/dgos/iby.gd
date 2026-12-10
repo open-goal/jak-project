@@ -1,5 +1,5 @@
 ("IBY.DGO"
- ("tpage-2748.o"
+ ("tpage-2748.go"
   "tpage-3980.go"
-  "icebergy-vis.o"
+  "icebergy-vis.go"
  ))

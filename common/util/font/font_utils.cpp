@@ -18,6 +18,7 @@
 #include "common/util/font/dbs/font_db_jak1.h"
 #include "common/util/font/dbs/font_db_jak2.h"
 #include "common/util/font/dbs/font_db_jak3.h"
+#include "common/util/font/dbs/font_db_jakx.h"
 #include "common/util/font/font_utils_korean.h"
 #include "common/util/string_util.h"
 #include "common/versions/versions.h"
@@ -33,13 +34,15 @@ std::map<GameTextVersion, GameTextFontBank*> g_font_banks = {
     {GameTextVersion::JAK1_V1, &g_font_bank_jak1_v1},
     {GameTextVersion::JAK1_V2, &g_font_bank_jak1_v2},
     {GameTextVersion::JAK2, &g_font_bank_jak2},
-    {GameTextVersion::JAK3, &g_font_bank_jak3}};
+    {GameTextVersion::JAK3, &g_font_bank_jak3},
+    {GameTextVersion::JAKX, &g_font_bank_jakx}};
 
 const std::unordered_map<std::string, GameTextVersion> sTextVerEnumMap = {
     {"jak1-v1", GameTextVersion::JAK1_V1},
     {"jak1-v2", GameTextVersion::JAK1_V2},
     {"jak2", GameTextVersion::JAK2},
-    {"jak3", GameTextVersion::JAK3}};
+    {"jak3", GameTextVersion::JAK3},
+    {"jakx", GameTextVersion::JAKX}};
 
 const std::string& get_text_version_name(GameTextVersion version) {
   for (auto& [name, ver] : sTextVerEnumMap) {
@@ -92,6 +95,8 @@ GameTextFontBank* get_font_bank_from_game_version(GameVersion version) {
     return font_bank;
   } else if (version == GameVersion::Jak3) {
     return get_font_bank(GameTextVersion::JAK3);
+  } else if (version == GameVersion::JakX) {
+    return get_font_bank(GameTextVersion::JAKX);
   } else {
     ASSERT_MSG(false, "Unsupported game for get_font_bank_from_game_version");
   }
@@ -193,7 +198,16 @@ std::string GameTextFontBank::encode_game_to_utf8(const std::string& str) const 
     if (!encoding) {
       // No match: copy valid characters as-is, or escape unknown bytes
       unsigned char c = static_cast<unsigned char>(str[i]);
-      if (valid_char_range(c) || c == '\n' || c == '\t' || c == '\\' || c == '"') {
+      if (m_version == GameTextVersion::JAKX && c == '\\') {
+        if (i + 1 < str.size() && str[i + 1] == '\\') {
+          newstr += "\\\\";
+          i += 2;
+        } else {
+          newstr += "\\c5c";
+          ++i;
+        }
+        continue;
+      } else if (valid_char_range(c) || c == '\n' || c == '\t' || c == '\\' || c == '"') {
         newstr.push_back(c);
       } else {
         newstr += fmt::format("\\c{:02x}", c);

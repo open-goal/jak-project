@@ -1,5 +1,5 @@
 ("GTBCRED.DGO"
- ("tpage-3958.o"
+ ("tpage-3958.go"
   "gtb-hr-cred-ag.go"
-  "gtbcred.o"
+  "gtbcred.go"
  ))

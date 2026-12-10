@@ -618,10 +618,18 @@ void Loader::update(TexturePool& texture_pool) {
   }
 }
 
-std::optional<MercRef> Loader::get_merc_model(const char* model_name) {
+std::optional<MercRef> Loader::get_merc_model(const char* model_name, const char* level_name) {
   // don't think we need to lock here...
   const auto& it = m_all_merc_models.find(model_name);
   if (it != m_all_merc_models.end() && !it->second.empty()) {
+    if (level_name && it->second.size() > 1) {
+      const auto* level = get_tfrag3_level(level_name);
+      for (const auto& ref : it->second) {
+        if (ref.level == level) {
+          return ref;
+        }
+      }
+    }
     // it->second.front().parent_level->frames_since_last_used = 0;
     return it->second.front();
   } else {

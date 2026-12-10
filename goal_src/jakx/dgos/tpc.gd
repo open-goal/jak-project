@@ -1,5 +1,5 @@
 ("TPC.DGO"
- ("tpage-2690.o"
+ ("tpage-2690.go"
   "tpage-3859.go"
-  "templec-vis.o"
+  "templec-vis.go"
  ))

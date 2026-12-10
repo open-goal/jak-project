@@ -13,5 +13,5 @@
   "kcro-oil-barrel-ag.go"
   "kcro-fence-piece-b-ag.go"
   "kcro-bouncy-tire-a-ag.go"
-  "kcrossx-vis.o"
+  "kcrossx-vis.go"
  ))

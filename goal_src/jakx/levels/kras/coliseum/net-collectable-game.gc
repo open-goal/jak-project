@@ -5,6 +5,8 @@
 ;; name in dgo: net-collectable-game
 ;; dgos: COLICLCT, COLIREV, DESCLCT, DESREV, KCRSCLCT
 
+(declare-type collectoid net-powerup)
+
 ;; DECOMP BEGINS
 
 (defpartgroup group-collectoid-glow-steady
@@ -108,7 +110,9 @@
 
 (defun drop-collectoids ((arg0 object) (arg1 int) (arg2 float))
   (let ((s3-0 (new 'stack-no-clear 'inline-array 'net-powerup-spawn-params 1)))
-    (set! (-> s3-0 0 pos quad) (-> (the-as vector #f) quad))
+    ;; og:preserve-this
+    ; (set! (-> s3-0 0 pos quad) (-> (the-as vector #f) quad))
+    (vector-reset! (-> s3-0 0 pos))
     (set! (-> s3-0 0 tp) collectoid)
     (set! (-> s3-0 0 motion-info) #f)
     (set! (-> s3-0 0 lifetime) 3000)
@@ -455,7 +459,7 @@
       (set-vector! (-> a1-21 fountain-rand-transv-hi) 40960.0 122880.0 40960.0 1.0)
       (vector+! (-> a1-21 fountain-rand-transv-hi) (-> a1-21 fountain-rand-transv-hi) (-> s5-0 0))
       (set! (-> a1-21 fountain-rand-transv-hi w) 16384.0)
-      (set! (-> a1-21 duration) (the-as uint 1200))
+      (set! (-> a1-21 duration) (seconds 4))
       (set! (-> this base-y) (-> this root trans y))
       (debris-spawn this a1-21 *collectoid-debris-params* (the-as process-drawable #f))
       )
@@ -541,7 +545,7 @@
             )
           (set! (-> *part-id-table* 1089 init-specs 8 initial-valuef) 48.0)
           (if (nonzero? (-> self part))
-              (sparticle-launch-control-method-16 (-> self part) (-> self root trans))
+              (spawn (-> self part) (-> self root trans))
               )
           )
         )
@@ -601,8 +605,9 @@
                )
         (a0-20 (-> *net-players* arg1))
         )
-    (set! arg1 (and v1-23 arg1))
-    (when arg1
+    ;; og:preserve-this
+    ;; (set! arg1 (and v1-23 arg1))
+    (when (and v1-23 arg1)
       (cond
         ((= (-> v1-23 team) (-> a0-20 team))
          (let ((v1-26 (make-sound-instance snd-player-turn-on (new 'static 'sound-id) (the-as handle #f))))

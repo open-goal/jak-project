@@ -988,16 +988,11 @@
         )
     )
   :trans (behavior ()
-    (let ((a1-0 (new 'stack-no-clear 'event-message-block)))
-      (set! (-> a1-0 from) (process->ppointer self))
-      (set! (-> a1-0 num-params) 2)
-      (set! (-> a1-0 message) 'query)
-      (set! (-> a1-0 param 0) (the-as uint 'powerup))
-      (set! (-> a1-0 param 1) (the-as uint 3))
-      (if (and (not (send-event-function *target* a1-0)) (not (logtest? (-> self flags) (collectable-flag suck-in))))
-          (go-virtual wait)
-          )
-      )
+    (if (and (not (send-event *target* 'query 'powerup (pickup-type eco-blue)))
+             (not (logtest? (-> self flags) (collectable-flag suck-in)))
+             )
+        (go-virtual wait)
+        )
     )
   :code (behavior ((arg0 handle))
     (until #f
@@ -2212,189 +2207,200 @@
   )
 
 (defbehavior birth-pickup-at-point process ((arg0 vector) (arg1 pickup-type) (arg2 float) (arg3 symbol) (arg4 process-tree) (arg5 fact-info))
-  (local-vars (sv-32 vector) (sv-36 float) (sv-40 (pointer process)) (sv-48 int) (sv-56 fact-info) (sv-64 int))
-  (set! sv-32 (new-stack-vector0))
-  (set! sv-36 (res-lump-float
-                (if (and arg5 (nonzero? (-> arg5 process)))
-                    (-> arg5 process entity)
+  (let ((sv-32 (new-stack-vector0))
+        (sv-36 (res-lump-float
+                 (if (and arg5 (nonzero? (-> arg5 process)))
+                     (-> arg5 process entity)
+                     )
+                 'pickup-radius
+                 :default (cond
+                   ((= arg1 (pickup-type buzzer))
+                    0.0
                     )
-                'pickup-radius
-                :default (cond
-                  ((= arg1 (pickup-type buzzer))
-                   0.0
+                   ((= arg2 1.0)
+                    409.6
+                    )
+                   (else
+                     8192.0
+                     )
                    )
-                  ((= arg2 1.0)
-                   409.6
+                 )
+               )
+        (sv-40 (the-as (pointer process) #f))
+        )
+    (let ((sv-48 (the int arg2))
+          (sv-56 (new 'static 'fact-info))
+          )
+      (set! (-> sv-56 options) (actor-option))
+      (if arg5
+          (mem-copy! (&-> sv-56 type) (&-> arg5 type) 40)
+          )
+      ;; og:preserve-this pc port cheat
+      (#when PC_PORT
+        (when (and (pc-cheats? (-> *pc-settings* cheats) suck-in-all)
+                  (!= arg1 (pickup-type skill)))
+          (logior! (-> sv-56 options) (actor-option suck-in))
+          )
+        )
+      (set! (-> sv-56 pickup-type) arg1)
+      (set! (-> sv-56 pickup-spawn-amount) 1.0)
+      (while (> sv-48 0)
+        (+! sv-48 -1)
+        (when arg3
+          (set-vector! sv-32 0.0 57001.605 sv-36 1.0)
+          (vector-rotate-around-y! sv-32 sv-32 (/ (* 65536.0 (the float sv-48)) arg2))
+          )
+        (let ((v1-23 arg1))
+          (set! sv-40
+                (cond
+                  ((= v1-23 (pickup-type eco-yellow))
+                   (process-spawn eco-yellow :init initialize-eco-by-other arg0 sv-32 sv-56 :from *pickup-dead-pool* :to arg4)
                    )
                   (else
-                    8192.0
+                    (cond
+                      ((= v1-23 (pickup-type eco-red))
+                       (set! sv-40
+                             (process-spawn eco-red :init initialize-eco-by-other arg0 sv-32 sv-56 :from *pickup-dead-pool* :to arg4)
+                             )
+                       )
+                      ((= v1-23 (pickup-type eco-blue))
+                       (set! sv-40
+                             (process-spawn eco-blue :init initialize-eco-by-other arg0 sv-32 sv-56 :from *pickup-dead-pool* :to arg4)
+                             )
+                       )
+                      ((= v1-23 (pickup-type eco-green))
+                       (set! sv-40
+                             (process-spawn eco-green :init initialize-eco-by-other arg0 sv-32 sv-56 :from *pickup-dead-pool* :to arg4)
+                             )
+                       )
+                      ((= v1-23 (pickup-type health))
+                       (set! (-> sv-56 pickup-spawn-amount) arg2)
+                       (set! sv-40
+                             (process-spawn health :init initialize-eco-by-other arg0 sv-32 sv-56 :from *pickup-dead-pool* :to arg4)
+                             )
+                       (set! sv-48 0)
+                       0
+                       )
+                      ((or (= v1-23 (pickup-type eco-pill-green)) (= v1-23 (pickup-type eco-pill-dark)))
+                       (set! sv-40
+                             (process-spawn eco-pill :init initialize-eco-by-other arg0 sv-32 sv-56 :from *pickup-dead-pool* :to arg4)
+                             )
+                       )
+                      ((or (= v1-23 (pickup-type ammo-yellow))
+                           (= v1-23 (pickup-type ammo-red))
+                           (= v1-23 (pickup-type ammo-blue))
+                           (= v1-23 (pickup-type ammo-dark))
+                           (= v1-23 (pickup-type shield))
+                           )
+                       (let* ((v1-56 arg1)
+                              (sv-64 (cond
+                                       ((= v1-56 (pickup-type ammo-red))
+                                        5
+                                        )
+                                       ((= v1-56 (pickup-type ammo-dark))
+                                        1
+                                        )
+                                       (else
+                                         10
+                                         )
+                                       )
+                                     )
+                              )
+                         (set! (-> sv-56 pickup-spawn-amount) (the float sv-64))
+                         (set! sv-40 (process-spawn
+                                       ammo-collectable
+                                       :init initialize-ammo-by-other
+                                       arg0
+                                       sv-32
+                                       sv-56
+                                       :from *pickup-dead-pool*
+                                       :to arg4
+                                       )
+                               )
+                         (set! sv-48 (- sv-48 (+ sv-64 -1)))
+                         )
+                       )
+                      ((or (= v1-23 (pickup-type gun-yellow))
+                           (= v1-23 (pickup-type gun-red))
+                           (= v1-23 (pickup-type gun-blue))
+                           (= v1-23 (pickup-type gun-dark))
+                           (= v1-23 (pickup-type board))
+                           )
+                       (set! sv-40 (process-spawn
+                                     upgrade-collectable
+                                     :init initialize-upgrade-by-other
+                                     arg0
+                                     sv-32
+                                     sv-56
+                                     (-> self entity)
+                                     :from *pickup-dead-pool*
+                                     :to arg4
+                                     )
+                             )
+                       (set! sv-48 0)
+                       0
+                       )
+                      ((= v1-23 (pickup-type trick-point))
+                       (set! (-> sv-56 pickup-spawn-amount) arg2)
+                       (set! sv-40
+                             (process-spawn trick-point :init initialize-ammo-by-other arg0 sv-32 sv-56 :from *pickup-dead-pool* :to arg4)
+                             )
+                       (set! sv-48 0)
+                       0
+                       )
+                      ((= v1-23 (pickup-type money))
+                       (set! sv-40 (process-spawn money arg0 sv-32 sv-56 (-> self entity) :from *pickup-dead-pool* :to arg4))
+                       )
+                      ((= v1-23 (pickup-type trick-point))
+                       (set! sv-40 (process-spawn money arg0 sv-32 sv-56 (-> self entity) :from *pickup-dead-pool* :to arg4))
+                       )
+                      ((= v1-23 (pickup-type gem))
+                       (if (>= (-> *game-info* live-gem-count) 20)
+                           (return (the-as (pointer process) #f))
+                           )
+                       (set! sv-40 (process-spawn
+                                     gem
+                                     :init money-init-by-other
+                                     arg0
+                                     sv-32
+                                     sv-56
+                                     (-> self entity)
+                                     :from *pickup-dead-pool*
+                                     :to arg4
+                                     )
+                             )
+                       )
+                      ((= v1-23 (pickup-type skill))
+                       (when (>= arg2 (-> *FACT-bank* super-skill-inc))
+                         (set! (-> sv-56 pickup-spawn-amount) arg2)
+                         (set! sv-48 0)
+                         0
+                         )
+                       (set! sv-40 (process-spawn
+                                     skill
+                                     :init money-init-by-other
+                                     arg0
+                                     sv-32
+                                     sv-56
+                                     (-> self entity)
+                                     :from *pickup-dead-pool*
+                                     :to arg4
+                                     )
+                             )
+                       )
+                      (else
+                        (format 0 "ERROR: unknown type of eco ~d~%" arg1)
+                        )
+                      )
+                    sv-40
                     )
                   )
                 )
+          )
         )
-  (set! sv-40 (the-as (pointer process) #f))
-  (set! sv-48 (the int arg2))
-  (set! sv-56 (new 'static 'fact-info))
-  (set! (-> sv-56 options) (actor-option))
-  (if arg5
-      (mem-copy! (&-> sv-56 type) (&-> arg5 type) 40)
       )
-  ;; og:preserve-this pc port cheat
-  (#when PC_PORT
-    (when (and (pc-cheats? (-> *pc-settings* cheats) suck-in-all)
-               (!= arg1 (pickup-type skill)))
-      (logior! (-> sv-56 options) (actor-option suck-in))
-      )
+    sv-40
     )
-  (set! (-> sv-56 pickup-type) arg1)
-  (set! (-> sv-56 pickup-spawn-amount) 1.0)
-  (while (> sv-48 0)
-    (set! sv-48 (+ sv-48 -1))
-    (when arg3
-      (set-vector! sv-32 0.0 57001.605 sv-36 1.0)
-      (vector-rotate-around-y! sv-32 sv-32 (/ (* 65536.0 (the float sv-48)) arg2))
-      )
-    (case arg1
-      (((pickup-type eco-yellow))
-       (set! sv-40
-             (process-spawn eco-yellow :init initialize-eco-by-other arg0 sv-32 sv-56 :from *pickup-dead-pool* :to arg4)
-             )
-       )
-      (((pickup-type eco-red))
-       (set! sv-40
-             (process-spawn eco-red :init initialize-eco-by-other arg0 sv-32 sv-56 :from *pickup-dead-pool* :to arg4)
-             )
-       )
-      (((pickup-type eco-blue))
-       (set! sv-40
-             (process-spawn eco-blue :init initialize-eco-by-other arg0 sv-32 sv-56 :from *pickup-dead-pool* :to arg4)
-             )
-       )
-      (((pickup-type eco-green))
-       (set! sv-40
-             (process-spawn eco-green :init initialize-eco-by-other arg0 sv-32 sv-56 :from *pickup-dead-pool* :to arg4)
-             )
-       )
-      (((pickup-type health))
-       (set! (-> sv-56 pickup-spawn-amount) arg2)
-       (set! sv-40
-             (process-spawn health :init initialize-eco-by-other arg0 sv-32 sv-56 :from *pickup-dead-pool* :to arg4)
-             )
-       (set! sv-48 0)
-       0
-       )
-      (((pickup-type eco-pill-green) (pickup-type eco-pill-dark))
-       (set! sv-40
-             (process-spawn eco-pill :init initialize-eco-by-other arg0 sv-32 sv-56 :from *pickup-dead-pool* :to arg4)
-             )
-       )
-      (((pickup-type ammo-yellow)
-        (pickup-type ammo-red)
-        (pickup-type ammo-blue)
-        (pickup-type ammo-dark)
-        (pickup-type shield)
-        )
-       (let ((v1-56 arg1))
-         (set! sv-64 (cond
-                       ((= v1-56 (pickup-type ammo-red))
-                        5
-                        )
-                       ((= v1-56 (pickup-type ammo-dark))
-                        1
-                        )
-                       (else
-                         10
-                         )
-                       )
-               )
-         )
-       (set! (-> sv-56 pickup-spawn-amount) (the float sv-64))
-       (set! sv-40 (process-spawn
-                     ammo-collectable
-                     :init initialize-ammo-by-other
-                     arg0
-                     sv-32
-                     sv-56
-                     :from *pickup-dead-pool*
-                     :to arg4
-                     )
-             )
-       (set! sv-48 (- sv-48 (+ sv-64 -1)))
-       )
-      (((pickup-type gun-yellow)
-        (pickup-type gun-red)
-        (pickup-type gun-blue)
-        (pickup-type gun-dark)
-        (pickup-type board)
-        )
-       (set! sv-40 (process-spawn
-                     upgrade-collectable
-                     :init initialize-upgrade-by-other
-                     arg0
-                     sv-32
-                     sv-56
-                     (-> self entity)
-                     :from *pickup-dead-pool*
-                     :to arg4
-                     )
-             )
-       (set! sv-48 0)
-       0
-       )
-      (((pickup-type trick-point))
-       (set! (-> sv-56 pickup-spawn-amount) arg2)
-       (set! sv-40
-             (process-spawn trick-point :init initialize-ammo-by-other arg0 sv-32 sv-56 :from *pickup-dead-pool* :to arg4)
-             )
-       (set! sv-48 0)
-       0
-       )
-      (((pickup-type money))
-       (set! sv-40 (process-spawn money arg0 sv-32 sv-56 (-> self entity) :from *pickup-dead-pool* :to arg4))
-       )
-      (((pickup-type trick-point))
-       (set! sv-40 (process-spawn money arg0 sv-32 sv-56 (-> self entity) :from *pickup-dead-pool* :to arg4))
-       )
-      (((pickup-type gem))
-       (if (>= (-> *game-info* live-gem-count) 20)
-           (return (the-as (pointer process) #f))
-           )
-       (set! sv-40 (process-spawn
-                     gem
-                     :init money-init-by-other
-                     arg0
-                     sv-32
-                     sv-56
-                     (-> self entity)
-                     :from *pickup-dead-pool*
-                     :to arg4
-                     )
-             )
-       )
-      (((pickup-type skill))
-       (when (>= arg2 (-> *FACT-bank* super-skill-inc))
-         (set! (-> sv-56 pickup-spawn-amount) arg2)
-         (set! sv-48 0)
-         0
-         )
-       (set! sv-40 (process-spawn
-                     skill
-                     :init money-init-by-other
-                     arg0
-                     sv-32
-                     sv-56
-                     (-> self entity)
-                     :from *pickup-dead-pool*
-                     :to arg4
-                     )
-             )
-       )
-      (else
-        (format 0 "ERROR: unknown type of eco ~d~%" arg1)
-        )
-      )
-    )
-  sv-40
   )
 
 (defmethod drop-pickup ((this fact-info) (arg0 symbol) (arg1 process-tree) (arg2 fact-info) (arg3 int))

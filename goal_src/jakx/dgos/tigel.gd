@@ -1,5 +1,5 @@
 ("TIGEL.DGO"
- ("tiger-chassis-ag.o"
+ ("tiger-chassis-ag.go"
   "tiger-door-a-ag.go"
   "tiger-door-b-ag.go"
   "tiger-door-c-ag.go"
@@ -47,5 +47,5 @@
   "wheel-t-ag.go"
   "wheel-u-ag.go"
   "wheel-v-ag.go"
-  "tigel.o"
+  "tigel.go"
  ))

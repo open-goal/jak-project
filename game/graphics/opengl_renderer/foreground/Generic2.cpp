@@ -63,6 +63,8 @@ void Generic2::render_in_mode(DmaFollower& dma,
       case Mode::WARP:
         if (render_state->version == GameVersion::Jak1) {
           process_dma_jak1(dma, render_state->next_bucket);
+        } else if (render_state->version == GameVersion::JakX) {
+          process_dma_jakx(dma, render_state->next_bucket);
         } else {
           process_dma_jak2(dma, render_state->next_bucket);
         }
@@ -71,7 +73,7 @@ void Generic2::render_in_mode(DmaFollower& dma,
         process_dma_lightning(dma, render_state->next_bucket);
         break;
       case Mode::PRIM:
-        process_dma_prim(dma, render_state->next_bucket);
+        process_dma_prim(dma, render_state->next_bucket, render_state->version);
         break;
       default:
         ASSERT_NOT_REACHED();

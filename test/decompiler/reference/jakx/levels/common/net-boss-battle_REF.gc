@@ -1,0 +1,946 @@
+;;-*-Lisp-*-
+(in-package goal)
+
+;; definition of type hud-boss-meter
+(deftype hud-boss-meter (hud-item-group)
+  ((player-id  int32)
+   (health     float)
+   )
+  )
+
+;; definition for method 3 of type hud-boss-meter
+(defmethod inspect ((this hud-boss-meter))
+  (when (not this)
+    (set! this this)
+    (goto cfg-4)
+    )
+  (format #t "[~8x] ~A~%" this (-> this type))
+  (format #t "~1Talpha: ~D~%" (-> this alpha))
+  (format #t "~1Treal-alpha: ~D~%" (-> this real-alpha))
+  (format #t "~1Tposition-x: ~D~%" (-> this position-x))
+  (format #t "~1Tposition-y: ~D~%" (-> this position-y))
+  (format #t "~1Treal-position-x: ~D~%" (-> this real-position-x))
+  (format #t "~1Treal-position-y: ~D~%" (-> this real-position-y))
+  (format #t "~1Twidth: ~D~%" (-> this width))
+  (format #t "~1Theight: ~D~%" (-> this height))
+  (format #t "~1Treal-width: ~D~%" (-> this real-width))
+  (format #t "~1Treal-height: ~D~%" (-> this real-height))
+  (format #t "~1Tzval: ~D~%" (-> this zval))
+  (format #t "~1Treal-scale: ~D~%" (-> this real-scale))
+  (format #t "~1Tscale: ~D~%" (-> this scale))
+  (format #t "~1Tflags: ~D~%" (-> this flags))
+  (format #t "~1Teffect: ~A~%" (-> this effect))
+  (format #t "~1Tparent: ~A~%" (-> this parent))
+  (format #t "~1Titems: ~A~%" (-> this items))
+  (format #t "~1Tplayer-id: ~D~%" (-> this player-id))
+  (format #t "~1Thealth: ~f~%" (-> this health))
+  (label cfg-4)
+  this
+  )
+
+;; definition for method 9 of type hud-boss-meter
+(defmethod init ((this hud-boss-meter))
+  (set! (-> this health) 1.0)
+  (dotimes (v1-1 *active-net-player-count*)
+    (let ((a1-2 (-> *active-net-players* v1-1)))
+      (when a1-2
+        (if (not (and (>= (-> a1-2 player-id) 0) (< (-> a1-2 player-id) 16)))
+            (set! (-> this player-id) (-> a1-2 player-id))
+            )
+        )
+      )
+    )
+  ((method-of-type hud-item-group init) this)
+  )
+
+;; definition for method 17 of type hud-boss-meter
+(defmethod update-size ((this hud-boss-meter) (arg0 float))
+  (let ((a0-2 (-> *net-players* (-> this player-id))))
+    (when a0-2
+      (let ((v1-4 (get-vehicle a0-2)))
+        (when v1-4
+          (+! (-> this health) (* 0.05 (- (-> v1-4 health) (-> this health))))
+          (let ((f30-0 (-> this health))
+                (s4-0 (-> this items 1))
+                )
+            (cond
+              ((< f30-0 0.4)
+               (mem-copy!
+                 (the-as pointer (-> (the-as hud-item-sprite s4-0) color))
+                 (the-as pointer (new 'static 'vector4w :x #xff :w #x80))
+                 16
+                 )
+               )
+              ((< f30-0 0.7)
+               (mem-copy!
+                 (the-as pointer (-> (the-as hud-item-sprite s4-0) color))
+                 (the-as pointer (new 'static 'vector4w :x #xff :y #xff :w #x80))
+                 16
+                 )
+               )
+              (else
+                (mem-copy!
+                  (the-as pointer (-> (the-as hud-item-sprite s4-0) color))
+                  (the-as pointer (new 'static 'vector4w :y #xff :w #x80))
+                  16
+                  )
+                )
+              )
+            (set! (-> s4-0 scale) (the int (* 3430.4 f30-0)))
+            )
+          )
+        )
+      )
+    )
+  ((method-of-type hud-item-group update-size) this arg0)
+  (none)
+  )
+
+;; definition for symbol *boss-hud*, type (array hud-item)
+(define *boss-hud*
+  (new 'static 'boxed-array :type hud-item (new 'static 'hud-boss-meter
+                                             :alpha #xff
+                                             :zval #xff00
+                                             :scale #x99
+                                             :flags (hud-item-flag align-right bit10 bit17 bit18)
+                                             :effect #f
+                                             :items (new 'static 'boxed-array :type hud-item
+                                               (new 'static 'hud-item-sprite
+                                                 :alpha #xff
+                                                 :width #x80
+                                                 :height #x80
+                                                 :zval #xffff
+                                                 :scale #x100
+                                                 :effect #f
+                                                 :scale-y #x100
+                                                 :color (new 'static 'vector4w :x #x80 :y #x80 :z #x80 :w #x80)
+                                                 :tex-id (new 'static 'texture-id :page #xf5a)
+                                                 :sprite-flags (hud-sprite-flags alpha-test)
+                                                 )
+                                               (new 'static 'hud-item-sprite
+                                                 :alpha #xff
+                                                 :position-x 11
+                                                 :position-y 100
+                                                 :width 8
+                                                 :height 8
+                                                 :zval #xfff0
+                                                 :scale #xe00
+                                                 :flags (hud-item-flag bit17 bit18)
+                                                 :effect #f
+                                                 :scale-y #x280
+                                                 :color (new 'static 'vector4w :x #xff :w #x80)
+                                                 :tex-id (new 'static 'texture-id :index #x3 :page #x1)
+                                                 :sprite-flags (hud-sprite-flags alpha-test)
+                                                 )
+                                               (new 'static 'hud-item-sprite
+                                                 :alpha #x7f
+                                                 :position-x 15
+                                                 :position-y 100
+                                                 :width 8
+                                                 :height 8
+                                                 :zval #xff00
+                                                 :scale #xe00
+                                                 :effect #f
+                                                 :scale-y #x280
+                                                 :color (new 'static 'vector4w :w 64)
+                                                 :tex-id (new 'static 'texture-id :index #x3 :page #x1)
+                                                 :sprite-flags (hud-sprite-flags alpha-test)
+                                                 )
+                                               )
+                                             )
+                                           )
+  )
+
+;; definition for symbol *boss-hud-proc*, type boss-hud
+(define *boss-hud-proc* (the-as boss-hud #f))
+
+;; definition of type boss-hud
+(deftype boss-hud (in-game-hud)
+  ()
+  )
+
+;; definition for method 3 of type boss-hud
+(defmethod inspect ((this boss-hud))
+  (when (not this)
+    (set! this this)
+    (goto cfg-4)
+    )
+  (let ((t9-0 (method-of-type in-game-hud inspect)))
+    (t9-0 this)
+    )
+  (label cfg-4)
+  this
+  )
+
+;; definition for method 7 of type boss-hud
+;; WARN: Return type mismatch in-game-hud vs boss-hud.
+(defmethod relocate ((this boss-hud) (offset int))
+  (set! *boss-hud-proc* this)
+  (if (nonzero? *boss-hud-proc*)
+      (set! *boss-hud-proc* (&+ *boss-hud-proc* offset))
+      )
+  (the-as boss-hud ((method-of-type in-game-hud relocate) this offset))
+  )
+
+;; definition for method 26 of type boss-hud
+(defmethod init-callback ((this boss-hud))
+  (set! (-> this items) *boss-hud*)
+  (set! (-> this manager) (new 'static 'basic-manager))
+  (set! *boss-hud-proc* this)
+  ((method-of-type in-game-hud init-callback) this)
+  (none)
+  )
+
+;; definition for method 10 of type boss-hud
+(defmethod deactivate ((this boss-hud))
+  "Make a process dead, clean it up, remove it from the active pool, and return to dead pool."
+  (set! *boss-hud-proc* #f)
+  ((method-of-type in-game-hud deactivate) this)
+  (none)
+  )
+
+;; definition for method 24 of type boss-hud
+(defmethod draw ((this boss-hud))
+  (when *debug-hud*
+    (set! (-> this real-items) *boss-hud*)
+    (init-callback this)
+    )
+  ((method-of-type in-game-hud draw) this)
+  (none)
+  )
+
+;; definition for function spawn-boss-hud
+;; WARN: Return type mismatch process vs boss-hud.
+(defun spawn-boss-hud ()
+  (the-as
+    boss-hud
+    (cond
+      (*boss-hud-proc*
+        *boss-hud-proc*
+        )
+      (*net-game-mgr*
+        (let ((v0-0
+                (ppointer->process (process-spawn boss-hud :init hud-init-by-other :name "boss-hud" :to *net-game-mgr*))
+                )
+              )
+          (when v0-0
+            (set! (-> (the-as boss-hud v0-0) inited-strings-count) 0)
+            0
+            )
+          v0-0
+          )
+        )
+      (else
+        (the-as process #f)
+        )
+      )
+    )
+  )
+
+;; definition for method 58 of type net-game-mgr-boss-battle
+;; WARN: Return type mismatch symbol vs none.
+(defmethod spawn-huds ((this net-game-mgr-boss-battle))
+  (let ((t9-0 (method-of-type net-game-mgr spawn-huds)))
+    (t9-0 this)
+    )
+  (dotimes (s5-0 (if (= (-> *viewport-array* mode) (viewport-mode single))
+                     1
+                     2
+                     )
+                 )
+    (view-push-context s5-0)
+    (set! (-> this stats-hud s5-0) (process->handle (spawn-boss-hud)))
+    (view-pop-context)
+    )
+  (none)
+  )
+
+;; failed to figure out what this is:
+(defstate waiting-race-start (net-game-mgr-boss-battle)
+  :virtual #t
+  :enter (behavior ()
+    '()
+    )
+  :trans (behavior ()
+    '()
+    )
+  :code (behavior ()
+    (set-blackout-frames 0)
+    (set-blackout-frames (seconds 0.6))
+    (suspend-for (seconds 0.1)
+      )
+    (until (levels-loaded? *net-world*)
+      (suspend)
+      )
+    (suspend-for (seconds 0.3)
+      )
+    (send-event (-> *active-net-players* 0) 'spawn)
+    (send-event (-> *active-net-players* 1) 'spawn)
+    (set! (-> *race-state* racer-array 0 last-slice) 107)
+    (set! (-> *race-state* racer-array 1 last-slice) 107)
+    (suspend-for (seconds 0.1)
+      )
+    (set! (-> *race-state* race-state) (race-state-enum racing))
+    (send-event (-> *active-net-players* 1) 'begin-race)
+    (suspend-for (seconds 0.8)
+      )
+    (send-event (-> *active-net-players* 0) 'begin-race)
+    (go-virtual racing)
+    )
+  )
+
+;; definition for method 55 of type net-game-mgr-boss-battle
+(defmethod get-intro-duration ((this net-game-mgr-boss-battle))
+  300.0
+  )
+
+;; definition for method 52 of type net-game-mgr-boss-battle
+;; WARN: Return type mismatch process vs net-player.
+(defmethod spawn-net-player ((this net-game-mgr-boss-battle) (arg0 int))
+  (the-as
+    net-player
+    (ppointer->process
+      (process-spawn net-player-boss-battle :init net-player-init-local arg0 :name "net-player-boss-battle")
+      )
+    )
+  )
+
+;; definition for method 57 of type net-game-mgr-boss-battle
+;; WARN: Return type mismatch int vs none.
+(defmethod init-common ((this net-game-mgr-boss-battle))
+  (let ((t9-0 (method-of-type net-game-mgr-race init-common)))
+    (t9-0 this)
+    )
+  (set! (-> this player-won?) #f)
+  (set! (-> this player-lost?) #f)
+  0
+  (none)
+  )
+
+;; definition for method 49 of type net-game-mgr-boss-battle
+;; WARN: Return type mismatch object vs none.
+(defmethod running-post ((this net-game-mgr-boss-battle))
+  (cond
+    ((-> this player-won?)
+     (report-score 3.0)
+     (send-event this 'finish-game 0)
+     )
+    ((-> this player-lost?)
+     (let ((s5-0 (new
+                   'stack
+                   'font-context
+                   *font-default-matrix*
+                   70
+                   20
+                   8396850.0
+                   (font-color orange)
+                   (font-flags shadow kerning)
+                   )
+                 )
+           )
+       (set-scale! s5-0 0.7)
+       (set-width! s5-0 350)
+       (set-height! s5-0 110)
+       (set! (-> s5-0 origin x) (the float (- 256 (the int (/ (-> s5-0 width) 2)))))
+       (set! (-> s5-0 origin y) 240.0)
+       (set! (-> s5-0 flags) (font-flags shadow kerning middle middle-vert large))
+       (let ((s4-0 print-game-text))
+         (format (clear *temp-string*) (lookup-text! *common-text* (text-id text-id-138) #f) 1)
+         (s4-0 *temp-string* s5-0 #f 44 (bucket-id hud-draw-hud-alpha) (the-as string #f) (the-as dma-buffer #f))
+         )
+       )
+     (if (< (-> this lose-time) (current-time))
+         (send-event this 'restart-game)
+         )
+     )
+    )
+  (none)
+  )
+
+;; definition for method 54 of type net-game-mgr-boss-battle
+;; WARN: disable def twice: 4. This may happen when a cond (no else) is nested inside of another conditional, but it should be rare.
+;; WARN: disable def twice: 23. This may happen when a cond (no else) is nested inside of another conditional, but it should be rare.
+(defmethod game-mgr-event-handler ((this net-game-mgr-boss-battle) (arg0 process) (arg1 int) (arg2 symbol) (arg3 event-message-block))
+  (local-vars (v0-0 object))
+  (with-pp
+    (case arg2
+      (('succeeded)
+       (when (not (-> this player-lost?))
+         (set! v0-0 #t)
+         (set! (-> this player-won?) (the-as symbol v0-0))
+         v0-0
+         )
+       )
+      (('failed)
+       (when (not (-> this player-won?))
+         (set! (-> this player-lost?) #t)
+         (set! (-> this lose-time) (+ (current-time) (the-as time-frame (-> arg3 param 0))))
+         (when (< (-> *event-queue* length) (-> *event-queue* allocated-length))
+           (set! v0-0 (-> *event-queue* data (-> *event-queue* length)))
+           (+! (-> *event-queue* length) 1)
+           (set! (-> (the-as event-message-block v0-0) from-handle) (process->handle pp))
+           (set! (-> (the-as event-message-block v0-0) to-handle) (process->handle (-> this net-players 0)))
+           (set! (-> (the-as event-message-block v0-0) num-params) 0)
+           (set! (-> (the-as event-message-block v0-0) message) 'fail-mode)
+           v0-0
+           )
+         )
+       )
+      (else
+        ((method-of-type net-game-mgr-race game-mgr-event-handler) this arg0 arg1 arg2 arg3)
+        )
+      )
+    )
+  )
+
+;; definition for method 68 of type net-game-mgr-boss-battle
+;; WARN: Return type mismatch int vs none.
+(defmethod update-vehicle-info ((this net-game-mgr-boss-battle))
+  ((method-of-type net-game-mgr-race update-vehicle-info) this)
+  (when (>= *active-net-player-count* 2)
+    (let ((s5-0 (-> *active-net-players* 0))
+          (gp-0 (-> *active-net-players* 1))
+          )
+      (when (and (-> s5-0 last-known-pos-valid) (-> gp-0 last-known-pos-valid))
+        (let ((f0-0 (vector-vector-distance (-> s5-0 last-known-pos) (-> gp-0 last-known-pos))))
+          (if (zero? (-> (the-as net-player-boss-battle s5-0) rstate rank))
+              (empty)
+              (set! gp-0 s5-0)
+              )
+          (cond
+            ((>= f0-0 1228800.0)
+             (play-falling-behind-speech (the-as net-player-boss-battle gp-0))
+             )
+            ((>= 614400.0 f0-0)
+             (play-catching-up-speech (the-as net-player-boss-battle gp-0))
+             )
+            )
+          )
+        )
+      )
+    )
+  0
+  (none)
+  )
+
+;; failed to figure out what this is:
+(defstate running (net-player-boss-battle)
+  :virtual #t
+  :enter (behavior ()
+    (let ((t9-0 (-> (method-of-type net-player-race running) enter)))
+      (if t9-0
+          (t9-0)
+          )
+      )
+    )
+  :trans (behavior ()
+    (let ((t9-0 (-> (method-of-type net-player-race running) trans)))
+      (if t9-0
+          (t9-0)
+          )
+      )
+    (case (-> self speech-id)
+      ((1)
+       (play-support-speech self)
+       )
+      (else
+        (play-taunt-speech self)
+        )
+      )
+    )
+  )
+
+;; definition for method 54 of type net-player-boss-battle
+(defmethod get-respawn-info ((this net-player-boss-battle) (arg0 net-player-respawn-info))
+  (mem-set32! (the-as pointer arg0) 14 0)
+  (let ((a1-3 (get-continue-by-name *game-info* (the-as string (-> *net-world* task-info play-continue)))))
+    (continue-copy! arg0 a1-3)
+    )
+  (if (not (and (>= (-> this player-id) 0) (< (-> this player-id) 16)))
+      (vector+float*!
+        (-> arg0 position)
+        (-> arg0 position)
+        (vector-z-quaternion! (new 'stack-no-clear 'vector) (-> arg0 quat))
+        102400.0
+        )
+      )
+  #t
+  )
+
+;; definition for method 52 of type net-player-boss-battle
+(defmethod can-spawn-vehicle? ((this net-player-boss-battle))
+  #f
+  )
+
+;; definition for method 106 of type net-player-boss-battle
+(defmethod update-ai-speed ((this net-player-boss-battle) (arg0 wvehicle))
+  (if (not (and (>= (-> this player-id) 0) (< (-> this player-id) 16)))
+      ((method-of-type net-player-race update-ai-speed) this arg0)
+      )
+  (none)
+  )
+
+;; definition for method 48 of type net-player-boss-battle
+(defmethod handle-events ((this net-player-boss-battle) (arg0 process) (arg1 int) (arg2 symbol) (arg3 event-message-block))
+  (case arg2
+    (('spawn)
+     (respawn this)
+     )
+    (('you-killed-vehicle)
+     (if (and (>= (-> this player-id) 0) (< (-> this player-id) 16))
+         (send-event (-> this mgr) 'succeeded)
+         (send-event (-> this mgr) 'failed 1200)
+         )
+     ((method-of-type net-player-race handle-events) this arg0 arg1 arg2 arg3)
+     )
+    (('vehicle-died)
+     (cond
+       ((and (>= (-> this player-id) 0) (< (-> this player-id) 16))
+        (cam-connect-pers *setting-control* (view-get-active-index) 'interp-time (seconds 5) 'interp-time 'abs 0.0 0)
+        (send-event (-> this mgr) 'failed 1200)
+        )
+       (else
+         (send-event (-> this mgr) 'succeeded)
+         )
+       )
+     )
+    (('fail-mode)
+     (let ((v1-26 (get-vehicle this)))
+       (when v1-26
+         (when (not (focus-test? v1-26 dead))
+           (switch-vehicle-to-ai this)
+           (set-setting! 'letterbox 'abs 1.0 0)
+           )
+         )
+       )
+     )
+    (else
+      ((method-of-type net-player-race handle-events) this arg0 arg1 arg2 arg3)
+      )
+    )
+  )
+
+;; definition for method 100 of type net-player-boss-battle
+;; WARN: Return type mismatch int vs none.
+(defmethod finish-race ((this net-player-boss-battle))
+  (send-event (-> this mgr) 'failed 600)
+  0
+  (none)
+  )
+
+;; definition for method 60 of type net-player-boss-battle
+(defmethod on-vehicle-spawn ((this net-player-boss-battle) (arg0 wvehicle))
+  (with-pp
+    (cond
+      ((and (>= (-> this player-id) 0) (< (-> this player-id) 16))
+       (when (< (-> *event-queue* length) (-> *event-queue* allocated-length))
+         (let ((v1-9 (-> *event-queue* data (-> *event-queue* length))))
+           (+! (-> *event-queue* length) 1)
+           (set! (-> v1-9 from-handle) (process->handle pp))
+           (set! (-> v1-9 to-handle) (process->handle arg0))
+           (set! (-> v1-9 num-params) 2)
+           (set! (-> v1-9 message) 'set)
+           (set! (-> v1-9 param 0) (the-as uint 'turbo))
+           (set! (-> v1-9 param 1) (the-as uint #x3f800000))
+           )
+         )
+       (set-damage-factor! arg0 300.0)
+       )
+      (else
+        (when (< (-> *event-queue* length) (-> *event-queue* allocated-length))
+          (let ((v1-18 (-> *event-queue* data (-> *event-queue* length))))
+            (+! (-> *event-queue* length) 1)
+            (set! (-> v1-18 from-handle) (process->handle pp))
+            (set! (-> v1-18 to-handle) (process->handle arg0))
+            (set! (-> v1-18 num-params) 2)
+            (set! (-> v1-18 message) 'set)
+            (set! (-> v1-18 param 0) (the-as uint 'turbo))
+            (set! (-> v1-18 param 1) (the-as uint #x3f800000))
+            )
+          )
+        (set-damage-factor! arg0 240.0)
+        (set! (-> arg0 eco-level) 1.0)
+        (send-event arg0 'set 'health-pickup-multiplier #x3c23d70a)
+        (set! (-> this give-weapon-timer)
+              (the-as time-frame (+ (- (- 900 (if *net-world*
+                                                  (-> *net-world* net-state total-pause-time)
+                                                  0
+                                                  )
+                                          )
+                                       (if *net-world*
+                                           (-> *net-world* net-state game-start-time)
+                                           0
+                                           )
+                                       )
+                                    (if *net-mgr*
+                                        (-> *net-mgr* game-state time)
+                                        0
+                                        )
+                                    )
+                      )
+              )
+        (set! (-> arg0 v-flags) (the-as vehicle-flag (logclear (-> arg0 v-flags) (vehicle-flag fragile))))
+        )
+      )
+    ((method-of-type net-player-race on-vehicle-spawn) this arg0)
+    (none)
+    )
+  )
+
+;; definition for method 56 of type net-player-boss-battle
+(defmethod vehicle-update ((this net-player-boss-battle) (arg0 wvehicle))
+  (cond
+    ((and (>= (-> this player-id) 0) (< (-> this player-id) 16))
+     (set! (-> arg0 ai desired-speed) 0.0)
+     )
+    (else
+      (when (< (-> this give-weapon-timer) (- (- (if *net-mgr*
+                                                     (-> *net-mgr* game-state time)
+                                                     0
+                                                     )
+                                                 (if *net-world*
+                                                     (-> *net-world* net-state game-start-time)
+                                                     0
+                                                     )
+                                                 )
+                                              (if *net-world*
+                                                  (-> *net-world* net-state total-pause-time)
+                                                  0
+                                                  )
+                                              )
+               )
+        (send-event arg0 'set 'turbo #x3f800000)
+        (let ((v1-12 (v-wpn-choose-random 2 (-> this player-id) (the-as v-wpn-ptable #f))))
+          (send-event arg0 'weapon 'equipped v1-12 'left)
+          )
+        (send-event arg0 'set 'repair #x3ca3d70a)
+        (let ((v1-22 (-> *race-state* mesh)))
+          (set! (-> this give-weapon-timer)
+                (the-as
+                  time-frame
+                  (+ (- (- (if *net-mgr*
+                               (-> *net-mgr* game-state time)
+                               0
+                               )
+                           (if *net-world*
+                               (-> *net-world* net-state game-start-time)
+                               0
+                               )
+                           )
+                        (if *net-world*
+                            (-> *net-world* net-state total-pause-time)
+                            0
+                            )
+                        )
+                     (the int (* 300.0 (lerp-scale
+                                         3.0
+                                         12.0
+                                         (-> this rstate lap-distance)
+                                         0.25
+                                         (+ -0.1 (-> v1-22 edges (-> v1-22 slices 243 start-edge) lap-dist))
+                                         )
+                                 )
+                          )
+                     )
+                  )
+                )
+          )
+        )
+      )
+    )
+  (let ((t9-5 (method-of-type net-player-race vehicle-update)))
+    (t9-5 this arg0)
+    )
+  (when (not (and (>= (-> this player-id) 0) (< (-> this player-id) 16)))
+    (if (= (-> this last-slice) 243)
+        (finish-race this)
+        )
+    )
+  (none)
+  )
+
+;; definition for method 72 of type net-player-boss-battle
+;; WARN: Return type mismatch int vs none.
+(defmethod speak-start ((this net-player-boss-battle))
+  (play-on-channel
+    *speech-control*
+    this
+    (-> this speech-id)
+    (speech-type boss-start)
+    (the-as string #f)
+    #f
+    (seconds 4)
+    )
+  0
+  (none)
+  )
+
+;; definition for method 86 of type net-player-boss-battle
+;; WARN: Return type mismatch int vs none.
+(defmethod play-shooting-speech ((this net-player-boss-battle))
+  (when (not (send-event *net-game-mgr* 'game-finished?))
+    (when (time-elapsed? (-> this last-speech-time) (seconds 15))
+      (let ((a0-5 (get-vehicle this)))
+        (when (and a0-5 (not (logtest? (-> a0-5 focus-status) (focus-status disable dead ignore inactive))))
+          (play-on-channel
+            *speech-control*
+            this
+            (-> this speech-id)
+            (speech-type boss-shooting)
+            (the-as string #f)
+            #f
+            (seconds 1)
+            )
+          (set-time! (-> this last-speech-time))
+          )
+        )
+      )
+    )
+  0
+  (none)
+  )
+
+;; definition for method 85 of type net-player-boss-battle
+;; WARN: Return type mismatch int vs none.
+(defmethod play-taking-hits-speech ((this net-player-boss-battle))
+  (when (not (send-event *net-game-mgr* 'game-finished?))
+    (when (time-elapsed? (-> this last-speech-time) (seconds 15))
+      (play-on-channel
+        *speech-control*
+        this
+        (-> this speech-id)
+        (speech-type boss-taking-hits)
+        (the-as string #f)
+        #f
+        (seconds 1)
+        )
+      (set-time! (-> this last-speech-time))
+      )
+    )
+  0
+  (none)
+  )
+
+;; definition for method 82 of type net-player-boss-battle
+;; WARN: Return type mismatch int vs none.
+(defmethod play-bumping-speech ((this net-player-boss-battle))
+  (when (not (send-event *net-game-mgr* 'game-finished?))
+    (when (time-elapsed? (-> this last-speech-time) (seconds 10))
+      (play-on-channel
+        *speech-control*
+        this
+        (-> this speech-id)
+        (speech-type boss-bumping)
+        (the-as string #f)
+        #f
+        (seconds 1)
+        )
+      (set-time! (-> this last-speech-time))
+      )
+    )
+  0
+  (none)
+  )
+
+;; definition for method 76 of type net-player-boss-battle
+;; WARN: Return type mismatch int vs none.
+(defmethod play-crash-speech ((this net-player-boss-battle))
+  (case (-> this speech-id)
+    ((1)
+     (play-on-channel
+       *speech-control*
+       this
+       (the-as uint 12)
+       (speech-type boss-kill)
+       (the-as string #f)
+       #f
+       (seconds 1)
+       )
+     )
+    (else
+      (play-on-channel
+        *speech-control*
+        this
+        (the-as uint 1)
+        (speech-type boss-kill)
+        (the-as string #f)
+        #f
+        (seconds 1)
+        )
+      )
+    )
+  0
+  (none)
+  )
+
+;; definition for method 111 of type net-player-boss-battle
+;; WARN: Return type mismatch int vs none.
+(defmethod play-taunt-speech ((this net-player-boss-battle))
+  (when (not (send-event *net-game-mgr* 'game-finished?))
+    (when (time-elapsed? (-> this last-speech-time) (seconds 20))
+      (play-on-channel
+        *speech-control*
+        this
+        (-> this speech-id)
+        (speech-type boss-taunt)
+        (the-as string #f)
+        #f
+        (seconds 1)
+        )
+      (set-time! (-> this last-speech-time))
+      )
+    )
+  0
+  (none)
+  )
+
+;; definition for method 110 of type net-player-boss-battle
+;; WARN: Return type mismatch int vs none.
+(defmethod play-support-speech ((this net-player-boss-battle))
+  (when (not (send-event *net-game-mgr* 'game-finished?))
+    (when (time-elapsed? (-> this last-speech-time) (seconds 20))
+      (play-on-channel
+        *speech-control*
+        this
+        (-> this speech-id)
+        (speech-type boss-support)
+        (the-as string #f)
+        #f
+        (seconds 1)
+        )
+      (set-time! (-> this last-speech-time))
+      )
+    )
+  0
+  (none)
+  )
+
+;; definition for method 112 of type net-player-boss-battle
+;; WARN: Return type mismatch int vs none.
+(defmethod play-falling-behind-speech ((this net-player-boss-battle))
+  (when (not (send-event *net-game-mgr* 'game-finished?))
+    (when (time-elapsed? (-> this last-speech-time) (seconds 20))
+      (play-on-channel
+        *speech-control*
+        this
+        (-> this speech-id)
+        (speech-type boss-falling-behind)
+        (the-as string #f)
+        #f
+        (seconds 1)
+        )
+      (set-time! (-> this last-speech-time))
+      )
+    )
+  0
+  (none)
+  )
+
+;; definition for method 113 of type net-player-boss-battle
+;; WARN: Return type mismatch int vs none.
+(defmethod play-catching-up-speech ((this net-player-boss-battle))
+  (when (not (send-event *net-game-mgr* 'game-finished?))
+    (when (time-elapsed? (-> this last-speech-time) (seconds 20))
+      (play-on-channel
+        *speech-control*
+        this
+        (-> this speech-id)
+        (speech-type boss-catching-up)
+        (the-as string #f)
+        #f
+        (seconds 1)
+        )
+      (set-time! (-> this last-speech-time))
+      )
+    )
+  0
+  (none)
+  )
+
+;; definition for method 51 of type net-player-boss-battle
+;; WARN: Return type mismatch int vs none.
+(defmethod init! ((this net-player-boss-battle) (arg0 int))
+  (call-parent-method this arg0)
+  (speech-control-method-16 *speech-control* (-> this speech-id) (speech-type boss-falling-behind))
+  (speech-control-method-16 *speech-control* (-> this speech-id) (speech-type boss-catching-up))
+  (speech-control-method-16 *speech-control* (-> this speech-id) (speech-type boss-support))
+  0
+  (none)
+  )
+
+;; definition for symbol *boss-battle-continue-busy*, type symbol
+(define *boss-battle-continue-busy* #f)
+
+;; definition for function boss-battle-continue
+;; WARN: Return type mismatch int vs object.
+(defbehavior boss-battle-continue process ((arg0 continue-point) (arg1 int))
+  (local-vars (v1-26 object) (v1-43 object))
+  (while *boss-battle-continue-busy*
+    (suspend)
+    )
+  (set! *boss-battle-continue-busy* #t)
+  (artist-clean-up-net-mgr)
+  (kill-by-type hud-map *active-pool*)
+  (when arg0
+    (when (not (logtest? (continue-flags race) (-> arg0 flags)))
+      (start 'play arg0 0)
+      (set! *boss-battle-continue-busy* #f)
+      (return (the-as object #f))
+      )
+    )
+  (suspend-for (seconds 0.1)
+    )
+  (dotimes (v1-13 24)
+    (set! (-> *net-players* v1-13) #f)
+    )
+  (set! *game-mode* 'adventure)
+  (net-mgr-start #f)
+  (suspend-for (seconds 0.1)
+    )
+  (until *net-mgr*
+    (suspend)
+    )
+  (until v1-26
+    (suspend)
+    (set! v1-26 (and (-> *net-mgr* next-state) (= (-> *net-mgr* next-state name) 'idle)))
+    )
+  (send-event *net-mgr* 'start-sp-game)
+  (suspend-for (seconds 0.1)
+    )
+  (until *net-world*
+    (suspend)
+    )
+  (until v1-43
+    (suspend)
+    (set! v1-43 (and (-> *net-world* next-state) (= (-> *net-world* next-state name) 'running)))
+    )
+  (set-task-node *net-world* (the-as game-task-node arg1))
+  (set-player-load-parts *net-world* *default-vehicle-load-parts* 0)
+  (set-player-desired-driver *net-world* 0 0)
+  (set-player-vehicle *net-world* 9 0 (new 'static 'vehicle-load-parts) (new 'static 'tuning-info))
+  (set-player-colors
+    *net-world*
+    (new 'static 'rgba :r #x1c :g #x50 :b #x2a :a #x80)
+    (new 'static 'rgba :r #x2d :g #x1c :b #x41 :a #x80)
+    0
+    )
+  (lock-game *net-world*)
+  (suspend-for (seconds 0.1)
+    )
+  (until (-> *net-players* 0)
+    (kill-by-type jakx-logo-menu *active-pool*)
+    (suspend)
+    )
+  (suspend-for (seconds 0.2)
+    )
+  (set! *boss-battle-continue-busy* #f)
+  0
+  )
+
+;; definition for function boss-battle-task
+;; WARN: Return type mismatch int vs object.
+(defbehavior boss-battle-task process ()
+  (kill-by-name "boss-battle-task" *active-pool*)
+  (process-spawn-function process boss-battle-continue #f 174 :name "boss-battle-task")
+  0
+  )

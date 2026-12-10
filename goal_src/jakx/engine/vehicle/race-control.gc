@@ -8,16 +8,50 @@
 ;; DECOMP BEGINS
 
 (deftype race-control (structure)
-  ((state       race-state   :offset-assert 0)
-   (racer-state racer-state  :offset-assert 4)
-   (mesh        race-mesh    :offset-assert 8) ;; guessed by decompiler
-   (line        race-line    :offset-assert 12)
+  ((state        race-state)
+   (racer-state  racer-state)
+   (mesh         race-mesh)
+   (line         race-line)
    )
   :pack-me
-  :method-count-assert 10
-  :size-assert         #x10
-  :flag-assert         #xa00000010
   (:methods
-    (race-control-method-9 (_type_ symbol race-state racer-state) none) ;; 9 ;; (race-control-method-9 (_type_ int vector) none)
+    (init! (_type_ wvehicle race-state racer-state) none)
+    )
+  )
+
+
+(defmethod init! ((this race-control) (arg0 wvehicle) (arg1 race-state) (arg2 racer-state))
+  (set! (-> this state) arg1)
+  (set! (-> this racer-state) arg2)
+  (set! (-> this racer-state racer) (process->handle arg0))
+  (set! (-> this mesh) (-> arg1 mesh))
+  (set! (-> this line) #f)
+  0
+  (none)
+  )
+
+(defun output-race-mesh ((arg0 entity-race-mesh))
+  (when (and arg0 (-> arg0 race-mesh))
+    (let ((gp-0 (-> arg0 race-mesh)))
+      (dotimes (s5-0 (-> gp-0 edge-count))
+        (format
+          #t
+          "~d ~f  ~m ~m ~m  "
+          s5-0
+          (-> gp-0 edges s5-0 lap-dist)
+          (-> gp-0 edges s5-0 left x)
+          (-> gp-0 edges s5-0 left y)
+          (-> gp-0 edges s5-0 left z)
+          )
+        (format
+          #t
+          "~m ~m ~m~%"
+          (-> gp-0 edges s5-0 right x)
+          (-> gp-0 edges s5-0 right y)
+          (-> gp-0 edges s5-0 right z)
+          )
+        )
+      )
+    #f
     )
   )

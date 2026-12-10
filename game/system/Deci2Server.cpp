@@ -7,6 +7,8 @@
 // clang-format off
 #include "Deci2Server.h"
 
+#include <algorithm>
+
 #include "common/cross_sockets/XSocket.h"
 #include "common/versions/versions.h"
 #include "common/listener_common.h"
@@ -150,7 +152,7 @@ void Deci2Server::read_data() {
       //      driver.next_recv_size = 0;
       //      driver.next_recv = nullptr;
       driver.recv_buffer = buffer.data() + sent_to_program;
-      driver.available_to_receive = hdr->rsvd - sent_to_program;
+      driver.available_to_receive = std::min<u32>(hdr->rsvd - sent_to_program, UINT16_MAX);
       (driver.handler)(DECI2_READ, driver.available_to_receive, driver.opt);
       //      memcpy(driver.next_recv, buffer + sent_to_program, driver.next_recv_size);
       sent_to_program += driver.recv_size;

@@ -2347,22 +2347,18 @@
                 (if (logtest? (-> self params flags) (resetter-flag no-draw-target))
                     (send-event *target* 'draw #f)
                     )
-                (let ((a1-1 (new 'stack-no-clear 'event-message-block)))
-                  (set! (-> a1-1 from) (process->ppointer self))
-                  (set! (-> a1-1 num-params) 2)
-                  (set! (-> a1-1 message) 'attack-invinc)
-                  (set! (-> a1-1 param 0) (the-as uint #f))
-                  (set! (-> a1-1 param 1)
-                        (the-as
-                          uint
-                          (static-attack-info
-                            :mask (vehicle-impulse-factor)
-                            ((id (new-attack-id)) (damage 2.0) (vehicle-damage-factor 1.0) (vehicle-impulse-factor 1.0) (mode 'bot))
-                            )
-                          )
-                        )
-                  (not (or (send-event-function *target* a1-1) (and *target* (focus-test? *target* dead))))
-                  )
+                (not (or (send-event
+                           *target*
+                           'attack-invinc
+                           #f
+                           (static-attack-info
+                             :mask (vehicle-impulse-factor)
+                             ((id (new-attack-id)) (damage 2.0) (vehicle-damage-factor 1.0) (vehicle-impulse-factor 1.0) (mode 'bot))
+                             )
+                           )
+                         (and *target* (focus-test? *target* dead))
+                         )
+                     )
                 )
          (suspend)
          )

@@ -881,7 +881,7 @@
           (free-msg self s4-0)
           )
         )
-      (entity-more-perm-hash-method-9 *entity-more-perm*)
+      (reset! *entity-more-perm*)
       (set-player-name
         self
         (* (if *net-mgr*
@@ -2361,7 +2361,7 @@
                     (load-state-method-23 *load-state* s4-1 (-> *net-vehicles* (-> s3-1 vehicle-selection) levname) #f)
                     )
                   )
-                (load-state-method-26
+                (want-sound-bank!
                   *load-state*
                   s4-1
                   (-> *net-vehicles* (-> s3-1 vehicle-selection) sound-bank)
@@ -2753,7 +2753,7 @@
           )
         )
       )
-    (set-player-colors arg0 (the-as int (-> s4-0 base-color)) (the-as int (-> s4-0 stripe-color)) arg1)
+    (set-player-colors arg0 (the-as rgba (-> s4-0 base-color)) (the-as rgba (-> s4-0 stripe-color)) arg1)
     )
   0
   )
@@ -3179,7 +3179,8 @@
   (none)
   )
 
-(defmethod set-player-colors ((this net-world) (arg0 int) (arg1 int) (arg2 int))
+;; WARN: Return type mismatch rgba vs none.
+(defmethod set-player-colors ((this net-world) (arg0 rgba) (arg1 rgba) (arg2 int))
   (when (not (logtest? (-> this net-state flags) 1))
     (let ((v1-4 (-> this net-state players arg2)))
       (set! (-> v1-4 base-color) (the-as uint arg0))
@@ -3539,18 +3540,14 @@
       (let ((s2-0 (to-rgba (-> s5-0 base-color)))
             (a2-0 (to-rgba (-> s5-0 stripe-color)))
             )
-        (set-player-colors
-          *net-world*
-          (the-as int s2-0)
-          (the-as int a2-0)
-          (+ arg0 (* (if *net-mgr*
-                         (-> *net-mgr* game-state local-machine-idx)
-                         0
-                         )
-                     2
-                     )
-             )
-          )
+        (set-player-colors *net-world* s2-0 a2-0 (+ arg0 (* (if *net-mgr*
+                                                                (-> *net-mgr* game-state local-machine-idx)
+                                                                0
+                                                                )
+                                                            2
+                                                            )
+                                                    )
+                           )
         )
       (set-player-vehicle
         *net-world*
@@ -3625,8 +3622,8 @@
       #f
       )
     (when (not gp-0)
-      (cam-reconnect *setting-control* (view-get-active-index) self 'interp-time 'abs 0 0.0)
-      (cam-reconnect *setting-control* (view-get-active-index) self 'mode-name 'cam-race-end 0 0.0)
+      (cam-reconnect *setting-control* (view-get-active-index) self 'interp-time 'abs 0.0 0)
+      (cam-reconnect *setting-control* (view-get-active-index) self 'mode-name 'cam-race-end 0.0 0)
       (return (the-as object #f))
       )
     (set! (-> *race-end-camera-pos* quad) (-> gp-0 trans quad))
@@ -3634,15 +3631,15 @@
     (let ((s5-4 self))
       (set! self *net-game-mgr*)
       (view-push-context 0)
-      (cam-reconnect *setting-control* (view-get-active-index) (the-as net-game-mgr self) 'interp-time 'abs 0 0.0)
+      (cam-reconnect *setting-control* (view-get-active-index) (the-as net-game-mgr self) 'interp-time 'abs 0.0 0)
       (cam-reconnect
         *setting-control*
         (view-get-active-index)
         (the-as net-game-mgr self)
         'mode-name
         'cam-race-end
-        0
         0.0
+        0
         )
       (view-pop-context)
       (set! self s5-4)

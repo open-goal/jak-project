@@ -1,6 +1,7 @@
 #pragma once
 
 #include "game/graphics/opengl_renderer/BucketRenderer.h"
+#include "game/graphics/opengl_renderer/CarTextureRenderer.h"
 #include "game/graphics/opengl_renderer/DirectRenderer.h"
 #include "game/graphics/opengl_renderer/TextureAnimator.h"
 #include "game/graphics/texture/TexturePool.h"
@@ -15,7 +16,8 @@ class TextureUploadHandler : public BucketRenderer {
   TextureUploadHandler(const std::string& name,
                        int my_id,
                        std::shared_ptr<TextureAnimator> texture_animator,
-                       bool add_direct = false);
+                       bool add_direct = false,
+                       bool add_car_textures = false);
   void render(DmaFollower& dma, SharedRenderState* render_state, ScopedProfilerNode& prof) override;
   void draw_debug_window() override;
   bool empty() const override;
@@ -30,4 +32,5 @@ class TextureUploadHandler : public BucketRenderer {
   int m_upload_count = 0;
   std::shared_ptr<TextureAnimator> m_texture_animator;
   std::unique_ptr<DirectRenderer> m_direct;
+  std::unique_ptr<CarTextureRenderer> m_car_textures;
 };

@@ -2959,17 +2959,9 @@
 
 ;; WARN: Return type mismatch process vs none.
 (defun explosion-spawn ((arg0 explosion-init-params) (arg1 process-drawable))
-  (let* ((gp-0 (the-as process #f))
-         (s3-0 (get-process *default-dead-pool* explosion #x4000 1))
-         (v1-1 (when s3-0
-                 (let ((t9-1 (method-of-type explosion activate)))
-                   (t9-1 (the-as explosion s3-0) arg1 "explosion" (the-as pointer #x70004000))
-                   )
-                 (run-now-in-process s3-0 explosion-init-by-other arg0)
-                 (-> s3-0 ppointer)
-                 )
-               )
-         )
+  (let ((gp-0 (the-as process #f))
+        (v1-1 (process-spawn explosion arg0 :name "explosion" :to arg1))
+        )
     (if v1-1
         (set! gp-0 (-> v1-1 0))
         )
@@ -3421,28 +3413,23 @@
   )
 
 (defun birth-func-simple-prim ((arg0 int) (arg1 sparticle-cpuinfo) (arg2 sparticle-launchinfo))
-  (let ((s3-0 (get-process *default-dead-pool* simple-prim-particle-binding #x4000 1)))
-    (setup!
-      (the-as simple-prim-particle-binding (-> (when s3-0
-                                                 (let ((t9-1 (method-of-type process activate)))
-                                                   (t9-1 s3-0 *entity-pool* "prim" (the-as pointer #x70004000))
-                                                   )
-                                                 (run-now-in-process
-                                                   s3-0
-                                                   simple-prim-init-by-other
-                                                   *zero-vector*
-                                                   *zero-vector*
-                                                   (new 'static 'texture-id :index #x3 :page #x1)
-                                                   )
-                                                 (-> s3-0 ppointer)
-                                                 )
-                                               0
+  (setup!
+    (the-as simple-prim-particle-binding (-> (process-spawn
+                                               simple-prim-particle-binding
+                                               :init simple-prim-init-by-other
+                                               *zero-vector*
+                                               *zero-vector*
+                                               (new 'static 'texture-id :index #x3 :page #x1)
+                                               :name "prim"
+                                               :to *entity-pool*
+                                               :runtime #t
                                                )
-              )
-      arg0
-      arg1
-      arg2
-      )
+                                             0
+                                             )
+            )
+    arg0
+    arg1
+    arg2
     )
   (none)
   )

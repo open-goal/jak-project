@@ -11,4 +11,4 @@
  */
 // TODO cyrillic
 // TODO - current just using the jak 3 stuff (hopefully it's identical?)
-extern GameTextFontBank g_font_bank_jak3;
+extern GameTextFontBank g_font_bank_jakx;

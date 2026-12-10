@@ -5,6 +5,7 @@
 ;; name in dgo: net-projectile
 ;; dgos: ENGINE, GAME
 
+;; +++net-projectile-stack
 (deftype net-projectile-stack (structure)
   ((params                 projectile-init-by-other-params :inline)
    (pos                    vector :inline)
@@ -20,6 +21,7 @@
    (wpn-type               uint8)
    )
   )
+;; ---net-projectile-stack
 
 ;; DECOMP BEGINS
 
@@ -119,7 +121,7 @@
      (read-quaternion arg1 (-> this root rotation))
      )
     (('force-retarget)
-     (set! (-> this desired-target) (the-as handle (read-handle arg1)))
+     (set! (-> this desired-target) (read-handle arg1))
      )
     )
   (none)
@@ -180,7 +182,7 @@
     (set! (-> self old-dist v1-28) 4095996000.0)
     )
   (logior! (-> self options) (projectile-options po4))
-  (projectile-method-60 self)
+  (setup-collision! self)
   (let ((s5-1 (-> self root)))
     (when (type? s5-1 collide-shape-moving)
       (set! (-> self root dynam gravity y) 1228800.0)
@@ -207,12 +209,12 @@
     )
   (set! (-> self target-pos quad) (-> self base-target-pos quad))
   (set! (-> self event-hook) projectile-event-handler)
-  (projectile-method-61 self)
+  (init-proj-settings! self)
   (update-transforms (-> self root))
-  (projectile-method-54 self)
-  (projectile-method-58 self 0)
+  (draw-laser-sight self)
+  (play-impact-sound self (projectile-options))
   (when (logtest? (-> self options) (projectile-options po15))
-    (if (projectile-method-69 self)
+    (if (made-impact? self)
         (go-virtual impact)
         )
     )
@@ -226,7 +228,7 @@
         #xffff
         )
       )
-  (projectile-method-62 self)
+  (go-moving! self)
   )
 
 ;; WARN: Return type mismatch object vs none.

@@ -9,5 +9,5 @@
   "tpage-3154.go"
   "snow-icebreak-c-ag.go"
   "peak-double-flag-ag.go"
-  "peakx-vis.o"
+  "peakx-vis.go"
  ))

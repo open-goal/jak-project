@@ -10,5 +10,5 @@
   "tpage-3038.go"
   "atoll-dish-ag.go"
   "atoll-rotor-ag.go"
-  "atoll-vis.o"
+  "atoll-vis.go"
  ))

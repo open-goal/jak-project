@@ -1,5 +1,5 @@
 ("WOMBL.DGO"
- ("wheel-a-ag.o"
+ ("wheel-a-ag.go"
   "wheel-b-ag.go"
   "wheel-c-ag.go"
   "wheel-d-ag.go"
@@ -52,5 +52,5 @@
   "wombat-trunk-c-ag.go"
   "wombat-trunk-d-ag.go"
   "wombat-trunk-e-ag.go"
-  "wombl.o"
+  "wombl.go"
  ))

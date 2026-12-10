@@ -7,7 +7,9 @@
 
 #include "game/graphics/opengl_renderer/BucketRenderer.h"
 #include "game/graphics/opengl_renderer/CollideMeshRenderer.h"
+#include "game/graphics/opengl_renderer/DirectRenderer.h"
 #include "game/graphics/opengl_renderer/Fbo.h"
+#include "game/graphics/opengl_renderer/MovieRenderer.h"
 #include "game/graphics/opengl_renderer/Profiler.h"
 #include "game/graphics/opengl_renderer/Shader.h"
 #include "game/graphics/opengl_renderer/TextureAnimator.h"
@@ -72,7 +74,10 @@ class OpenGLRenderer {
 
   // rendering interface: takes the dma chain from the game, and some size/debug settings from
   // the graphics system.
-  void render(DmaFollower dma, const RenderOptions& settings);
+  void render(DmaFollower dma,
+              const RenderOptions& settings,
+              const std::shared_ptr<const VideoFrame>& movie_frame = nullptr,
+              u32 movie_caption_chain = 0);
 
  private:
   void setup_frame(const RenderOptions& settings);
@@ -80,6 +85,7 @@ class OpenGLRenderer {
   void dispatch_buckets_jak1(DmaFollower dma, ScopedProfilerNode& prof, bool sync_after_buckets);
   void dispatch_buckets_jak2(DmaFollower dma, ScopedProfilerNode& prof, bool sync_after_buckets);
   void dispatch_buckets_jak3(DmaFollower dma, ScopedProfilerNode& prof, bool sync_after_buckets);
+  void dispatch_buckets_jakx(DmaFollower dma, ScopedProfilerNode& prof, bool sync_after_buckets);
 
   void do_pcrtc_effects(float alp,
                         int brightness_contrast_color,
@@ -90,6 +96,7 @@ class OpenGLRenderer {
   void init_bucket_renderers_jak1();
   void init_bucket_renderers_jak2();
   void init_bucket_renderers_jak3();
+  void init_bucket_renderers_jakx();
   void draw_renderer_selection_window();
   void finish_screenshot(const std::string& output_name,
                          int px,
@@ -105,6 +112,8 @@ class OpenGLRenderer {
     T* ret = renderer.get();
     m_bucket_renderers.at((int)id) = std::move(renderer);
     m_bucket_categories.at((int)id) = cat;
+    m_bucket_viewports.resize(m_bucket_renderers.size(), -1);
+    m_bucket_viewports.at((int)id) = m_init_viewport;
     return ret;
   }
 
@@ -123,7 +132,13 @@ class OpenGLRenderer {
   std::shared_ptr<TextureAnimator> m_texture_animator;
   std::vector<std::unique_ptr<BucketRenderer>> m_bucket_renderers;
   std::vector<BucketCategory> m_bucket_categories;
+  // jak x: viewport that a bucket draws to, -1 for the whole screen
+  std::vector<s8> m_bucket_viewports;
+  int m_init_viewport = -1;
   class BlitDisplays* m_blit_displays = nullptr;
+  MovieRenderer m_movie_renderer;
+  std::unique_ptr<DirectRenderer> m_movie_caption_renderer;
+  void draw_movie_captions(u32 chain, ScopedProfilerNode& prof);
 
   std::array<float, (int)BucketCategory::MAX_CATEGORIES> m_category_times;
   FullScreenDraw m_blackout_renderer;

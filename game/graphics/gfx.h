@@ -22,6 +22,7 @@
 
 // forward declarations
 struct GfxGlobalSettings;
+struct VideoFrame;
 class GfxDisplay;
 
 // enum for rendering pipeline
@@ -49,6 +50,8 @@ struct GfxRendererModule {
   std::function<void(const std::string&)> force_reload_level;
   std::function<void()> force_reload_common;
   std::function<void(float)> set_pmode_alp;
+  std::function<void(std::shared_ptr<const VideoFrame>, u32)> send_movie_frame;
+  std::function<void()> discard_next_chain;
   GfxPipeline pipeline;
   const char* name;
 };
@@ -127,6 +130,8 @@ u32 vsync();
 void register_vsync_callback(std::function<void()> f);
 void clear_vsync_callback();
 u32 sync_path();
+void send_movie_frame(std::shared_ptr<const VideoFrame> frame, u32 caption_chain);
+void discard_next_chain();
 
 // matching enum in kernel-defs.gc !!
 enum class RendererTreeType { NONE = 0, TFRAG3 = 1, TIE3 = 2, INVALID };

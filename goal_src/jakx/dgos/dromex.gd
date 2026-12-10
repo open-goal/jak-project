@@ -8,5 +8,5 @@
   "tpage-3025.go"
   "drome-tunnel-drum-ag.go"
   "wind-rotor-ag.go"
-  "dromex.o"
+  "dromex.go"
  ))

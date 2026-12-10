@@ -11,5 +11,5 @@
   "sewer-part.o"
   "tpage-1949.go"
   "tpage-2295.go"
-  "havsewx-vis.o"
+  "havsewx-vis.go"
  ))

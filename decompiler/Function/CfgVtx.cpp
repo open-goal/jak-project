@@ -1151,6 +1151,13 @@ bool ControlFlowGraph::clean_up_asm_branches() {
         return true;
       }
 
+      // something else branches to the block after the delay slot.
+      for (auto* p : b1->pred) {
+        if (p != b0 && p != bds) {
+          return true;
+        }
+      }
+
       if (debug_asm_branch) {
         lg::debug("Looks like asm likely branch: {} {} to {}", b0->to_string(), bds->to_string(),
                   b1->to_string());

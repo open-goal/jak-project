@@ -5,5 +5,5 @@
   "tpage-2848.go"
   "time-freeze-ag.go"
   "time-freeze-debris-ag.go"
-  "cnsptbox.o"
+  "cnsptbox.go"
  ))

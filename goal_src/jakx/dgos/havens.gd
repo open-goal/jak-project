@@ -1,5 +1,5 @@
 ("HAVENS.DGO"
- ("tpage-1997.o"
+ ("tpage-1997.go"
   "tpage-1687.go"
   "tpage-2241.go"
   "tpage-1852.go"
@@ -8,5 +8,5 @@
   "haven-gen-light-debris-ag.go"
   "haven-gen-light-ag.go"
   "haven-trashcan-ag.go"
-  "havens.o"
+  "havens.go"
  ))

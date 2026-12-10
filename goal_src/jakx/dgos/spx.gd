@@ -5,5 +5,5 @@
   "tpage-2300.go"
   "tpage-2422.go"
   "spar-lighthouse-light-ag.go"
-  "spargusx-vis.o"
+  "spargusx-vis.go"
  ))

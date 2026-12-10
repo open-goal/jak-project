@@ -84,7 +84,7 @@
             0
             )
           (else
-            (hud-indicator-method-24 s3-0)
+            (hide-items s3-0)
             (set! (-> s3-0 enemy-distance) (square 40960000.0))
             (set! (-> s3-0 target) (the-as handle #f))
             )
@@ -156,10 +156,14 @@
            (s3-2 (the-as net-enemy (handle->process (-> s4-2 target))))
            )
       (when s3-2
-        (hud-health-method-24 (the-as hud-health (-> s4-2 items 1)) (/ (-> s3-2 health) (-> s3-2 info max-health)) #f)
+        (update-health
+          (the-as hud-health (-> s4-2 items 1))
+          (/ (-> s3-2 health) (-> s3-2 info max-health))
+          (the-as net-player #f)
+          )
         (set! (-> s4-2 target-position quad) (-> (get-trans s3-2 0) quad))
         (set-string! (the-as hud-item-string (-> s4-2 items 0)) "")
-        (hud-indicator-method-25 s4-2 (new 'static 'rgba :r #x40 :g #x40 :b #x40 :a #x80) 4)
+        (set-colors! s4-2 (new 'static 'rgba :r #x40 :g #x40 :b #x40 :a #x80) (font-color orange))
         )
       )
     )
@@ -188,7 +192,7 @@
                                                 :flags (hud-item-flag center-x bit16 bit17 bit18)
                                                 :effect #f
                                                 :font-effect #x8
-                                                :color #x5
+                                                :color (font-color yellow)
                                                 :font-flags (hud-string-flag middle ff8 italic)
                                                 :has-outline #t
                                                 )
@@ -262,7 +266,7 @@
                                                 :flags (hud-item-flag center-x bit16 bit17 bit18)
                                                 :effect #f
                                                 :font-effect #x8
-                                                :color #x5
+                                                :color (font-color yellow)
                                                 :font-flags (hud-string-flag middle ff8 italic)
                                                 :has-outline #t
                                                 )
@@ -336,7 +340,7 @@
                                                 :flags (hud-item-flag center-x bit16 bit17 bit18)
                                                 :effect #f
                                                 :font-effect #x8
-                                                :color #x5
+                                                :color (font-color yellow)
                                                 :font-flags (hud-string-flag middle ff8 italic)
                                                 :has-outline #t
                                                 )
@@ -410,7 +414,7 @@
                                                 :flags (hud-item-flag center-x bit16 bit17 bit18)
                                                 :effect #f
                                                 :font-effect #x8
-                                                :color #x5
+                                                :color (font-color yellow)
                                                 :font-flags (hud-string-flag middle ff8 italic)
                                                 :has-outline #t
                                                 )
@@ -484,7 +488,7 @@
                                                 :flags (hud-item-flag center-x bit16 bit17 bit18)
                                                 :effect #f
                                                 :font-effect #x8
-                                                :color #x5
+                                                :color (font-color yellow)
                                                 :font-flags (hud-string-flag middle ff8 italic)
                                                 :has-outline #t
                                                 )
@@ -661,7 +665,7 @@
                                                 :flags (hud-item-flag center-x bit16 bit17 bit18)
                                                 :effect #f
                                                 :font-effect #x8
-                                                :color #x5
+                                                :color (font-color yellow)
                                                 :font-flags (hud-string-flag middle ff8 italic)
                                                 :has-outline #t
                                                 )
@@ -735,7 +739,7 @@
                                                 :flags (hud-item-flag center-x bit16 bit17 bit18)
                                                 :effect #f
                                                 :font-effect #x8
-                                                :color #x5
+                                                :color (font-color yellow)
                                                 :font-flags (hud-string-flag middle ff8 italic)
                                                 :has-outline #t
                                                 )
@@ -809,7 +813,7 @@
                                                 :flags (hud-item-flag center-x bit16 bit17 bit18)
                                                 :effect #f
                                                 :font-effect #x8
-                                                :color #x5
+                                                :color (font-color yellow)
                                                 :font-flags (hud-string-flag middle ff8 italic)
                                                 :has-outline #t
                                                 )
@@ -883,7 +887,7 @@
                                                 :flags (hud-item-flag center-x bit16 bit17 bit18)
                                                 :effect #f
                                                 :font-effect #x8
-                                                :color #x5
+                                                :color (font-color yellow)
                                                 :font-flags (hud-string-flag middle ff8 italic)
                                                 :has-outline #t
                                                 )
@@ -957,7 +961,7 @@
                                                 :flags (hud-item-flag center-x bit16 bit17 bit18)
                                                 :effect #f
                                                 :font-effect #x8
-                                                :color #x5
+                                                :color (font-color yellow)
                                                 :font-flags (hud-string-flag middle ff8 italic)
                                                 :has-outline #t
                                                 )
@@ -1311,7 +1315,7 @@
                             )
                         )
                   )
-                (create-points-icon (the-as process-drawable s3-0) (-> arg3 param 1) #f)
+                (create-points-icon (the-as process-drawable s3-0) (-> arg3 param 1) (the-as vector #f))
                 (view-pop-context)
                 (format 0 "show score ~D~%" (-> arg3 param 1))
                 )
@@ -1400,8 +1404,8 @@
          (send-event (get-vehicle this) 'set 'camera-inside-view #f)
          (set! (-> this in-big-air) #t)
          (when (not (finish-scheduled? this))
-           (cam-reconnect *setting-control* (view-get-active-index) pp 'interp-time 'abs 0 0.0)
-           (cam-reconnect *setting-control* (view-get-active-index) pp 'mode-name 'cam-vehicle-crash 0 0.0)
+           (cam-reconnect *setting-control* (view-get-active-index) pp 'interp-time 'abs 0.0 0)
+           (cam-reconnect *setting-control* (view-get-active-index) pp 'mode-name 'cam-vehicle-crash 0.0 0)
            )
          )
        )

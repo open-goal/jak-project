@@ -1552,46 +1552,34 @@
     (set! (-> gp-1 tracked-obj) (process->handle self))
     (set! (-> gp-1 max-num-crumbs) 325)
     (set! (-> gp-1 appearance) *transport-tread-settings*)
-    (let* ((v1-64
-             (estimate-light-trail-mem-usage
-               (the-as uint (-> gp-1 max-num-crumbs))
-               (the-as uint (= (-> gp-1 appearance lie-mode) (lie-mode use-two-strips)))
-               )
-             )
-           (s5-2 (get-process *default-dead-pool* tread-trail-tracker (+ v1-64 8192) 1))
-           )
+    (let ((v1-64
+            (estimate-light-trail-mem-usage
+              (the-as uint (-> gp-1 max-num-crumbs))
+              (the-as uint (= (-> gp-1 appearance lie-mode) (lie-mode use-two-strips)))
+              )
+            )
+          )
       (set! (-> self tread1)
-            (process->handle (-> (when s5-2
-                                   (let ((t9-16 (method-of-type process activate)))
-                                     (t9-16 s5-2 self "light-trail" (the-as pointer #x70004000))
-                                     )
-                                   (run-now-in-process s5-2 tread-trail-tracker-init-by-other gp-1)
-                                   (-> s5-2 ppointer)
-                                   )
-                                 0
-                                 )
-                             )
+            (process->handle
+              (-> (process-spawn tread-trail-tracker gp-1 :name "light-trail" :to self :stack-size (+ v1-64 8192) :runtime #t)
+                  0
+                  )
+              )
             )
       )
-    (let* ((v1-73
-             (estimate-light-trail-mem-usage
-               (the-as uint (-> gp-1 max-num-crumbs))
-               (the-as uint (= (-> gp-1 appearance lie-mode) (lie-mode use-two-strips)))
-               )
-             )
-           (s5-3 (get-process *default-dead-pool* tread-trail-tracker (+ v1-73 8192) 1))
-           )
+    (let ((v1-73
+            (estimate-light-trail-mem-usage
+              (the-as uint (-> gp-1 max-num-crumbs))
+              (the-as uint (= (-> gp-1 appearance lie-mode) (lie-mode use-two-strips)))
+              )
+            )
+          )
       (set! (-> self tread2)
-            (process->handle (-> (when s5-3
-                                   (let ((t9-20 (method-of-type process activate)))
-                                     (t9-20 s5-3 self "light-trail" (the-as pointer #x70004000))
-                                     )
-                                   (run-now-in-process s5-3 tread-trail-tracker-init-by-other gp-1)
-                                   (-> s5-3 ppointer)
-                                   )
-                                 0
-                                 )
-                             )
+            (process->handle
+              (-> (process-spawn tread-trail-tracker gp-1 :name "light-trail" :to self :stack-size (+ v1-73 8192) :runtime #t)
+                  0
+                  )
+              )
             )
       )
     )
@@ -2123,21 +2111,9 @@
     (task-node-close! (game-task-node desert-rescue-post-intro) 'event)
     (let ((gp-1 (new 'stack-no-clear 'desert-rescue-transport-init-params)))
       (init-transport-params! self gp-1)
-      (let ((s5-0 (get-process *default-dead-pool* desert-rescue-transport #x4000 1)))
-        (set! (-> self current-transport)
-              (process->handle
-                (-> (when s5-0
-                      (let ((t9-6 (method-of-type desert-rescue-transport activate)))
-                        (t9-6 (the-as desert-rescue-transport s5-0) self "desert-rescue-transport" (the-as pointer #x70004000))
-                        )
-                      (run-now-in-process s5-0 desert-rescue-transport-init-by-other gp-1)
-                      (-> s5-0 ppointer)
-                      )
-                    0
-                    )
-                )
-              )
-        )
+      (set! (-> self current-transport)
+            (process->handle (-> (process-spawn desert-rescue-transport gp-1 :name "desert-rescue-transport" :to self) 0))
+            )
       )
     (was-squad-manager-start self)
     (let ((v1-13 *was-squad-control*))

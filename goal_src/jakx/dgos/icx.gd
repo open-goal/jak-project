@@ -5,5 +5,5 @@
   "tpage-2719.go"
   "tpage-3120.go"
   "ice-flag-ag.go"
-  "icex-vis.o"
+  "icex-vis.go"
  ))

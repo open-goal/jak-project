@@ -63,6 +63,9 @@ struct GraphicsData {
   u64 frame_idx = 0;
   u64 frame_idx_of_input_data = 0;
   bool has_data_to_render = false;
+  std::shared_ptr<const VideoFrame> movie_frame;
+  u32 movie_caption_chain = 0;
+  bool discard_next_chain = false;
   FixedChunkDmaCopier dma_copier;
 
   // texture pool
@@ -486,6 +489,14 @@ void render_game_frame(int game_width,
   }
   // render that chain.
   if (got_chain) {
+    std::shared_ptr<const VideoFrame> movie_frame;
+    u32 movie_caption_chain = 0;
+    {
+      std::unique_lock<std::mutex> lock(g_gfx_data->dma_mutex);
+      movie_frame = std::move(g_gfx_data->movie_frame);
+      movie_caption_chain = g_gfx_data->movie_caption_chain;
+      g_gfx_data->movie_frame = nullptr;
+    }
     g_gfx_data->frame_idx_of_input_data = g_gfx_data->frame_idx;
     RenderOptions options;
     options.game_res_w = game_width;
@@ -530,7 +541,7 @@ void render_game_frame(int game_width,
 
     options.draw_small_profiler_window =
         g_gfx_data->debug_gui.master_enable && g_gfx_data->debug_gui.small_profiler;
-    options.pmode_alp_register = g_gfx_data->pmode_alp;
+    options.pmode_alp_register = movie_frame ? 1.f : g_gfx_data->pmode_alp;
 
     GLint msaa_max;
     glGetIntegerv(GL_MAX_SAMPLES, &msaa_max);
@@ -540,12 +551,13 @@ void render_game_frame(int game_width,
 
     if constexpr (run_dma_copy) {
       auto& chain = g_gfx_data->dma_copier.get_last_result();
-      g_gfx_data->ogl_renderer.render(DmaFollower(chain.data.data(), chain.start_offset), options);
+      g_gfx_data->ogl_renderer.render(DmaFollower(chain.data.data(), chain.start_offset), options,
+                                      movie_frame, movie_caption_chain);
     } else {
       auto p = scoped_prof("ogl-render");
       g_gfx_data->ogl_renderer.render(DmaFollower(g_gfx_data->dma_copier.get_last_input_data(),
                                                   g_gfx_data->dma_copier.get_last_input_offset()),
-                                      options);
+                                      options, movie_frame, movie_caption_chain);
     }
   }
 
@@ -784,6 +796,10 @@ void gl_send_chain(const void* data, u32 offset) {
           "multiple times per frame?");
       return;
     }
+    if (g_gfx_data->discard_next_chain) {
+      g_gfx_data->discard_next_chain = false;
+      return;
+    }
 
     // we copy the dma data and give a copy of it to the render.
     // the copy has a few advantages:
@@ -802,6 +818,24 @@ void gl_send_chain(const void* data, u32 offset) {
 
     g_gfx_data->has_data_to_render = true;
     g_gfx_data->dma_cv.notify_all();
+  }
+}
+
+void gl_send_movie_frame(std::shared_ptr<const VideoFrame> frame, u32 caption_chain) {
+  if (g_gfx_data) {
+    gl_sync_path();
+    std::unique_lock<std::mutex> lock(g_gfx_data->dma_mutex);
+    g_gfx_data->movie_frame = std::move(frame);
+    g_gfx_data->movie_caption_chain = caption_chain;
+    g_gfx_data->has_data_to_render = true;
+    g_gfx_data->dma_cv.notify_all();
+  }
+}
+
+void gl_discard_next_chain() {
+  if (g_gfx_data) {
+    std::unique_lock<std::mutex> lock(g_gfx_data->dma_mutex);
+    g_gfx_data->discard_next_chain = true;
   }
 }
 
@@ -869,6 +903,8 @@ const GfxRendererModule gRendererOpenGL = {
     gl_force_reload_level,   // force_reload_level
     gl_force_reload_common,  // force_reload_common
     gl_set_pmode_alp,        // set_pmode_alp
+    gl_send_movie_frame,     // send_movie_frame
+    gl_discard_next_chain,   // discard_next_chain
     GfxPipeline::OpenGL,     // pipeline
     "OpenGL 4.3"             // name
 };

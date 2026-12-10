@@ -102,13 +102,10 @@ struct ISO_VAGCommand : ISO_Hdr {
   int priority_pq = 0;     // 296
   int art_flag = 0;        // 300
   int music_flag = 0;      // 304
-  int updated_trans = 0;   // 308
-  int trans[3];            // 312
-  int fo_min;              // 324
-  int fo_max;              // 328
-  int fo_curve;            // 332
-  int play_group = 0;      // 336
-  int movie_flag = 0;      // 340
+  int use_pan = 0;
+  int pan = 0;
+  int play_group = 0;  // 336
+  int movie_flag = 0;  // 340
 };
 
 struct VagStreamData {

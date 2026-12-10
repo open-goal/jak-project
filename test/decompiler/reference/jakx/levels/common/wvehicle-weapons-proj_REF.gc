@@ -1,0 +1,3104 @@
+;;-*-Lisp-*-
+(in-package goal)
+
+;; definition of type mine-a
+(deftype mine-a (process-focusable)
+  ((shooter            handle)
+   (destination-point  vector      :inline)
+   (destination-rot    quaternion  :inline)
+   (traj               trajectory  :inline)
+   (beepy              sound-id)
+   (trail-tracker      handle)
+   (warning            warning-hud-icon)
+   )
+  (:state-methods
+    idle
+    falling
+    die
+    )
+  (:methods
+    (mine-a-method-62 (_type_) none)
+    (set-launch-transform! (_type_ wvehicle) quaternion)
+    )
+  )
+
+;; definition for method 3 of type mine-a
+(defmethod inspect ((this mine-a))
+  (when (not this)
+    (set! this this)
+    (goto cfg-4)
+    )
+  (let ((t9-0 (method-of-type process-focusable inspect)))
+    (t9-0 this)
+    )
+  (format #t "~2Tshooter: ~D~%" (-> this shooter))
+  (format #t "~2Tdestination-point: #<vector @ #x~X>~%" (-> this destination-point))
+  (format #t "~2Tdestination-rot: #<quaternion @ #x~X>~%" (-> this destination-rot))
+  (format #t "~2Ttraj: #<trajectory @ #x~X>~%" (-> this traj))
+  (format #t "~2Tbeepy: ~D~%" (-> this beepy))
+  (format #t "~2Ttrail-tracker: ~D~%" (-> this trail-tracker))
+  (format #t "~2Twarning: ~A~%" (-> this warning))
+  (label cfg-4)
+  this
+  )
+
+;; definition for function mine-a-init-remote
+;; WARN: Return type mismatch int vs object.
+(defbehavior mine-a-init-remote mine-a ((arg0 mem-buffer))
+  (register self -1 #xffff)
+  (init-remote self arg0)
+  (post-init-remote self)
+  0
+  )
+
+;; definition for method 41 of type mine-a
+(defmethod spawn-remote ((this mine-a) (arg0 mem-buffer))
+  (ppointer->process (process-spawn mine-a :init mine-a-init-remote arg0 :name "mine-a"))
+  )
+
+;; definition for method 37 of type mine-a
+;; WARN: Return type mismatch int vs none.
+(defmethod write-msg-map ((this mine-a) (arg0 net-process-class-info))
+  0
+  (none)
+  )
+
+;; definition for symbol *msg-map-mine-a*, type (array symbol)
+(define *msg-map-mine-a* (new 'static 'boxed-array :type symbol :length 0 :allocated-length 64))
+
+;; definition for symbol *net-process-class-info-mine-a*, type net-process-class-info
+(define *net-process-class-info-mine-a* (new 'static 'net-process-class-info))
+
+;; failed to figure out what this is:
+(set! (-> *net-process-class-info-mine-a* msg-map) *msg-map-mine-a*)
+
+;; failed to figure out what this is:
+(write-msg-map-rec mine-a *net-process-class-info-mine-a*)
+
+;; failed to figure out what this is:
+(set! (-> *net-process-class-info-mine-a* owner-type) mine-a)
+
+;; failed to figure out what this is:
+(net-process-class-register *net-process-class-info-mine-a*)
+
+;; definition for method 40 of type mine-a
+(defmethod get-class-info ((this mine-a))
+  *net-process-class-info-mine-a*
+  )
+
+;; failed to figure out what this is:
+(defskelgroup skel-mine-a mine-a mine-a-lod0-jg mine-a-idle-ja
+              ((mine-a-lod0-mg (meters 999999)))
+              :bounds (static-spherem 0 0 0 4.75)
+              :texture-level 18
+              :origin-joint-index 3
+              )
+
+;; definition for method 10 of type mine-a
+(defmethod deactivate ((this mine-a))
+  "Make a process dead, clean it up, remove it from the active pool, and return to dead pool."
+  (sound-stop (-> this beepy) #t)
+  (call-parent-method this)
+  (none)
+  )
+
+;; definition for method 7 of type mine-a
+(defmethod relocate ((this mine-a) (offset int))
+  (if (nonzero? (-> this warning))
+      (&+! (-> this warning) offset)
+      )
+  (call-parent-method this offset)
+  )
+
+;; failed to figure out what this is:
+(defstate idle (mine-a)
+  :virtual #t
+  :event (behavior ((proc process) (argc int) (message symbol) (block event-message-block))
+    (case message
+      (('touched)
+       (if (and (or (time-elapsed? (-> self state-time) (seconds 1)) (!= (-> self shooter) (process->handle proc)))
+                V_R_MINE1_ARMED?
+                )
+           (go-virtual die)
+           )
+       )
+      (('attack)
+       (let ((v1-9 (the-as object (-> block param 1))))
+         (if (and (< 3.0 (-> (the-as attack-info v1-9) damage)) V_R_MINE1_ARMED?)
+             (go-virtual die)
+             )
+         )
+       )
+      )
+    )
+  :enter (behavior ()
+    (case (if *net-world*
+              (the-as int (-> *net-world* task-node-info net-play-mode))
+              18
+              )
+      ((15)
+       (set-vector! (-> self root scale) 0.5 0.5 0.5 1.0)
+       )
+      (else
+        (set-vector! (-> self root scale) 1.0 1.0 1.0 1.0)
+        )
+      )
+    (quaternion-normalize! (-> self root rotation))
+    (if (not (registered? self))
+        (register self 8 #xffff)
+        )
+    (set-time! (-> self state-time))
+    )
+  :exit (behavior ()
+    (sound-stop (-> self beepy) #t)
+    )
+  :code (behavior ()
+    (local-vars
+      (a2-1 float)
+      (a2-2 float)
+      (s2-0 float)
+      (s2-1 float)
+      (s3-0 float)
+      (s3-1 float)
+      (s4-0 (function float float float float float float))
+      (s4-1 (function float float float float float float))
+      (s5-0 time-frame)
+      (s5-1 time-frame)
+      )
+    (until #f
+      (let ((v1-1 (make-sound-instance snd-mine-beep-1 (new 'static 'sound-id) (the-as handle #f))))
+        (set! (-> self beepy) (the-as sound-id (if v1-1
+                                                   (the-as int (-> v1-1 id))
+                                                   0
+                                                   )
+                                      )
+              )
+        )
+      (let ((gp-0 (current-time)))
+        (until (>= s5-0 (the int (s4-0 s3-0 s2-0 a2-1 102400.0 491520.0)))
+          (spawn-from-cspace (-> self part) (joint-node mine-a-lod0-jg blinking_light))
+          (suspend)
+          (set! s5-0 (- (current-time) gp-0))
+          (set! s4-0 lerp-scale-clamp)
+          (set! s3-0 9.0)
+          (set! s2-0 60.0)
+          (set! a2-1 (if (view-get-active-target)
+                         (vector-vector-xz-distance (-> self root trans) (-> (view-get-active-target) root trans))
+                         4096000.0
+                         )
+                )
+          )
+        )
+      (sound-stop (-> self beepy) #t)
+      (let ((gp-1 (current-time)))
+        (until (>= s5-1 (the int (s4-1 s3-1 s2-1 a2-2 102400.0 491520.0)))
+          (suspend)
+          (set! s5-1 (- (current-time) gp-1))
+          (set! s4-1 lerp-scale-clamp)
+          (set! s3-1 9.0)
+          (set! s2-1 60.0)
+          (set! a2-2 (if (view-get-active-target)
+                         (vector-vector-xz-distance (-> self root trans) (-> (view-get-active-target) root trans))
+                         4096000.0
+                         )
+                )
+          )
+        )
+      (if (time-elapsed? (-> self state-time) (seconds 30))
+          (go-virtual die)
+          )
+      )
+    #f
+    )
+  :post (behavior ()
+    (warning-hud-draw (-> self warning) (get-trans self 4) (-> self level))
+    (ja-post)
+    )
+  )
+
+;; failed to figure out what this is:
+(defstate falling (mine-a)
+  :virtual #t
+  :event (behavior ((proc process) (argc int) (message symbol) (block event-message-block))
+    (case message
+      (('touched)
+       (if (or (time-elapsed? (-> self state-time) (seconds 1)) (!= (-> self shooter) (process->handle proc)))
+           (go-virtual die)
+           )
+       )
+      (('attack)
+       (let ((v1-8 (the-as object (-> block param 1))))
+         (if (and (< 3.0 (-> (the-as attack-info v1-8) damage))
+                  (not (and (time-elapsed? (-> self state-time) (seconds 1))
+                            (= (-> (the-as attack-info v1-8) attacker) (-> self shooter))
+                            )
+                       )
+                  )
+             (go-virtual die)
+             )
+         )
+       )
+      )
+    )
+  :enter (behavior ()
+    (if (not (registered? self))
+        (register self 8 #xffff)
+        )
+    (setup-from-to-duration! (-> self traj) (-> self root trans) (-> self destination-point) 0.8 -163840.0)
+    (set-time! (-> self state-time))
+    (set! (-> self trail-tracker)
+          (ppointer->handle (light-trail-tracker-spawn
+                              light-trail-tracker-projectile
+                              :to self
+                              :param-list ((tracked-obj (process->handle self))
+                               (appearance *mine-trail-purple*)
+                               (max-num-crumbs (the int (* 0.25 (the float (-> *mine-trail-purple* max-age)))))
+                               (track-immediately? #t)
+                               )
+                              )
+                            )
+          )
+    )
+  :exit (behavior ()
+    (case (if *net-world*
+              (the-as int (-> *net-world* task-node-info net-play-mode))
+              18
+              )
+      ((15)
+       (set-vector! (-> self root scale) 0.5 0.5 0.5 1.0)
+       )
+      (else
+        (set-vector! (-> self root scale) 1.0 1.0 1.0 1.0)
+        )
+      )
+    (send-event (handle->process (-> self trail-tracker)) 'notice 'die)
+    )
+  :trans (behavior ()
+    (if (< (-> self root trans y) -4194304.0)
+        (go-virtual die)
+        )
+    )
+  :code (behavior ()
+    (let ((v1-1 (make-sound-instance snd-mine-eject (new 'static 'sound-id) (the-as handle #f))))
+      (if v1-1
+          (-> v1-1 id)
+          0
+          )
+      )
+    (let ((gp-0 (new 'stack-no-clear 'inline-array 'quaternion 1)))
+      (quaternion-copy! (-> gp-0 0) (-> self root rotation))
+      (suspend-for (seconds 0.8)
+        (compute-trans-at-time
+          (-> self traj)
+          (* 0.0033333334 (the float (- (current-time) time)))
+          (-> self root trans)
+          )
+        (quaternion-slerp!
+          (-> self root rotation)
+          (-> gp-0 0)
+          (-> self destination-rot)
+          (* 0.004166667 (the float (- (current-time) time)))
+          )
+        )
+      )
+    (let ((v1-23 (make-sound-instance snd-mine-land (new 'static 'sound-id) (the-as handle #f))))
+      (if v1-23
+          (-> v1-23 id)
+          0
+          )
+      )
+    (go-virtual idle)
+    )
+  :post (behavior ()
+    (let ((f0-1 (* 0.004166667 (the float (- (current-time) (-> self state-time))))))
+      (case (if *net-world*
+                (the-as int (-> *net-world* task-node-info net-play-mode))
+                18
+                )
+        ((15)
+         (vector-float*! (-> self root scale) (new 'static 'vector :x 0.5 :y 0.5 :z 0.5 :w 1.0) f0-1)
+         )
+        (else
+          (vector-float*! (-> self root scale) (new 'static 'vector :x 1.0 :y 1.0 :z 1.0 :w 1.0) f0-1)
+          )
+        )
+      )
+    (warning-hud-draw (-> self warning) (get-trans self 4) (-> self level))
+    (ja-post)
+    )
+  )
+
+;; failed to figure out what this is:
+(defstate die (mine-a)
+  :virtual #t
+  :enter (behavior ()
+    (if (registered? self)
+        (unregister self #t (the-as mem-buffer #f))
+        )
+    )
+  :code (behavior ()
+    (let ((gp-0 (new 'stack-no-clear 'explosion-init-params)))
+      (set! (-> gp-0 spawn-point quad) (-> self root trans quad))
+      (quaternion-identity! (-> gp-0 spawn-quat))
+      (set! (-> gp-0 radius) 102400.0)
+      (set! (-> gp-0 scale) 2.0)
+      (let ((v1-4 (-> *part-group-id-table* 260)))
+        (set! (-> gp-0 group) v1-4)
+        (set! (-> gp-0 group-on-kill) v1-4)
+        )
+      (set! (-> gp-0 collide-with)
+            (collide-spec backgnd jak crate civilian enemy obstacle vehicle-sphere hit-by-others-list player-list pusher)
+            )
+      (set! (-> gp-0 damage) (if (= (if *net-world*
+                                        (the-as int (-> *net-world* task-node-info net-play-mode))
+                                        18
+                                        )
+                                    10
+                                    )
+                                 20.0
+                                 60.0
+                                 )
+            )
+      (set! (-> gp-0 damage-scale) 1.0)
+      (set! (-> gp-0 vehicle-damage-factor) 1.0)
+      (set! (-> gp-0 vehicle-impulse-factor) 0.9)
+      (set! (-> gp-0 ignore-proc) (process->handle (if (not (time-elapsed? (-> self state-time) (seconds 3)))
+                                                       (handle->process (-> self shooter))
+                                                       )
+                                                   )
+            )
+      (set! (-> gp-0 attacker) (process->handle (handle->process (-> self shooter))))
+      (set! (-> gp-0 collide-lof-check?) #f)
+      (set! (-> gp-0 velocity quad) (the-as uint128 0))
+      (set! (-> gp-0 wpn-type) (logior (if #f
+                                           128
+                                           0
+                                           )
+                                       8
+                                       )
+            )
+      (explosion-spawn gp-0 self)
+      )
+    (let ((v1-30 (make-sound-instance snd-mine-explode (new 'static 'sound-id) (the-as handle #f))))
+      (if v1-30
+          (-> v1-30 id)
+          0
+          )
+      )
+    (logior! (-> self draw status) (draw-control-status no-draw))
+    (let ((v1-37 (-> self root root-prim)))
+      (set! (-> v1-37 prim-core collide-as) (collide-spec))
+      (set! (-> v1-37 prim-core collide-with) (collide-spec))
+      )
+    0
+    (while (-> self child)
+      (suspend)
+      )
+    )
+  )
+
+;; definition for method 11 of type mine-a
+(defmethod init-from-entity! ((this mine-a) (arg0 entity-actor))
+  (mine-a-method-62 this)
+  (process-drawable-from-entity! this arg0)
+  (set! (-> this shooter) (the-as handle #f))
+  (go (method-of-object this idle))
+  )
+
+;; definition for function mine-a-init-by-other
+;; INFO: Used lq/sq
+(defbehavior mine-a-init-by-other mine-a ((arg0 vector) (arg1 quaternion) (arg2 wvehicle))
+  (set! (-> self level) (-> *level* level-default))
+  (mine-a-method-62 self)
+  (set! (-> self destination-point quad) (-> arg0 quad))
+  (quaternion-copy! (-> self destination-rot) arg1)
+  (set-launch-transform! self arg2)
+  (set! (-> self shooter) (process->handle arg2))
+  (if (not (registered? self))
+      (register self 8 #xffff)
+      )
+  (go-virtual falling)
+  )
+
+;; definition for method 63 of type mine-a
+(defmethod set-launch-transform! ((this mine-a) (arg0 wvehicle))
+  (get-hardpoint-transform arg0 (the-as transformq (-> this root trans)) 2)
+  (quaternion*! (-> this root rotation) (-> this root rotation) (new 'static 'quaternion :x 1.0))
+  )
+
+;; definition for method 51 of type mine-a
+(defmethod get-trans ((this mine-a) (arg0 int))
+  "Get the `trans` for this process."
+  (let ((v0-0 (new 'static 'vector :w 1.0)))
+    (cond
+      ((= arg0 3)
+       (vector+float*! v0-0 (-> this root trans) (-> this node-list data 0 bone transform uvec) 4096.0)
+       )
+      ((= arg0 4)
+       (vector+float*! v0-0 (-> this root trans) (-> this node-list data 0 bone transform uvec) 4096.0)
+       )
+      (else
+        (call-parent-method this arg0)
+        )
+      )
+    )
+  )
+
+;; definition for method 62 of type mine-a
+;; INFO: Used lq/sq
+;; WARN: Return type mismatch int vs none.
+(defmethod mine-a-method-62 ((this mine-a))
+  (let ((s4-0 -4194305)
+        (s5-0 (new 'process 'collide-shape this (collide-list-enum usually-hit-by-player)))
+        )
+    (set! (-> s5-0 penetrate-using) (the-as penetrate -1))
+    (set! (-> s5-0 penetrated-by) (the-as penetrate s4-0))
+    (let ((v1-3 (new 'process 'collide-shape-prim-sphere s5-0 (the-as uint 0))))
+      (set! (-> v1-3 prim-core collide-as) (collide-spec obstacle))
+      (set-vector! (-> v1-3 local-sphere) 0.0 0.0 0.0 24576.0)
+      (set! (-> s5-0 total-prims) (the-as uint 1))
+      (set! (-> s5-0 root-prim) v1-3)
+      )
+    (set! (-> s5-0 nav-radius) (* 0.75 (-> s5-0 root-prim local-sphere w)))
+    (let ((v1-6 (-> s5-0 root-prim)))
+      (set! (-> s5-0 backup-collide-as) (-> v1-6 prim-core collide-as))
+      (set! (-> s5-0 backup-collide-with) (-> v1-6 prim-core collide-with))
+      )
+    (set! (-> s5-0 event-self) 'touched)
+    (set! (-> this root) s5-0)
+    )
+  (initialize-skeleton this (art-group-get-by-name *level* "skel-mine-a" (the-as (pointer level) #f)) 0)
+  (set! (-> this warning) (new 'process 'warning-hud-icon))
+  (set! (-> this part) (create-launch-control (-> *part-group-id-table* 253) this))
+  (cond
+    ((>= (-> *attackable-hash* len1) (-> *attackable-hash* len0))
+     (format 0 "Attackable hash has been overfilled. Tell Elan.~%")
+     (break!)
+     0
+     )
+    (else
+      (let ((s5-2 (-> *attackable-hash* len1)))
+        (+! (-> *attackable-hash* len1) 1)
+        (set! (-> *attackable-hash* procs s5-2) (process->handle this))
+        (set! (-> *attackable-hash* trans s5-2 quad) (-> (get-trans this 3) quad))
+        (set! (-> *attackable-hash* masks s5-2) (the-as uint (get-search-info-flag this)))
+        )
+      )
+    )
+  (none)
+  )
+
+;; definition for method 15 of type mine-a
+(defmethod write-create-data ((this mine-a) (arg0 mem-buffer))
+  (write-vector arg0 (-> this root trans))
+  (write-vector arg0 (-> this destination-point))
+  (write-quaternion arg0 (-> this destination-rot))
+  (let ((v1-10 (as-type (handle->process (-> this shooter)) process-nettable)))
+    (if v1-10
+        (write-uint16 arg0 (-> (the-as process-nettable v1-10) net-id))
+        (write-uint16 arg0 (the-as uint #xffff))
+        )
+    )
+  (none)
+  )
+
+;; definition for method 35 of type mine-a
+;; INFO: Used lq/sq
+;; WARN: Return type mismatch object vs none.
+(defmethod init-remote ((this mine-a) (arg0 mem-buffer))
+  (mine-a-method-62 this)
+  (let ((s5-0 (new 'stack-no-clear 'mine-a-init-remote-work)))
+    (read-vector arg0 (-> this root trans))
+    (read-vector arg0 (-> s5-0 destination-point))
+    (read-quaternion arg0 (-> s5-0 destination-rot))
+    (set! (-> s5-0 shooter-net-id) (read-uint16 arg0))
+    (set! (-> this destination-point quad) (-> s5-0 destination-point quad))
+    (quaternion-copy! (-> this destination-rot) (-> s5-0 destination-rot))
+    (let ((a0-10 (get-process-by-net-id *net-process-mgr* (the-as int (-> s5-0 shooter-net-id)))))
+      (set! (-> this shooter) (if a0-10
+                                  (process->handle a0-10)
+                                  (the-as handle #f)
+                                  )
+            )
+      )
+    )
+  (if (handle->process (-> this shooter))
+      (go (method-of-object this falling))
+      (go (method-of-object this idle))
+      )
+  (none)
+  )
+
+;; definition for method 18 of type mine-a
+;; WARN: Return type mismatch object vs none.
+(defmethod on-destroy ((this mine-a) (arg0 mem-buffer))
+  (if (registered? this)
+      (unregister this #f (the-as mem-buffer #f))
+      )
+  (go (method-of-object this die))
+  (none)
+  )
+
+;; definition of type mine-b
+(deftype mine-b (process-focusable)
+  ((shooter            handle)
+   (glued-to           handle)
+   (destination-point  vector      :inline)
+   (destination-rot    quaternion  :inline)
+   (traj               trajectory  :inline)
+   (cached-rp-trans    vector      :inline)
+   (trail-tracker      handle)
+   (beepy              sound-id)
+   (attach-point       int32)
+   (looseness          int32)
+   (expires-on         time-frame)
+   (warning            warning-hud-icon)
+   )
+  (:state-methods
+    idle
+    falling
+    (leaping-onto symbol int)
+    attached
+    shake-off
+    die
+    )
+  (:methods
+    (mine-b-method-65 (_type_) none)
+    (set-launch-transform! (_type_ wvehicle) quaternion)
+    )
+  )
+
+;; definition for method 3 of type mine-b
+(defmethod inspect ((this mine-b))
+  (when (not this)
+    (set! this this)
+    (goto cfg-4)
+    )
+  (let ((t9-0 (method-of-type process-focusable inspect)))
+    (t9-0 this)
+    )
+  (format #t "~2Tshooter: ~D~%" (-> this shooter))
+  (format #t "~2Tglued-to: ~D~%" (-> this glued-to))
+  (format #t "~2Tdestination-point: #<vector @ #x~X>~%" (-> this destination-point))
+  (format #t "~2Tdestination-rot: #<quaternion @ #x~X>~%" (-> this destination-rot))
+  (format #t "~2Ttraj: #<trajectory @ #x~X>~%" (-> this traj))
+  (format #t "~2Tcached-rp-trans: #<vector @ #x~X>~%" (-> this cached-rp-trans))
+  (format #t "~2Ttrail-tracker: ~D~%" (-> this trail-tracker))
+  (format #t "~2Tbeepy: ~D~%" (-> this beepy))
+  (format #t "~2Tattach-point: ~D~%" (-> this attach-point))
+  (format #t "~2Tlooseness: ~D~%" (-> this looseness))
+  (format #t "~2Texpires-on: ~D~%" (-> this expires-on))
+  (format #t "~2Twarning: ~A~%" (-> this warning))
+  (label cfg-4)
+  this
+  )
+
+;; definition for function mine-b-init-remote
+;; WARN: Return type mismatch int vs object.
+(defbehavior mine-b-init-remote mine-b ((arg0 mem-buffer))
+  (register self -1 #xffff)
+  (init-remote self arg0)
+  (post-init-remote self)
+  0
+  )
+
+;; definition for method 41 of type mine-b
+(defmethod spawn-remote ((this mine-b) (arg0 mem-buffer))
+  (ppointer->process (process-spawn mine-b :init mine-b-init-remote arg0 :name "mine-b"))
+  )
+
+;; definition for method 37 of type mine-b
+;; WARN: Return type mismatch int vs none.
+(defmethod write-msg-map ((this mine-b) (arg0 net-process-class-info))
+  (set! (-> arg0 msg-map (-> arg0 msg-count)) 'falling-off)
+  (+! (-> arg0 msg-count) 1)
+  (set! (-> arg0 msg-map (-> arg0 msg-count)) 'attached-to)
+  (+! (-> arg0 msg-count) 1)
+  (set! (-> arg0 msg-map (-> arg0 msg-count)) 'force-pos)
+  (+! (-> arg0 msg-count) 1)
+  0
+  (none)
+  )
+
+;; definition for symbol *msg-map-mine-b*, type (array symbol)
+(define *msg-map-mine-b* (new 'static 'boxed-array :type symbol :length 0 :allocated-length 64))
+
+;; definition for symbol *net-process-class-info-mine-b*, type net-process-class-info
+(define *net-process-class-info-mine-b* (new 'static 'net-process-class-info))
+
+;; failed to figure out what this is:
+(set! (-> *net-process-class-info-mine-b* msg-map) *msg-map-mine-b*)
+
+;; failed to figure out what this is:
+(write-msg-map-rec mine-b *net-process-class-info-mine-b*)
+
+;; failed to figure out what this is:
+(set! (-> *net-process-class-info-mine-b* owner-type) mine-b)
+
+;; failed to figure out what this is:
+(net-process-class-register *net-process-class-info-mine-b*)
+
+;; definition for method 40 of type mine-b
+(defmethod get-class-info ((this mine-b))
+  *net-process-class-info-mine-b*
+  )
+
+;; failed to figure out what this is:
+(defskelgroup skel-mine-b mine-b mine-b-lod0-jg mine-b-idle-ja
+              ((mine-b-lod0-mg (meters 999999)))
+              :bounds (static-spherem 0 0 0 5)
+              :texture-level 18
+              )
+
+;; definition for method 10 of type mine-b
+(defmethod deactivate ((this mine-b))
+  "Make a process dead, clean it up, remove it from the active pool, and return to dead pool."
+  (sound-stop (-> this beepy) #t)
+  (when (registered? this)
+    (if (>= (-> *net-game-mgr* scheduled-finish-time) 0)
+        (unregister this #f (the-as mem-buffer #f))
+        0
+        )
+    )
+  (call-parent-method this)
+  (none)
+  )
+
+;; definition for method 7 of type mine-b
+(defmethod relocate ((this mine-b) (offset int))
+  (if (nonzero? (-> this warning))
+      (&+! (-> this warning) offset)
+      )
+  (call-parent-method this offset)
+  )
+
+;; definition for function mine-b-common-trans
+(defbehavior mine-b-common-trans mine-b ()
+  (if (< (-> self expires-on) (current-time))
+      (go-virtual die)
+      )
+  (if (< (-> self root trans y) -4194304.0)
+      (go-virtual die)
+      )
+  )
+
+;; failed to figure out what this is:
+(defstate idle (mine-b)
+  :virtual #t
+  :event (behavior ((proc process) (argc int) (message symbol) (block event-message-block))
+    (case message
+      (('touched)
+       (let ((v1-3 (process->handle proc)))
+         (when (or (time-elapsed? (-> self state-time) (seconds 1))
+                   (and (!= (-> self shooter) v1-3) (!= (-> self glued-to) v1-3))
+                   )
+           (when (and (type? proc vehicle) (owner-is-local? (the-as vehicle proc)))
+             (let ((v1-7 proc))
+               (cond
+                 ((not (or (logtest? (vehicle-flag ignore-damage) (-> (the-as vehicle v1-7) v-flags))
+                           (handle->process (-> (the-as wvehicle v1-7) wpn-shield))
+                           )
+                       )
+                  (cond
+                    ((owner-is-local? self)
+                     (set! (-> self glued-to) (process->handle proc))
+                     (go-virtual leaping-onto #f -1)
+                     )
+                    (else
+                      (set-desired-owner self (-> *net-process-mgr* local-machine-idx) #f)
+                      )
+                    )
+                  )
+                 ((owner-is-local? self)
+                  (go-virtual die)
+                  )
+                 (else
+                   (set-desired-owner self (-> *net-process-mgr* local-machine-idx) #f)
+                   )
+                 )
+               )
+             )
+           )
+         )
+       )
+      (('attack)
+       (let ((v1-26 (the-as object (-> block param 1))))
+         (if (< 3.0 (-> (the-as attack-info v1-26) damage))
+             (go-virtual die)
+             )
+         )
+       )
+      )
+    )
+  :enter (behavior ()
+    (if (not (registered? self))
+        (register self 8 #xffff)
+        )
+    (set-time! (-> self state-time))
+    )
+  :exit (behavior ()
+    (sound-stop (-> self beepy) #t)
+    )
+  :trans mine-b-common-trans
+  :code (behavior ()
+    (local-vars
+      (a2-1 float)
+      (a2-2 float)
+      (s2-0 float)
+      (s2-1 float)
+      (s3-0 float)
+      (s3-1 float)
+      (s4-0 (function float float float float float float))
+      (s4-1 (function float float float float float float))
+      (s5-0 time-frame)
+      (s5-1 time-frame)
+      )
+    (suspend-for (seconds 2)
+      )
+    (until #f
+      (let ((v1-6 (make-sound-instance snd-mine-beep-1 (new 'static 'sound-id) (the-as handle #f))))
+        (set! (-> self beepy) (the-as sound-id (if v1-6
+                                                   (the-as int (-> v1-6 id))
+                                                   0
+                                                   )
+                                      )
+              )
+        )
+      (let ((gp-1 (current-time)))
+        (until (>= s5-0 (the int (s4-0 s3-0 s2-0 a2-1 102400.0 368640.0)))
+          (spawn-from-cspace (-> self part) (joint-node mine-b-lod0-jg blinking_light))
+          (suspend)
+          (set! s5-0 (- (current-time) gp-1))
+          (set! s4-0 lerp-scale-clamp)
+          (set! s3-0 30.0)
+          (set! s2-0 225.0)
+          (set! a2-1 (if (view-get-active-target)
+                         (vector-vector-xz-distance (-> self root trans) (-> (view-get-active-target) root trans))
+                         4096000.0
+                         )
+                )
+          )
+        )
+      (sound-stop (-> self beepy) #t)
+      (let ((gp-2 (current-time)))
+        (until (>= s5-1 (the int (s4-1 s3-1 s2-1 a2-2 102400.0 368640.0)))
+          (suspend)
+          (set! s5-1 (- (current-time) gp-2))
+          (set! s4-1 lerp-scale-clamp)
+          (set! s3-1 30.0)
+          (set! s2-1 225.0)
+          (set! a2-2 (if (view-get-active-target)
+                         (vector-vector-xz-distance (-> self root trans) (-> (view-get-active-target) root trans))
+                         4096000.0
+                         )
+                )
+          )
+        )
+      )
+    #f
+    )
+  :post (behavior ()
+    (warning-hud-draw (-> self warning) (get-trans self 4) (-> self level))
+    (ja-post)
+    )
+  )
+
+;; failed to figure out what this is:
+(defstate leaping-onto (mine-b)
+  :virtual #t
+  :enter (behavior ((arg0 symbol) (arg1 int))
+    (set-time! (-> self state-time))
+    (let ((v1-3 (-> self root root-prim)))
+      (set! (-> v1-3 prim-core collide-as) (collide-spec))
+      (set! (-> v1-3 prim-core collide-with) (collide-spec))
+      )
+    0
+    )
+  :exit (behavior ()
+    (let ((v1-1 (-> self root root-prim)))
+      (set! (-> v1-1 prim-core collide-as) (-> self root backup-collide-as))
+      (set! (-> v1-1 prim-core collide-with) (-> self root backup-collide-with))
+      )
+    )
+  :trans (behavior ()
+    (if (not (as-type (the-as wvehicle (handle->process (-> self glued-to))) wvehicle))
+        (go-virtual die)
+        )
+    (process-drawable-local-trans-for-joint! self (-> self cached-rp-trans) 4)
+    (mine-b-common-trans)
+    )
+  :code (behavior ((arg0 symbol) (arg1 int))
+    (let ((v1-1 (make-sound-instance snd-mine-jump (new 'static 'sound-id) (the-as handle #f))))
+      (if v1-1
+          (-> v1-1 id)
+          0
+          )
+      )
+    (let ((gp-0 (new 'stack-no-clear 'inline-array 'vector 1)))
+      (cond
+        (arg0
+          (set! (-> self attach-point) arg1)
+          )
+        (else
+          (let* ((s4-1 (the-as wvehicle (handle->process (-> self glued-to))))
+                 (s5-1 (find-nearest-free-attach-point s4-1 (-> self root trans)))
+                 )
+            (cond
+              ((or (= s5-1 -1) (get-attached-by-idx s4-1 s5-1))
+               (go-virtual idle)
+               )
+              (else
+                (set! (-> self attach-point) s5-1)
+                (add-attached-at-idx s4-1 s5-1 self)
+                )
+              )
+            (when (owner-is-local? self)
+              (let ((s4-2 (alloc-msg self 'attached-to)))
+                (write-handle s4-2 (-> self glued-to))
+                (write-int32 s4-2 s5-1)
+                (send-msg self s4-2 -2 80)
+                (free-msg self s4-2)
+                )
+              )
+            )
+          )
+        )
+      (set! (-> gp-0 0 quad) (-> self root trans quad))
+      (ja :group! mine-b-idle-ja :num! min)
+      (suspend-for (seconds 0.4)
+        (let ((a0-20 (the-as wvehicle (handle->process (-> self glued-to))))
+              (s4-3 (new 'stack-no-clear 'inline-array 'vector 2))
+              (f30-0 (* 0.0033333334 (the float (- (current-time) (-> self state-time)))))
+              )
+          (let ((f28-0 (* 0.008333334 (the float (- (current-time) time)))))
+            (get-rider-attach-point-transform a0-20 (the-as transformq s4-3) (-> self attach-point))
+            (let ((f0-4 (- 2.0 f28-0)))
+              (set-vector! (-> self root scale) f0-4 f0-4 f0-4 1.0)
+              )
+            )
+          (quaternion-pseudo-seek
+            (-> self root rotation)
+            (-> self root rotation)
+            (the-as quaternion (-> s4-3 1))
+            (* 2.0 (seconds-per-frame))
+            )
+          (setup-from-to-duration! (-> self traj) (-> gp-0 0) (-> s4-3 0) 0.4 -327680.0)
+          (compute-trans-at-time (-> self traj) f30-0 (-> self root trans))
+          )
+        (ja :num! (seek!))
+        )
+      )
+    (go-virtual attached)
+    )
+  :post (behavior ()
+    (warning-hud-draw (-> self warning) (get-trans self 4) (-> self level))
+    (ja-post)
+    )
+  )
+
+;; definition for symbol *mine-b-hack*, type rigid-body-impact
+(define *mine-b-hack* (the-as rigid-body-impact #f))
+
+;; failed to figure out what this is:
+(defstate attached (mine-b)
+  :virtual #t
+  :event (behavior ((proc process) (argc int) (message symbol) (block event-message-block))
+    (local-vars (a0-19 process))
+    (case message
+      (('vehicle-impact)
+       (let ((gp-0 (the-as object (-> block param 0))))
+         (-> block param 1)
+         (cond
+           ((and (-> (the-as rigid-body-impact gp-0) process)
+                 (type? (-> (the-as rigid-body-impact gp-0) process) vehicle)
+                 )
+            (when (< 32768.0 (-> (the-as rigid-body-impact gp-0) impulse))
+              (let ((s5-0 (the-as wvehicle (handle->process (-> self glued-to))))
+                    (a2-1 (-> self attach-point))
+                    (s3-0 (new 'stack-no-clear 'vector))
+                    (gp-1 (new 'stack-no-clear 'vector))
+                    )
+                (let ((s4-0 (new 'stack-no-clear 'vector)))
+                  (get-rider-attach-point-pos s5-0 s4-0 a2-1)
+                  (get-velocity-at-point (-> s5-0 rbody) (-> self root trans) s3-0)
+                  (vector-normalize-copy! (-> self root transv) s3-0 0.5)
+                  (vector-! gp-1 s4-0 (-> s5-0 root trans))
+                  )
+                (vector-normalize! gp-1 102400.0)
+                (vector+! (-> self root transv) (-> self root transv) gp-1)
+                )
+              (go-virtual shake-off)
+              )
+            )
+           (else
+             (when (< 8192.0 (-> (the-as rigid-body-impact gp-0) impulse))
+               (let ((s5-1 (new 'stack-no-clear 'vector))
+                     (v1-23 (the-as wvehicle (handle->process (-> self glued-to))))
+                     )
+                 (dotimes (a0-18 (-> v1-23 info rider attach-point-count))
+                   (let ((a1-11 (handle->process (-> v1-23 attached-array a0-18))))
+                     (when a1-11
+                       (set! a0-19 a1-11)
+                       (goto cfg-31)
+                       )
+                     )
+                   )
+                 (set! a0-19 (the-as process #f))
+                 (label cfg-31)
+                 (when (and (= a0-19 self) (!= *mine-b-hack* (the-as uint gp-0)))
+                   (get-velocity-at-point (-> v1-23 rbody) (-> self root trans) s5-1)
+                   (vector+float*!
+                     s5-1
+                     s5-1
+                     (-> (the-as rigid-body-impact gp-0) normal)
+                     (vector-length (-> (the-as rigid-body-impact gp-0) velocity))
+                     )
+                   (set! (-> self root transv quad) (-> s5-1 quad))
+                   (set! *mine-b-hack* (the-as rigid-body-impact (the-as uint gp-0)))
+                   (go-virtual shake-off)
+                   )
+                 )
+               )
+             )
+           )
+         )
+       )
+      )
+    )
+  :enter (behavior ()
+    (set-time! (-> self state-time))
+    (let ((v1-4 (+ (current-time) (seconds 4))))
+      (if (< v1-4 (-> self expires-on))
+          (set! (-> self expires-on) v1-4)
+          )
+      )
+    (set! (-> self looseness) 3)
+    (let ((v1-7 (-> self root root-prim)))
+      (set! (-> v1-7 prim-core collide-as) (collide-spec))
+      (set! (-> v1-7 prim-core collide-with) (collide-spec))
+      )
+    0
+    )
+  :exit (behavior ()
+    (let ((a0-1 (the-as wvehicle (handle->process (-> self glued-to)))))
+      (if a0-1
+          (remove-attached-from-arr a0-1 self)
+          )
+      )
+    (let ((v1-7 (-> self root root-prim)))
+      (set! (-> v1-7 prim-core collide-as) (-> self root backup-collide-as))
+      (set! (-> v1-7 prim-core collide-with) (-> self root backup-collide-with))
+      )
+    (set! (-> self attach-point) -1)
+    (sound-stop (-> self beepy) #t)
+    )
+  :trans (behavior ()
+    (if (not (as-type (the-as wvehicle (handle->process (-> self glued-to))) wvehicle))
+        (go-virtual die)
+        )
+    (process-drawable-local-trans-for-joint! self (-> self cached-rp-trans) 4)
+    (mine-b-common-trans)
+    )
+  :code (behavior ()
+    (local-vars (v1-44 process))
+    (let ((v1-1 (make-sound-instance snd-mine2-attach (new 'static 'sound-id) (the-as handle #f))))
+      (if v1-1
+          (-> v1-1 id)
+          0
+          )
+      )
+    (let ((v1-5 (make-sound-instance snd-mine2-beep (new 'static 'sound-id) (the-as handle #f))))
+      (set! (-> self beepy) (the-as sound-id (if v1-5
+                                                 (the-as int (-> v1-5 id))
+                                                 0
+                                                 )
+                                    )
+            )
+      )
+    (let ((gp-0 (new 'stack-no-clear 'inline-array 'vector 1)))
+      (set! (-> gp-0 0 quad) (-> (the-as wvehicle (handle->process (-> self glued-to))) root transv quad))
+      (until #f
+        (let ((s4-0 (the-as wvehicle (handle->process (-> self glued-to))))
+              (s3-0 (-> self attach-point))
+              (s5-0 (new 'stack-no-clear 'inline-array 'vector 2))
+              )
+          (if (or (not s4-0) (< s3-0 0))
+              (go-virtual shake-off)
+              )
+          (get-rider-attach-point-transform s4-0 (the-as transformq s5-0) s3-0)
+          (set! (-> self root trans quad) (-> s5-0 0 quad))
+          (quaternion-copy! (-> self root rotation) (the-as quaternion (-> s5-0 1)))
+          (let ((v1-22 (make-sound-instance snd-mine2-beep (-> self beepy) (the-as handle #f))))
+            (if v1-22
+                (-> v1-22 id)
+                0
+                )
+            )
+          (when (owner-is-local? s4-0)
+            (let ((s2-0 (new 'stack-no-clear 'vector))
+                  (s3-1 (new 'stack-no-clear 'vector))
+                  )
+              (get-velocity-at-point (-> s4-0 rbody) (-> self root trans) s2-0)
+              (vector-! s3-1 s2-0 (-> gp-0 0))
+              (set! (-> gp-0 0 quad) (-> s2-0 quad))
+              (when (< 1802240.0 (* (vector-length s3-1) (-> self clock frames-per-second)))
+                (dotimes (s1-0 16)
+                  (let ((v1-43 (as-type (handle->process (-> s4-0 attached-array s1-0)) mine-b)))
+                    (when v1-43
+                      (set! v1-44 v1-43)
+                      (goto cfg-41)
+                      )
+                    )
+                  )
+                (set! v1-44 (the-as process #f))
+                (label cfg-41)
+                (when (or (not v1-44) (= v1-44 self))
+                  (suspend)
+                  (let ((s4-1 (the-as wvehicle (handle->process (-> self glued-to)))))
+                    (vector-normalize-copy! (-> self root transv) s2-0 0.5)
+                    (vector-! s3-1 (-> s5-0 0) (-> s4-1 root trans))
+                    )
+                  (vector-normalize! s3-1 61440.0)
+                  (vector+! (-> self root transv) (-> self root transv) s3-1)
+                  (go-virtual shake-off)
+                  )
+                )
+              )
+            )
+          )
+        (suspend)
+        )
+      )
+    #f
+    (go-virtual die)
+    )
+  :post (behavior ()
+    (ja-post)
+    )
+  )
+
+;; failed to figure out what this is:
+(defstate falling (mine-b)
+  :virtual #t
+  :event (behavior ((proc process) (argc int) (message symbol) (block event-message-block))
+    (case message
+      (('attack)
+       (let ((v1-1 (the-as object (-> block param 1))))
+         (if (and (< 3.0 (-> (the-as attack-info v1-1) damage))
+                  (not (and (time-elapsed? (-> self state-time) (seconds 1))
+                            (= (-> (the-as attack-info v1-1) attacker) (-> self shooter))
+                            )
+                       )
+                  )
+             (go-virtual die)
+             )
+         )
+       )
+      )
+    )
+  :enter (behavior ()
+    (if (not (registered? self))
+        (register self 8 #xffff)
+        )
+    (setup-from-to-duration! (-> self traj) (-> self root trans) (-> self destination-point) 0.8 -163840.0)
+    (set-time! (-> self state-time))
+    (set! (-> self trail-tracker)
+          (ppointer->handle (light-trail-tracker-spawn
+                              light-trail-tracker-projectile
+                              :to self
+                              :param-list ((tracked-obj (process->handle self))
+                               (appearance *mine-trail-red*)
+                               (max-num-crumbs (the int (* 0.5 (the float (-> *mine-trail-red* max-age)))))
+                               (track-immediately? #t)
+                               )
+                              )
+                            )
+          )
+    )
+  :exit (behavior ()
+    (set-vector! (-> self root scale) 2.0 2.0 2.0 1.0)
+    (send-event (handle->process (-> self trail-tracker)) 'notice 'die)
+    )
+  :trans (behavior ()
+    (process-drawable-local-trans-for-joint! self (-> self cached-rp-trans) 4)
+    (mine-b-common-trans)
+    )
+  :code (behavior ()
+    (let ((v1-1 (make-sound-instance snd-mine2-eject (new 'static 'sound-id) (-> self shooter))))
+      (if v1-1
+          (-> v1-1 id)
+          0
+          )
+      )
+    (let ((gp-0 (new 'stack-no-clear 'inline-array 'quaternion 1)))
+      (quaternion-copy! (-> gp-0 0) (-> self root rotation))
+      (suspend-for (seconds 0.8)
+        (compute-trans-at-time
+          (-> self traj)
+          (* 0.0033333334 (the float (- (current-time) time)))
+          (-> self root trans)
+          )
+        (quaternion-slerp!
+          (-> self root rotation)
+          (-> gp-0 0)
+          (-> self destination-rot)
+          (* 0.004166667 (the float (- (current-time) time)))
+          )
+        )
+      )
+    (let ((v1-23 (make-sound-instance snd-mine2-land (new 'static 'sound-id) (the-as handle #f))))
+      (if v1-23
+          (-> v1-23 id)
+          0
+          )
+      )
+    (go-virtual idle)
+    )
+  :post (behavior ()
+    (let ((f0-1 (* 0.004166667 (the float (- (current-time) (-> self state-time))))))
+      (vector-float*! (-> self root scale) (new 'static 'vector :x 1.0 :y 1.0 :z 1.0 :w 1.0) (* 2.0 f0-1))
+      )
+    (transform-post)
+    (warning-hud-draw (-> self warning) (get-trans self 4) (-> self level))
+    )
+  )
+
+;; failed to figure out what this is:
+(defstate shake-off (mine-b)
+  :virtual #t
+  :event (behavior ((proc process) (argc int) (message symbol) (block event-message-block))
+    (case message
+      (('touched)
+       (when (!= (process->handle proc) (-> self glued-to))
+         (when (type? proc vehicle)
+           (set! (-> self glued-to) (process->handle proc))
+           (go-virtual attached)
+           )
+         )
+       )
+      )
+    )
+  :enter (behavior ()
+    (when (owner-is-local? self)
+      (let ((gp-0 (alloc-msg self 'falling-off)))
+        (write-vector gp-0 (-> self root trans))
+        (write-quaternion gp-0 (-> self root rotation))
+        (write-vector gp-0 (-> self root transv))
+        (send-msg self gp-0 -2 208)
+        (free-msg self gp-0)
+        )
+      (set-desired-owner self 8 #f)
+      )
+    (set-time! (-> self state-time))
+    )
+  :exit (behavior ()
+    (set-vector! (-> self root scale) 2.0 2.0 2.0 1.0)
+    )
+  :trans (behavior ()
+    (let* ((f0-0 (seconds-per-frame))
+           (gp-1 (vector-float*! (new 'stack-no-clear 'vector) (-> self root transv) f0-0))
+           (s5-0 (new 'stack-no-clear 'collide-query))
+           )
+      (set! (-> s5-0 start-pos quad) (-> self root trans quad))
+      (set! (-> s5-0 move-dist quad) (-> gp-1 quad))
+      (let ((v1-5 s5-0))
+        (set! (-> v1-5 radius) 2867.2)
+        (set! (-> v1-5 collide-with) (collide-spec backgnd obstacle))
+        (set! (-> v1-5 ignore-process0) #f)
+        (set! (-> v1-5 ignore-process1) #f)
+        (set! (-> v1-5 ignore-pat)
+              (new 'static 'pat-surface :noentity #x1 :nojak #x1 :probe #x1 :noendlessfall #x1 :board #x1)
+              )
+        (set! (-> v1-5 action-mask) (collide-action solid))
+        (set! (-> v1-5 best-other-prim) #f)
+        )
+      (cond
+        ((>= (fill-and-probe-using-line-sphere *collide-cache* s5-0) 0.0)
+         (vector+float*!
+           (-> self root trans)
+           (-> s5-0 best-other-tri intersect)
+           (-> s5-0 best-other-tri normal)
+           2867.2
+           )
+         (let ((v1-12 (make-sound-instance snd-mine2-land (new 'static 'sound-id) (the-as handle #f))))
+           (if v1-12
+               (-> v1-12 id)
+               0
+               )
+           )
+         (go-virtual idle)
+         )
+        (else
+          (vector+! (-> self root trans) (-> self root trans) gp-1)
+          (set! (-> self root transv y) (- (-> self root transv y) (* 122880.0 (seconds-per-frame))))
+          )
+        )
+      )
+    (vector-float*!
+      (-> self root scale)
+      (new 'static 'vector :x 1.0 :y 1.0 :z 1.0 :w 1.0)
+      (lerp-clamp 1.0 2.0 (* 0.0033333334 (the float (- (current-time) (-> self state-time)))))
+      )
+    (mine-b-common-trans)
+    )
+  :code (behavior ()
+    (let ((v1-1 (make-sound-instance snd-mine2-drop (new 'static 'sound-id) (-> self shooter))))
+      (if v1-1
+          (-> v1-1 id)
+          0
+          )
+      )
+    (sleep-code)
+    )
+  :post (behavior ()
+    (transform-post)
+    (warning-hud-draw (-> self warning) (get-trans self 4) (-> self level))
+    )
+  )
+
+;; failed to figure out what this is:
+(defstate die (mine-b)
+  :virtual #t
+  :enter (behavior ()
+    (if (registered? self)
+        (unregister self #t (the-as mem-buffer #f))
+        )
+    )
+  :code (behavior ()
+    (let ((gp-0 (new 'stack-no-clear 'explosion-init-params)))
+      (set! (-> gp-0 spawn-point quad) (-> self root trans quad))
+      (quaternion-identity! (-> gp-0 spawn-quat))
+      (set! (-> gp-0 radius) 102400.0)
+      (set! (-> gp-0 scale) 2.0)
+      (let ((v1-4 (-> *part-group-id-table* 260)))
+        (set! (-> gp-0 group) v1-4)
+        (set! (-> gp-0 group-on-kill) v1-4)
+        )
+      (set! (-> gp-0 collide-with)
+            (collide-spec backgnd jak crate civilian enemy obstacle vehicle-sphere hit-by-others-list player-list pusher)
+            )
+      (set! (-> gp-0 damage) 20.0)
+      (set! (-> gp-0 damage-scale) 1.0)
+      (set! (-> gp-0 vehicle-damage-factor) 1.0)
+      (set! (-> gp-0 vehicle-impulse-factor) 0.9)
+      (set! (-> gp-0 ignore-proc) (process->handle (if (not (time-elapsed? (-> self state-time) (seconds 1.99)))
+                                                       (handle->process (-> self shooter))
+                                                       )
+                                                   )
+            )
+      (set! (-> gp-0 attacker) (process->handle (handle->process (-> self shooter))))
+      (set! (-> gp-0 collide-lof-check?) #f)
+      (set! (-> gp-0 velocity quad) (the-as uint128 0))
+      (set! (-> gp-0 wpn-type) (logior (if #t
+                                           128
+                                           0
+                                           )
+                                       8
+                                       )
+            )
+      (explosion-spawn gp-0 self)
+      )
+    (let ((v1-30 (make-sound-instance snd-mine-explode (new 'static 'sound-id) (the-as handle #f))))
+      (if v1-30
+          (-> v1-30 id)
+          0
+          )
+      )
+    (logior! (-> self draw status) (draw-control-status no-draw))
+    (let ((v1-37 (-> self root root-prim)))
+      (set! (-> v1-37 prim-core collide-as) (collide-spec))
+      (set! (-> v1-37 prim-core collide-with) (collide-spec))
+      )
+    0
+    (while (-> self child)
+      (suspend)
+      )
+    )
+  )
+
+;; definition for method 11 of type mine-b
+(defmethod init-from-entity! ((this mine-b) (arg0 entity-actor))
+  (stack-size-set! (-> this main-thread) 512)
+  (mine-b-method-65 this)
+  (process-drawable-from-entity! this arg0)
+  (go (method-of-object this idle))
+  )
+
+;; definition for function mine-b-init-by-other
+;; INFO: Used lq/sq
+(defbehavior mine-b-init-by-other mine-b ((arg0 vector) (arg1 quaternion) (arg2 wvehicle))
+  (set! (-> self level) (-> *level* level-default))
+  (mine-b-method-65 self)
+  (set! (-> self destination-point quad) (-> arg0 quad))
+  (quaternion-copy! (-> self destination-rot) arg1)
+  (quaternion-normalize! (-> self destination-rot))
+  (set-launch-transform! self arg2)
+  (set! (-> self shooter) (process->handle arg2))
+  (go-virtual falling)
+  )
+
+;; definition for method 51 of type mine-b
+(defmethod get-trans ((this mine-b) (arg0 int))
+  "Get the `trans` for this process."
+  (let ((v0-0 (new 'static 'vector :w 1.0)))
+    (cond
+      ((= arg0 3)
+       (vector+float*! v0-0 (-> this root trans) (-> this node-list data 0 bone transform uvec) 4096.0)
+       )
+      ((= arg0 4)
+       (vector+float*! v0-0 (-> this root trans) (-> this node-list data 0 bone transform uvec) 0.0)
+       )
+      (else
+        (call-parent-method this arg0)
+        )
+      )
+    )
+  )
+
+;; definition for method 66 of type mine-b
+(defmethod set-launch-transform! ((this mine-b) (arg0 wvehicle))
+  (get-hardpoint-transform arg0 (the-as transformq (-> this root trans)) 2)
+  (quaternion*! (-> this root rotation) (-> this root rotation) (new 'static 'quaternion :x 1.0))
+  )
+
+;; definition for method 65 of type mine-b
+;; INFO: Used lq/sq
+;; WARN: Return type mismatch int vs none.
+(defmethod mine-b-method-65 ((this mine-b))
+  (let ((s4-0 -4194305)
+        (s5-0 (new 'process 'collide-shape this (collide-list-enum usually-hit-by-player)))
+        )
+    (set! (-> s5-0 penetrate-using) (the-as penetrate -1))
+    (set! (-> s5-0 penetrated-by) (the-as penetrate s4-0))
+    (let ((v1-3 (new 'process 'collide-shape-prim-sphere s5-0 (the-as uint 0))))
+      (set! (-> v1-3 prim-core collide-as) (collide-spec obstacle))
+      (set-vector! (-> v1-3 local-sphere) 0.0 0.0 0.0 73728.0)
+      (set! (-> s5-0 total-prims) (the-as uint 1))
+      (set! (-> s5-0 root-prim) v1-3)
+      )
+    (set! (-> s5-0 nav-radius) (* 0.75 (-> s5-0 root-prim local-sphere w)))
+    (let ((v1-6 (-> s5-0 root-prim)))
+      (set! (-> s5-0 backup-collide-as) (-> v1-6 prim-core collide-as))
+      (set! (-> s5-0 backup-collide-with) (-> v1-6 prim-core collide-with))
+      )
+    (set! (-> s5-0 event-self) 'touched)
+    (set! (-> this root) s5-0)
+    )
+  (initialize-skeleton this (art-group-get-by-name *level* "skel-mine-b" (the-as (pointer level) #f)) 0)
+  (set! (-> this part) (create-launch-control (-> *part-group-id-table* 254) this))
+  (set! (-> this shooter) (the-as handle #f))
+  (set! (-> this glued-to) (the-as handle #f))
+  (set! (-> this trail-tracker) (the-as handle #f))
+  (set! (-> this attach-point) -1)
+  (set! (-> this expires-on) (+ (current-time) (seconds 40)))
+  (set! (-> this warning) (new 'process 'warning-hud-icon))
+  (cond
+    ((>= (-> *attackable-hash* len1) (-> *attackable-hash* len0))
+     (format 0 "Attackable hash has been overfilled. Tell Elan.~%")
+     (break!)
+     0
+     )
+    (else
+      (let ((s5-2 (-> *attackable-hash* len1)))
+        (+! (-> *attackable-hash* len1) 1)
+        (set! (-> *attackable-hash* procs s5-2) (process->handle this))
+        (set! (-> *attackable-hash* trans s5-2 quad) (-> (get-trans this 3) quad))
+        (set! (-> *attackable-hash* masks s5-2) (the-as uint (get-search-info-flag this)))
+        )
+      )
+    )
+  (none)
+  )
+
+;; definition for method 15 of type mine-b
+(defmethod write-create-data ((this mine-b) (arg0 mem-buffer))
+  (write-symbol arg0 (-> this state name))
+  (write-vector arg0 (-> this root trans))
+  (write-quaternion arg0 (-> this root rotation))
+  (write-vector arg0 (-> this destination-point))
+  (write-quaternion arg0 (-> this destination-rot))
+  (write-handle arg0 (-> this shooter))
+  (write-handle arg0 (-> this glued-to))
+  (write-int32 arg0 (-> this attach-point))
+  (write-uint32
+    arg0
+    (the-as uint (+ (- (the-as time-frame (- (- (if *net-mgr*
+                                                    (-> *net-mgr* game-state time)
+                                                    0
+                                                    )
+                                                (if *net-world*
+                                                    (-> *net-world* net-state game-start-time)
+                                                    0
+                                                    )
+                                                )
+                                             (if *net-world*
+                                                 (-> *net-world* net-state total-pause-time)
+                                                 0
+                                                 )
+                                             )
+                               )
+                       (current-time)
+                       )
+                    (-> this expires-on)
+                    )
+            )
+    )
+  (none)
+  )
+
+;; definition for method 35 of type mine-b
+;; INFO: Used lq/sq
+;; WARN: Return type mismatch object vs none.
+(defmethod init-remote ((this mine-b) (arg0 mem-buffer))
+  (mine-b-method-65 this)
+  (change-parent this *rigid-body-queue-manager*)
+  (let ((s5-0 (read-symbol arg0)))
+    (read-vector arg0 (-> this root trans))
+    (read-quaternion arg0 (-> this root rotation))
+    (read-vector arg0 (-> this destination-point))
+    (read-quaternion arg0 (-> this destination-rot))
+    (set! (-> this shooter) (read-handle arg0))
+    (set! (-> this glued-to) (read-handle arg0))
+    (set! (-> this attach-point) (read-int32 arg0))
+    (set! (-> this expires-on)
+          (+ (- (current-time) (the-as time-frame (- (- (if *net-mgr*
+                                                            (-> *net-mgr* game-state time)
+                                                            0
+                                                            )
+                                                        (if *net-world*
+                                                            (-> *net-world* net-state game-start-time)
+                                                            0
+                                                            )
+                                                        )
+                                                     (if *net-world*
+                                                         (-> *net-world* net-state total-pause-time)
+                                                         0
+                                                         )
+                                                     )
+                                       )
+                )
+             (the-as time-frame (read-uint32 arg0))
+             )
+          )
+    (cond
+      ((or (= s5-0 'idle) (= s5-0 'shake-off))
+       (set! (-> this root trans quad) (-> this destination-point quad))
+       (quaternion-copy! (-> this root rotation) (-> this destination-rot))
+       (go (method-of-object this idle))
+       )
+      ((= s5-0 'falling)
+       (go (method-of-object this falling))
+       )
+      ((or (= s5-0 'attached) (= s5-0 'leaping-onto))
+       (go (method-of-object this attached))
+       )
+      (else
+        (go empty-state)
+        )
+      )
+    )
+  (none)
+  )
+
+;; definition for method 18 of type mine-b
+;; WARN: Return type mismatch object vs none.
+(defmethod on-destroy ((this mine-b) (arg0 mem-buffer))
+  (if (registered? this)
+      (go (method-of-object this die))
+      (go empty-state)
+      )
+  (none)
+  )
+
+;; definition for method 20 of type mine-b
+;; WARN: Return type mismatch object vs none.
+(defmethod on-owner-left ((this mine-b))
+  (go (method-of-object this die))
+  (none)
+  )
+
+;; definition for method 17 of type mine-b
+;; WARN: Return type mismatch object vs none.
+(defmethod handle-net-msg ((this mine-b) (arg0 symbol) (arg1 mem-buffer) (arg2 int))
+  (case arg0
+    (('falling-off)
+     (read-vector arg1 (-> this root trans))
+     (read-quaternion arg1 (-> this root rotation))
+     (read-vector arg1 (-> this root transv))
+     (go (method-of-object this shake-off))
+     )
+    (('attached-to)
+     (set! (-> this glued-to) (read-handle arg1))
+     (set! (-> this attach-point) (read-int32 arg1))
+     (go (method-of-object this leaping-onto) (the-as symbol (-> this glued-to)) (-> this attach-point))
+     )
+    )
+  (none)
+  )
+
+;; failed to figure out what this is:
+(defskelgroup skel-v-yellow-dumbfire-missile missile-a missile-a-lod0-jg missile-a-idle-ja
+              ((missile-a-lod0-mg (meters 999999)))
+              :bounds (static-spherem 0 0 0 2)
+              :texture-level 18
+              )
+
+;; definition of type v-yellow-guided-missile
+(deftype v-yellow-guided-missile (net-projectile)
+  ((trail-tracker         handle)
+   (blast-radius          float)
+   (initial-velocity      float)
+   (time-of-next-pitch    time-frame)
+   (time-strike-standoff  int32)
+   (next-rot              quaternion            :inline)
+   (previous-target       handle)
+   (pred                  net-predictor-simple  :inline)
+   (defer-kaboom          time-frame)
+   (last-hit              handle)
+   )
+  (:state-methods
+    launching
+    wild
+    tracking
+    )
+  (:methods
+    (guided-update-velocity (_type_) none)
+    (velocity-update-hook (_type_) none)
+    (update-net-predict! (_type_) none)
+    )
+  )
+
+;; definition for method 3 of type v-yellow-guided-missile
+(defmethod inspect ((this v-yellow-guided-missile))
+  (when (not this)
+    (set! this this)
+    (goto cfg-4)
+    )
+  (let ((t9-0 (method-of-type net-projectile inspect)))
+    (t9-0 this)
+    )
+  (format #t "~2Ttrail-tracker: ~D~%" (-> this trail-tracker))
+  (format #t "~2Tblast-radius: ~f~%" (-> this blast-radius))
+  (format #t "~2Tinitial-velocity: ~f~%" (-> this initial-velocity))
+  (format #t "~2Ttime-of-next-pitch: ~D~%" (-> this time-of-next-pitch))
+  (format #t "~2Ttime-strike-standoff: ~D~%" (-> this time-strike-standoff))
+  (format #t "~2Tnext-rot: #<quaternion @ #x~X>~%" (-> this next-rot))
+  (format #t "~2Tprevious-target: ~D~%" (-> this previous-target))
+  (format #t "~2Tpred: #<net-predictor-simple @ #x~X>~%" (-> this pred))
+  (format #t "~2Tdefer-kaboom: ~D~%" (-> this defer-kaboom))
+  (format #t "~2Tlast-hit: ~D~%" (-> this last-hit))
+  (label cfg-4)
+  this
+  )
+
+;; definition for function v-yellow-guided-missile-init-remote
+;; WARN: Return type mismatch int vs object.
+(defbehavior v-yellow-guided-missile-init-remote v-yellow-guided-missile ((arg0 mem-buffer))
+  (register self -1 #xffff)
+  (init-remote self arg0)
+  (post-init-remote self)
+  0
+  )
+
+;; definition for method 41 of type v-yellow-guided-missile
+(defmethod spawn-remote ((this v-yellow-guided-missile) (arg0 mem-buffer))
+  (ppointer->process (process-spawn
+                       v-yellow-guided-missile
+                       :init v-yellow-guided-missile-init-remote
+                       arg0
+                       :name "v-yellow-guided-missile"
+                       )
+                     )
+  )
+
+;; definition for method 37 of type v-yellow-guided-missile
+;; WARN: Return type mismatch int vs none.
+(defmethod write-msg-map ((this v-yellow-guided-missile) (arg0 net-process-class-info))
+  (set! (-> arg0 msg-map (-> arg0 msg-count)) 'guided-missile-update-HACK)
+  (+! (-> arg0 msg-count) 1)
+  (set! (-> arg0 msg-map (-> arg0 msg-count)) 'force-impact)
+  (+! (-> arg0 msg-count) 1)
+  0
+  (none)
+  )
+
+;; definition for symbol *msg-map-v-yellow-guided-missile*, type (array symbol)
+(define *msg-map-v-yellow-guided-missile*
+  (new 'static 'boxed-array :type symbol :length 0 :allocated-length 64)
+  )
+
+;; definition for symbol *net-process-class-info-v-yellow-guided-missile*, type net-process-class-info
+(define *net-process-class-info-v-yellow-guided-missile* (new 'static 'net-process-class-info))
+
+;; failed to figure out what this is:
+(set! (-> *net-process-class-info-v-yellow-guided-missile* msg-map) *msg-map-v-yellow-guided-missile*)
+
+;; failed to figure out what this is:
+(write-msg-map-rec v-yellow-guided-missile *net-process-class-info-v-yellow-guided-missile*)
+
+;; failed to figure out what this is:
+(set! (-> *net-process-class-info-v-yellow-guided-missile* owner-type) v-yellow-guided-missile)
+
+;; failed to figure out what this is:
+(net-process-class-register *net-process-class-info-v-yellow-guided-missile*)
+
+;; definition for method 40 of type v-yellow-guided-missile
+(defmethod get-class-info ((this v-yellow-guided-missile))
+  *net-process-class-info-v-yellow-guided-missile*
+  )
+
+;; definition for method 17 of type v-yellow-guided-missile
+;; WARN: Return type mismatch object vs none.
+(defmethod handle-net-msg ((this v-yellow-guided-missile) (arg0 symbol) (arg1 mem-buffer) (arg2 int))
+  (case arg0
+    (('guided-missile-update-HACK)
+     (let ((a2-1 (expand-game-time *net-process-mgr* (read-int16 arg1))))
+       (read-state (-> this pred) arg1 a2-1)
+       )
+     )
+    (('force-retarget)
+     (let ((v1-4 (-> this desired-target)))
+       (set! (-> this previous-target) v1-4)
+       (set! (-> this ignore-handle) v1-4)
+       )
+     (set! (-> this damage) 0.0)
+     (call-parent-method this arg0 arg1 arg2)
+     )
+    (('force-impact)
+     (when (not (and (-> this next-state) (let ((v1-8 (-> this next-state name)))
+                                            (or (= v1-8 'impact) (= v1-8 'dissipate) (= v1-8 'die))
+                                            )
+                     )
+                )
+       (when (registered? this)
+         (unregister this #f (the-as mem-buffer #f))
+         (go (method-of-object this impact))
+         )
+       )
+     )
+    (else
+      (call-parent-method this arg0 arg1 arg2)
+      )
+    )
+  (none)
+  )
+
+;; definition for method 62 of type v-yellow-guided-missile
+;; WARN: Return type mismatch object vs none.
+(defmethod go-moving! ((this v-yellow-guided-missile))
+  (change-parent this *locker-pool*)
+  (set! (-> this time-strike-standoff) (+ (- (- (if *net-mgr*
+                                                    (-> *net-mgr* game-state time)
+                                                    0
+                                                    )
+                                                (if *net-world*
+                                                    (-> *net-world* net-state game-start-time)
+                                                    0
+                                                    )
+                                                )
+                                             (if *net-world*
+                                                 (-> *net-world* net-state total-pause-time)
+                                                 0
+                                                 )
+                                             )
+                                          V_YELLOW_GUIDED_MISSILE_STANDOFF_TIME
+                                          )
+        )
+  (if (handle->process (-> this desired-target))
+      (go (method-of-object this tracking))
+      (go (method-of-object this wild))
+      )
+  (none)
+  )
+
+;; definition for method 80 of type v-yellow-guided-missile
+;; INFO: Used lq/sq
+;; WARN: Return type mismatch int vs none.
+(defmethod update-net-predict! ((this v-yellow-guided-missile))
+  (cond
+    ((owner-is-local? this)
+     (let ((s5-0 (-> this pred active)))
+       (set! (-> s5-0 pos quad) (-> this root trans quad))
+       (set! (-> s5-0 vel quad) (-> this root transv quad))
+       (quaternion-copy! (-> s5-0 rot) (-> this root rotation))
+       (vector-reset! (-> s5-0 angvel))
+       (set! (-> s5-0 time) (- (- (if *net-mgr*
+                                      (-> *net-mgr* game-state time)
+                                      0
+                                      )
+                                  (if *net-world*
+                                      (-> *net-world* net-state game-start-time)
+                                      0
+                                      )
+                                  )
+                               (if *net-world*
+                                   (-> *net-world* net-state total-pause-time)
+                                   0
+                                   )
+                               )
+             )
+       )
+     (when (needs-send? (-> this pred))
+       (let ((s5-1 (alloc-msg this 'guided-missile-update-HACK)))
+         (write-int16 s5-1 (get-game-time *net-process-mgr*))
+         (write-state (-> this pred) s5-1)
+         (send-msg this s5-1 -2 0)
+         (free-msg this s5-1)
+         )
+       )
+     )
+    (else
+      (extrapolate-from-last-net! (-> this pred))
+      (let ((v1-26 (-> this pred active)))
+        (set! (-> v1-26 pos quad) (-> this root trans quad))
+        (set! (-> v1-26 vel quad) (-> this root transv quad))
+        (quaternion-copy! (-> v1-26 rot) (-> this root rotation))
+        )
+      (track-extrapolated! (-> this pred))
+      (let ((v1-31 (-> this pred active)))
+        (set! (-> this root trans quad) (-> v1-31 pos quad))
+        (set! (-> this root transv quad) (-> v1-31 vel quad))
+        (quaternion-copy! (-> this root rotation) (-> v1-31 rot))
+        )
+      )
+    )
+  0
+  (none)
+  )
+
+;; definition for method 78 of type v-yellow-guided-missile
+;; INFO: Used lq/sq
+;; WARN: Return type mismatch object vs none.
+(defmethod guided-update-velocity ((this v-yellow-guided-missile))
+  (rlet ((acc :class vf)
+         (Q :class vf)
+         (vf0 :class vf)
+         (vf1 :class vf)
+         (vf2 :class vf)
+         (vf3 :class vf)
+         )
+    (init-vf0-vector)
+    (let* ((f0-1 (* 0.0033333334 (the float (- (current-time) (-> this spawn-time)))))
+           (f30-0 (if (< f0-1 1.0)
+                      (+ (-> this initial-velocity) (* (- 1228800.0 (-> this initial-velocity)) f0-1))
+                      1228800.0
+                      )
+                  )
+           (s4-0 (as-type (handle->process (-> this desired-target)) process-focusable))
+           (s5-1 (new 'stack-no-clear 'vector))
+           )
+      (set! (-> s5-1 quad) (-> (get-trans (the-as process-focusable s4-0) 3) quad))
+      (when (type? s4-0 vehicle)
+        (cond
+          ((< (- (- (if *net-mgr*
+                        (-> *net-mgr* game-state time)
+                        0
+                        )
+                    (if *net-world*
+                        (-> *net-world* net-state game-start-time)
+                        0
+                        )
+                    )
+                 (if *net-world*
+                     (-> *net-world* net-state total-pause-time)
+                     0
+                     )
+                 )
+              (-> this time-strike-standoff)
+              )
+           (let* ((s3-2 (vector-! (new 'stack-no-clear 'vector) s5-1 (-> this root trans)))
+                  (f28-0 (vector-length-squared s3-2))
+                  (a1-4 (new 'stack-no-clear 'vector))
+                  (a3-0 (-> (the-as process-focusable s4-0) root transv))
+                  (a0-17 s3-2)
+                  (a1-5 (vector-float*! a1-4 a0-17 (/ (vector-dot a3-0 a0-17) (vector-length-squared a0-17))))
+                  (s2-0 (new 'stack-no-clear 'vector))
+                  )
+             (vector-negate! s2-0 a1-5)
+             (let* ((f0-9 (/ f28-0 (vector-dot s2-0 s3-2)))
+                    (f0-10 (* 300.0 f0-9))
+                    (v1-27 (- (-> this time-strike-standoff) (- (- (if *net-mgr*
+                                                                       (-> *net-mgr* game-state time)
+                                                                       0
+                                                                       )
+                                                                   (if *net-world*
+                                                                       (-> *net-world* net-state game-start-time)
+                                                                       0
+                                                                       )
+                                                                   )
+                                                                (if *net-world*
+                                                                    (-> *net-world* net-state total-pause-time)
+                                                                    0
+                                                                    )
+                                                                )
+                              )
+                           )
+                    )
+               (when (and (< 0.0 f0-10) (< f0-10 (the float v1-27)))
+                 (let ((f0-12 (/ (sqrtf f28-0) (the float v1-27))))
+                   (set! f30-0 (fmax 368640.0 f0-12))
+                   )
+                 )
+               )
+             )
+           )
+          (else
+            )
+          )
+        )
+      (let ((s3-3 (new 'stack-no-clear 'collide-query)))
+        (seconds-per-frame)
+        (set! (-> s3-3 start-pos quad) (-> this root trans quad))
+        (vector-! (-> s3-3 move-dist) s5-1 (-> this root trans))
+        (vector-normalize! (-> s3-3 move-dist) 368640.0)
+        (let ((s2-1 s3-3))
+          (set! (-> s2-1 radius) 4096.0)
+          (set! (-> s2-1 collide-with) (collide-spec backgnd enemy obstacle vehicle-sphere hit-by-others-list))
+          (set! (-> s2-1 ignore-process0) #f)
+          (let ((a0-37 (as-type s4-0 wvehicle)))
+            (set! (-> s2-1 ignore-process1) (if a0-37
+                                                (handle->process (-> (the-as wvehicle a0-37) wpn-shield))
+                                                )
+                  )
+            )
+          (set! (-> s2-1 ignore-pat) (-> this root pat-ignore-mask))
+          (set! (-> s2-1 action-mask) (collide-action solid))
+          (set! (-> s2-1 best-other-prim) #f)
+          )
+        (cond
+          ((and (>= (fill-and-probe-using-line-sphere *collide-cache* s3-3) 0.0)
+                (or (not (-> s3-3 best-other-tri collide-ptr))
+                    (let ((v1-45 (as-type (-> s3-3 best-other-tri collide-ptr) collide-shape-prim)))
+                      (not (when v1-45
+                             (let ((s4-2 (-> (the-as collide-shape-prim v1-45) cshape process)))
+                               (when s4-2
+                                 (if (as-type s4-2 process-focusable)
+                                     #t
+                                     )
+                                 )
+                               )
+                             )
+                           )
+                      )
+                    )
+                )
+           (let* ((a1-21 (vector-! (new 'stack-no-clear 'vector) s5-1 (-> s3-3 best-other-tri intersect)))
+                  (a2-2 (-> s3-3 best-other-tri normal))
+                  (v1-50 (vector-float*! (new 'stack-no-clear 'vector) a2-2 (vector-dot a1-21 a2-2)))
+                  (s5-3 (vector-! (new 'stack-no-clear 'vector) (-> this root trans) (-> s3-3 best-other-tri intersect)))
+                  (t1-0 (-> this root transv))
+                  (a3-4 s5-3)
+                  (s4-4
+                    (vector-float*! (new 'stack-no-clear 'vector) a3-4 (/ (vector-dot t1-0 a3-4) (vector-length-squared a3-4)))
+                    )
+                  )
+             (vector-! a1-21 a1-21 v1-50)
+             (let ((v1-51 a1-21))
+               (let ((f0-21 1.0))
+                 (.lvf vf1 (&-> v1-51 quad))
+                 (.mul.vf.xyz vf2 vf1 vf1)
+                 (let ((a0-53 f0-21))
+                   (.mov vf3 a0-53)
+                   )
+                 )
+               (.mul.x.vf.w acc vf0 vf2)
+               (.add.mul.y.vf.w acc vf0 vf2 acc)
+               (.add.mul.z.vf.w vf2 vf0 vf2 acc)
+               (.isqrt.vf Q vf3 vf2 :fsf #b0 :ftf #b11)
+               (.wait.vf)
+               (.mul.vf.xyz vf1 vf1 Q)
+               (.nop.vf)
+               (.nop.vf)
+               (.nop.vf)
+               (.svf (&-> v1-51 quad) vf1)
+               )
+             (forward-up->quaternion (-> this next-rot) a1-21 a2-2)
+             (quaternion*! (-> this next-rot) (-> this next-rot) (new 'static 'quaternion :x -0.087155744 :w 0.9961947))
+             (let* ((f0-22 (vector-length s5-3))
+                    (f1-14 (vector-length s4-4))
+                    (f0-24 (* 1.1 (seconds-per-frame) (/ f1-14 f0-22)))
+                    )
+               (quaternion-slerp! (-> this root rotation) (-> this root rotation) (-> this next-rot) f0-24)
+               )
+             )
+           (vector-normalize-copy!
+             (-> this root transv)
+             (vector-z-quaternion! (new 'stack-no-clear 'vector) (-> this root rotation))
+             f30-0
+             )
+           )
+          (else
+            (let* ((s4-7 (vector-! (new 'stack-no-clear 'vector) s5-1 (-> this root trans)))
+                   (f28-1 (vector-length s4-7))
+                   (f0-26 (acos (vector-dot
+                                  (vector-normalize-copy! (new 'stack-no-clear 'vector) (-> this root transv) 1.0)
+                                  (vector-float/! (new 'stack-no-clear 'vector) s4-7 f28-1)
+                                  )
+                                )
+                          )
+                   (f2-5 (* 43690.668 (seconds-per-frame)))
+                   (f0-29 (fmax 0.0 (fmin 1.0 (/ f2-5 f0-26))))
+                   )
+              (vector-deg-slerp (-> this root transv) (-> this root transv) s4-7 f0-29)
+              )
+            (vector-normalize! (-> this root transv) f30-0)
+            (let ((a1-31 (vector-normalize-copy! (new 'stack-no-clear 'vector) (-> this root transv) 1.0)))
+              (forward-up->quaternion (-> this root rotation) a1-31 *up-vector*)
+              )
+            )
+          )
+        )
+      )
+    (let ((s5-6 (handle->process (-> this desired-target))))
+      (when (and s5-6
+                 (type? s5-6 vehicle)
+                 (if (= (/ (-> (the-as wvehicle s5-6) player-id) 2) (if *net-mgr*
+                                                                        (-> *net-mgr* game-state local-machine-idx)
+                                                                        0
+                                                                        )
+                        )
+                     #t
+                     #f
+                     )
+                 )
+        (if (< (vector-length-squared
+                 (vector-! (new 'stack-no-clear 'vector) (-> (the-as wvehicle s5-6) root trans) (-> this root trans))
+                 )
+               (square 1024000.0)
+               )
+            (send-event s5-6 'set 'camera-override-factor #x3fe00000 #x3f2a7efa)
+            )
+        )
+      )
+    (none)
+    )
+  )
+
+;; definition for method 79 of type v-yellow-guided-missile
+;; INFO: Used lq/sq
+;; WARN: Return type mismatch vector vs none.
+(defmethod velocity-update-hook ((this v-yellow-guided-missile))
+  (rlet ((acc :class vf)
+         (Q :class vf)
+         (vf0 :class vf)
+         (vf1 :class vf)
+         (vf2 :class vf)
+         (vf3 :class vf)
+         )
+    (init-vf0-vector)
+    (let* ((f0-1 (* 0.0033333334 (the float (- (current-time) (-> this spawn-time)))))
+           (f30-0 (if (< f0-1 1.0)
+                      (+ (-> this initial-velocity) (* (- 1228800.0 (-> this initial-velocity)) f0-1))
+                      1228800.0
+                      )
+                  )
+           )
+      (let ((s5-0 (new 'stack-no-clear 'collide-query))
+            (f28-0 (seconds-per-frame))
+            )
+        (cond
+          ((and (not (time-elapsed? (-> this spawn-time) (seconds 1.5)))
+                (begin
+                  (set! (-> s5-0 start-pos quad) (-> this root trans quad))
+                  (vector-float*! (-> s5-0 move-dist) (-> this root transv) 0.7)
+                  (let ((v1-15 s5-0))
+                    (set! (-> v1-15 radius) 24576.0)
+                    (set! (-> v1-15 collide-with) (collide-spec backgnd obstacle))
+                    (set! (-> v1-15 ignore-process0) (-> this root process))
+                    (set! (-> v1-15 ignore-process1) #f)
+                    (set! (-> v1-15 ignore-pat) (-> this root pat-ignore-mask))
+                    (set! (-> v1-15 action-mask) (collide-action solid))
+                    (set! (-> v1-15 best-other-prim) #f)
+                    )
+                  (>= (fill-and-probe-using-line-sphere *collide-cache* s5-0) 0.0)
+                  )
+                )
+           (let ((a1-2 (new 'stack-no-clear 'vector)))
+             (set! (-> a1-2 quad) (-> this root transv quad))
+             (let ((a2-0 (-> s5-0 best-other-tri normal)))
+               (let ((v1-22 (vector-float*! (new 'stack-no-clear 'vector) a2-0 (vector-dot a1-2 a2-0))))
+                 (vector-! a1-2 a1-2 v1-22)
+                 )
+               (let ((v1-23 a1-2))
+                 (let ((f0-9 1.0))
+                   (.lvf vf1 (&-> v1-23 quad))
+                   (.mul.vf.xyz vf2 vf1 vf1)
+                   (let ((a0-20 f0-9))
+                     (.mov vf3 a0-20)
+                     )
+                   )
+                 (.mul.x.vf.w acc vf0 vf2)
+                 (.add.mul.y.vf.w acc vf0 vf2 acc)
+                 (.add.mul.z.vf.w vf2 vf0 vf2 acc)
+                 (.isqrt.vf Q vf3 vf2 :fsf #b0 :ftf #b11)
+                 (.wait.vf)
+                 (.mul.vf.xyz vf1 vf1 Q)
+                 (.nop.vf)
+                 (.nop.vf)
+                 (.nop.vf)
+                 (.svf (&-> v1-23 quad) vf1)
+                 )
+               (forward-up->quaternion (-> this next-rot) a1-2 a2-0)
+               )
+             )
+           (quaternion*! (-> this next-rot) (-> this next-rot) (new 'static 'quaternion :x -0.087155744 :w 0.9961947))
+           (let ((f0-10
+                   (vector-length
+                     (vector-! (new 'stack-no-clear 'vector) (-> this root trans) (-> s5-0 best-other-tri intersect))
+                     )
+                   )
+                 )
+             (set! f28-0 (* (/ (vector-length (-> this root transv)) f0-10) (seconds-per-frame)))
+             )
+           (add-debug-quaternion #t (bucket-id debug-no-zbuf1) (-> s5-0 best-other-tri intersect) (-> this next-rot))
+           )
+          (else
+            (set! f28-0
+                  (cond
+                    ((not (time-elapsed? (-> this spawn-time) (seconds 0.85)))
+                     (let ((a1-7 (vector-z-quaternion! (new 'stack-no-clear 'vector) (-> this next-rot))))
+                       (when (< 0.07179677 (/ (* (-> a1-7 y) (-> a1-7 y)) (+ (* (-> a1-7 x) (-> a1-7 x)) (* (-> a1-7 z) (-> a1-7 z)))))
+                         (set! (-> a1-7 y) 0.0)
+                         (let ((v1-38 a1-7))
+                           (let ((f0-14 1.0))
+                             (.lvf vf1 (&-> v1-38 quad))
+                             (.mul.vf.xyz vf2 vf1 vf1)
+                             (let ((a0-29 f0-14))
+                               (.mov vf3 a0-29)
+                               )
+                             )
+                           (.mul.x.vf.w acc vf0 vf2)
+                           (.add.mul.y.vf.w acc vf0 vf2 acc)
+                           (.add.mul.z.vf.w vf2 vf0 vf2 acc)
+                           (.isqrt.vf Q vf3 vf2 :fsf #b0 :ftf #b11)
+                           (.wait.vf)
+                           (.mul.vf.xyz vf1 vf1 Q)
+                           (.nop.vf)
+                           (.nop.vf)
+                           (.nop.vf)
+                           (.svf (&-> v1-38 quad) vf1)
+                           )
+                         (forward-up->quaternion (-> this next-rot) a1-7 *up-vector*)
+                         )
+                       )
+                     (* 2.0 (seconds-per-frame))
+                     )
+                    (else
+                      (when (< (-> this time-of-next-pitch) (current-time))
+                        (+! (-> this time-of-next-pitch) (seconds 0.33))
+                        (let ((s5-1 (new 'stack-no-clear 'vector))
+                              (s4-0 (-> this node-list data 0 bone transform))
+                              )
+                          (let* ((s3-0 (rand-uint31-gen *random-generator*))
+                                 (f26-2 (cond
+                                          ((not (logtest? s3-0 1))
+                                           (let ((f26-0 0.25)
+                                                 (f24-0 0.7)
+                                                 )
+                                             (+ f26-0 (* f24-0 (rand-float-gen)))
+                                             )
+                                           )
+                                          (else
+                                            (let ((f26-1 -0.25)
+                                                  (f24-1 -0.7)
+                                                  )
+                                              (+ f26-1 (* f24-1 (rand-float-gen)))
+                                              )
+                                            )
+                                          )
+                                        )
+                                 (f0-36 (cond
+                                          ((not (logtest? s3-0 2))
+                                           (let ((f24-2 0.25)
+                                                 (f22-0 0.39999998)
+                                                 )
+                                             (+ f24-2 (* f22-0 (rand-float-gen)))
+                                             )
+                                           )
+                                          (else
+                                            (let ((f24-3 -0.25)
+                                                  (f22-1 -0.7)
+                                                  )
+                                              (+ f24-3 (* f22-1 (rand-float-gen)))
+                                              )
+                                            )
+                                          )
+                                        )
+                                 )
+                            (let ((f1-18 (sqrtf (- (- 1.0 (square f0-36)) (square f26-2)))))
+                              (vector-float*! s5-1 (-> s4-0 fvec) f1-18)
+                              )
+                            (vector+float*! s5-1 s5-1 (-> s4-0 rvec) f26-2)
+                            (vector+float*! s5-1 s5-1 (-> s4-0 uvec) f0-36)
+                            )
+                          (let ((v1-84 s5-1))
+                            (let ((f0-37 1.0))
+                              (.lvf vf1 (&-> v1-84 quad))
+                              (.mul.vf.xyz vf2 vf1 vf1)
+                              (let ((a0-50 f0-37))
+                                (.mov vf3 a0-50)
+                                )
+                              )
+                            (.mul.x.vf.w acc vf0 vf2)
+                            (.add.mul.y.vf.w acc vf0 vf2 acc)
+                            (.add.mul.z.vf.w vf2 vf0 vf2 acc)
+                            (.isqrt.vf Q vf3 vf2 :fsf #b0 :ftf #b11)
+                            (.wait.vf)
+                            (.mul.vf.xyz vf1 vf1 Q)
+                            (.nop.vf)
+                            (.nop.vf)
+                            (.nop.vf)
+                            (.svf (&-> v1-84 quad) vf1)
+                            )
+                          (forward-up->quaternion (-> this next-rot) s5-1 (-> s4-0 uvec))
+                          )
+                        )
+                      f28-0
+                      )
+                    )
+                  )
+            )
+          )
+        (quaternion-slerp! (-> this root rotation) (-> this root rotation) (-> this next-rot) f28-0)
+        )
+      (vector-normalize-copy!
+        (-> this root transv)
+        (vector-z-quaternion! (new 'stack-no-clear 'vector) (-> this root rotation))
+        f30-0
+        )
+      )
+    (none)
+    )
+  )
+
+;; definition for method 60 of type v-yellow-guided-missile
+;; WARN: Return type mismatch int vs none.
+(defmethod setup-collision! ((this v-yellow-guided-missile))
+  (let ((s5-0 (new 'process 'collide-shape-moving this (collide-list-enum hit-by-player))))
+    (set! (-> s5-0 dynam) (copy *standard-dynamics* 'process))
+    (set! (-> s5-0 reaction) cshape-reaction-default)
+    (set! (-> s5-0 no-reaction)
+          (the-as (function collide-shape-moving collide-query vector vector object) nothing)
+          )
+    (set! (-> s5-0 penetrate-using) (penetrate explode))
+    (let ((v1-7 (new 'process 'collide-shape-prim-sphere s5-0 (the-as uint 0))))
+      (set! (-> v1-7 prim-core action) (collide-action solid))
+      (set-vector! (-> v1-7 local-sphere) 0.0 0.0 0.0 819.2)
+      (set! (-> s5-0 total-prims) (the-as uint 1))
+      (set! (-> s5-0 root-prim) v1-7)
+      )
+    (set! (-> s5-0 nav-radius) (* 0.75 (-> s5-0 root-prim local-sphere w)))
+    (let ((v1-10 (-> s5-0 root-prim)))
+      (set! (-> s5-0 backup-collide-as) (-> v1-10 prim-core collide-as))
+      (set! (-> s5-0 backup-collide-with) (-> v1-10 prim-core collide-with))
+      )
+    (set! (-> s5-0 event-self) 'touched)
+    (set! (-> this root) s5-0)
+    )
+  (set-collide-with! (-> this root) (collide-spec
+                                      backgnd
+                                      bot
+                                      crate
+                                      civilian
+                                      enemy
+                                      obstacle
+                                      vehicle-sphere
+                                      hit-by-player-list
+                                      hit-by-others-list
+                                      collectable
+                                      pusher
+                                      shield
+                                      vehicle-sphere-no-probe
+                                      )
+                     )
+  (set-collide-as! (-> this root) (collide-spec projectile))
+  (set! (-> this root pat-ignore-mask) (new 'static 'pat-surface
+                                         :noentity #x1
+                                         :nogrind #x1
+                                         :nojak #x1
+                                         :probe #x1
+                                         :noproj #x1
+                                         :noendlessfall #x1
+                                         :board #x1
+                                         )
+        )
+  (none)
+  )
+
+;; definition for method 71 of type v-yellow-guided-missile
+(defmethod get-stack-size ((this v-yellow-guided-missile))
+  256
+  )
+
+;; definition for method 61 of type v-yellow-guided-missile
+;; INFO: Used lq/sq
+;; WARN: Return type mismatch int vs none.
+(defmethod init-proj-settings! ((this v-yellow-guided-missile))
+  (if (not (as-type (handle->process (-> this desired-target)) process-focusable))
+      (set! (-> this desired-target) (the-as handle #f))
+      )
+  (set! (-> this defer-kaboom) -1)
+  (set! (-> this attack-mode) 'explode)
+  (initialize-skeleton
+    this
+    (art-group-get-by-name *level* "skel-v-yellow-dumbfire-missile" (the-as (pointer level) #f))
+    0
+    )
+  (let ((t9-3 (method-of-type projectile init-proj-settings!)))
+    (t9-3 this)
+    )
+  (set! (-> this part) (create-launch-control (-> *part-group-id-table* 250) this))
+  (set! (-> this blast-radius) 102400.0)
+  (set! (-> this max-speed) 860160.0)
+  (set! (-> this timeout) (the-as time-frame (cond
+                                               ((handle->process (-> this desired-target))
+                                                1200
+                                                )
+                                               (else
+                                                 (let ((f30-0 300.0)
+                                                       (f28-0 2.0)
+                                                       )
+                                                   (the int (* f30-0 (+ f28-0 (rand-float-gen))))
+                                                   )
+                                                 )
+                                               )
+                                  )
+        )
+  (set! (-> this time-strike-standoff) -1)
+  (set! (-> this initial-velocity) (vector-length (-> this root transv)))
+  (let ((v1-31 (new 'stack-no-clear 'vector)))
+    (set! (-> v1-31 x) 2.0)
+    (set! (-> v1-31 y) 2.0)
+    (set! (-> v1-31 z) 2.0)
+    (set! (-> v1-31 w) 1.0)
+    (set! (-> this root scale quad) (-> v1-31 quad))
+    )
+  (let ((s5-2 (new 'stack-no-clear 'light-trail-tracker-spawn-params)))
+    (set! (-> s5-2 tracked-obj) (process->handle this))
+    (set! (-> s5-2 appearance) (if (or (= (-> this damage) 15.01) (= (-> this damage) 30.0))
+                                   *car-missile-trail-II*
+                                   *car-missile-trail*
+                                   )
+          )
+    (set! (-> s5-2 max-num-crumbs) (the int (* 0.25 (the float (-> s5-2 appearance max-age)))))
+    (set! (-> s5-2 track-immediately?) #t)
+    (let ((v1-48 (estimate-light-trail-mem-usage
+                   (the-as uint (-> s5-2 max-num-crumbs))
+                   (the-as uint (= (-> s5-2 appearance lie-mode) (lie-mode use-two-strips)))
+                   )
+                 )
+          )
+      (set! (-> this trail-tracker) (ppointer->handle (process-spawn
+                                                        light-trail-tracker-projectile
+                                                        :init light-trail-tracker-init-by-other
+                                                        s5-2
+                                                        :name "light-trail"
+                                                        :to this
+                                                        :stack-size (+ v1-48 8192)
+                                                        :runtime #t
+                                                        )
+                                                      )
+            )
+      )
+    )
+  (let ((a1-12 (vector-normalize-copy! (new 'stack-no-clear 'vector) (-> this root transv) 1.0)))
+    (forward-up->quaternion (-> this root rotation) a1-12 *up-vector*)
+    )
+  (set! (-> this sound-id) (new-sound-id))
+  (set! (-> this time-of-next-pitch) (+ (current-time) (seconds 0.33)))
+  (set! (-> this previous-target) (the-as handle #f))
+  (set! (-> this last-hit) (the-as handle #f))
+  (set! (-> this pred vel-scale quad) (-> (new 'static 'vector :x 64.0 :y 64.0 :z 64.0 :w 1.0) quad))
+  (set! (-> this pred angvel-scale quad) (-> (new 'static 'vector :x 0.001 :y 0.001 :z 0.001 :w 1.0) quad))
+  (set! (-> this pred min-delay) 22)
+  (set! (-> this pred max-delay) 60)
+  (set! (-> this pred pos-err-thresh) 15000000.0)
+  (set! (-> this pred rot-err-thresh) 0.05)
+  (set! (-> this pred pos-track-factor) 3.0)
+  (set! (-> this pred vel-track-factor) 22.0)
+  (set! (-> this pred max-extrapolation) 600)
+  (set! (-> this pred error-snap) 1638400.0)
+  (init! (-> this pred) (-> this root trans) (-> this root rotation))
+  (snap-to-last-net! (-> this pred))
+  0
+  (none)
+  )
+
+;; definition for method 35 of type v-yellow-guided-missile
+;; WARN: Return type mismatch process-tree vs none.
+(defmethod init-remote ((this v-yellow-guided-missile) (arg0 mem-buffer))
+  (let ((t9-0 (method-of-type net-projectile init-remote)))
+    (t9-0 this arg0)
+    )
+  (when (and (not (owner-is-local? this))
+             (let ((a0-7 (as-type (handle->process (-> this desired-target)) process-nettable)))
+               (if a0-7
+                   (owner-is-local? (the-as process-focusable a0-7))
+                   )
+               )
+             )
+    (set-desired-owner
+      this
+      (if *net-mgr*
+          (-> *net-mgr* game-state local-machine-idx)
+          0
+          )
+      #f
+      )
+    (change-parent this *locker-pool*)
+    )
+  (none)
+  )
+
+;; definition for method 58 of type v-yellow-guided-missile
+;; WARN: Return type mismatch int vs none.
+(defmethod play-impact-sound ((this v-yellow-guided-missile) (arg0 projectile-options))
+  (let ((v1-0 arg0))
+    (cond
+      ((zero? v1-0)
+       (let ((v1-2 (make-sound-instance snd-missile1-fire (new 'static 'sound-id) (-> this owner-handle))))
+         (if v1-2
+             (-> v1-2 id)
+             0
+             )
+         )
+       )
+      ((= v1-0 (projectile-options po0))
+       (let ((a0-9 (as-type (handle->process (-> this owner-handle)) process-focusable)))
+         (cond
+           ((and a0-9 (focus-test? (the-as process-focusable a0-9) fs35))
+            (let ((v1-11 (make-sound-instance snd-missile1-explod-646 (new 'static 'sound-id) (the-as handle #f))))
+              (if v1-11
+                  (-> v1-11 id)
+                  0
+                  )
+              )
+            )
+           (else
+             (let ((v1-15 (make-sound-instance snd-missile1-explod (new 'static 'sound-id) (the-as handle #f))))
+               (if v1-15
+                   (-> v1-15 id)
+                   0
+                   )
+               )
+             )
+           )
+         )
+       )
+      ((= v1-0 (projectile-options po0 po1))
+       (doppler-pitch-shift (-> this root trans) (-> this root transv))
+       (let ((v1-22 (make-sound-instance snd-missile1-loop (-> this sound-id) (the-as handle #f))))
+         (if v1-22
+             (-> v1-22 id)
+             0
+             )
+         )
+       )
+      )
+    )
+  0
+  (none)
+  )
+
+;; definition for method 55 of type v-yellow-guided-missile
+(defmethod spawn-impact-particles ((this v-yellow-guided-missile))
+  (spawn-from-cspace (-> this part) (-> this node-list data 3))
+  (ja-post)
+  (none)
+  )
+
+;; definition for method 70 of type v-yellow-guided-missile
+;; WARN: Return type mismatch object vs none.
+(defmethod check-impact! ((this v-yellow-guided-missile))
+  (cond
+    ((or (logtest? (-> this root status) (collide-status impact-surface))
+         (time-elapsed? (-> this spawn-time) (seconds 30))
+         )
+     (when (owner-is-local? this)
+       (if (not (and (-> this next-state) (let ((v1-13 (-> this next-state name)))
+                                            (or (= v1-13 'impact) (= v1-13 'dissipate) (= v1-13 'die))
+                                            )
+                     )
+                )
+           (go (method-of-object this impact))
+           )
+       )
+     )
+    (else
+      (let ((s5-0 (as-type (handle->process (-> this desired-target)) process-focusable)))
+        (when (and s5-0 (let ((a0-11 (get-trans (the-as process-focusable s5-0) 0)))
+                          (< (vector-vector-distance-squared a0-11 (-> this root trans)) 5242880000.0)
+                          )
+                   )
+          (when (< (-> this defer-kaboom) 0)
+            (vector+float*!
+              (-> this root trans)
+              (get-trans (the-as process-focusable s5-0) 0)
+              (-> (the-as process-focusable s5-0) root transv)
+              (seconds-per-frame)
+              )
+            (set! (-> this defer-kaboom) 1)
+            )
+          )
+        )
+      )
+    )
+  (when (and (> (-> this defer-kaboom) 0) (< (-> this defer-kaboom) (current-time)))
+    (if (not (and (-> this next-state) (let ((v1-39 (-> this next-state name)))
+                                         (or (= v1-39 'impact) (= v1-39 'dissipate) (= v1-39 'die))
+                                         )
+                  )
+             )
+        (go (method-of-object this impact))
+        )
+    )
+  (none)
+  )
+
+;; definition for method 67 of type v-yellow-guided-missile
+;; WARN: Return type mismatch symbol vs none.
+(defmethod projectile-method-67 ((this v-yellow-guided-missile) (arg0 process))
+  (set! (-> this last-hit) (process->handle arg0))
+  (none)
+  )
+
+;; definition for function guided-missile-moving-event-handler
+(defbehavior guided-missile-moving-event-handler v-yellow-guided-missile ((arg0 process) (arg1 int) (arg2 symbol) (arg3 event-message-block))
+  (case arg2
+    (('countermeasure-retarget)
+     (let ((s5-0 (handle->process (-> self desired-target))))
+       (cond
+         ((= s5-0 arg0)
+          (when s5-0
+            (let ((v1-5 (as-type s5-0 vehicle)))
+              (when (and v1-5 (if (= (/ (-> (the-as wvehicle v1-5) player-id) 2) (if *net-mgr*
+                                                                                     (-> *net-mgr* game-state local-machine-idx)
+                                                                                     0
+                                                                                     )
+                                     )
+                                  #t
+                                  #f
+                                  )
+                         )
+                (let ((v1-7 (logand (-> (the-as wvehicle v1-5) player-id) 1)))
+                  (cond
+                    ((zero? v1-7)
+                     (let ((s5-1 (-> self view)))
+                       (set! (-> self view) (-> *views* 0))
+                       (spawn-text-display-deflected-view-1)
+                       (set! (-> self view) s5-1)
+                       )
+                     )
+                    ((= v1-7 1)
+                     (let ((s5-2 (-> self view)))
+                       (set! (-> self view) (-> *views* 1))
+                       (spawn-text-display-deflected-view-2)
+                       (set! (-> self view) s5-2)
+                       )
+                     )
+                    )
+                  )
+                )
+              )
+            )
+          (set! (-> self previous-target) (-> self desired-target))
+          (set! (-> self desired-target) (process->handle (the-as process (-> arg3 param 0))))
+          (let ((s5-3 (alloc-msg self 'force-retarget)))
+            (write-process-as-handle s5-3 (the-as process-nettable (as-type (-> arg3 param 0) process-nettable)))
+            (send-msg self s5-3 -2 80)
+            (free-msg self s5-3)
+            )
+          (set! (-> self damage) 0.0)
+          #t
+          )
+         (else
+           #f
+           )
+         )
+       )
+     )
+    (('countermeasure-drop-target)
+     (let ((gp-2 (handle->process (-> self desired-target))))
+       (cond
+         ((= gp-2 arg0)
+          (when gp-2
+            (let ((v1-25 (as-type gp-2 vehicle)))
+              (when (and v1-25
+                         (if (= (/ (-> (the-as wvehicle v1-25) player-id) 2) (if *net-mgr*
+                                                                                 (-> *net-mgr* game-state local-machine-idx)
+                                                                                 0
+                                                                                 )
+                                )
+                             #t
+                             #f
+                             )
+                         )
+                (let ((v1-27 (logand (-> (the-as wvehicle v1-25) player-id) 1)))
+                  (cond
+                    ((zero? v1-27)
+                     (let ((gp-3 (-> self view)))
+                       (set! (-> self view) (-> *views* 0))
+                       (spawn-text-display-deflected-view-1)
+                       (set! (-> self view) gp-3)
+                       )
+                     )
+                    ((= v1-27 1)
+                     (let ((gp-4 (-> self view)))
+                       (set! (-> self view) (-> *views* 1))
+                       (spawn-text-display-deflected-view-2)
+                       (set! (-> self view) gp-4)
+                       )
+                     )
+                    )
+                  )
+                )
+              )
+            )
+          (set! (-> self previous-target) (-> self desired-target))
+          (set! (-> self desired-target) (the-as handle #f))
+          (let ((gp-5 (alloc-msg self 'force-retarget)))
+            (write-process-as-handle gp-5 (the-as process-nettable #f))
+            (send-msg self gp-5 -2 80)
+            (free-msg self gp-5)
+            )
+          (set! (-> self damage) 0.0)
+          #t
+          )
+         (else
+           #f
+           )
+         )
+       )
+     )
+    (else
+      (projectile-event-handler arg0 arg1 arg2 arg3)
+      )
+    )
+  )
+
+;; definition for function guided-missile-base-trans
+;; INFO: Used lq/sq
+;; WARN: Return type mismatch none vs object.
+(defbehavior guided-missile-base-trans v-yellow-guided-missile ()
+  (if (time-elapsed? (-> self spawn-time) (-> self timeout))
+      (go-virtual dissipate)
+      )
+  (let ((t9-1 (-> self update-velocity)))
+    (if t9-1
+        (t9-1 self)
+        )
+    )
+  (let ((gp-0 (-> self root)))
+    (set! (-> self pre-move-transv quad) (-> gp-0 transv quad))
+    (let ((s5-0 (new 'stack-no-clear 'vector)))
+      (set! (-> s5-0 quad) (-> gp-0 trans quad))
+      ((-> self move) self)
+      (check-impact! self)
+      (set! (-> self old-dist (-> self old-dist-count)) (* 0.0625 (vector-vector-distance s5-0 (-> gp-0 trans))))
+      )
+    )
+  (set! (-> self old-dist-count) (logand (+ (-> self old-dist-count) 1) 15))
+  (update-net-predict! self)
+  )
+
+;; failed to figure out what this is:
+(defstate moving (v-yellow-guided-missile)
+  :virtual #t
+  :event guided-missile-moving-event-handler
+  :enter (behavior ()
+    (set! (-> self time-strike-standoff) (+ (- (- (if *net-mgr*
+                                                      (-> *net-mgr* game-state time)
+                                                      0
+                                                      )
+                                                  (if *net-world*
+                                                      (-> *net-world* net-state game-start-time)
+                                                      0
+                                                      )
+                                                  )
+                                               (if *net-world*
+                                                   (-> *net-world* net-state total-pause-time)
+                                                   0
+                                                   )
+                                               )
+                                            V_YELLOW_GUIDED_MISSILE_STANDOFF_TIME
+                                            )
+          )
+    (break!)
+    0
+    )
+  :post (behavior ()
+    (if (handle->process (-> self desired-target))
+        (send-event (handle->process (-> self desired-target)) 'missile-locked-on 4)
+        )
+    (call-parent-state-handler post)
+    )
+  )
+
+;; failed to figure out what this is:
+(defstate tracking (v-yellow-guided-missile)
+  :virtual #t
+  :event guided-missile-moving-event-handler
+  :enter (behavior ()
+    (set! (-> self update-velocity) (method-of-object self guided-update-velocity))
+    )
+  :trans (behavior ()
+    (if (not (as-type (handle->process (-> self desired-target)) process-focusable))
+        (go-virtual wild)
+        )
+    (guided-missile-base-trans)
+    )
+  :code projectile-base-code
+  :post (behavior ()
+    (if (handle->process (-> self desired-target))
+        (send-event (handle->process (-> self desired-target)) 'missile-locked-on 4)
+        )
+    (ja-post)
+    )
+  )
+
+;; failed to figure out what this is:
+(defstate wild (v-yellow-guided-missile)
+  :virtual #t
+  :event guided-missile-moving-event-handler
+  :enter (behavior ()
+    (set! (-> self update-velocity) (method-of-object self velocity-update-hook))
+    )
+  :trans (behavior ()
+    (guided-missile-base-trans)
+    )
+  :code projectile-base-code
+  :post (behavior ()
+    (if (handle->process (-> self desired-target))
+        (send-event (handle->process (-> self desired-target)) 'missile-locked-on 4)
+        )
+    (ja-post)
+    )
+  )
+
+;; failed to figure out what this is:
+(defstate dissipate (v-yellow-guided-missile)
+  :virtual #t
+  :event projectile-event-handler
+  :code (behavior ()
+    (go-virtual impact)
+    )
+  )
+
+;; failed to figure out what this is:
+(defstate launching (v-yellow-guided-missile)
+  :virtual #t
+  :event projectile-event-handler
+  :enter (behavior ()
+    (set! (-> self update-velocity) #f)
+    )
+  :exit (behavior ()
+    (stop-sound! self)
+    )
+  :trans (behavior ()
+    (go-virtual moving)
+    (let ((t9-1 (-> self update-velocity)))
+      (if t9-1
+          (t9-1 self)
+          )
+      )
+    (when (logtest? (-> self options) (projectile-options po1))
+      (seek! (-> self tween) 1.0 (* 0.5 (seconds-per-frame)))
+      (let ((f0-4 (vector-vector-distance (-> self root trans) (-> self target-pos))))
+        (cond
+          ((< f0-4 20480.0)
+           (seek! (-> self tween) 1.0 (* 3.0 (seconds-per-frame)))
+           )
+          ((< f0-4 40960.0)
+           (seek! (-> self tween) 1.0 (seconds-per-frame))
+           )
+          )
+        )
+      )
+    (let ((gp-0 (-> self root)))
+      (set! (-> self pre-move-transv quad) (-> gp-0 transv quad))
+      (let ((s5-0 (new 'stack-no-clear 'vector)))
+        (set! (-> s5-0 quad) (-> gp-0 trans quad))
+        ((-> self move) self)
+        (check-impact! self)
+        (set! (-> self old-dist (-> self old-dist-count)) (* 0.0625 (vector-vector-distance s5-0 (-> gp-0 trans))))
+        )
+      )
+    (set! (-> self old-dist-count) (logand (+ (-> self old-dist-count) 1) 15))
+    )
+  :code (behavior ()
+    (until #f
+      (spawn-impact-particles self)
+      (play-impact-sound self (projectile-options po0 po1))
+      (suspend)
+      )
+    #f
+    )
+  :post (behavior ()
+    (if (handle->process (-> self desired-target))
+        (send-event (handle->process (-> self desired-target)) 'missile-locked-on 4)
+        )
+    (call-parent-state-handler post)
+    )
+  )
+
+;; failed to figure out what this is:
+(defstate impact (v-yellow-guided-missile)
+  :virtual #t
+  :enter (behavior ()
+    (call-parent-state-handler enter)
+    (cond
+      ((and (owner-is-local? self) (registered? self))
+       (let ((gp-0 (-> self pred active)))
+         (set! (-> gp-0 pos quad) (-> self root trans quad))
+         (set! (-> gp-0 vel quad) (-> self root transv quad))
+         (quaternion-copy! (-> gp-0 rot) (-> self root rotation))
+         (vector-reset! (-> gp-0 angvel))
+         (set! (-> gp-0 time) (- (- (if *net-mgr*
+                                        (-> *net-mgr* game-state time)
+                                        0
+                                        )
+                                    (if *net-world*
+                                        (-> *net-world* net-state game-start-time)
+                                        0
+                                        )
+                                    )
+                                 (if *net-world*
+                                     (-> *net-world* net-state total-pause-time)
+                                     0
+                                     )
+                                 )
+               )
+         )
+       (let ((gp-1 (alloc-msg self 'guided-missile-update-HACK)))
+         (write-int16 gp-1 (get-game-time *net-process-mgr*))
+         (write-state (-> self pred) gp-1)
+         (send-msg self gp-1 -2 0)
+         (free-msg self gp-1)
+         )
+       (let ((gp-2 (alloc-msg self 'force-impact)))
+         (send-msg self gp-2 -2 208)
+         (free-msg self gp-2)
+         )
+       )
+      (else
+        )
+      )
+    (let ((gp-3 (handle->process (-> self desired-target))))
+      (when gp-3
+        (if (< (vector-vector-distance-squared (-> self root trans) (-> (the-as process-drawable gp-3) root trans))
+               (square (-> self blast-radius))
+               )
+            (vector-float*! (-> self root transv) (-> (the-as process-drawable gp-3) root transv) 1.25)
+            )
+        )
+      )
+    )
+  :code sleep-code
+  :post (behavior ()
+    (local-vars (s5-0 vector))
+    (if (registered? self)
+        (send-force-position self)
+        )
+    (let ((gp-0 (new 'stack-no-clear 'explosion-init-params)))
+      (let ((v1-8 (or (logtest? (-> self root status) (collide-status touch-actor)) (zero? (-> self root status)))))
+        (set! s5-0 (cond
+                     (v1-8
+                       (set! s5-0 (new 'stack-no-clear 'vector))
+                       (set! (-> s5-0 quad) (-> self root transv quad))
+                       s5-0
+                       )
+                     (else
+                       (new 'static 'vector)
+                       )
+                     )
+              )
+        (let ((s4-0 (-> self root trans)))
+          (when v1-8
+            (let ((s3-0 (new 'stack-no-clear 'collide-query)))
+              (set! (-> s3-0 start-pos quad) (-> self root trans quad))
+              (set! (-> s3-0 move-dist quad) (-> self root transv quad))
+              (let ((v1-13 s3-0))
+                (set! (-> v1-13 radius) 12288.0)
+                (set! (-> v1-13 collide-with) (collide-spec backgnd))
+                (set! (-> v1-13 ignore-process0) #f)
+                (set! (-> v1-13 ignore-process1) #f)
+                (set! (-> v1-13 ignore-pat) (-> self root pat-ignore-mask))
+                (set! (-> v1-13 action-mask) (collide-action solid))
+                (set! (-> v1-13 best-other-prim) #f)
+                )
+              (when (>= (fill-and-probe-using-line-sphere *collide-cache* s3-0) 0.0)
+                (let ((a1-1 (-> s3-0 best-other-tri)))
+                  (vector+float*! s4-0 (-> a1-1 intersect) (-> a1-1 normal) 12288.0)
+                  (let ((a0-21 (new 'stack-no-clear 'vector))
+                        (v1-19 s5-0)
+                        (a3-1 (-> a1-1 normal))
+                        (f0-3 (vector-length (-> self root transv)))
+                        )
+                    (vector-float*! a0-21 a3-1 (vector-dot v1-19 a3-1))
+                    (vector-! s5-0 v1-19 a0-21)
+                    (vector-normalize! s5-0 f0-3)
+                    )
+                  )
+                (set! (-> s5-0 w) 1.0)
+                )
+              )
+            )
+          (let* ((s3-1 (handle->process (-> self desired-target)))
+                 (s3-2
+                   (or (if s3-1
+                           (and (type? s3-1 vehicle)
+                                (< (vector-vector-distance-squared (-> self root trans) (-> (the-as process-drawable s3-1) root trans))
+                                   (square (-> self blast-radius))
+                                   )
+                                (or (logtest? (vehicle-flag ignore-damage) (-> (the-as wvehicle s3-1) v-flags))
+                                    (handle->process (-> (the-as wvehicle s3-1) wpn-shield))
+                                    )
+                                )
+                           )
+                       (let ((s2-0 (handle->process (-> self last-hit))))
+                         (if s2-0
+                             (and (type? s2-0 vehicle)
+                                  (or (logtest? (vehicle-flag ignore-damage) (-> (the-as wvehicle s2-0) v-flags))
+                                      (handle->process (-> (the-as wvehicle s2-0) wpn-shield))
+                                      )
+                                  )
+                             )
+                         )
+                       )
+                   )
+                 )
+            (set! (-> gp-0 spawn-point quad) (-> s4-0 quad))
+            (quaternion-identity! (-> gp-0 spawn-quat))
+            (set! (-> gp-0 radius) (-> self blast-radius))
+            (set! (-> gp-0 scale) 2.0)
+            (set! (-> gp-0 group) (if s3-2
+                                      (-> *part-group-id-table* 262)
+                                      (-> *part-group-id-table* 261)
+                                      )
+                  )
+            )
+          )
+        )
+      (set! (-> gp-0 group-on-kill) #f)
+      (set! (-> gp-0 collide-with)
+            (collide-spec backgnd jak crate civilian enemy obstacle vehicle-sphere hit-by-others-list player-list pusher)
+            )
+      (set! (-> gp-0 damage) (-> self damage))
+      (set! (-> gp-0 damage-scale) 1.0)
+      (set! (-> gp-0 vehicle-damage-factor) 1.0)
+      (set! (-> gp-0 vehicle-impulse-factor) 0.55)
+      (set! (-> gp-0 ignore-proc) (process->handle (if (-> self previous-target)
+                                                       (handle->process (-> self previous-target))
+                                                       (handle->process (-> self ignore-handle))
+                                                       )
+                                                   )
+            )
+      (set! (-> gp-0 attacker) (process->handle (handle->process (-> self owner-handle))))
+      (set! (-> gp-0 collide-lof-check?) #f)
+      (set! (-> gp-0 velocity quad) (-> s5-0 quad))
+      (set! (-> gp-0 wpn-type) (if (= (-> self damage) 30.0)
+                                   (logior (if #t
+                                               128
+                                               0
+                                               )
+                                           9
+                                           )
+                                   (logior (if (= (if (= (-> self damage) 15.01)
+                                                      2
+                                                      1
+                                                      )
+                                                  2
+                                                  )
+                                               128
+                                               0
+                                               )
+                                           4
+                                           )
+                                   )
+            )
+      (explosion-spawn gp-0 (the-as process-drawable *default-pool*))
+      )
+    (logior! (-> self draw status) (draw-control-status no-draw))
+    (let ((v1-80 (-> self root root-prim)))
+      (set! (-> v1-80 prim-core collide-as) (collide-spec))
+      (set! (-> v1-80 prim-core collide-with) (collide-spec))
+      )
+    0
+    (go-virtual die)
+    )
+  )
+
+;; failed to figure out what this is:
+(defstate die (v-yellow-guided-missile)
+  :virtual #t
+  :enter (behavior ()
+    (send-event (handle->process (-> self trail-tracker)) 'notice 'die)
+    )
+  )
+
+;; definition for method 72 of type v-yellow-guided-missile
+;; INFO: Used lq/sq
+(defmethod net-projectile-method-72 ((this v-yellow-guided-missile)
+                                    (arg0 vector)
+                                    (arg1 vector)
+                                    (arg2 vector)
+                                    (arg3 vector)
+                                    (arg4 time-frame)
+                                    (arg5 time-frame)
+                                    )
+  (when (not arg2)
+    (let ((v1-1 (new 'stack-no-clear 'vector)))
+      (set! (-> v1-1 quad) (-> this starting-pos quad))
+      (set! arg2 v1-1)
+      )
+    )
+  (when (not arg3)
+    (let ((v1-4 (new 'stack-no-clear 'vector)))
+      (set! (-> v1-4 quad) (-> this root transv quad))
+      (set! arg3 v1-4)
+      )
+    )
+  (if (not arg4)
+      (-> this spawn-time)
+      )
+  (set! (-> arg0 quad) (-> arg2 quad))
+  (let ((v0-0 arg1))
+    (set! (-> v0-0 quad) (-> arg3 quad))
+    v0-0
+    )
+  )
+
+;; definition for symbol v-yellow-defaultgun-hitspang-params, type rapid-fire-callback-gun-hitspang-params
+(define v-yellow-defaultgun-hitspang-params (new 'static 'rapid-fire-callback-gun-hitspang-params
+                                              :bits-part-id #x36f
+                                              :dust-part-id #x36e
+                                              :group-part-id #xf5
+                                              )
+        )
+
+;; definition for symbol v-wpn-yellow-chaingun-1-hitspang-params, type rapid-fire-callback-gun-hitspang-params
+(define v-wpn-yellow-chaingun-1-hitspang-params (new 'static 'rapid-fire-callback-gun-hitspang-params
+                                                  :bits-part-id #x373
+                                                  :dust-part-id #x372
+                                                  :group-part-id #xf6
+                                                  )
+        )
+
+;; definition for symbol v-wpn-yellow-chaingun-2-hitspang-params, type rapid-fire-callback-gun-hitspang-params
+(define v-wpn-yellow-chaingun-2-hitspang-params (new 'static 'rapid-fire-callback-gun-hitspang-params
+                                                  :bits-part-id #x378
+                                                  :dust-part-id #x379
+                                                  :group-part-id #xf7
+                                                  )
+        )
+
+;; definition for symbol v-wpn-bulldog-hitspang-params, type rapid-fire-callback-gun-hitspang-params
+(define v-wpn-bulldog-hitspang-params (new 'static 'rapid-fire-callback-gun-hitspang-params
+                                        :bits-part-id #x3de
+                                        :dust-part-id #x3dd
+                                        :group-part-id #x10b
+                                        )
+        )
+
+;; definition for function rapid-fire-callback-gun-hitspang
+;; INFO: Used lq/sq
+;; WARN: Return type mismatch int vs object.
+(defun rapid-fire-callback-gun-hitspang ((arg0 object) (arg1 collide-query) (arg2 object) (arg3 rapid-fire-callback-gun-hitspang-params))
+  (rlet ((vf0 :class vf)
+         (vf4 :class vf)
+         (vf5 :class vf)
+         (vf6 :class vf)
+         )
+    (init-vf0-vector)
+    (let ((sv-32 (vector-! (new 'stack-no-clear 'vector) (-> arg1 rlength) (-> arg1 start-pos)))
+          (sv-36 (-> arg1 best-other-tri intersect))
+          )
+      (let ((s4-0 (-> *part-id-table* (-> arg3 bits-part-id)))
+            (s3-0 (-> *part-id-table* (-> arg3 dust-part-id)))
+            )
+        (new 'stack-no-clear 'vector)
+        (let ((s1-0 (vector-reflect! (new 'stack-no-clear 'vector) sv-32 (-> arg1 best-other-tri normal))))
+          (vector-normalize! s1-0 1.0)
+          (get-field-spec-by-id s4-0 (sp-field-id spt-conerot-x))
+          (get-field-spec-by-id s4-0 (sp-field-id spt-conerot-y))
+          (get-field-spec-by-id s4-0 (sp-field-id spt-conerot-z))
+          (let ((a1-8 (new 'stack-no-clear 'matrix))
+                (s0-0 (new 'stack-no-clear 'euler-angles))
+                (s2-0 (new 'stack-no-clear 'vector))
+                )
+            (vector-cross! (-> a1-8 rvec) *y-vector* s1-0)
+            (vector-cross! (-> a1-8 uvec) s1-0 (-> a1-8 rvec))
+            (set! (-> a1-8 fvec quad) (-> s1-0 quad))
+            (matrix->eul s0-0 a1-8 21)
+            (vector-negate! s2-0 s0-0)
+            (let ((a0-14 s2-0))
+              (let ((v1-18 s2-0))
+                (let ((a1-11 -3640.889))
+                  (.mov vf6 a1-11)
+                  )
+                (.lvf vf4 (&-> v1-18 quad))
+                )
+              (.add.x.vf.w vf5 vf0 vf0)
+              (.add.x.vf.xyz vf5 vf4 vf6)
+              (.svf (&-> a0-14 quad) vf5)
+              )
+            (sparticle-set-conerot s4-0 s2-0)
+            (sparticle-set-conerot s3-0 s2-0)
+            )
+          )
+        )
+      (set! (-> *launch-matrix* trans quad) (-> sv-36 quad))
+      (set! (-> *part-tracker-params-default* group) (-> *part-group-id-table* (-> arg3 group-part-id)))
+      (vector-reset! (-> *part-tracker-params-default* local-offset))
+      (set! (-> *part-tracker-params-default* duration) (the-as uint 0))
+      (set! (-> *part-tracker-params-default* callback) #f)
+      (set! (-> *part-tracker-params-default* userdata) (the-as uint #f))
+      (set! (-> *part-tracker-params-default* target) #f)
+      (set! (-> *part-tracker-params-default* mat-joint) *launch-matrix*)
+      (set! (-> *part-tracker-params-default* local-space-param) 0)
+      (set! (-> *part-tracker-params-default* local-space-callback) #f)
+      (set! (-> *part-tracker-params-default* subsampler-num) 1.0)
+      *part-tracker-params-default*
+      (if (logtest? (-> *part-group-id-table* (-> arg3 group-part-id) flags) (sp-group-flag sp13))
+          (process-spawn
+            part-tracker-subsampler
+            :init part-tracker-subsampler-init
+            *part-tracker-params-default*
+            :name "part-tracker-subsampler"
+            :to *entity-pool*
+            :unk 0
+            )
+          (process-spawn
+            part-tracker
+            :init part-tracker-init
+            *part-tracker-params-default*
+            :name "part-tracker"
+            :to *entity-pool*
+            :unk 0
+            )
+          )
+      (let* ((v1-53 (-> (the-as collide-cache-prim (-> arg1 best-other-prim)) prim cshape))
+             (a0-29 (if v1-53
+                        (-> v1-53 process)
+                        )
+                    )
+             )
+        (when (and a0-29 (type? a0-29 vehicle))
+          (let ((v1-57 (make-sound-instance snd-car-impacts (new 'static 'sound-id) (the-as handle #f))))
+            (cond
+              (v1-57
+                (set! (-> v1-57 trans quad) (-> sv-36 quad))
+                (logior! (-> v1-57 flags) (sound-spec-flag no-track needs-update))
+                (-> v1-57 id)
+                )
+              (else
+                0
+                )
+              )
+            )
+          )
+        )
+      )
+    0
+    )
+  )

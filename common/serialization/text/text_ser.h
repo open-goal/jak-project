@@ -68,6 +68,9 @@ class GameTextDB {
     m_banks[group][bank->lang()] = bank;
     return bank;
   }
+  GameTextVersion version() const { return m_version; }
+  void set_version(GameTextVersion version) { m_version = version; }
+
   std::shared_ptr<GameTextBank> bank_by_id(std::string group, int id) {
     if (!bank_exists(group, id)) {
       return nullptr;
@@ -77,6 +80,7 @@ class GameTextDB {
 
  private:
   std::unordered_map<std::string, std::map<int, std::shared_ptr<GameTextBank>>> m_banks;
+  GameTextVersion m_version = GameTextVersion::JAK1_V2;
 };
 
 void parse_text_goal(const goos::Object& data,

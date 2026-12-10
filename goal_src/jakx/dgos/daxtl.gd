@@ -1,5 +1,5 @@
 ("DAXTL.DGO"
- ("daxtermobile-chassis-ag.o"
+ ("daxtermobile-chassis-ag.go"
   "daxtermobile-f-bumper-a-ag.go"
   "daxtermobile-hood-a-ag.go"
   "daxtermobile-r-fender-a-ag.go"
@@ -27,5 +27,5 @@
   "wheel-t-ag.go"
   "wheel-u-ag.go"
   "wheel-v-ag.go"
-  "daxtl.o"
+  "daxtl.go"
  ))

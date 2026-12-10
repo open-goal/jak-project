@@ -13,5 +13,5 @@
   "cliffs-wood-fence-c-ag.go"
   "cliffs-wood-fence-b-ag.go"
   "cliffs-wood-fence-d-ag.go"
-  "snobowl-vis.o"
+  "snobowl-vis.go"
  ))

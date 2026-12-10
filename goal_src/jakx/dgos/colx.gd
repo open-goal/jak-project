@@ -21,5 +21,5 @@
   "coli-pillar-debris-ag.go"
   "coli-bridge-a-debris-ag.go"
   "coli-gate-debris-ag.go"
-  "coliseux-vis.o"
+  "coliseux-vis.go"
  ))

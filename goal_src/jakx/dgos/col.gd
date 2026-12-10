@@ -31,5 +31,5 @@
   "coli-bridge-a-debris-ag.go"
   "coli-gate-debris-ag.go"
   "coli-bowl-a-debris-ag.go"
-  "coliseum-vis.o"
+  "coliseum-vis.go"
  ))

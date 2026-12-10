@@ -209,6 +209,17 @@ EyeRenderer::EyeDraw read_eye_draw(DmaFollower& dma) {
   return {sprite, scissor};
 }
 
+int EyeRenderer::jakx_pair_for_hash(u64 hash) {
+  for (int i = 0; i < NUM_EYE_PAIRS; i++) {
+    if (m_gpu_eye_textures[i * 2].fnv_name_hash == hash) {
+      return i;
+    }
+  }
+  int pair = m_next_jakx_pair;
+  m_next_jakx_pair = (m_next_jakx_pair + 1) % NUM_EYE_PAIRS;
+  return pair;
+}
+
 std::vector<EyeRenderer::SingleEyeDraws> EyeRenderer::get_draws(DmaFollower& dma,
                                                                 SharedRenderState* render_state) {
   std::vector<SingleEyeDraws> draws;
@@ -255,6 +266,11 @@ std::vector<EyeRenderer::SingleEyeDraws> EyeRenderer::get_draws(DmaFollower& dma
         y0 *= 4;
       }
       pair_idx = y0 / SINGLE_EYE_SIZE;
+      l_draw.coord_pair = pair_idx;
+      r_draw.coord_pair = pair_idx;
+      if (render_state->version == GameVersion::JakX) {
+        pair_idx = jakx_pair_for_hash(l_draw.fnv_name_hash);
+      }
       l_draw.pair = pair_idx;
       r_draw.pair = pair_idx;
     }
@@ -494,19 +510,19 @@ void EyeRenderer::run_gpu(const std::vector<SingleEyeDraws>& draws,
   for (const auto& draw : draws) {
     buffer_idx = add_clear_draw_to_buffer(buffer_idx, m_gpu_vertex_buffer);
     if (draw.using_64) {
-      buffer_idx =
-          add_draw_to_buffer_64(buffer_idx, draw.iris, m_gpu_vertex_buffer, draw.pair, draw.lr);
-      buffer_idx =
-          add_draw_to_buffer_64(buffer_idx, draw.pupil, m_gpu_vertex_buffer, draw.pair, draw.lr);
-      buffer_idx =
-          add_draw_to_buffer_64(buffer_idx, draw.lid, m_gpu_vertex_buffer, draw.pair, draw.lr);
+      buffer_idx = add_draw_to_buffer_64(buffer_idx, draw.iris, m_gpu_vertex_buffer,
+                                         draw.coord_pair, draw.lr);
+      buffer_idx = add_draw_to_buffer_64(buffer_idx, draw.pupil, m_gpu_vertex_buffer,
+                                         draw.coord_pair, draw.lr);
+      buffer_idx = add_draw_to_buffer_64(buffer_idx, draw.lid, m_gpu_vertex_buffer, draw.coord_pair,
+                                         draw.lr);
     } else {
-      buffer_idx =
-          add_draw_to_buffer_32(buffer_idx, draw.iris, m_gpu_vertex_buffer, draw.pair, draw.lr);
-      buffer_idx =
-          add_draw_to_buffer_32(buffer_idx, draw.pupil, m_gpu_vertex_buffer, draw.pair, draw.lr);
-      buffer_idx =
-          add_draw_to_buffer_32(buffer_idx, draw.lid, m_gpu_vertex_buffer, draw.pair, draw.lr);
+      buffer_idx = add_draw_to_buffer_32(buffer_idx, draw.iris, m_gpu_vertex_buffer,
+                                         draw.coord_pair, draw.lr);
+      buffer_idx = add_draw_to_buffer_32(buffer_idx, draw.pupil, m_gpu_vertex_buffer,
+                                         draw.coord_pair, draw.lr);
+      buffer_idx = add_draw_to_buffer_32(buffer_idx, draw.lid, m_gpu_vertex_buffer, draw.coord_pair,
+                                         draw.lr);
     }
   }
   ASSERT(buffer_idx <= VTX_BUFFER_FLOATS);

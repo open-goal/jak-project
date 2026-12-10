@@ -7,5 +7,5 @@
   "tpage-2856.go"
   "fuel-cell-ag.go"
   "fuel-cell-shield-ag.go"
-  "icefoot.o"
+  "icefoot.go"
  ))

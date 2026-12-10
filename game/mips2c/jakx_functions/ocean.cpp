@@ -4,6 +4,13 @@
 #include "game/kernel/jakx/kscheme.h"
 using ::jakx::intern_from_c;
 namespace Mips2C::jakx {
+ExecutionContext ocean_regs_vfs;
+namespace clip_polygon_against_positive_hyperplane {
+u64 execute(void* ctxt);
+}
+namespace clip_polygon_against_negative_hyperplane {
+u64 execute(void* ctxt);
+}
 namespace draw_large_polygon_ocean {
 struct Cache {
   void* clip_polygon_against_negative_hyperplane; // clip-polygon-against-negative-hyperplane
@@ -13,7 +20,7 @@ struct Cache {
 u64 execute(void* ctxt) {
   auto* c = (ExecutionContext*)ctxt;
   bool bc = false;
-  u32 call_addr = 0;
+  [[maybe_unused]] u32 call_addr = 0;
   // nop                                            // sll r0, r0, 0
   c->daddiu(sp, sp, -16);                           // daddiu sp, sp, -16
   c->mov64(t7, s7);                                 // or t7, s7, r0
@@ -23,7 +30,8 @@ u64 execute(void* ctxt) {
   c->mov64(t0, t6);                                 // or t0, t6, r0
   call_addr = c->gprs[t9].du32[0];                  // function call:
   c->daddu(t3, a3, r0);                             // daddu t3, a3, r0
-  c->jalr(call_addr);                               // jalr ra, t9
+  // c->jalr(call_addr);                            // jalr ra, t9
+  clip_polygon_against_positive_hyperplane::execute(ctxt);
   bc = c->sgpr64(t1) == 0;                          // beq t1, r0, L117
   // nop                                            // sll r0, r0, 0
   if (bc) {goto block_11;}                          // branch non-likely
@@ -32,7 +40,8 @@ u64 execute(void* ctxt) {
   c->mov64(t0, t5);                                 // or t0, t5, r0
   call_addr = c->gprs[t9].du32[0];                  // function call:
   c->daddiu(t3, a3, 4);                             // daddiu t3, a3, 4
-  c->jalr(call_addr);                               // jalr ra, t9
+  // c->jalr(call_addr);                            // jalr ra, t9
+  clip_polygon_against_positive_hyperplane::execute(ctxt);
   bc = c->sgpr64(t1) == 0;                          // beq t1, r0, L117
   c->load_symbol2(t9, cache.clip_polygon_against_negative_hyperplane);// lw t9, clip-polygon-against-negative-hyperplane(s7)
   if (bc) {goto block_11;}                          // branch non-likely
@@ -41,7 +50,8 @@ u64 execute(void* ctxt) {
   c->mov64(t0, t6);                                 // or t0, t6, r0
   call_addr = c->gprs[t9].du32[0];                  // function call:
   c->daddu(t3, a3, r0);                             // daddu t3, a3, r0
-  c->jalr(call_addr);                               // jalr ra, t9
+  // c->jalr(call_addr);                            // jalr ra, t9
+  clip_polygon_against_negative_hyperplane::execute(ctxt);
   bc = c->sgpr64(t1) == 0;                          // beq t1, r0, L117
   // nop                                            // sll r0, r0, 0
   if (bc) {goto block_11;}                          // branch non-likely
@@ -50,7 +60,8 @@ u64 execute(void* ctxt) {
   c->mov64(t0, t5);                                 // or t0, t5, r0
   call_addr = c->gprs[t9].du32[0];                  // function call:
   c->daddiu(t3, a3, 4);                             // daddiu t3, a3, 4
-  c->jalr(call_addr);                               // jalr ra, t9
+  // c->jalr(call_addr);                            // jalr ra, t9
+  clip_polygon_against_negative_hyperplane::execute(ctxt);
   bc = c->sgpr64(t1) == 0;                          // beq t1, r0, L117
   c->lw(t0, 4, a1);                                 // lw t0, 4(a1)
   if (bc) {goto block_11;}                          // branch non-likely
@@ -203,7 +214,7 @@ struct Cache {
 u64 execute(void* ctxt) {
   auto* c = (ExecutionContext*)ctxt;
   bool bc = false;
-  u32 call_addr = 0;
+  c->copy_vfs_from_other(&ocean_regs_vfs);
   c->mov64(v1, a0);                                 // or v1, a0, r0
   get_fake_spad_addr2(t5, cache.fake_scratchpad_data, 0, c);// lui t5, 28672
   c->ori(t5, t5, 12288);                            // ori t5, t5, 12288
@@ -482,6 +493,7 @@ block_3:
   // nop                                            // sll r0, r0, 0
   // nop                                            // sll r0, r0, 0
 end_of_function:
+  ocean_regs_vfs.copy_vfs_from_other(c);
   return c->gprs[v0].du64[0];
 }
 

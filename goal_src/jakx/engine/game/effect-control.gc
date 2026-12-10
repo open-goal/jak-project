@@ -103,7 +103,7 @@
   arg0
   )
 
-(defmethod effect-control-method-9 ((this effect-control))
+(defmethod update-effects ((this effect-control))
   (let* ((a0-1 (-> this process skel))
          (v1-3 (if (< (the-as uint (-> this channel-offset)) (-> a0-1 active-channels))
                    (-> a0-1 root-channel (-> this channel-offset))
@@ -205,25 +205,28 @@
   )
 
 (defmethod play-effects-from-res-lump ((this effect-control) (arg0 float) (arg1 float) (arg2 float))
-  (let ((s2-0 (-> this name)))
-    (while (= (-> s2-0 0 name) 'effect-name)
-      (let ((f0-0 (-> s2-0 0 key-frame)))
-        (when (or (and (< f0-0 arg1) (< arg0 f0-0)) (= f0-0 arg2))
-          (let* ((a0-1 this)
-                 (t9-0 (method-of-object a0-1 do-effect))
-                 (v1-7 (-> this res))
-                 (a1-1 (-> s2-0 0))
-                 )
-            (t9-0
-              a0-1
-              (the-as string (-> (the-as (pointer int32) (&+ (-> v1-7 data-base) (-> a1-1 data-offset)))))
-              f0-0
-              -1
+  ;; og:preserve-this added check
+  (when (-> this name)
+    (let ((s2-0 (-> this name)))
+      (while (= (-> s2-0 0 name) 'effect-name)
+        (let ((f0-0 (-> s2-0 0 key-frame)))
+          (when (or (and (< f0-0 arg1) (< arg0 f0-0)) (= f0-0 arg2))
+            (let* ((a0-1 this)
+                  (t9-0 (method-of-object a0-1 do-effect))
+                  (v1-7 (-> this res))
+                  (a1-1 (-> s2-0 0))
+                  )
+              (t9-0
+                a0-1
+                (the-as string (-> (the-as (pointer int32) (&+ (-> v1-7 data-base) (-> a1-1 data-offset)))))
+                f0-0
+                -1
+                )
               )
             )
           )
+        (set! s2-0 (&-> s2-0 1))
         )
-      (set! s2-0 (&-> s2-0 1))
       )
     )
   0
@@ -453,7 +456,7 @@
   (let* ((sv-144 arg3)
          (sv-128 arg4)
          (gp-0 (new 'stack 'sound-spec))
-         (s5-0 (sound-info-by-name (the-as string sv-128)))
+         (s5-0 (sound-info-by-name sv-128))
          (s4-0 (if (or (> arg2 0) ((method-of-type res-lump get-property-struct)
                                    (the-as res-lump sv-144)
                                    'effect-sound-track
@@ -503,6 +506,8 @@
           )
         )
       (if (and (logtest? (-> gp-0 flags) (sound-spec-flag fo-max))
+               ;; og:preserve-this
+               s4-0
                (< (-> gp-0 fo-max) (vector-vector-distance (ear-trans 0 0) s4-0))
                )
           (return 0)
@@ -532,7 +537,11 @@
         (cond
           (s5-1
             (quad-copy! (the-as pointer s5-1) (the-as pointer gp-0) 4)
-            (set! (-> s5-1 trans quad) (-> s4-0 quad))
+            ;; og:preserve-this this can be #f
+            (if s4-0
+                (vector-copy! (-> s5-1 trans) s4-0)
+                (set! (-> s5-1 trans quad) (the uint128 0))
+                )
             (logior! (-> s5-1 flags) (sound-spec-flag no-track needs-update))
             (-> s5-1 id)
             )

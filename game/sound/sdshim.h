@@ -21,7 +21,7 @@
 
 constexpr int kNVoices = 8;
 extern std::shared_ptr<snd::Voice> voices[kNVoices];
-extern u8 spu_memory[0x15160 * 10];
+extern u8 spu_memory[0x200000];
 
 using sceSdTransIntrHandler = int (*)(int, void*);
 

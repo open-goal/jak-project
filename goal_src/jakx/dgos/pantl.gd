@@ -1,5 +1,5 @@
 ("PANTL.DGO"
- ("panther-chassis-ag.o"
+ ("panther-chassis-ag.go"
   "panther-door-a-ag.go"
   "panther-door-b-ag.go"
   "panther-door-c-ag.go"
@@ -42,5 +42,5 @@
   "wheel-t-ag.go"
   "wheel-u-ag.go"
   "wheel-v-ag.go"
-  "pantl.o"
+  "pantl.go"
  ))
