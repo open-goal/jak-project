@@ -146,7 +146,7 @@ enum class SoundCommand : u16 {
   IOP_MEM = 19,
   CANCEL_DGO = 20,
   SET_STEREO_MODE = 21,
-  SET_GLOBALS = 22,
+  SET_GLOBALS = 22
 };
 
 struct SoundPlayParams {
