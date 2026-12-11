@@ -8,6 +8,14 @@
 (declare-type collide-mesh-cache-tri structure)
 (declare-type collide-shape-prim-mesh basic)
 
+;; +++cmesh-world-vert
+(deftype collide-mesh-world-vert (structure)
+  ((pos   vector   :inline :offset-assert 0)
+   (pos4w vector4w :inline :offset-assert 16)
+   )
+  )
+;; ---cmesh-world-vert
+
 ;; DECOMP BEGINS
 
 (deftype collide-tri-result (structure)
@@ -43,11 +51,11 @@ bound to the joint specified by `joint-id`."
   (:methods
     (debug-draw-tris (_type_ process-drawable int) none)
     (overlap-test (_type_ collide-mesh-cache-tri vector) symbol)
-    (should-push-away-test (_type_ collide-mesh-cache-tri collide-mesh-cache-tri vector float) float)
+    (should-push-away-test (_type_ collide-mesh-cache-tri collide-tri-result vector float) float)
     (unpack-mesh-to-cache! (_type_ (inline-array collide-mesh-cache-tri) matrix) none)
-    (sphere-on-platform-test (_type_ collide-mesh-cache-tri collide-tri-result vector float) float)
-    (collide-mesh-math-2 (_type_ object object object) none)
-    (collide-mesh-math-1 (_type_ object object) none)
+    (collide-mesh-math-1 (_type_ matrix (inline-array collide-mesh-world-vert)) none)
+    (collide-mesh-math-2 (_type_ matrix matrix (inline-array collide-mesh-world-vert)) none)
+    (collide-mesh-method-15 (_type_ object object) none)
     )
   )
 
@@ -86,7 +94,31 @@ bound to the joint specified by `joint-id`."
   )
 
 
-;; ERROR: function was not converted to expressions. Cannot decompile.
+(defmethod next-id! ((this collide-mesh-cache))
+  "Reset all used entries in the cache and increment the ID.
+   If the id is zero, set it to 1."
+  ;; og:preserve-this
+  ;; (local-vars (v0-0 int) (v1-0 uint) (v1-1 int))
+  ;; (set! v1-0 (-> this id))
+  ;; (set! (-> this used-size) (the-as uint 0))
+  ;; (set! v1-1 (the-as int (+ v1-0 1)))
+  ;; (bl! (zero? (the-as uint v1-1)) L3 (no-delay!))
+  ;; (set! v1-1 1)
+  ;; (label cfg-2)
+  ;; (set! (-> this id) (the-as uint v1-1))
+  ;; (set! v0-0 0)
+  ;; (ret-value v0-0)
+  (let ((id (-> this id)))
+    (set! (-> this used-size) 0)
+    (let ((ret (1+ id)))
+      (if (zero? id)
+        (set! id (the uint 1))
+        )
+      (set! (-> this id) ret)
+      ret
+      )
+    )
+  )
 
 (defmethod is-id? ((this collide-mesh-cache) (id int))
   "Does this cache have the given ID?"

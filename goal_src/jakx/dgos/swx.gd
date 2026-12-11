@@ -3,5 +3,5 @@
   "sewer-part.o"
   "tpage-1991.go"
   "tpage-1992.go"
-  "sewerx-vis.o"
+  "sewerx-vis.go"
  ))

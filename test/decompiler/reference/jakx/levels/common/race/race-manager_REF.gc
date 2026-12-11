@@ -1,0 +1,47 @@
+;;-*-Lisp-*-
+(in-package goal)
+
+;; definition for method 11 of type racer-state
+;; INFO: Used lq/sq
+;; WARN: Return type mismatch int vs none.
+(defmethod init-racer! ((this racer-state) (arg0 process-drawable))
+  (set! (-> this racer) (process->handle arg0))
+  (when arg0
+    (set! (-> this position quad) (-> arg0 root trans quad))
+    (set! (-> this last-race-mesh-position quad) (-> arg0 root trans quad))
+    )
+  (set! (-> this flags) (racer-state-flag pre-start bit5))
+  (set! (-> this lap-count) 0)
+  (set! (-> this lap-distance) 0.0)
+  (set! (-> this lap-quadrant) 3)
+  (set! (-> this lap) 0.0)
+  (set! (-> this prev-racer-lap) 0.0)
+  (set! (-> this next-racer-lap) 0.0)
+  (set! (-> this last-slice) 0)
+  (set! (-> this last-race-line) #f)
+  0
+  (none)
+  )
+
+;; definition for method 9 of type race-state
+;; WARN: Return type mismatch int vs none.
+(defmethod race-state-method-9 ((this race-state) (arg0 process-drawable) (arg1 int))
+  (if (< arg1 10)
+      (init-racer! (-> this racer-array arg1) arg0)
+      )
+  0
+  (none)
+  )
+
+;; definition for method 10 of type race-state
+(defmethod deactivate-racers ((this race-state))
+  (dotimes (s5-0 (-> this racer-count))
+    (let ((v1-3 (-> this racer-array s5-0)))
+      (send-event (the-as wvehicle (handle->process (-> v1-3 racer))) 'race-deactivate)
+      )
+    )
+  #f
+  )
+
+;; definition for symbol *race-state*, type race-state
+(define *race-state* (new 'static 'race-state))

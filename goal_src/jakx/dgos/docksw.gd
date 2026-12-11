@@ -4,5 +4,5 @@
   "docks-part.o"
   "docks-obs.o"
   "docks-ocean.o"
-  "docksw.o"
+  "docksw.go"
  ))

@@ -21,7 +21,7 @@
     )
   )
 
-(defmethod projectile-method-70 ((this projectile))
+(defmethod check-impact! ((this projectile))
   0
   (none)
   )
@@ -35,10 +35,10 @@
        )
      )
     (('touched 'touch)
-     (projectile-method-66 this arg0 arg3)
+     (handle-proj-hit! this arg0 arg3)
      )
     (('die)
-     (projectile-method-64 this)
+     (kill-projectile! this)
      )
     )
   )
@@ -48,7 +48,7 @@
   (the-as projectile (proj-event-handler self arg0 arg1 arg2 arg3))
   )
 
-(defmethod projectile-method-68 ((this projectile) (arg0 process) (arg1 object))
+(defmethod deal-damage! ((this projectile) (arg0 process) (arg1 object))
   (let ((s5-0 (new 'stack 'attack-info)))
     (let ((v1-1 s5-0))
       (set! (-> v1-1 mode) (-> this attack-mode))
@@ -67,7 +67,7 @@
       (set! (-> s5-0 damage) (-> this damage))
       (set! (-> s5-0 vehicle-damage-factor) (-> this vehicle-damage-factor))
       (set! (-> s5-0 vehicle-impulse-factor) (-> this vehicle-impulse-factor))
-      (set! (-> s5-0 count) (-> this wpn-type))
+      (set! (-> s5-0 wpn-type) (-> this wpn-type))
       (logior! (-> s5-0 mask) (attack-mask damage vehicle-damage-factor vehicle-impulse-factor))
       )
     (when (logtest? (projectile-options po16) (-> this options))
@@ -87,16 +87,16 @@
   )
 
 ;; WARN: Return type mismatch object vs none.
-(defmethod projectile-method-66 ((this projectile) (arg0 process) (arg1 event-message-block))
+(defmethod handle-proj-hit! ((this projectile) (arg0 process) (arg1 event-message-block))
   (when (-> this attack-mode)
     (let* ((a2-1 (-> arg1 param 0))
-           (s5-0 (projectile-method-68 this arg0 a2-1))
+           (s5-0 (deal-damage! this arg0 a2-1))
            )
       (when s5-0
         (let ((v1-2 (-> this notify-handle)))
           (send-event (handle->process v1-2) 'notify 'attack arg0)
           )
-        (projectile-method-67 this)
+        (projectile-method-67 this arg0)
         (+! (-> this hits) 1)
         (when (and (>= (-> this hits) (-> this max-hits))
                    (not (and (-> this next-state) (= (-> this next-state name) 'impact)))
@@ -113,46 +113,46 @@
   )
 
 ;; WARN: Return type mismatch symbol vs none.
-(defmethod projectile-method-67 ((this projectile))
+(defmethod projectile-method-67 ((this projectile) (arg0 process))
   (none)
   )
 
-(defmethod projectile-method-64 ((this projectile))
+(defmethod kill-projectile! ((this projectile))
   (if (not (and (-> this next-state) (= (-> this next-state name) 'impact)))
       (go (method-of-object this impact))
       )
   #t
   )
 
-(defmethod projectile-method-54 ((this projectile))
+(defmethod draw-laser-sight ((this projectile))
   0
   (none)
   )
 
-(defmethod projectile-method-55 ((this projectile))
+(defmethod spawn-impact-particles ((this projectile))
   (if (nonzero? (-> this part))
-      (sparticle-launch-control-method-16 (-> this part) (-> this root trans))
+      (spawn (-> this part) (-> this root trans))
       )
   0
   (none)
   )
 
-(defmethod projectile-method-56 ((this projectile))
+(defmethod spawn-shell-particles ((this projectile))
   0
   (none)
   )
 
-(defmethod projectile-method-57 ((this projectile))
+(defmethod unknown-particles ((this projectile))
   0
   (none)
   )
 
-(defmethod projectile-method-58 ((this projectile) (arg0 int))
+(defmethod play-impact-sound ((this projectile) (arg0 projectile-options))
   0
   (none)
   )
 
-(defmethod projectile-method-59 ((this projectile))
+(defmethod stop-sound! ((this projectile))
   (when (nonzero? (-> this sound-id))
     (sound-stop (-> this sound-id) #t)
     (set! (-> this sound-id) (new 'static 'sound-id))
@@ -163,7 +163,7 @@
   )
 
 ;; WARN: Return type mismatch symbol vs object.
-(defmethod projectile-method-69 ((this projectile))
+(defmethod made-impact? ((this projectile))
   (let ((v1-0 (-> this root))
         (t1-0 (new 'stack-no-clear 'collide-query))
         )
@@ -174,7 +174,7 @@
       (set! (-> a1-0 ignore-process1) (handle->process (-> this ignore-handle)))
       (set! (-> a1-0 ignore-pat) (-> v1-0 pat-ignore-mask))
       (set! (-> a1-0 action-mask) (collide-action solid))
-      (set! (-> a1-0 nav-mesh) #f)
+      (set! (-> a1-0 best-other-prim) #f)
       )
     (fill-and-try-snap-to-surface v1-0 (-> v1-0 transv) -6144.0 0.0 -2048.0 t1-0)
     )
@@ -223,7 +223,7 @@
             (set! (-> v1-2 ignore-process1) (handle->process (-> arg0 ignore-handle)))
             (set! (-> v1-2 ignore-pat) (-> gp-0 pat-ignore-mask))
             (set! (-> v1-2 action-mask) (collide-action solid))
-            (set! (-> v1-2 nav-mesh) #f)
+            (set! (-> v1-2 best-other-prim) #f)
             )
           )
         (fill-using-line-sphere *collide-cache* a1-0)
@@ -277,8 +277,8 @@
 ;; WARN: new jak 2 until loop case, check carefully
 (defbehavior projectile-base-code projectile ()
   (until #f
-    (projectile-method-55 self)
-    (projectile-method-58 self 3)
+    (spawn-impact-particles self)
+    (play-impact-sound self (projectile-options po0 po1))
     (suspend)
     )
   #f
@@ -288,7 +288,7 @@
   :virtual #t
   :event projectile-event-handler
   :exit (behavior ()
-    (projectile-method-59 self)
+    (stop-sound! self)
     )
   :trans (behavior ()
     (if (time-elapsed? (-> self spawn-time) (-> self timeout))
@@ -322,7 +322,7 @@
       (let ((s5-0 (new 'stack-no-clear 'vector)))
         (set! (-> s5-0 quad) (-> gp-0 trans quad))
         ((-> self move) self)
-        (projectile-method-70 self)
+        (check-impact! self)
         (set! (-> self old-dist (-> self old-dist-count)) (* 0.0625 (vector-vector-distance s5-0 (-> gp-0 trans))))
         )
       )
@@ -336,7 +336,7 @@
                    )
               (< f0-14 (-> self stop-speed))
               )
-          (projectile-method-63 self)
+          (go-impact! self)
           )
       )
     )
@@ -347,8 +347,8 @@
   :virtual #t
   :event projectile-event-handler
   :enter (behavior ()
-    (projectile-method-56 self)
-    (projectile-method-58 self 1)
+    (spawn-shell-particles self)
+    (play-impact-sound self (projectile-options po0))
     )
   :code (behavior ()
     (suspend)
@@ -360,8 +360,8 @@
   :virtual #t
   :event projectile-event-handler
   :enter (behavior ()
-    (projectile-method-57 self)
-    (projectile-method-58 self 2)
+    (unknown-particles self)
+    (play-impact-sound self (projectile-options po1))
     )
   :code (behavior ()
     (suspend)
@@ -375,16 +375,16 @@
     (let ((v1-0 (-> self notify-handle)))
       (send-event (handle->process v1-0) 'notify 'die)
       )
-    (process-drawable-method-44 self)
+    (cleanup-for-death self)
     )
   )
 
-(defmethod projectile-method-61 ((this projectile))
+(defmethod init-proj-settings! ((this projectile))
   0
   (none)
   )
 
-(defmethod projectile-method-60 ((this projectile))
+(defmethod setup-collision! ((this projectile))
   (let ((s5-0 (new 'process 'collide-shape-moving this (collide-list-enum hit-by-player))))
     (set! (-> s5-0 dynam) (copy *standard-dynamics* 'process))
     (set! (-> s5-0 reaction) cshape-reaction-projectile)
@@ -424,14 +424,14 @@
   (none)
   )
 
-(defmethod projectile-method-62 ((this projectile))
+(defmethod go-moving! ((this projectile))
   (go (method-of-object this moving))
   0
   (none)
   )
 
 ;; WARN: Return type mismatch object vs none.
-(defmethod projectile-method-63 ((this projectile))
+(defmethod go-impact! ((this projectile))
   (if (not (and (-> this next-state) (= (-> this next-state name) 'impact)))
       (go (method-of-object this impact))
       )
@@ -440,18 +440,18 @@
 
 (defmethod deactivate ((this projectile))
   "Make a process dead, clean it up, remove it from the active pool, and return to dead pool."
-  (projectile-method-59 this)
+  (stop-sound! this)
   ((method-of-type process-drawable deactivate) this)
   (none)
   )
 
-(defmethod projectile-method-71 ((this projectile))
+(defmethod get-stack-size ((this projectile))
   32
   )
 
 ;; WARN: Return type mismatch int vs object.
 (defbehavior projectile-init-by-other projectile ((arg0 projectile-init-by-other-params))
-  (let ((a1-0 (projectile-method-71 self)))
+  (let ((a1-0 (get-stack-size self)))
     (stack-size-set! (-> self main-thread) a1-0)
     )
   (logclear! (-> self mask) (process-mask actor-pause))
@@ -483,7 +483,7 @@
     (set! (-> self old-dist v1-21) 4095996000.0)
     )
   (logior! (-> self options) (projectile-options po4))
-  (projectile-method-60 self)
+  (setup-collision! self)
   (let ((s5-0 (-> self root)))
     (when (type? s5-0 collide-shape-moving)
       (set! (-> self root dynam gravity y) 1228800.0)
@@ -503,16 +503,16 @@
     )
   (set! (-> self target-pos quad) (-> self base-target-pos quad))
   (set! (-> self event-hook) projectile-event-handler)
-  (projectile-method-61 self)
+  (init-proj-settings! self)
   (update-transforms (-> self root))
-  (projectile-method-54 self)
-  (projectile-method-58 self 0)
+  (draw-laser-sight self)
+  (play-impact-sound self (projectile-options))
   (when (logtest? (-> self options) (projectile-options po15))
-    (if (projectile-method-69 self)
+    (if (made-impact? self)
         (go-virtual impact)
         )
     )
-  (projectile-method-62 self)
+  (go-moving! self)
   0
   )
 
@@ -527,7 +527,7 @@
   (none)
   )
 
-(defmethod projectile-method-71 ((this projectile-bounce))
+(defmethod get-stack-size ((this projectile-bounce))
   256
   )
 
@@ -589,12 +589,12 @@
   )
 
 ;; WARN: Return type mismatch object vs none.
-(defmethod projectile-method-63 ((this projectile-bounce))
+(defmethod go-impact! ((this projectile-bounce))
   (go (method-of-object this sitting))
   (none)
   )
 
-(defmethod projectile-method-55 ((this projectile-bounce))
+(defmethod spawn-impact-particles ((this projectile-bounce))
   (ja-post)
   0
   (none)
@@ -619,7 +619,7 @@
   )
 
 ;; WARN: Return type mismatch time-frame vs none.
-(defmethod projectile-method-70 ((this projectile-bounce))
+(defmethod check-impact! ((this projectile-bounce))
   (let* ((a2-0 (-> this root))
          (v1-0 (-> a2-0 status))
          )
@@ -635,7 +635,7 @@
   (none)
   )
 
-(defmethod projectile-method-60 ((this projectile-bounce))
+(defmethod setup-collision! ((this projectile-bounce))
   (let ((s5-0 (new 'process 'collide-shape-moving this (collide-list-enum hit-by-player))))
     (set! (-> s5-0 dynam) (copy *standard-dynamics* 'process))
     (set! (-> s5-0 reaction) projectile-bounce-reaction)
@@ -676,7 +676,7 @@
   (none)
   )
 
-(defmethod projectile-method-61 ((this projectile-bounce))
+(defmethod init-proj-settings! ((this projectile-bounce))
   (set! (-> this max-speed) 450560.0)
   (set! (-> this timeout) (seconds 1.6))
   (set! (-> this update-velocity) projectile-bounce-update-velocity)

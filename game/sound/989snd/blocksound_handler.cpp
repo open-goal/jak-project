@@ -243,9 +243,9 @@ void BlockSoundHandler::SetVolPan(s32 vol, s32 pan) {
         continue;
       }
 
-      auto volume = m_vm.MakeVolume(127, 0, m_cur_volume, m_cur_pan, voice->g_vol, voice->g_pan);
-      auto left = m_vm.AdjustVolToGroup(volume.left, m_group);
-      auto right = m_vm.AdjustVolToGroup(volume.right, m_group);
+      voice->basevol = m_vm.MakeVolume(127, 0, m_cur_volume, m_cur_pan, voice->g_vol, voice->g_pan);
+      auto left = m_vm.AdjustVolToGroup(voice->basevol.left, m_group);
+      auto right = m_vm.AdjustVolToGroup(voice->basevol.right, m_group);
 
       voice->SetVolume(left >> 1, right >> 1);
     }
@@ -262,6 +262,8 @@ void BlockSoundHandler::UpdatePitch() {
       continue;
     }
 
+    voice->current_pb = m_cur_pb;
+    voice->current_pm = m_cur_pm;
     auto note = PitchBend(voice->tone, m_cur_pb, m_cur_pm, m_note, m_fine);
     auto pitch =
         PS1Note2Pitch(voice->tone.CenterNote, voice->tone.CenterFine, note.first, note.second);

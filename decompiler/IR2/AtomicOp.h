@@ -701,6 +701,8 @@ class AsmBranchOp : public AtomicOp {
   std::shared_ptr<AtomicOp> m_branch_delay_sp;
 };
 
+FormElement* try_delay_slot_as_expr(const AtomicOp* delay, FormPool& pool, const Env& env);
+
 /*!
  * A "special" op has no arguments.
  * NOP, BREAK, SUSPEND,

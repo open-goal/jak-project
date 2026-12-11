@@ -43,7 +43,9 @@ class Generic2 {
   void process_dma_jak1(DmaFollower& dma, u32 next_bucket);
   void process_dma_lightning(DmaFollower& dma, u32 next_bucket);
   void process_dma_jak2(DmaFollower& dma, u32 next_bucket);
-  void process_dma_prim(DmaFollower& dma, u32 next_bucket);
+  void process_dma_jakx(DmaFollower& dma, u32 next_bucket);
+  bool handle_repeated_setup_jakx(const DmaTransfer& transfer, DmaFollower& dma);
+  void process_dma_prim(DmaFollower& dma, u32 next_bucket, GameVersion version);
   void setup_draws(bool enable_at, bool default_fog);
   void do_draws(SharedRenderState* render_state, ScopedProfilerNode& prof);
   void do_draws_for_alpha(SharedRenderState* render_state,
@@ -107,6 +109,7 @@ class Generic2 {
   } m_gs;
 
   static constexpr u32 FRAG_HEADER_SIZE = 16 * 7;
+  static constexpr u32 SETUP_SIZE_JAKX = 80;
   struct Fragment {
     u8 header[FRAG_HEADER_SIZE];
     u32 adgif_idx = 0;

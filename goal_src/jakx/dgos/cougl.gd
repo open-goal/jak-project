@@ -1,5 +1,5 @@
 ("COUGL.DGO"
- ("cougar-chassis-ag.o"
+ ("cougar-chassis-ag.go"
   "cougar-door-a-ag.go"
   "cougar-door-b-ag.go"
   "cougar-door-c-ag.go"
@@ -47,5 +47,5 @@
   "wheel-t-ag.go"
   "wheel-u-ag.go"
   "wheel-v-ag.go"
-  "cougl.o"
+  "cougl.go"
  ))

@@ -539,34 +539,27 @@
   )
 
 (defmethod fire-shot ((this factory-fighter))
-  (with-pp
-    (when *target*
-      (let ((s5-0 (new 'stack-no-clear 'vector))
-            (s4-0 (new 'stack-no-clear 'vector))
-            )
-        (vector-copy! s4-0 (get-trans *target* 3))
-        (vector+*! s5-0 (-> this root trans) (-> this forw) 17203.2)
-        (vector+*! s5-0 s5-0 (-> this upvc) 2252.8)
-        (let ((s3-0 (new 'stack-no-clear 'vector)))
-          (let ((a1-4 (new 'stack-no-clear 'event-message-block)))
-            (set! (-> a1-4 from) (process->ppointer pp))
-            (set! (-> a1-4 num-params) 0)
-            (set! (-> a1-4 message) 'get-vehicle)
-            (let ((a0-7 (the-as vehicle (send-event-function *target* a1-4))))
-              (when a0-7
-                (vector-float*! s3-0 (-> a0-7 rbody lin-velocity) 0.4)
-                (vector+! s4-0 s4-0 s3-0)
-                (sound-play "fighter-fire")
-                )
-              )
-            )
-          (when #t
-            (rand-vu-sphere-point-uniform! s3-0 (* 61440.0 (rand-vu)))
+  (when *target*
+    (let ((s5-0 (new 'stack-no-clear 'vector))
+          (s4-0 (new 'stack-no-clear 'vector))
+          )
+      (vector-copy! s4-0 (get-trans *target* 3))
+      (vector+*! s5-0 (-> this root trans) (-> this forw) 17203.2)
+      (vector+*! s5-0 s5-0 (-> this upvc) 2252.8)
+      (let ((s3-0 (new 'stack-no-clear 'vector)))
+        (let ((a0-7 (the-as vehicle (send-event *target* 'get-vehicle))))
+          (when a0-7
+            (vector-float*! s3-0 (-> a0-7 rbody lin-velocity) 0.4)
             (vector+! s4-0 s4-0 s3-0)
+            (sound-play "fighter-fire")
             )
           )
-        (spawn-ffight-projectile this s5-0 s4-0 819200.0 #f)
+        (when #t
+          (rand-vu-sphere-point-uniform! s3-0 (* 61440.0 (rand-vu)))
+          (vector+! s4-0 s4-0 s3-0)
+          )
         )
+      (spawn-ffight-projectile this s5-0 s4-0 819200.0 #f)
       )
     )
   )
@@ -699,14 +692,10 @@
       )
     (when (time-elapsed? (-> self last-snd-cmd) (seconds 0.1))
       (set! (-> self engine-sound-playing?) #t)
-      (sound-play-by-name
-        (static-sound-name "fighter-engine")
-        (-> self engine-sound)
-        1024
-        (the int (* 1524.0 (doppler-pitch-shift (-> self root trans) (-> self pvel))))
-        0
-        (sound-group)
-        #t
+      (sound-play
+        "fighter-engine"
+        :id (-> self engine-sound)
+        :pitch (doppler-pitch-shift (-> self root trans) (-> self pvel))
         )
       (set-time! (-> self last-snd-cmd))
       )

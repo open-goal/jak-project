@@ -9,7 +9,7 @@
   :virtual #t
   :enter (behavior ()
     (call-parent-state-handler enter)
-    (wvehicle-method-260 self)
+    (spawn-tire-trails self)
     0
     )
   )
@@ -20,8 +20,8 @@
   :enter (behavior ()
     (rlet ((vf0 :class vf))
       (init-vf0-vector)
-      (set! (-> self car-fire-loop) (the-as uint 0))
-      (set! (-> self pad4 1) (the-as uint 0.0))
+      (set! (-> self car-fire-loop) (new 'static 'sound-id))
+      (set! (-> self eco-level) 0.0)
       (call-parent-state-handler enter)
       (when (not *explosion-effect-suppress*)
         (set! (-> *launch-matrix* trans quad) (-> *null-vector* quad))
@@ -64,7 +64,7 @@
       (send-event (handle->process (-> self net-player)) 'vehicle-explode)
       (cond
         ((logtest? (-> self v-flags) (vehicle-flag player-owned))
-         (let ((v1-41 (make-sound-instance (-> *sound-info* 434) (new 'static 'sound-id) #f)))
+         (let ((v1-41 (make-sound-instance snd-explode-slow-mo (new 'static 'sound-id) (the-as handle #f))))
            (if v1-41
                (-> v1-41 id)
                0
@@ -72,7 +72,7 @@
            )
          )
         ((= (-> self info vehicle-type) (vehicle-type-u8 drone))
-         (let ((v1-46 (make-sound-instance (-> *sound-info* 435) (new 'static 'sound-id) #f)))
+         (let ((v1-46 (make-sound-instance snd-drone-explode (new 'static 'sound-id) (the-as handle #f))))
            (if v1-46
                (-> v1-46 id)
                0
@@ -90,7 +90,7 @@
                                                       )
                        )
                     )
-               (let ((v1-57 (make-sound-instance (-> *sound-info* 643) (new 'static 'sound-id) #f)))
+               (let ((v1-57 (make-sound-instance snd-car-explode-643 (new 'static 'sound-id) (the-as handle #f))))
                  (if v1-57
                      (-> v1-57 id)
                      0
@@ -98,7 +98,7 @@
                  )
                )
               (else
-                (let ((v1-61 (make-sound-instance (-> *sound-info* 436) (new 'static 'sound-id) #f)))
+                (let ((v1-61 (make-sound-instance snd-car-explode (new 'static 'sound-id) (the-as handle #f))))
                   (if v1-61
                       (-> v1-61 id)
                       0
@@ -116,7 +116,7 @@
       (dotimes (gp-3 4)
         (let ((s5-0 (-> self wheel gp-3)))
           (if (< (rand-vu) 0.5)
-              (wvehicle-method-221 self gp-3)
+              (explode-wheel! self gp-3)
               (send-event (handle->process (-> s5-0 handle)) 'explode #f #f)
               )
           )
@@ -125,7 +125,7 @@
         (let ((s5-1 (-> self sections gp-4)))
           (when (nonzero? (-> s5-1 draw))
             (let ((f0-5 (+ 2.0 (* 2.0 (rand-vu)))))
-              (vehicle-section-method-13 s5-1 f0-5)
+              (apply-damage! s5-1 f0-5)
               )
             )
           )
@@ -199,11 +199,8 @@
                         )
                     )
                   (dotimes (s5-4 15)
-                    (let* ((f30-2 0.9)
-                           (v1-171 (/ (the-as int (rand-uint31-gen *random-generator*)) 256))
-                           (v1-172 (the-as number (logior #x3f800000 v1-171)))
-                           )
-                      (when (< f30-2 (+ -1.0 (the-as float v1-172)))
+                    (let ((f30-2 0.9))
+                      (when (< f30-2 (rand-float-gen))
                         (set! (-> *launch-matrix* trans quad) (-> *null-vector* quad))
                         (set! (-> *part-tracker-params-default* group) (-> *part-group-id-table* 44))
                         (vector-reset! (-> *part-tracker-params-default* local-offset))
@@ -244,7 +241,7 @@
           )
         )
       (dotimes (gp-9 (-> self info rider seat-count))
-        (send-event (handle->process (-> self vehicle-unk-handle1 gp-9)) 'vehicle-crash)
+        (send-event (handle->process (-> self rider-array gp-9)) 'vehicle-crash)
         )
       )
     )
@@ -256,13 +253,13 @@
       (cond
         ((< 0.0 (-> gp-0 y))
          (if (zero? (-> self car-fire-loop))
-             (set! (-> self car-fire-loop) (the-as uint (new-sound-id)))
+             (set! (-> self car-fire-loop) (new-sound-id))
              )
-         (let ((v1-8 (make-sound-instance (-> *sound-info* 308) (the-as sound-id (-> self car-fire-loop)) #f)))
+         (let ((v1-8 (make-sound-instance snd-car-fire-loop (-> self car-fire-loop) (the-as handle #f))))
            (cond
              (v1-8
                (set! (-> v1-8 volume) (the int (* 1024.0 (-> gp-0 y))))
-               (logior! (-> v1-8 flags) 64)
+               (logior! (-> v1-8 flags) (sound-spec-flag needs-update))
                (-> v1-8 id)
                )
              (else
@@ -273,26 +270,26 @@
          )
         (else
           (when (nonzero? (-> self car-fire-loop))
-            (sound-stop (the-as sound-id (-> self car-fire-loop)) #t)
-            (set! (-> self car-fire-loop) (the-as uint 0))
+            (sound-stop (-> self car-fire-loop) #t)
+            (set! (-> self car-fire-loop) (new 'static 'sound-id))
             0
             )
           )
         )
-      (let ((f1-4 (fmax 0.0 (+ (-> self vehicle-float-2) (* -1.0 (-> gp-0 z))))))
-        (+! (-> self vehicle-float-2) (* 0.1 (- f1-4 (-> self vehicle-float-2))))
+      (let ((f1-4 (fmax 0.0 (+ (-> self debris-sound-envelope) (* -1.0 (-> gp-0 z))))))
+        (+! (-> self debris-sound-envelope) (* 0.1 (- f1-4 (-> self debris-sound-envelope))))
         )
       )
     (cond
-      ((< 0.1 (-> self vehicle-float-2))
-       (if (zero? (-> self vehicle-sound-1))
-           (set! (-> self vehicle-sound-1) (new-sound-id))
+      ((< 0.1 (-> self debris-sound-envelope))
+       (if (zero? (-> self debris-sound-id))
+           (set! (-> self debris-sound-id) (new-sound-id))
            )
-       (let ((v1-22 (make-sound-instance (-> *sound-info* 286) (-> self vehicle-sound-1) #f)))
+       (let ((v1-22 (make-sound-instance snd-debris-loop1 (-> self debris-sound-id) (the-as handle #f))))
          (cond
            (v1-22
-             (set! (-> v1-22 volume) (the int (* 1024.0 (-> self vehicle-float-2))))
-             (logior! (-> v1-22 flags) 64)
+             (set! (-> v1-22 volume) (the int (* 1024.0 (-> self debris-sound-envelope))))
+             (logior! (-> v1-22 flags) (sound-spec-flag needs-update))
              (-> v1-22 id)
              )
            (else
@@ -302,9 +299,9 @@
          )
        )
       (else
-        (when (nonzero? (-> self vehicle-sound-1))
-          (sound-stop (-> self vehicle-sound-1) #t)
-          (set! (-> self vehicle-sound-1) (new 'static 'sound-id))
+        (when (nonzero? (-> self debris-sound-id))
+          (sound-stop (-> self debris-sound-id) #t)
+          (set! (-> self debris-sound-id) (new 'static 'sound-id))
           0
           )
         )
@@ -313,20 +310,20 @@
       (set! (-> gp-1 x) (* 4.0 (-> self clock clock-ratio) (vector-length (-> self rbody ang-velocity))))
       (cond
         ((< 4.0 (-> gp-1 x))
-         (if (zero? (-> self vehicle-sound-2))
-             (set! (-> self vehicle-sound-2) (new-sound-id))
+         (if (zero? (-> self air-spin-sound-id))
+             (set! (-> self air-spin-sound-id) (new-sound-id))
              )
          (set! (-> gp-1 y) 11.625)
          (set! (-> gp-1 z) (log2f (/ (-> gp-1 x) (-> gp-1 y))))
          (set! (-> gp-1 w) 1.0)
          (set! (-> gp-1 w) (/ 1.0 (+ 1.0 (square (-> gp-1 z)))))
          (set! (-> gp-1 w) (cube-root (-> gp-1 w)))
-         (let ((v1-43 (make-sound-instance (-> *sound-info* 619) (-> self vehicle-sound-2) #f)))
+         (let ((v1-43 (make-sound-instance snd-car-air-spin (-> self air-spin-sound-id) (the-as handle #f))))
            (cond
              (v1-43
                (set! (-> v1-43 volume) (the int (* 1024.0 (-> gp-1 w))))
                (set! (-> v1-43 pitch-mod) (the int (* 1524.0 (-> gp-1 z))))
-               (logior! (-> v1-43 flags) 64)
+               (logior! (-> v1-43 flags) (sound-spec-flag needs-update))
                (logior! (-> v1-43 mask) 1)
                (-> v1-43 id)
                )
@@ -337,15 +334,15 @@
            )
          )
         (else
-          (when (nonzero? (-> self vehicle-sound-2))
-            (sound-stop (-> self vehicle-sound-2) #t)
-            (set! (-> self vehicle-sound-2) (new 'static 'sound-id))
+          (when (nonzero? (-> self air-spin-sound-id))
+            (sound-stop (-> self air-spin-sound-id) #t)
+            (set! (-> self air-spin-sound-id) (new 'static 'sound-id))
             0
             )
           )
         )
       )
-    (vehicle-method-156 self)
+    (crash-post self)
     )
   )
 
@@ -382,7 +379,7 @@
     (dotimes (gp-1 12)
       (let ((a0-15 (-> self sections gp-1)))
         (set! (-> a0-15 damage) 1.0)
-        (vehicle-section-method-11 a0-15 self)
+        (update! a0-15 self)
         )
       )
     (disable-physics self)
@@ -398,7 +395,7 @@
             (a2-1 (-> self info debris))
             )
         (when a2-1
-          (set! (-> a1-1 duration) (the-as uint 1500))
+          (set! (-> a1-1 duration) (seconds 5))
           (set! (-> a1-1 hit-xz-reaction) 0.95)
           (set! (-> a1-1 hit-y-reaction) 0.6)
           (set! (-> a1-1 gravity) -163840.0)
@@ -446,21 +443,21 @@
   :virtual #t
   :event vehicle-event-handler
   :enter (behavior ()
-    (wvehicle-method-260 self)
+    (spawn-tire-trails self)
     (set! (-> self control-hook)
-          (the-as (function vehicle vehicle-controls) (method-of-object self vehicle-method-131))
+          (the-as (function vehicle vehicle-controls) (method-of-object self control-hook-ai))
           )
     (logior! (-> self v-flags) (vehicle-flag ai-driving ignition))
     (set-time! (-> self state-time))
-    (vehicle-method-172 self)
-    (wvehicle-method-267 self)
+    (update-nav-mesh! self)
+    (reset-ai-state! self)
     )
   :exit (behavior ()
     (logclear! (-> self v-flags) (vehicle-flag ai-driving ignition))
     )
   :code sleep-code
   :post (behavior ()
-    ((method-of-object self wvehicle-method-226))
+    (ai-driving-post self)
     )
   )
 
@@ -471,36 +468,36 @@
   :enter (behavior ()
     (set-time! (-> self state-time))
     (when (not (logtest? (-> self v-flags) (vehicle-flag dead)))
-      (vehicle-method-162 self)
-      (set! (-> self pad4 1) (the-as uint 0.0))
-      (set! (-> self stack 1984) (the-as uint 2))
+      (on-dead self)
+      (set! (-> self eco-level) 0.0)
+      (set! (-> self death-type) (the-as uint 2))
       (set! (-> self killed-by) -1)
       (set! (-> self killed-with) 0)
-      (set! (-> self vehicle-int32-1) (- (- (if *net-mgr*
-                                                (-> *net-mgr* game-state time)
-                                                0
-                                                )
-                                            (if *net-world*
-                                                (-> *net-world* net-state game-start-time)
-                                                0
-                                                )
+      (set! (-> self killed-time) (- (- (if *net-mgr*
+                                            (-> *net-mgr* game-state time)
+                                            0
                                             )
-                                         (if *net-world*
-                                             (-> *net-world* net-state total-pause-time)
-                                             0
-                                             )
+                                        (if *net-world*
+                                            (-> *net-world* net-state game-start-time)
+                                            0
+                                            )
+                                        )
+                                     (if *net-world*
+                                         (-> *net-world* net-state total-pause-time)
+                                         0
                                          )
+                                     )
             )
-      (vehicle-method-199 self)
-      (vehicle-method-154 self 'drown-death)
+      (report-death! self)
+      (kill-riders self 'drown-death)
       )
     (logclear! (-> self v-flags) (vehicle-flag remote-control))
     (set! (-> self v-flags) (the-as vehicle-flag (logior (vehicle-flag lights-dead sinking) (-> self v-flags))))
-    (vehicle-method-164 self)
+    (turn-off-lights! self)
     (set! (-> self sink-sound-id) (new-sound-id))
     (cond
-      ((logtest? (-> self unk-vehicle-int32-3) 8)
-       (let ((v1-27 (make-sound-instance (-> *sound-info* 302) (-> self sink-sound-id) #f)))
+      ((logtest? (-> self water-flags) 8)
+       (let ((v1-27 (make-sound-instance snd-car-sink-lava (-> self sink-sound-id) (the-as handle #f))))
          (if v1-27
              (-> v1-27 id)
              0
@@ -508,7 +505,7 @@
          )
        )
       (else
-        (let ((v1-31 (make-sound-instance (-> *sound-info* 259) (-> self sink-sound-id) #f)))
+        (let ((v1-31 (make-sound-instance snd-car-bubbles (-> self sink-sound-id) (the-as handle #f))))
           (if v1-31
               (-> v1-31 id)
               0
@@ -516,11 +513,11 @@
           )
         )
       )
-    (vehicle-method-122 self)
+    (shadow-disable self)
     (let ((v1-36 (-> self rbody))
           (f0-1 0.25)
           )
-      (if (logtest? (-> self unk-vehicle-int32-3) 8)
+      (if (logtest? (-> self water-flags) 8)
           (set! f0-1 0.5)
           )
       (set! (-> v1-36 linear-damping) f0-1)
@@ -528,7 +525,7 @@
       )
     (let ((gp-0 (handle->process (-> self fire-tracker))))
       (when gp-0
-        (let ((v1-42 (make-sound-instance (-> *sound-info* 306) (new 'static 'sound-id) #f)))
+        (let ((v1-42 (make-sound-instance snd-fire-quench (new 'static 'sound-id) (the-as handle #f))))
           (if v1-42
               (-> v1-42 id)
               0
@@ -544,10 +541,10 @@
       *setting-control*
       (view-get-active-index)
       self
-      (the-as time-frame 'string-camera-floor)
+      'string-camera-floor
       'abs
       (+ 12288.0 (-> self water-height))
-      0.0
+      0
       )
     (let ((v1-4 (-> self draw color-mult)))
       (let ((f0-3 (fmax 0.0 (- 1.0 (* 0.0033333334 (the float (- (current-time) (-> self state-time))))))))
@@ -561,7 +558,7 @@
           )
         )
       )
-    (vehicle-method-156 self)
+    (crash-post self)
     )
   )
 
@@ -571,10 +568,10 @@
   :event vehicle-event-handler
   :enter (behavior ()
     (set-time! (-> self state-time))
-    (wvehicle-method-260 self)
-    (vehicle-method-172 self)
+    (spawn-tire-trails self)
+    (update-nav-mesh! self)
     (logior! (-> self v-flags) (vehicle-flag on-ground player-grabbed ignition))
-    (wvehicle-method-267 self)
+    (reset-ai-state! self)
     )
   :code sleep-code
   :post (behavior ()
@@ -586,11 +583,11 @@
     0
     (reset-momentum! (-> self rbody))
     (let ((f30-0 (seconds-per-frame)))
-      (wvehicle-method-214 self f30-0)
-      (wvehicle-method-215 self)
-      (wvehicle-method-216 self f30-0)
+      (update-transmission! self f30-0)
+      (update-wheel-torques! self)
+      (update-engine-rev! self f30-0)
       )
-    (rigid-body-object-method-61 self)
+    (do-effects-and-ja-post self)
     )
   )
 
@@ -606,10 +603,10 @@
     (set! (-> self controls brake) 0.0)
     (set! (-> self controls steering) 0.0)
     (set! (-> self control-hook)
-          (the-as (function vehicle vehicle-controls) (method-of-object self wvehicle-method-234))
+          (the-as (function vehicle vehicle-controls) (method-of-object self control-hook-race))
           )
-    (vehicle-method-172 self)
-    (wvehicle-method-267 self)
+    (update-nav-mesh! self)
+    (reset-ai-state! self)
     )
   :exit (behavior ()
     '()
@@ -618,11 +615,11 @@
   :post (behavior ()
     (cond
       ((-> self nav)
-       (wvehicle-method-237 self)
+       (race-post self)
        )
       (else
-        (wvehicle-method-267 self)
-        (rigid-body-object-method-61 self)
+        (reset-ai-state! self)
+        (do-effects-and-ja-post self)
         )
       )
     )
@@ -642,7 +639,7 @@
   :trans #f
   :code sleep-code
   :post (behavior ()
-    (wvehicle-method-240 self)
+    (race-finished-post self)
     )
   )
 
@@ -656,6 +653,6 @@
     (if (nonzero? (-> self hang-time-hud))
         (send-event (handle->process (-> self hang-time-hud)) 'kill-hud-instant)
         )
-    (process-drawable-method-44 self)
+    (cleanup-for-death self)
     )
   )

@@ -440,15 +440,16 @@ TPageResultStats process_tpage(ObjectFileData& data,
                                TextureDB& texture_db,
                                const fs::path& output_path,
                                const std::unordered_set<std::string>& animated_textures,
-                               bool save_pngs) {
+                               bool save_pngs,
+                               int start_word) {
   TPageResultStats stats;
   auto& words = data.linked_data.words_by_seg.at(0);
   const auto& level_names = data.dgo_names;
 
-  // at the beginning there's a texture-page object.
+  // at start_word there's a texture-page object.
   // find the size first.
   int end_of_texture_page = -1;
-  for (size_t i = 0; i < words.size(); i++) {
+  for (size_t i = start_word; i < words.size(); i++) {
     if (is_type_tag(words.at(i), "file-info")) {
       end_of_texture_page = i;
       break;
@@ -459,7 +460,7 @@ TPageResultStats process_tpage(ObjectFileData& data,
   // todo check it's not too small.
 
   // Read the texture_page struct
-  TexturePage texture_page = read_texture_page(data, words, 0, end_of_texture_page);
+  TexturePage texture_page = read_texture_page(data, words, start_word, end_of_texture_page);
   bool ignore_animated = texture_page.name == "sewesc-vis-pris";
   if (ignore_animated) {
     lg::warn(
@@ -473,9 +474,16 @@ TPageResultStats process_tpage(ObjectFileData& data,
   std::vector<u32> tex_data;
   auto tex_start = label_to_word_offset(texture_page.segments[0].block_data_label, false);
   auto tex_size = int(words.size()) - int(tex_start);
+  int tex_words_in_file = tex_size;
+  if (start_word != 0) {
+    constexpr int BLOCK_WORDS = 4096;
+    int upload_size = (texture_page.size + BLOCK_WORDS - 1) / BLOCK_WORDS * BLOCK_WORDS;
+    tex_words_in_file = std::min<int>(upload_size, tex_size);
+    tex_size = upload_size;
+  }
   ASSERT(tex_size > 0);
   tex_data.resize(tex_size);
-  for (int i = 0; i < tex_size; i++) {
+  for (int i = 0; i < tex_words_in_file; i++) {
     tex_data[i] = get_word<u32>(words.at(tex_start + i));
   }
 
@@ -841,4 +849,28 @@ TPageResultStats process_tpage(ObjectFileData& data,
   }
   return stats;
 }
+/*!
+ * Process tpages embedded inside other art groups. Jak X does this for car and driver tpages.
+ */
+TPageResultStats process_embedded_tpages(ObjectFileData& data,
+                                         TextureDB& texture_db,
+                                         const fs::path& output_path,
+                                         const std::unordered_set<std::string>& animated_textures,
+                                         bool save_pngs) {
+  TPageResultStats stats;
+  const auto& words = data.linked_data.words_by_seg.at(0);
+  for (size_t i = 0; i < words.size(); i++) {
+    // ignore the texture-page type pointer of a file-info
+    bool is_file_type = i > 0 && is_type_tag(words.at(i - 1), "file-info");
+    if (is_type_tag(words.at(i), "texture-page") && !is_file_type) {
+      auto page_stats =
+          process_tpage(data, texture_db, output_path, animated_textures, save_pngs, i);
+      stats.total_textures += page_stats.total_textures;
+      stats.successful_textures += page_stats.successful_textures;
+      stats.num_px += page_stats.num_px;
+    }
+  }
+  return stats;
+}
+
 }  // namespace decompiler

@@ -5,6 +5,17 @@
 ;; name in dgo: race-mesh-h
 ;; dgos: ENGINE, GAME
 
+;; +++race-mesh-flag
+(defenum race-mesh-flag
+  :type uint8
+  :bitfield #t
+  (laps 0)
+  (loop 1)
+  (kill-off-mesh 2)
+  (bit3 3)
+  )
+;; ---race-mesh-flag
+
 ;; DECOMP BEGINS
 
 (deftype race-mesh-hash-search (structure)
@@ -14,15 +25,15 @@
    (bounds                 bounding-box4w  :inline)
    (cell-quads             vector          2 :inline)
    (slice-quads            vector          4 :inline)
-   (cell-bits              vector16ub      2 :inline :overlay-at cell-quads)
-   (slice-bits             vector16ub      2 :inline :overlay-at slice-quads)
+   (cell-bits              uint8           32 :overlay-at cell-quads)
+   (slice-bits             uint8           64 :overlay-at slice-quads)
    )
   )
 
 
 (deftype race-mesh-slice-query (structure)
   ((search-sphere  sphere  :inline)
-   (slice-range    uint16  2)
+   (slice-range    int16   2)
    (race-line      race-line)
    (pt-on-slice    vector  :inline)
    (slice-corners  vector  4 :inline)
@@ -45,6 +56,7 @@
    (start-edge        int16   :overlay-at (-> edge-index-array 0))
    (end-edge          int16   :overlay-at (-> edge-index-array 1))
    )
+  :pack-me
   )
 
 
@@ -53,6 +65,7 @@
    (slice-count  uint8)
    (pad          uint8)
    )
+  :pack-me
   )
 
 
@@ -61,7 +74,7 @@
    (cells-tall   int8)
    (cell-length  float)
    (cells        (inline-array race-mesh-hash-cell))
-   (slice-table  (inline-array race-mesh-slice))
+   (slice-table  (pointer uint16))
    (origin       vector  :inline)
    )
   )
@@ -69,7 +82,7 @@
 
 (deftype race-mesh (basic)
   ((version          uint8)
-   (flags            uint8)
+   (flags            race-mesh-flag)
    (slice-count      int16)
    (edge-count       int16)
    (race-line-count  int16)
@@ -78,20 +91,20 @@
    (slices           (inline-array race-mesh-slice))
    (edges            (inline-array race-mesh-edge))
    (hash             race-mesh-hash)
-   (race-lines       uint32)
+   (race-lines       (inline-array race-line))
    )
   (:methods
-    (race-mesh-method-9 () none)
-    (race-mesh-method-10 () none)
-    (race-mesh-method-11 () none)
-    (race-mesh-method-12 () none)
-    (race-mesh-method-13 () none)
-    (race-mesh-method-14 () none)
-    (race-mesh-method-15 () none)
-    (race-mesh-method-16 () none)
-    (race-mesh-method-17 () none)
-    (race-mesh-method-18 () none)
-    (race-mesh-method-19 () none)
-    (race-mesh-method-20 () none)
+    (debug-draw-slice (_type_ int) none)
+    (debug-draw-edges (_type_) none)
+    (find-slice (_type_ race-mesh-slice-query) none)
+    (line-has-slice? (_type_ race-line int) symbol)
+    (select-race-line (_type_ vector int float symbol) race-line)
+    (find-closest-race-line (_type_ vector int symbol) race-line)
+    (calc-lap-dist (_type_ race-mesh-slice-query) float)
+    (project-to-slice (_type_ int race-mesh-slice-query) none)
+    (search-hash-sphere (_type_ race-mesh-slice-query) none)
+    (search-hash-cell (_type_ race-mesh-slice-query) symbol)
+    (search-cell-slices (_type_ race-mesh-hash-search int int race-mesh-slice-query) none)
+    (point-in-slice? (_type_ int race-mesh-slice-query) symbol)
     )
   )

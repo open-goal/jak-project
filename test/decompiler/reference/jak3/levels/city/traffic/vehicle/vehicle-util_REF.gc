@@ -209,24 +209,16 @@
 
 ;; definition for method 127 of type vehicle
 (defmethod check-player-get-on ((this vehicle) (arg0 process-focusable))
-  (with-pp
-    (and (not (focus-test? arg0 dead grabbed in-head under-water pole flut tube pilot))
-         (or (not (focus-test? arg0 edge-grab)) (logtest? (-> this v-flags) (vehicle-flag player-edge-grabbing)))
-         (-> *setting-control* user-current pilot)
-         (let ((v1-8 (new 'stack-no-clear 'event-message-block)))
-           (set! (-> v1-8 from) (process->ppointer pp))
-           (set! (-> v1-8 num-params) 1)
-           (set! (-> v1-8 message) 'query)
-           (set! (-> v1-8 param 0) (the-as uint 'mode))
-           (let ((v1-9 (send-event-function arg0 v1-8)))
-             (and (or (= v1-9 #f) (= v1-9 'board)) (or (logtest? (vehicle-flag waiting-for-player) (-> this v-flags))
-                                                       (-> *setting-control* user-current vehicle-hijacking)
-                                                       )
-                  )
-             )
-           )
+  (and (not (focus-test? arg0 dead grabbed in-head under-water pole flut tube pilot))
+       (or (not (focus-test? arg0 edge-grab)) (logtest? (-> this v-flags) (vehicle-flag player-edge-grabbing)))
+       (-> *setting-control* user-current pilot)
+       (let ((v1-9 (send-event arg0 'query 'mode)))
+         (and (or (= v1-9 #f) (= v1-9 'board)) (or (logtest? (vehicle-flag waiting-for-player) (-> this v-flags))
+                                                   (-> *setting-control* user-current vehicle-hijacking)
+                                                   )
+              )
          )
-    )
+       )
   )
 
 ;; definition for method 128 of type vehicle

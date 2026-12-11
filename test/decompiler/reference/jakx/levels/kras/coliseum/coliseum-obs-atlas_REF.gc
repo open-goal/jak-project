@@ -31,12 +31,12 @@
 
 ;; definition for method 62 of type coli-object-base
 ;; INFO: Used lq/sq
-(defmethod net-simple-destruct-method-62 ((this coli-object-base) (arg0 object) (arg1 attack-info) (arg2 object) (arg3 object))
-  (let ((v1-1 (make-sound-instance (-> *sound-info* 563) (new 'static 'sound-id) #f)))
+(defmethod handle-attack ((this coli-object-base) (arg0 object) (arg1 attack-info) (arg2 object) (arg3 object))
+  (let ((v1-1 (make-sound-instance snd-bullet-impact (new 'static 'sound-id) (the-as handle #f))))
     (cond
       (v1-1
         (set! (-> v1-1 trans quad) (-> arg1 intersection quad))
-        (logior! (-> v1-1 flags) 96)
+        (logior! (-> v1-1 flags) (sound-spec-flag no-track needs-update))
         (-> v1-1 id)
         )
       (else
@@ -44,13 +44,12 @@
         )
       )
     )
-  ((method-of-type net-simple-destruct net-simple-destruct-method-62) this arg0 arg1 arg2 arg3)
-  (none)
+  ((method-of-type net-simple-destruct handle-attack) this arg0 arg1 arg2 arg3)
   )
 
 ;; definition for method 65 of type coli-object-base
-(defmethod net-simple-destruct-method-65 ((this coli-object-base) (arg0 matrix))
-  ((method-of-type net-simple-destruct net-simple-destruct-method-65) this arg0)
+(defmethod impact-breaks? ((this coli-object-base) (arg0 rigid-body-impact))
+  ((method-of-type net-simple-destruct impact-breaks?) this arg0)
   )
 
 ;; definition for method 11 of type coli-object-base
@@ -94,7 +93,7 @@
   :event (behavior ((proc process) (argc int) (message symbol) (block event-message-block))
     (case message
       (('die)
-       (net-simple-destruct-method-68 self #t)
+       (break-object self #t)
        (go empty-state)
        )
       (('revive)
@@ -108,19 +107,19 @@
   )
 
 ;; definition for method 68 of type coli-object-base
-(defmethod net-simple-destruct-method-68 ((this coli-object-base) (arg0 symbol))
+(defmethod break-object ((this coli-object-base) (arg0 symbol))
   (if arg0
-      (net-simple-destruct-method-67 this #f)
+      (send-destroyed this (the-as mem-buffer #f))
       )
-  (net-simple-destruct-method-66 this)
+  (spawn-pickups this)
   (none)
   )
 
 ;; definition for method 69 of type coli-object-base
 ;; WARN: Return type mismatch int vs none.
-(defmethod net-simple-destruct-method-69 ((this coli-object-base))
+(defmethod on-remote-destroyed ((this coli-object-base))
   (if this
-      (net-simple-destruct-method-66 this)
+      (spawn-pickups this)
       )
   0
   (none)
@@ -128,7 +127,7 @@
 
 ;; definition for method 66 of type coli-object-base
 ;; WARN: Return type mismatch int vs none.
-(defmethod net-simple-destruct-method-66 ((this coli-object-base))
+(defmethod spawn-pickups ((this coli-object-base))
   (set! (-> this hit-points) 0.0)
   0
   (none)
@@ -176,21 +175,21 @@
 ;; definition for function coli-statue-init-remote
 ;; WARN: Return type mismatch int vs none.
 (defbehavior coli-statue-init-remote coli-statue ((arg0 mem-buffer))
-  (process-nettable-method-34 self -1 (new 'static 'rgba :r #xff :g #xff))
-  (process-nettable-method-35 self arg0)
-  (process-nettable-method-36 self)
+  (register self -1 #xffff)
+  (init-remote self arg0)
+  (post-init-remote self)
   0
   (none)
   )
 
 ;; definition for method 41 of type coli-statue
-(defmethod process-nettable-method-41 ((this coli-statue) (arg0 mem-buffer))
+(defmethod spawn-remote ((this coli-statue) (arg0 mem-buffer))
   (ppointer->process (process-spawn coli-statue :init coli-statue-init-remote arg0 :name "coli-statue"))
   )
 
 ;; definition for method 37 of type coli-statue
 ;; WARN: Return type mismatch int vs none.
-(defmethod process-nettable-method-37 ((this coli-statue) (arg0 net-process-class-info))
+(defmethod write-msg-map ((this coli-statue) (arg0 net-process-class-info))
   (set! (-> arg0 msg-map (-> arg0 msg-count)) 'set-destruction-time)
   (+! (-> arg0 msg-count) 1)
   0
@@ -216,7 +215,7 @@
 (net-process-class-register *net-process-class-info-coli-statue*)
 
 ;; definition for method 40 of type coli-statue
-(defmethod process-nettable-method-40 ((this coli-statue))
+(defmethod get-class-info ((this coli-statue))
   *net-process-class-info-coli-statue*
   )
 
@@ -332,10 +331,10 @@
 ;; definition for method 52 of type coli-statue
 (defmethod coli-statue-method-52 ((this coli-statue) (arg0 int))
   (set! (-> this destruction-time) arg0)
-  (let ((s5-0 (process-nettable-method-27 this 'set-destruction-time)))
+  (let ((s5-0 (alloc-msg this 'set-destruction-time)))
     (write-int32 s5-0 arg0)
-    (process-nettable-method-29 this s5-0 -1 16)
-    (process-nettable-method-28 this s5-0)
+    (send-msg this s5-0 -1 16)
+    (free-msg this s5-0)
     )
   (none)
   )
@@ -361,14 +360,14 @@
   )
 
 ;; definition for method 15 of type coli-statue
-(defmethod process-nettable-method-15 ((this coli-statue) (arg0 mem-buffer))
+(defmethod write-create-data ((this coli-statue) (arg0 mem-buffer))
   (write-int32 arg0 (-> this destruction-time))
   (none)
   )
 
 ;; definition for method 35 of type coli-statue
 ;; WARN: Return type mismatch object vs none.
-(defmethod process-nettable-method-35 ((this coli-statue) (arg0 mem-buffer))
+(defmethod init-remote ((this coli-statue) (arg0 mem-buffer))
   (coli-statue-method-54 this (-> this entity))
   (set! (-> this destruction-time) (read-int32 arg0))
   (if (!= (-> this destruction-time) -1)
@@ -380,7 +379,7 @@
 
 ;; definition for method 17 of type coli-statue
 ;; WARN: Return type mismatch object vs none.
-(defmethod process-nettable-method-17 ((this coli-statue) (arg0 symbol) (arg1 mem-buffer))
+(defmethod handle-net-msg ((this coli-statue) (arg0 symbol) (arg1 mem-buffer) (arg2 int))
   (case arg0
     (('set-destruction-time)
      (set! (-> this destruction-time) (read-int32 arg1))
@@ -418,8 +417,8 @@
         )
       )
     )
-  (if (not (process-nettable-method-25 this))
-      (process-nettable-method-34 this 8 (new 'static 'rgba :r #xff :g #xff))
+  (if (not (registered? this))
+      (register this 8 #xffff)
       )
   0
   (none)
@@ -456,11 +455,11 @@
 ;; definition for method 53 of type coli-atlas-statue
 ;; INFO: Used lq/sq
 (defmethod coli-statue-method-53 ((this coli-atlas-statue))
-  (let ((v1-1 (make-sound-instance (-> *sound-info* 530) (new 'static 'sound-id) #f)))
+  (let ((v1-1 (make-sound-instance snd-atlas-statue (new 'static 'sound-id) (the-as handle #f))))
     (cond
       (v1-1
         (set! (-> v1-1 trans quad) (-> this root trans quad))
-        (logior! (-> v1-1 flags) 96)
+        (logior! (-> v1-1 flags) (sound-spec-flag no-track needs-update))
         (-> v1-1 id)
         )
       (else
@@ -504,7 +503,7 @@
     (set! (-> this root) s4-0)
     )
   (process-drawable-from-entity! this arg0)
-  (process-drawable-method-42
+  (initialize-skeleton
     this
     (art-group-get-by-name *level* "skel-coli-atlas-statue" (the-as (pointer level) #f))
     0
@@ -567,7 +566,7 @@
     (set! (-> this root) s5-0)
     )
   (set! (-> this hit-points) 33.0)
-  (process-drawable-method-42
+  (initialize-skeleton
     this
     (art-group-get-by-name *level* "skel-coli-atlas-base-a" (the-as (pointer level) #f))
     0
@@ -587,12 +586,12 @@
 
 ;; definition for method 66 of type coli-atlas-base-a
 ;; INFO: Used lq/sq
-(defmethod net-simple-destruct-method-66 ((this coli-atlas-base-a))
-  (let ((v1-1 (make-sound-instance (-> *sound-info* 531) (new 'static 'sound-id) #f)))
+(defmethod spawn-pickups ((this coli-atlas-base-a))
+  (let ((v1-1 (make-sound-instance snd-pillar-crack (new 'static 'sound-id) (the-as handle #f))))
     (cond
       (v1-1
         (set! (-> v1-1 trans quad) (-> this root trans quad))
-        (logior! (-> v1-1 flags) 96)
+        (logior! (-> v1-1 flags) (sound-spec-flag no-track needs-update))
         (-> v1-1 id)
         )
       (else
@@ -630,7 +629,7 @@
         )
       )
   (setup-masks (-> this draw) 2 4)
-  ((method-of-type coli-object-base net-simple-destruct-method-66) this)
+  ((method-of-type coli-object-base spawn-pickups) this)
   (none)
   )
 
@@ -662,12 +661,12 @@
 
 ;; definition for method 66 of type coli-atlas-base-b
 ;; INFO: Used lq/sq
-(defmethod net-simple-destruct-method-66 ((this coli-atlas-base-b))
-  (let ((v1-1 (make-sound-instance (-> *sound-info* 531) (new 'static 'sound-id) #f)))
+(defmethod spawn-pickups ((this coli-atlas-base-b))
+  (let ((v1-1 (make-sound-instance snd-pillar-crack (new 'static 'sound-id) (the-as handle #f))))
     (cond
       (v1-1
         (set! (-> v1-1 trans quad) (-> this root trans quad))
-        (logior! (-> v1-1 flags) 96)
+        (logior! (-> v1-1 flags) (sound-spec-flag no-track needs-update))
         (-> v1-1 id)
         )
       (else
@@ -705,7 +704,7 @@
         )
       )
   (setup-masks (-> this draw) 2 4)
-  ((method-of-type coli-object-base net-simple-destruct-method-66) this)
+  ((method-of-type coli-object-base spawn-pickups) this)
   (none)
   )
 
@@ -747,7 +746,7 @@
     (set! (-> this root) s5-0)
     )
   (set! (-> this hit-points) 33.0)
-  (process-drawable-method-42
+  (initialize-skeleton
     this
     (art-group-get-by-name *level* "skel-coli-atlas-base-b" (the-as (pointer level) #f))
     0
@@ -792,12 +791,12 @@
 
 ;; definition for method 66 of type coli-atlas-base-c
 ;; INFO: Used lq/sq
-(defmethod net-simple-destruct-method-66 ((this coli-atlas-base-c))
-  (let ((v1-1 (make-sound-instance (-> *sound-info* 531) (new 'static 'sound-id) #f)))
+(defmethod spawn-pickups ((this coli-atlas-base-c))
+  (let ((v1-1 (make-sound-instance snd-pillar-crack (new 'static 'sound-id) (the-as handle #f))))
     (cond
       (v1-1
         (set! (-> v1-1 trans quad) (-> this root trans quad))
-        (logior! (-> v1-1 flags) 96)
+        (logior! (-> v1-1 flags) (sound-spec-flag no-track needs-update))
         (-> v1-1 id)
         )
       (else
@@ -835,7 +834,7 @@
         )
       )
   (setup-masks (-> this draw) 2 4)
-  ((method-of-type coli-object-base net-simple-destruct-method-66) this)
+  ((method-of-type coli-object-base spawn-pickups) this)
   (none)
   )
 
@@ -868,7 +867,7 @@
     (set! (-> this root) s5-0)
     )
   (set! (-> this hit-points) 33.0)
-  (process-drawable-method-42
+  (initialize-skeleton
     this
     (art-group-get-by-name *level* "skel-coli-atlas-base-c" (the-as (pointer level) #f))
     0
@@ -1035,7 +1034,7 @@
     (set! (-> this root) s4-0)
     )
   (process-drawable-from-entity! this arg0)
-  (process-drawable-method-42
+  (initialize-skeleton
     this
     (art-group-get-by-name *level* "skel-coli-ball-collision" (the-as (pointer level) #f))
     0
@@ -1063,7 +1062,7 @@
    (orientation            quaternion  :inline)
    (blend-position         vector      :inline)
    (last-position          vector      :inline)
-   (rolling-sound          uint32)
+   (rolling-sound          sound-id)
    (rolling-speed          float)
    (last-bounce-time       int32)
    (last-sync-time         int32)
@@ -1111,15 +1110,15 @@
 ;; definition for function coli-atlas-globe-init-remote
 ;; WARN: Return type mismatch int vs none.
 (defbehavior coli-atlas-globe-init-remote coli-atlas-globe ((arg0 mem-buffer))
-  (process-nettable-method-34 self -1 (new 'static 'rgba :r #xff :g #xff))
-  (process-nettable-method-35 self arg0)
-  (process-nettable-method-36 self)
+  (register self -1 #xffff)
+  (init-remote self arg0)
+  (post-init-remote self)
   0
   (none)
   )
 
 ;; definition for method 41 of type coli-atlas-globe
-(defmethod process-nettable-method-41 ((this coli-atlas-globe) (arg0 mem-buffer))
+(defmethod spawn-remote ((this coli-atlas-globe) (arg0 mem-buffer))
   (ppointer->process
     (process-spawn coli-atlas-globe :init coli-atlas-globe-init-remote arg0 :name "coli-atlas-globe")
     )
@@ -1127,7 +1126,7 @@
 
 ;; definition for method 37 of type coli-atlas-globe
 ;; WARN: Return type mismatch int vs none.
-(defmethod process-nettable-method-37 ((this coli-atlas-globe) (arg0 net-process-class-info))
+(defmethod write-msg-map ((this coli-atlas-globe) (arg0 net-process-class-info))
   (set! (-> arg0 msg-map (-> arg0 msg-count)) 'update)
   (+! (-> arg0 msg-count) 1)
   0
@@ -1153,7 +1152,7 @@
 (net-process-class-register *net-process-class-info-coli-atlas-globe*)
 
 ;; definition for method 40 of type coli-atlas-globe
-(defmethod process-nettable-method-40 ((this coli-atlas-globe))
+(defmethod get-class-info ((this coli-atlas-globe))
   *net-process-class-info-coli-atlas-globe*
   )
 
@@ -1189,7 +1188,7 @@
   :event (behavior ((proc process) (argc int) (message symbol) (block event-message-block))
     (case message
       (('die)
-       (rigid-body-object-method-77 self)
+       (go-active self)
        )
       )
     )
@@ -1207,21 +1206,21 @@
     (set! (-> self set-angular-velocity) #f)
     (set! (-> self send-update) #f)
     (set! (-> self rolling-speed) 0.0)
-    (set! (-> self rolling-sound) (the-as uint 0))
+    (set! (-> self rolling-sound) (new 'static 'sound-id))
     (set! (-> self last-bounce-time) (the-as int (+ (current-time) (seconds -10))))
     (set! (-> self last-position quad) (-> self root trans quad))
     (set! (-> self blend-position quad) (-> self root trans quad))
-    (if (process-nettable-method-22 self)
+    (if (owner-is-local? self)
         (coli-atlas-globe-method-90 self)
         )
     )
   )
 
 ;; definition for method 17 of type coli-atlas-globe
-(defmethod process-nettable-method-17 ((this coli-atlas-globe) (arg0 symbol) (arg1 mem-buffer))
+(defmethod handle-net-msg ((this coli-atlas-globe) (arg0 symbol) (arg1 mem-buffer) (arg2 int))
   (case arg0
     (('update)
-     (if (not (process-nettable-method-22 this))
+     (if (not (owner-is-local? this))
          (coli-atlas-globe-method-92 this arg1)
          )
      )
@@ -1231,14 +1230,14 @@
 
 ;; definition for method 20 of type coli-atlas-globe
 ;; WARN: Return type mismatch int vs none.
-(defmethod process-nettable-method-20 ((this coli-atlas-globe))
-  (process-nettable-method-26 this 8 #f)
+(defmethod on-owner-left ((this coli-atlas-globe))
+  (set-desired-owner this 8 #f)
   0
   (none)
   )
 
 ;; definition for method 15 of type coli-atlas-globe
-(defmethod process-nettable-method-15 ((this coli-atlas-globe) (arg0 mem-buffer))
+(defmethod write-create-data ((this coli-atlas-globe) (arg0 mem-buffer))
   (coli-atlas-globe-method-91 this arg0)
   (none)
   )
@@ -1246,11 +1245,11 @@
 ;; definition for method 35 of type coli-atlas-globe
 ;; INFO: Used lq/sq
 ;; WARN: Return type mismatch object vs none.
-(defmethod process-nettable-method-35 ((this coli-atlas-globe) (arg0 mem-buffer))
+(defmethod init-remote ((this coli-atlas-globe) (arg0 mem-buffer))
   (init-collision! this)
   (logior! (-> this mask) (process-mask actor-pause))
   (vector-identity! (-> this root scale))
-  (rigid-body-object-method-66 this)
+  (init-rbody-control! this)
   (set! (-> this last-sent-position quad) (-> this entity trans quad))
   (coli-atlas-globe-method-92 this arg0)
   (cond
@@ -1290,10 +1289,10 @@
 
 ;; definition for method 90 of type coli-atlas-globe
 (defmethod coli-atlas-globe-method-90 ((this coli-atlas-globe))
-  (let ((s5-0 (process-nettable-method-27 this 'update)))
+  (let ((s5-0 (alloc-msg this 'update)))
     (coli-atlas-globe-method-91 this s5-0)
-    (process-nettable-method-29 this s5-0 -1 16)
-    (process-nettable-method-28 this s5-0)
+    (send-msg this s5-0 -1 16)
+    (free-msg this s5-0)
     )
   (none)
   )
@@ -1345,9 +1344,9 @@
   (set! (-> this blend-position quad) (-> this root trans quad))
   (let ((s5-0 (read-int32 arg0)))
     (set! (-> this last-sync-time) s5-0)
-    (read-pos *level-bounding-box* (the-as mem-buffer (-> this rbody position)) arg0)
-    (read-vector arg0 (the-as mem-buffer (-> this rbody lin-momentum)))
-    (read-vector arg0 (the-as mem-buffer (-> this angular-velocity)))
+    (read-pos *level-bounding-box* (-> this rbody position) arg0)
+    (read-vector arg0 (-> this rbody lin-momentum))
+    (read-vector arg0 (-> this angular-velocity))
     (set! (-> this last-position quad) (-> this rbody position quad))
     (simulate!
       (-> this rbody)
@@ -1381,11 +1380,11 @@
 ;; WARN: Return type mismatch int vs none.
 (defmethod init-collision! ((this coli-atlas-globe))
   (set! (-> this prox) (new 'process 'proximity-ownership-params))
-  ((method-of-object (-> this prox) proximity-ownership-params-method-9))
+  (init! (-> this prox))
   (set! (-> this prox ownable-radius) 40960000.0)
   (set! (-> this prox consider-ai-players) #f)
-  (if (not (process-nettable-method-25 this))
-      (process-nettable-method-34 this 8 (new 'static 'rgba :r #xff :g #xff))
+  (if (not (registered? this))
+      (register this 8 #xffff)
       )
   (let ((s5-0 (new 'process 'collide-shape-moving this (collide-list-enum usually-hit-by-player))))
     (set! (-> s5-0 dynam) (copy *standard-dynamics* 'process))
@@ -1418,11 +1417,11 @@
 ;; definition for method 80 of type coli-atlas-globe
 ;; INFO: Used lq/sq
 ;; WARN: Return type mismatch object vs symbol.
-(defmethod rigid-body-object-method-80 ((this coli-atlas-globe) (arg0 rigid-body-impact))
+(defmethod on-impact-impulse ((this coli-atlas-globe) (arg0 rigid-body-impact))
   (set! (-> *coli-atlas-ball-constants* info gravity) 409600.0)
   (cond
     ((and (-> arg0 process) (logtest? (process-mask vehicle) (-> arg0 process mask)))
-     (if (not (process-nettable-method-22 this))
+     (if (not (owner-is-local? this))
          (return (the-as symbol #t))
          )
      (let ((s5-0 (new 'stack-no-clear 'vector)))
@@ -1461,14 +1460,14 @@
                  (when (!= net-simple-destruct (-> process type))
                    (let ((f28-0 (fmax 0.7 (fmin 1.0 (/ f30-0 (meters 40)))))
                          (f26-0 (fmax -1.0 (fmin -0.7 (+ -1.8 (/ 286720.0 f30-0)))))
-                         (v1-66 (make-sound-instance (-> *sound-info* 508) (new 'static 'sound-id) #f))
+                         (v1-66 (make-sound-instance snd-big-ball-bounce (new 'static 'sound-id) (the-as handle #f)))
                          )
                      (cond
                        (v1-66
                          (set! (-> v1-66 volume) (the int (* 1024.0 f28-0)))
                          (set! (-> v1-66 pitch-mod) (the int (* 1524.0 f26-0)))
                          (set! (-> v1-66 trans quad) (-> this root trans quad))
-                         (logior! (-> v1-66 flags) 96)
+                         (logior! (-> v1-66 flags) (sound-spec-flag no-track needs-update))
                          (logior! (-> v1-66 mask) 1)
                          (-> v1-66 id)
                          )
@@ -1518,14 +1517,14 @@
                    (when (!= net-simple-destruct (-> process type))
                      (let ((f28-1 (fmax 0.5 (fmin 1.0 (/ f30-0 (meters 70)))))
                            (f30-1 (fmax -1.0 (fmin -0.5 (+ -1.8 (/ 286720.0 f30-0)))))
-                           (v1-110 (make-sound-instance (-> *sound-info* 509) (new 'static 'sound-id) #f))
+                           (v1-110 (make-sound-instance snd-big-ball-hit (new 'static 'sound-id) (the-as handle #f)))
                            )
                        (cond
                          (v1-110
                            (set! (-> v1-110 volume) (the int (* 1024.0 f28-1)))
                            (set! (-> v1-110 pitch-mod) (the int (* 1524.0 f30-1)))
                            (set! (-> v1-110 trans quad) (-> this root trans quad))
-                           (logior! (-> v1-110 flags) 96)
+                           (logior! (-> v1-110 flags) (sound-spec-flag no-track needs-update))
                            (logior! (-> v1-110 mask) 1)
                            (-> v1-110 id)
                            )
@@ -1587,20 +1586,20 @@
                           (arg2 touching-shapes-entry)
                           (arg3 penetrate)
                           )
-  (if (not (process-nettable-method-22 this))
+  (if (not (owner-is-local? this))
       (return (the-as object #t))
       )
   (when arg2
     (if (and (-> this next-state) (= (-> this next-state name) 'idle))
-        (rigid-body-object-method-77 this)
+        (go-active this)
         )
     (let ((s5-0 (new 'stack-no-clear 'rigid-body-impact)))
-      (rigid-body-object-method-84 this s5-0 arg2)
+      (init-rbody-impact-from-tshape! this s5-0 arg2)
       (if (logtest? (attack-mask attacker-velocity) (-> arg1 mask))
           (set! (-> s5-0 velocity quad) (-> arg1 attacker-velocity quad))
           (vector-! (-> s5-0 velocity) (-> s5-0 point) (-> arg0 root trans))
           )
-      (rigid-body-object-method-79 this s5-0 arg1)
+      (impulse-force<-attack-info this s5-0 arg1)
       (on-impact this)
       (let ((s3-1 (new 'stack-no-clear 'vector)))
         (set! (-> s3-1 quad) (-> s5-0 velocity quad))
@@ -1621,7 +1620,7 @@
         )
       (integrate-momentum! (-> this rbody) 1.0)
       (init-velocities! (-> this rbody))
-      (rigid-body-object-method-80 this s5-0)
+      (on-impact-impulse this s5-0)
       )
     (set! (-> this set-angular-velocity) (the-as basic #t))
     (set! (-> this send-update) (the-as basic #t))
@@ -1648,24 +1647,16 @@
 ;; definition for method 71 of type coli-atlas-globe
 ;; INFO: Used lq/sq
 ;; WARN: Return type mismatch int vs none.
-(defmethod rigid-body-object-method-71 ((this coli-atlas-globe))
+(defmethod rbody-post ((this coli-atlas-globe))
   (cond
-    ((process-nettable-method-22 this)
-     (let* ((a0-2 this)
-            (t9-1 (method-of-object a0-2 process-nettable-method-31))
-            )
-       (t9-1 a0-2)
-       )
-     (if (not (process-nettable-method-22 this))
+    ((owner-is-local? this)
+     (update-proximity-ownership this (the-as vector #f))
+     (if (not (owner-is-local? this))
          (coli-atlas-globe-method-90 this)
          )
      )
     (else
-      (let* ((a0-5 this)
-             (t9-4 (method-of-object a0-5 process-nettable-method-31))
-             )
-        (t9-4 a0-5)
-        )
+      (update-proximity-ownership this (the-as vector #f))
       )
     )
   (cond
@@ -1693,7 +1684,7 @@
                 (set! (-> v1-30 volume) (the int (* 1024.0 (-> this volume-modulate))))
                 (set! (-> v1-30 pitch-mod) (the int (* 1524.0 f30-0)))
                 (set! (-> v1-30 trans quad) (-> this root trans quad))
-                (logior! (-> v1-30 flags) 96)
+                (logior! (-> v1-30 flags) (sound-spec-flag no-track needs-update))
                 (logior! (-> v1-30 mask) 1)
                 (-> v1-30 id)
                 )
@@ -1704,21 +1695,21 @@
             )
           )
          (else
-           (let ((v1-34 (make-sound-instance (-> *sound-info* 529) (new 'static 'sound-id) #f)))
+           (let ((v1-34 (make-sound-instance snd-big-ball-roll (new 'static 'sound-id) (the-as handle #f))))
              (set! (-> this rolling-sound)
-                   (the-as uint (cond
-                                  (v1-34
-                                    (set! (-> v1-34 volume) (the int (* 1024.0 (-> this volume-modulate))))
-                                    (set! (-> v1-34 pitch-mod) (the int (* 1524.0 f30-0)))
-                                    (set! (-> v1-34 trans quad) (-> this root trans quad))
-                                    (logior! (-> v1-34 flags) 96)
-                                    (logior! (-> v1-34 mask) 9)
-                                    (the-as int (-> v1-34 id))
-                                    )
-                                  (else
-                                    0
-                                    )
-                                  )
+                   (the-as sound-id (cond
+                                      (v1-34
+                                        (set! (-> v1-34 volume) (the int (* 1024.0 (-> this volume-modulate))))
+                                        (set! (-> v1-34 pitch-mod) (the int (* 1524.0 f30-0)))
+                                        (set! (-> v1-34 trans quad) (-> this root trans quad))
+                                        (logior! (-> v1-34 flags) (sound-spec-flag no-track needs-update))
+                                        (logior! (-> v1-34 mask) 9)
+                                        (the-as int (-> v1-34 id))
+                                        )
+                                      (else
+                                        0
+                                        )
+                                      )
                            )
                    )
              )
@@ -1730,8 +1721,8 @@
      )
     (else
       (when (nonzero? (-> this rolling-sound))
-        (sound-stop (the-as sound-id (-> this rolling-sound)) #t)
-        (set! (-> this rolling-sound) (the-as uint 0))
+        (sound-stop (-> this rolling-sound) #t)
+        (set! (-> this rolling-sound) (new 'static 'sound-id))
         0
         )
       )
@@ -1749,12 +1740,12 @@
             (new 'static 'pat-surface :noentity #x1 :nojak #x1 :probe #x1 :noendlessfall #x1 :board #x1)
             )
       (set! (-> a0-33 action-mask) (collide-action solid))
-      (set! (-> a0-33 nav-mesh) #f)
+      (set! (-> a0-33 best-other-prim) #f)
       )
     (fill-using-line-sphere *collide-cache* (-> v1-42 0))
     )
-  (rigid-body-object-method-63 this)
-  (rigid-body-object-method-70 this)
+  (simulate-frame! this)
+  (do-engine-sounds this)
   (update-rbody-transform! (-> this rbody) (-> this root))
   (if (< 1024000.0 (-> this root trans y))
       (set! (-> this rbody lin-momentum y) (fmin 0.0 (-> this rbody lin-momentum y)))
@@ -1781,27 +1772,27 @@
         )
       (quaternion-normalize! (-> this orientation))
       (quaternion-copy! (-> this root rotation) (-> this orientation))
-      (if (and (coli-atlas-globe-method-93 this) (process-nettable-method-22 this))
+      (if (and (coli-atlas-globe-method-93 this) (owner-is-local? this))
           (coli-atlas-globe-method-90 this)
           )
       )
     )
-  (when (and (process-nettable-method-22 this) (-> this send-update))
+  (when (and (owner-is-local? this) (-> this send-update))
     (coli-atlas-globe-method-90 this)
     (set! (-> this send-update) #f)
     )
   (coli-atlas-globe-method-94 this)
-  (rigid-body-object-method-61 this)
+  (do-effects-and-ja-post this)
   0
   (none)
   )
 
 ;; definition for method 66 of type coli-atlas-globe
 ;; WARN: Return type mismatch int vs none.
-(defmethod rigid-body-object-method-66 ((this coli-atlas-globe))
+(defmethod init-rbody-control! ((this coli-atlas-globe))
   (set! (-> this roll-sound-stop-time) (the-as int (current-time)))
-  (rigid-body-object-method-64 this *coli-atlas-ball-constants*)
-  (process-drawable-method-42
+  (alloc-rbody-control! this *coli-atlas-ball-constants*)
+  (initialize-skeleton
     this
     (art-group-get-by-name *level* "skel-coli-atlas-globe" (the-as (pointer level) #f))
     0
@@ -1868,7 +1859,7 @@
     (while (-> self child)
       (suspend)
       )
-    (process-drawable-method-44 self)
+    (cleanup-for-death self)
     )
   :post ja-post
   )
@@ -1908,7 +1899,7 @@
     (set! (-> this root) s4-0)
     )
   (process-drawable-from-entity! this arg0)
-  (process-drawable-method-42
+  (initialize-skeleton
     this
     (art-group-get-by-name *level* "skel-coli-atlas-statue-break-a" (the-as (pointer level) #f))
     0
@@ -1985,7 +1976,7 @@
     (while (-> self child)
       (suspend)
       )
-    (process-drawable-method-44 self)
+    (cleanup-for-death self)
     )
   :post ja-post
   )
@@ -2026,7 +2017,7 @@
     (set! (-> this root) s4-0)
     )
   (process-drawable-from-entity! this arg0)
-  (process-drawable-method-42
+  (initialize-skeleton
     this
     (art-group-get-by-name *level* "skel-coli-atlas-statue-break-b" (the-as (pointer level) #f))
     0
@@ -2138,7 +2129,7 @@
     (while (-> self child)
       (suspend)
       )
-    (process-drawable-method-44 self)
+    (cleanup-for-death self)
     )
   :post ja-post
   )
@@ -2156,7 +2147,7 @@
   (logior! (-> this mask) (process-mask actor-pause))
   (set! (-> this root) (the-as collide-shape (new 'process 'trsqv)))
   (process-drawable-from-entity! this arg0)
-  (process-drawable-method-42
+  (initialize-skeleton
     this
     (art-group-get-by-name *level* "skel-coli-atlas-base-break" (the-as (pointer level) #f))
     0

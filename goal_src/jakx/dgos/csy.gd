@@ -1,4 +1,4 @@
 ("CSY.DGO"
- ("tpage-2674.o"
-  "canspary-vis.o"
+ ("tpage-2674.go"
+  "canspary-vis.go"
  ))

@@ -43,12 +43,7 @@
 
 
 (defmethod vehicle-turret-method-29 ((this vehicle-turret))
-  (let* ((s4-0 (ppointer->process (-> this parent)))
-         (s5-0 (if (type? s4-0 process-focusable)
-                   s4-0
-                   )
-               )
-         )
+  (let ((s5-0 (the-as process-tree (as-type (ppointer->process (-> this parent)) process-focusable))))
     (when s5-0
       (let ((a2-0 (matrix<-transformq!
                     (new 'stack-no-clear 'matrix)
@@ -71,13 +66,9 @@
     (update-joint-mod (-> self turret) (the-as joint-mod-rotate-local (-> self turret-jm)))
     (vehicle-turret-method-29 self)
     (when (and (nonzero? (-> self target)) (handle->process (-> self target)))
-      (let* ((s5-0 (handle->process (-> self target)))
-             (gp-0 (if (type? s5-0 process-focusable)
-                       s5-0
-                       )
-                   )
-             (s5-1 (new 'stack-no-clear 'vector))
-             )
+      (let ((gp-0 (the-as process (as-type (handle->process (-> self target)) process-focusable)))
+            (s5-1 (new 'stack-no-clear 'vector))
+            )
         (set! (-> s5-1 quad) (-> (get-trans (the-as process-focusable gp-0) 3) quad))
         (turret-control-method-11 (-> self turret) self s5-1 (-> (the-as process-focusable gp-0) root transv))
         )
@@ -115,11 +106,11 @@
   (none)
   )
 
-(defmethod relocate ((this vehicle-turret) (arg0 int))
+(defmethod relocate ((this vehicle-turret) (offset int))
   (if (nonzero? (-> this turret-jm))
-      (&+! (-> this turret-jm) arg0)
+      (&+! (-> this turret-jm) offset)
       )
-  (call-parent-method this arg0)
+  (call-parent-method this offset)
   )
 
 (defmethod vehicle-turret-method-30 ((this vehicle-turret))
@@ -242,6 +233,7 @@
   )
 
 (defmethod run-logic? ((this transport))
+  "Should this process be run? Checked by execute-process-tree."
   #t
   )
 
@@ -259,6 +251,7 @@
   )
 
 (defmethod deactivate ((this transport))
+  "Make a process dead, clean it up, remove it from the active pool, and return to dead pool."
   (sound-stop (-> this ambient-sound-id))
   (call-parent-method this)
   (none)
@@ -322,15 +315,9 @@
     (if (and (zero? (-> self leave-time))
              (begin
                (let ((gp-1 #t)
-                     (a1-0 (new 'stack-no-clear 'event-message-block))
+                     (v1-9 (the-as object (send-event *traffic-manager* 'get-object-reserve-count 6)))
                      )
-                 (set! (-> a1-0 from) (process->ppointer self))
-                 (set! (-> a1-0 num-params) 1)
-                 (set! (-> a1-0 message) 'get-object-reserve-count)
-                 (set! (-> a1-0 param 0) (the-as uint 6))
-                 (let ((v1-9 (the-as object (send-event-function *traffic-manager* a1-0))))
-                   (cmove-#f-nonzero gp-0 v1-9 gp-1)
-                   )
+                 (cmove-#f-nonzero gp-0 v1-9 gp-1)
                  )
                gp-0
                )
@@ -521,11 +508,11 @@
 ;; WARN: Return type mismatch object vs none.
 (defmethod init-from-entity! ((this transport) (arg0 entity-actor))
   "Typically the method that does the initial setup on the process, potentially using the [[entity-actor]] provided as part of that.
-This commonly includes things such as:
-- stack size
-- collision information
-- loading the skeleton group / bones
-- sounds"
+   This commonly includes things such as:
+   - stack size
+   - collision information
+   - loading the skeleton group / bones
+   - sounds"
   (transport-method-31 this)
   (process-drawable-from-entity! this arg0)
   (initialize-skeleton

@@ -704,9 +704,7 @@
     (until #f
       (let* ((f30-0 0.15)
              (f28-0 0.19999999)
-             (v1-3 (/ (the-as int (rand-uint31-gen *random-generator*)) 256))
-             (v1-4 (the-as number (logior #x3f800000 v1-3)))
-             (f30-1 (+ f30-0 (* f28-0 (+ -1.0 (the-as float v1-4)))))
+             (f30-1 (+ f30-0 (* f28-0 (rand-float-gen))))
              )
         (ja-no-eval :group! (-> self draw art-group data 2) :num! (seek! max f30-1) :frame-num 0.0)
         (until (ja-done? 0)
@@ -1245,23 +1243,20 @@
             )
           )
       )
-    (when (not (-> this initial-orb))
-      (let ((s5-1 (get-process *default-dead-pool* dark-eco-orb #x4000 1)))
-        (set! (-> this initial-orb)
-              (process->handle
-                (-> (when s5-1
-                      (let ((t9-7 (method-of-type dark-eco-orb activate)))
-                        (t9-7 (the-as dark-eco-orb s5-1) this "dark-eco-orb" (the-as pointer #x70004000))
-                        )
-                      (run-now-in-process s5-1 dark-eco-orb-init-by-other-pos-scale *initial-orb-pos* #x3f800000)
-                      (-> s5-1 ppointer)
-                      )
-                    0
-                    )
-                )
+    (if (not (-> this initial-orb))
+        (set! (-> this initial-orb) (process->handle (-> (process-spawn
+                                                           dark-eco-orb
+                                                           :init dark-eco-orb-init-by-other-pos-scale
+                                                           *initial-orb-pos*
+                                                           #x3f800000
+                                                           :name "dark-eco-orb"
+                                                           :to this
+                                                           )
+                                                         0
+                                                         )
+                                                     )
               )
         )
-      )
     )
   (when (nonzero? (-> this actor-group))
     (let ((s5-2 0))
@@ -1469,29 +1464,22 @@
       (vector+*! gp-0 gp-0 *x-vector* (rand-vu-float-range -4096.0 4096.0))
       (vector+*! gp-0 gp-0 *y-vector* (rand-vu-float-range -4096.0 4096.0))
       (vector+*! gp-0 gp-0 *z-vector* (rand-vu-float-range -4096.0 4096.0))
-      (let* ((s4-6 (get-process *default-dead-pool* lightning-tracker #x4000 0))
-             (sv-48 (the-as
-                      (pointer lightning-tracker)
-                      (when s4-6
-                        (let ((t9-7 (method-of-type lightning-tracker activate)))
-                          (t9-7 (the-as lightning-tracker s4-6) self "lightning-tracker" (the-as pointer #x70004000))
-                          )
-                        (run-now-in-process
-                          s4-6
-                          lightning-tracker-init
-                          (-> *lightning-spec-id-table* 48)
-                          0
-                          lightning-probe-callback
-                          self
-                          s5-0
-                          gp-0
-                          )
-                        (-> s4-6 ppointer)
-                        )
-                      )
-                    )
-             (sv-52 (-> *part-id-table* 160))
-             )
+      (let ((sv-48 (process-spawn
+                     lightning-tracker
+                     :init lightning-tracker-init
+                     (-> *lightning-spec-id-table* 48)
+                     0
+                     lightning-probe-callback
+                     self
+                     s5-0
+                     gp-0
+                     :name "lightning-tracker"
+                     :to self
+                     :unk 0
+                     )
+                   )
+            (sv-52 (-> *part-id-table* 160))
+            )
         (when sv-48
           (set! (-> sv-48 0 user-time 0) 0)
           (when sv-52

@@ -148,16 +148,7 @@
     (('sidekick)
      (cond
        ((and (-> arg3 param 0) (not (-> self sidekick)))
-        (let ((gp-2 (get-process *default-dead-pool* sidekick #x4000)))
-          (set! v0-0 (when gp-2
-                       (let ((t9-21 (method-of-type sidekick activate)))
-                         (t9-21 (the-as sidekick gp-2) self 'sidekick (the-as pointer #x70004000))
-                         )
-                       (run-now-in-process gp-2 init-sidekick)
-                       (-> gp-2 ppointer)
-                       )
-                )
-          )
+        (set! v0-0 (process-spawn sidekick :init init-sidekick :to self))
         (set! (-> self sidekick) (the-as (pointer sidekick) v0-0))
         v0-0
         )
@@ -398,174 +389,165 @@
 ;; INFO: Used lq/sq
 ;; INFO: Return type mismatch object vs symbol.
 (defbehavior target-send-attack target ((arg0 process) (arg1 uint) (arg2 touching-shapes-entry) (arg3 int) (arg4 int))
-  (let ((v1-0 (new 'stack-no-clear 'event-message-block)))
-    (set! (-> v1-0 from) self)
-    (set! (-> v1-0 num-params) 4)
-    (set! (-> v1-0 message) 'attack)
-    (set! (-> v1-0 param 0) (the-as uint arg2))
-    (set! (-> v1-0 param 1) arg1)
-    (set! (-> v1-0 param 2) (the-as uint arg3))
-    (set! (-> v1-0 param 3) (the-as uint arg4))
-    (let ((gp-0 (send-event-function arg0 v1-0)))
-      (when (and gp-0 (!= gp-0 'push))
-        (let ((v1-5 (-> self control danger-mode)))
-          (cond
-            ((or (= v1-5 'spin) (= v1-5 'spin-air))
-             (let ((sv-96 (prims-touching? arg2 (-> self control) (the-as uint 64))))
-               (if sv-96
-                   (process-spawn
-                     part-tracker
-                     :init part-tracker-init
-                     group-spin-hit
-                     -1
-                     (the-as symbol #f)
-                     (the-as symbol #f)
-                     (the-as symbol #f)
-                     (get-intersect-point (new 'stack-no-clear 'vector) sv-96 (-> self control) arg2)
-                     :to self
-                     )
-                   (effect-control-method-10 (-> self skel effect) 'group-spin-hit (the-as float -1.0) 74)
+  (let ((gp-0 (send-event arg0 'attack arg2 arg1 arg3 arg4)))
+    (when (and gp-0 (!= gp-0 'push))
+      (let ((v1-5 (-> self control danger-mode)))
+        (cond
+          ((or (= v1-5 'spin) (= v1-5 'spin-air))
+           (let ((sv-96 (prims-touching? arg2 (-> self control) (the-as uint 64))))
+             (if sv-96
+                 (process-spawn
+                   part-tracker
+                   :init part-tracker-init
+                   group-spin-hit
+                   -1
+                   (the-as symbol #f)
+                   (the-as symbol #f)
+                   (the-as symbol #f)
+                   (get-intersect-point (new 'stack-no-clear 'vector) sv-96 (-> self control) arg2)
+                   :to self
                    )
-               )
-             (effect-control-method-12
-               (-> self skel effect)
-               (-> self control danger-mode)
-               (the-as float -1.0)
-               74
-               #f
-               (static-sound-name "spin-hit")
-               )
-             (cpad-set-buzz! (-> *cpad-list* cpads 0) 1 127 (seconds 0.2))
-             )
-            ((= v1-5 'punch)
-             (let ((sv-128 (prims-touching? arg2 (-> self control) (the-as uint 64))))
-               (cond
-                 (sv-128
-                   (process-spawn
-                     part-tracker
-                     :init part-tracker-init
-                     group-punch-hit
-                     -1
-                     (the-as symbol #f)
-                     (the-as symbol #f)
-                     (the-as symbol #f)
-                     (get-intersect-point (new 'stack-no-clear 'vector) sv-128 (-> self control) arg2)
-                     :to self
-                     )
-                   )
-                 ((let ((v0-14 (prims-touching? arg2 (-> self control) (the-as uint 32))))
-                    (set! sv-128 v0-14)
-                    v0-14
-                    )
-                  (process-spawn
-                    part-tracker
-                    :init part-tracker-init
-                    group-punch-hit
-                    -1
-                    (the-as symbol #f)
-                    (the-as symbol #f)
-                    (the-as symbol #f)
-                    (get-intersect-point (new 'stack-no-clear 'vector) sv-128 (-> self control) arg2)
-                    :to self
-                    )
-                  )
+                 (effect-control-method-10 (-> self skel effect) 'group-spin-hit (the-as float -1.0) 74)
                  )
-               )
-             (effect-control-method-12
-               (-> self skel effect)
-               (-> self control danger-mode)
-               (the-as float -1.0)
-               23
-               #f
-               (static-sound-name "punch-hit")
-               )
-             (cpad-set-buzz! (-> *cpad-list* cpads 0) 1 178 (seconds 0.1))
              )
-            ((= v1-5 'flip)
-             (effect-control-method-12
-               (-> self skel effect)
-               (-> self control danger-mode)
-               (the-as float -1.0)
-               74
-               #f
-               (static-sound-name "punch-hit")
-               )
-             (cpad-set-buzz! (-> *cpad-list* cpads 0) 1 127 (seconds 0.1))
+           (effect-control-method-12
+             (-> self skel effect)
+             (-> self control danger-mode)
+             (the-as float -1.0)
+             74
+             #f
+             (static-sound-name "spin-hit")
              )
-            ((= v1-5 'uppercut)
-             (let ((sv-176 (prims-touching? arg2 (-> self control) (the-as uint 64))))
-               (cond
-                 (sv-176
-                   (process-spawn
-                     part-tracker
-                     :init part-tracker-init
-                     group-punch-hit
-                     -1
-                     (the-as symbol #f)
-                     (the-as symbol #f)
-                     (the-as symbol #f)
-                     (get-intersect-point (new 'stack-no-clear 'vector) sv-176 (-> self control) arg2)
-                     :to self
-                     )
+           (cpad-set-buzz! (-> *cpad-list* cpads 0) 1 127 (seconds 0.2))
+           )
+          ((= v1-5 'punch)
+           (let ((sv-128 (prims-touching? arg2 (-> self control) (the-as uint 64))))
+             (cond
+               (sv-128
+                 (process-spawn
+                   part-tracker
+                   :init part-tracker-init
+                   group-punch-hit
+                   -1
+                   (the-as symbol #f)
+                   (the-as symbol #f)
+                   (the-as symbol #f)
+                   (get-intersect-point (new 'stack-no-clear 'vector) sv-128 (-> self control) arg2)
+                   :to self
                    )
-                 ((let ((v0-26 (prims-touching? arg2 (-> self control) (the-as uint 32))))
-                    (set! sv-176 v0-26)
-                    v0-26
-                    )
-                  (process-spawn
-                    part-tracker
-                    :init part-tracker-init
-                    group-punch-hit
-                    -1
-                    (the-as symbol #f)
-                    (the-as symbol #f)
-                    (the-as symbol #f)
-                    (get-intersect-point (new 'stack-no-clear 'vector) sv-176 (-> self control) arg2)
-                    :to self
-                    )
-                  )
                  )
+               ((let ((v0-14 (prims-touching? arg2 (-> self control) (the-as uint 32))))
+                  (set! sv-128 v0-14)
+                  v0-14
+                  )
+                (process-spawn
+                  part-tracker
+                  :init part-tracker-init
+                  group-punch-hit
+                  -1
+                  (the-as symbol #f)
+                  (the-as symbol #f)
+                  (the-as symbol #f)
+                  (get-intersect-point (new 'stack-no-clear 'vector) sv-128 (-> self control) arg2)
+                  :to self
+                  )
+                )
                )
-             (effect-control-method-10 (-> self skel effect) 'group-uppercut-hit (the-as float -1.0) 23)
-             (effect-control-method-12
-               (-> self skel effect)
-               (-> self control danger-mode)
-               (the-as float -1.0)
-               23
-               #f
-               (static-sound-name "uppercut-hit")
-               )
-             (cpad-set-buzz! (-> *cpad-list* cpads 0) 1 178 (seconds 0.1))
              )
-            ((or (= v1-5 'flop) (= v1-5 'flop-down))
-             (effect-control-method-10 (-> self skel effect) 'group-flop-hit (the-as float -1.0) 23)
-             (effect-control-method-10 (-> self skel effect) 'group-flop-hit (the-as float -1.0) 17)
-             (effect-control-method-12
-               (-> self skel effect)
-               (-> self control danger-mode)
-               (the-as float -1.0)
-               23
-               #f
-               (static-sound-name "flop-hit")
-               )
-             (cpad-set-buzz! (-> *cpad-list* cpads 0) 1 178 (seconds 0.1))
+           (effect-control-method-12
+             (-> self skel effect)
+             (-> self control danger-mode)
+             (the-as float -1.0)
+             23
+             #f
+             (static-sound-name "punch-hit")
              )
-            ((= v1-5 'flut-attack)
-             (effect-control-method-12
-               (-> self skel effect)
-               (-> self control danger-mode)
-               (the-as float -1.0)
-               23
-               #f
-               (static-sound-name "punch-hit")
-               )
-             (cpad-set-buzz! (-> *cpad-list* cpads 0) 1 255 (seconds 0.2))
+           (cpad-set-buzz! (-> *cpad-list* cpads 0) 1 178 (seconds 0.1))
+           )
+          ((= v1-5 'flip)
+           (effect-control-method-12
+             (-> self skel effect)
+             (-> self control danger-mode)
+             (the-as float -1.0)
+             74
+             #f
+             (static-sound-name "punch-hit")
              )
-            )
+           (cpad-set-buzz! (-> *cpad-list* cpads 0) 1 127 (seconds 0.1))
+           )
+          ((= v1-5 'uppercut)
+           (let ((sv-176 (prims-touching? arg2 (-> self control) (the-as uint 64))))
+             (cond
+               (sv-176
+                 (process-spawn
+                   part-tracker
+                   :init part-tracker-init
+                   group-punch-hit
+                   -1
+                   (the-as symbol #f)
+                   (the-as symbol #f)
+                   (the-as symbol #f)
+                   (get-intersect-point (new 'stack-no-clear 'vector) sv-176 (-> self control) arg2)
+                   :to self
+                   )
+                 )
+               ((let ((v0-26 (prims-touching? arg2 (-> self control) (the-as uint 32))))
+                  (set! sv-176 v0-26)
+                  v0-26
+                  )
+                (process-spawn
+                  part-tracker
+                  :init part-tracker-init
+                  group-punch-hit
+                  -1
+                  (the-as symbol #f)
+                  (the-as symbol #f)
+                  (the-as symbol #f)
+                  (get-intersect-point (new 'stack-no-clear 'vector) sv-176 (-> self control) arg2)
+                  :to self
+                  )
+                )
+               )
+             )
+           (effect-control-method-10 (-> self skel effect) 'group-uppercut-hit (the-as float -1.0) 23)
+           (effect-control-method-12
+             (-> self skel effect)
+             (-> self control danger-mode)
+             (the-as float -1.0)
+             23
+             #f
+             (static-sound-name "uppercut-hit")
+             )
+           (cpad-set-buzz! (-> *cpad-list* cpads 0) 1 178 (seconds 0.1))
+           )
+          ((or (= v1-5 'flop) (= v1-5 'flop-down))
+           (effect-control-method-10 (-> self skel effect) 'group-flop-hit (the-as float -1.0) 23)
+           (effect-control-method-10 (-> self skel effect) 'group-flop-hit (the-as float -1.0) 17)
+           (effect-control-method-12
+             (-> self skel effect)
+             (-> self control danger-mode)
+             (the-as float -1.0)
+             23
+             #f
+             (static-sound-name "flop-hit")
+             )
+           (cpad-set-buzz! (-> *cpad-list* cpads 0) 1 178 (seconds 0.1))
+           )
+          ((= v1-5 'flut-attack)
+           (effect-control-method-12
+             (-> self skel effect)
+             (-> self control danger-mode)
+             (the-as float -1.0)
+             23
+             #f
+             (static-sound-name "punch-hit")
+             )
+           (cpad-set-buzz! (-> *cpad-list* cpads 0) 1 255 (seconds 0.2))
+           )
           )
         )
-      (the-as symbol gp-0)
       )
+    (the-as symbol gp-0)
     )
   )
 

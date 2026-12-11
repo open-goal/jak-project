@@ -80,7 +80,7 @@
   (set! (-> self lean) 0.0)
   (set! (-> self seat-offset quad) (the-as uint128 0))
   (set! (-> self seat-angle) 0.0)
-  (process-drawable-method-42 self (art-group-get-by-name *level* "skel-daxter" (the-as (pointer level) #f)) 0)
+  (initialize-skeleton self (art-group-get-by-name *level* "skel-daxter" (the-as (pointer level) #f)) 0)
   (set! (-> self draw light-index) (the-as uint 10))
   (logior! (-> self skel status) (joint-control-status eye-anim))
   (set! (-> self draw default-texture-page) (the-as uint 1))
@@ -125,10 +125,9 @@
   )
 
 ;; definition for function enable-daxter
-;; WARN: Return type mismatch daxter vs symbol.
 (defbehavior enable-daxter daxter ()
   (kill-by-type daxter *active-pool*)
-  (the-as symbol (daxter-spawn (find-vehicle 0)))
+  (daxter-spawn (find-vehicle 0))
   )
 
 ;; definition for function make-chassis-entry
@@ -252,7 +251,7 @@
 ;; definition for method 65 of type daxter
 (defmethod daxter-method-65 ((this daxter) (arg0 int))
   (let ((a2-0 (the-as vehicle (handle->process (-> this veh)))))
-    (if (and a2-0 (not (logtest? (-> a2-0 sections arg0 flags) 2)))
+    (if (and a2-0 (not (logtest? (-> a2-0 sections arg0 flags) (vehicle-section-flag detached))))
         (return #f)
         )
     )
@@ -919,3 +918,7 @@
     )
   :post daxter-post
   )
+
+
+
+

@@ -1,3 +1,3 @@
 ("DETHRACE.DGO"
- ("dethrace.o"
+ ("dethrace.go"
  ))

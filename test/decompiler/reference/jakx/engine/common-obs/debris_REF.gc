@@ -76,7 +76,7 @@
    (rot-axis         vector      :inline)
    (rot-angle        float)
    (transv           vector      :inline)
-   (time-fade-out    uint64)
+   (time-fade-out    time-frame)
    (params           debris-static-params)
    )
   )
@@ -129,13 +129,13 @@
 
 ;; definition of type debris-group
 (deftype debris-group (process)
-  ((had-first-hit    basic)
+  ((had-first-hit    symbol)
    (dead-debris-num  int32)
    (debris-num       int32)
    (next-play        int32)
    (debris           (array debris))
    (max-probe-width  float)
-   (state-time       uint64)
+   (state-time       time-frame)
    (num-boxes        uint32)
    (boxes            debris-box  16 :inline)
    )
@@ -173,7 +173,7 @@
 ;; definition of type debris-tuning
 (deftype debris-tuning (structure)
   ((explosion                    uint64)
-   (duration                     uint64)
+   (duration                     time-frame)
    (gravity                      float)
    (rot-speed                    float)
    (bounds-inflate               float)
@@ -236,7 +236,7 @@
     (-> type-to-make size)
     (let ((v0-0 (t9-0 allocation v1-1)))
       (set! (-> (the-as debris-tuning v0-0) explosion) arg0)
-      (set! (-> (the-as debris-tuning v0-0) duration) (the-as uint 300))
+      (set! (-> (the-as debris-tuning v0-0) duration) (seconds 1))
       (set! (-> (the-as debris-tuning v0-0) gravity) -286720.0)
       (set! (-> (the-as debris-tuning v0-0) rot-speed) 180.0)
       (set! (-> (the-as debris-tuning v0-0) bounds-inflate) 16384.0)
@@ -350,9 +350,9 @@
                           (new 'static 'pat-surface :noentity #x1 :nojak #x1 :probe #x1 :noendlessfall #x1 :board #x1)
                           )
                     (set! (-> v1-35 action-mask) (collide-action solid))
-                    (set! (-> v1-35 nav-mesh) #f)
+                    (set! (-> v1-35 best-other-prim) #f)
                     )
-                  (let ((f0-16 (collide-cache-method-16 *collide-cache* s3-0)))
+                  (let ((f0-16 (probe-using-line-sphere *collide-cache* s3-0)))
                     (when (>= f0-16 0.0)
                       (vector+*! s0-1 (-> s3-0 start-pos) (-> s3-0 move-dist) f0-16)
                       (let* ((v1-40 (-> s1-0 transv))
@@ -361,14 +361,19 @@
                         (let ((f28-0 (vector-length (-> s1-0 transv))))
                           (cond
                             ((not (-> this had-first-hit))
-                             (set! (-> this had-first-hit) (the-as basic #t))
+                             (set! (-> this had-first-hit) #t)
                              (set! (-> this next-play) (the-as int (+ (current-time) (-> s1-0 params play-delay))))
-                             (let ((v1-54 (make-sound-instance (-> *sound-info* (-> s1-0 params initial-sound-hit)) (new 'static 'sound-id) #f))
+                             (let ((v1-54 (make-sound-instance
+                                            (-> *sound-info* (-> s1-0 params initial-sound-hit))
+                                            (new 'static 'sound-id)
+                                            (the-as handle #f)
+                                            )
+                                          )
                                    )
                                (cond
                                  (v1-54
                                    (set! (-> v1-54 trans quad) (-> s1-0 root trans quad))
-                                   (logior! (-> v1-54 flags) 96)
+                                   (logior! (-> v1-54 flags) (sound-spec-flag no-track needs-update))
                                    (-> v1-54 id)
                                    )
                                  (else
@@ -387,12 +392,15 @@
                                       )
                                   (when (< 0.1 f0-16)
                                     (set! (-> this next-play) (the-as int (+ (current-time) (-> s1-0 params play-delay))))
-                                    (let ((v1-77 (make-sound-instance (-> *sound-info* (-> s1-0 params roll-sound)) (new 'static 'sound-id) #f)))
+                                    (let ((v1-77
+                                            (make-sound-instance (-> *sound-info* (-> s1-0 params roll-sound)) (new 'static 'sound-id) (the-as handle #f))
+                                            )
+                                          )
                                       (cond
                                         (v1-77
                                           (set! (-> v1-77 volume) (the int (* 1024.0 f26-0)))
                                           (set! (-> v1-77 trans quad) (-> s1-0 root trans quad))
-                                          (logior! (-> v1-77 flags) 96)
+                                          (logior! (-> v1-77 flags) (sound-spec-flag no-track needs-update))
                                           (-> v1-77 id)
                                           )
                                         (else
@@ -411,12 +419,15 @@
                                         )
                                    (when (< 0.1 f0-16)
                                      (set! (-> this next-play) (the-as int (+ (current-time) (-> s1-0 params play-delay))))
-                                     (let ((v1-97 (make-sound-instance (-> *sound-info* (-> s1-0 params sound-hit)) (new 'static 'sound-id) #f)))
+                                     (let ((v1-97
+                                             (make-sound-instance (-> *sound-info* (-> s1-0 params sound-hit)) (new 'static 'sound-id) (the-as handle #f))
+                                             )
+                                           )
                                        (cond
                                          (v1-97
                                            (set! (-> v1-97 volume) (the int (* 1024.0 f26-1)))
                                            (set! (-> v1-97 trans quad) (-> s1-0 root trans quad))
-                                           (logior! (-> v1-97 flags) 96)
+                                           (logior! (-> v1-97 flags) (sound-spec-flag no-track needs-update))
                                            (-> v1-97 id)
                                            )
                                          (else
@@ -460,7 +471,7 @@
 (defstate idle (debris-group)
   :virtual #t
   :enter (behavior ()
-    (set! (-> self state-time) (the-as uint (current-time)))
+    (set-time! (-> self state-time))
     (set! (-> self next-play) (the-as int (current-time)))
     (set! (-> self had-first-hit) #f)
     )
@@ -481,22 +492,19 @@
         (cond
           ((zero? (-> s5-0 time-fade-out))
            (if (or (< (vector-length (-> s5-0 transv)) 4096.0)
-                   (time-elapsed? (the-as int (-> self state-time)) (the int (-> s5-0 duration)))
+                   (time-elapsed? (-> self state-time) (the int (-> s5-0 duration)))
                    )
-               (set! (-> s5-0 time-fade-out) (the-as uint (current-time)))
+               (set-time! (-> s5-0 time-fade-out))
                )
            )
-          ((time-elapsed? (the-as int (-> s5-0 time-fade-out)) (seconds 0.5))
+          ((time-elapsed? (-> s5-0 time-fade-out) (seconds 0.5))
            (logior! (-> s4-0 status) (draw-control-status no-draw))
            (+! (-> self dead-debris-num) -1)
            )
           (else
             (logior! (-> s4-0 status) (draw-control-status force-fade))
             (set! (-> s4-0 force-fade)
-                  (the-as
-                    uint
-                    (the int (- 128.0 (* 0.85333335 (the float (- (current-time) (the-as int (-> s5-0 time-fade-out)))))))
-                    )
+                  (the-as uint (the int (- 128.0 (* 0.85333335 (the float (- (current-time) (-> s5-0 time-fade-out)))))))
                   )
             )
           )
@@ -669,7 +677,7 @@
                  (set! (-> s1-0 hit-xz-reaction) (-> arg0 hit-xz-reaction))
                  (set! (-> s1-0 hit-y-reaction) (-> arg0 hit-y-reaction))
                  (set! (-> s1-0 gravity) (-> arg0 gravity))
-                 (set! (-> s1-0 time-fade-out) (the-as uint 0))
+                 (set! (-> s1-0 time-fade-out) 0)
                  (let ((v0-19 (skeleton-group->draw-control
                                 (the-as process-drawable self)
                                 (the-as skeleton-group s2-0)

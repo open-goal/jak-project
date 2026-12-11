@@ -104,9 +104,9 @@ EIsoStatus ProcessVAGData(ISO_Hdr* _msg) {
   // determine the length we need to do an upload.
   sibling = msg->stereo_sibling;
   got_chunks = msg->num_isobuffered_chunks != 0;
-  length = 0x2000;
+  length = 0x1000;
   if (sibling) {
-    length = 0x4000;
+    length = 0x2000;
   }
 
   // reject if not enough data.
@@ -145,18 +145,18 @@ EIsoStatus ProcessVAGData(ISO_Hdr* _msg) {
   if (got_chunks) {  // if we've already started streaming, all way have to do is update.
     if (msg->num_isobuffered_chunks & 1u) {
       int vag_transfer_size = msg->xfer_size;
-      if ((length < vag_transfer_size) || ((u32)msg->unk_spu_mem_offset < 0x4000)) {
-        VAG_MarkLoopEnd(file->m_Buffer.m_pCurrentData, 0x2000);
+      if ((length < vag_transfer_size) || ((u32)msg->unk_spu_mem_offset < 0x2000)) {
+        VAG_MarkLoopEnd(file->m_Buffer.m_pCurrentData, 0x1000);
         VAG_MarkLoopStart(file->m_Buffer.m_pCurrentData);
         if (sibling) {
-          VAG_MarkLoopEnd(file->m_Buffer.m_pCurrentData, 0x4000);
-          VAG_MarkLoopStart(file->m_Buffer.m_pCurrentData + 0x2000);
+          VAG_MarkLoopEnd(file->m_Buffer.m_pCurrentData, 0x2000);
+          VAG_MarkLoopStart(file->m_Buffer.m_pCurrentData + 0x1000);
         }
       } else {
-        spu_addr = 0x2010;
+        spu_addr = 0x1010;
         if ((0x1f < (int)vag_transfer_size) &&
-            (spu_addr = vag_transfer_size + 0x1ff0, sibling != (ISO_VAGCommand*)0x0)) {
-          spu_addr = ((int)(vag_transfer_size + (vag_transfer_size >> 0x1f)) >> 1) + 0x1ff0;
+            (spu_addr = vag_transfer_size + 0xff0, sibling != (ISO_VAGCommand*)0x0)) {
+          spu_addr = ((int)(vag_transfer_size + (vag_transfer_size >> 0x1f)) >> 1) + 0xff0;
         }
         msg->unk_spu_mem_offset = spu_addr;
         if (sibling != (ISO_VAGCommand*)0x0) {
@@ -165,15 +165,15 @@ EIsoStatus ProcessVAGData(ISO_Hdr* _msg) {
       }
       // CpuSuspendIntr(local_28);
       iop_mem = file->m_Buffer.m_pCurrentData;
-      spu_addr = msg->stream_sram + 0x2000;
+      spu_addr = msg->stream_sram + 0x1000;
     } else {
       int vag_transfer_size = msg->xfer_size;
-      if ((length < (int)vag_transfer_size) || ((u32)msg->unk_spu_mem_offset < 0x4000)) {
-        VAG_MarkLoopEnd(file->m_Buffer.m_pCurrentData, 0x2000);
+      if ((length < (int)vag_transfer_size) || ((u32)msg->unk_spu_mem_offset < 0x2000)) {
+        VAG_MarkLoopEnd(file->m_Buffer.m_pCurrentData, 0x1000);
         VAG_MarkLoopStart(file->m_Buffer.m_pCurrentData);
         if (sibling) {
-          VAG_MarkLoopEnd(file->m_Buffer.m_pCurrentData, 0x4000);
-          VAG_MarkLoopStart(file->m_Buffer.m_pCurrentData + 0x2000);
+          VAG_MarkLoopEnd(file->m_Buffer.m_pCurrentData, 0x2000);
+          VAG_MarkLoopStart(file->m_Buffer.m_pCurrentData + 0x1000);
         }
       } else {
         spu_addr = 0x10;
@@ -190,7 +190,7 @@ EIsoStatus ProcessVAGData(ISO_Hdr* _msg) {
       iop_mem = file->m_Buffer.m_pCurrentData;
       spu_addr = msg->stream_sram;
     }
-    spu_addr = DMA_SendToSPUAndSync(iop_mem, 0x2000, spu_addr, msg, page);
+    spu_addr = DMA_SendToSPUAndSync(iop_mem, 0x1000, spu_addr, msg, page);
     if (spu_addr != 0) {
       set_active_b(msg, 0);
       goto LAB_000106a0;
@@ -243,8 +243,8 @@ EIsoStatus ProcessVAGData(ISO_Hdr* _msg) {
       spu_addr = spu_addr >> 1;
     }
     uVar1 = spu_addr + 0x30;
-    if ((uVar1 & 0x1fff) != 0) {
-      uVar1 = (uVar1 - (uVar1 & 0x1fff)) + 0x2000;
+    if ((uVar1 & 0xfff) != 0) {
+      uVar1 = (uVar1 - (uVar1 & 0xfff)) + 0x1000;
     }
     if (sibling != (ISO_VAGCommand*)0x0) {
       uVar1 = uVar1 * 2;
@@ -257,12 +257,12 @@ EIsoStatus ProcessVAGData(ISO_Hdr* _msg) {
     iVar6 = msg->vag_file_rate;
     iVar5 = msg->xfer_size;
     spu_addr = iVar5 + 0x30;
-    msg->unk_spu_mem_offset = 0x4000;
+    msg->unk_spu_mem_offset = 0x2000;
     msg->xfer_size = spu_addr;
     uVar1 = (u32)(iVar6 << 0xc) / 48000;
     msg->pitch1_file = uVar1;
     msg->pitch1 = uVar1;
-    if (spu_addr < 0x2001) {
+    if (spu_addr < 0x1001) {
       iVar2 = 0x10;
       if (0x1f < spu_addr) {
         iVar2 = iVar5 + 0x20;
@@ -281,7 +281,7 @@ EIsoStatus ProcessVAGData(ISO_Hdr* _msg) {
     }
     // CpuSuspendIntr(local_28);
     spu_addr =
-        DMA_SendToSPUAndSync(file->m_Buffer.m_pCurrentData, 0x2000, msg->stream_sram, msg, page);
+        DMA_SendToSPUAndSync(file->m_Buffer.m_pCurrentData, 0x1000, msg->stream_sram, msg, page);
     if (spu_addr == 0)
       goto LAB_0001067c;
     msg->position_for_ee = 0;
@@ -362,9 +362,9 @@ u32 GetVAGStreamPos(ISO_VAGCommand* cmd) {
   }
   // CpuResumeIntr(local_20[0]);
   if (sibling != (ISO_VAGCommand*)0x0) {
-    if (((uVar1 < 0x4000) && (uVar5 < 0x4000)) &&
+    if (((uVar1 < 0x2000) && (uVar5 < 0x2000)) &&
         ((cmd->flags.bit20 == 0 && (sibling->flags.bit20 == 0)))) {
-      iVar2 = (int)((uVar1 - uVar5) * 0x40000) >> 0x12;
+      iVar2 = (int)((uVar1 - uVar5) * 0x80000) >> 0x13;
       if (iVar2 < 0) {
         iVar2 = -iVar2;
       }
@@ -379,7 +379,7 @@ u32 GetVAGStreamPos(ISO_VAGCommand* cmd) {
       goto LAB_00011010;
     // CpuSuspendIntr(local_20);
     // lg::info("inner values are: {} {}", uVar1, uVar5);
-    if ((0x4000 < uVar1) && (cmd->flags.bit20 == 0)) {
+    if ((0x2000 <= uVar1) && (cmd->flags.bit20 == 0)) {
       cmd->flags.bit20 = 1;
       cmd->flags.bit21 = 0;
       cmd->flags.bit22 = 0;
@@ -387,8 +387,8 @@ u32 GetVAGStreamPos(ISO_VAGCommand* cmd) {
       sibling->flags.bit21 = 0;
       sibling->flags.bit22 = 0;
     }
-    if (uVar5 < 0x4001) {
-      if (uVar1 < 0x2000) {
+    if (uVar5 < 0x2000) {
+      if (uVar1 < 0x1000) {
         if (cmd->flags.bit21 == 0) {
           cmd->unk_gvsp_cntr = cmd->unk_gvsp_cntr + 1;
           cmd->flags.bit21 = 1;
@@ -404,7 +404,7 @@ u32 GetVAGStreamPos(ISO_VAGCommand* cmd) {
           goto LAB_000109b8;
         }
       }
-      if (uVar5 < 0x2000) {
+      if (uVar5 < 0x1000) {
         if (sibling->flags.bit21 == 0) {
           sibling->unk_gvsp_cntr = sibling->unk_gvsp_cntr + 1;
           sibling->flags.bit21 = 1;
@@ -450,8 +450,8 @@ u32 GetVAGStreamPos(ISO_VAGCommand* cmd) {
         if ((cmd->flags.dma_complete_odd_chunk_count == 0) ||
             (sibling->flags.dma_complete_odd_chunk_count == 0)) {
           if ((cmd->flags.bit20 != 0) || (sibling->flags.bit20 != 0)) {
-            uVar1 = 0x2000;
-            uVar5 = 0x2000;
+            uVar1 = 0x1000;
+            uVar5 = 0x1000;
             cmd->flags.bit17 = 1;
             cmd->flags.bit16 = 0;
             cmd->unk_gvsp_state2 = 4;
@@ -467,8 +467,8 @@ u32 GetVAGStreamPos(ISO_VAGCommand* cmd) {
           BlockUntilVoiceSafe(sibling->voice, 0xf00);
           // CpuSuspendIntr(local_20);
           // lg::info("sax case 1 (stream)");
-          sceSdSetAddr(cmd->voice | 0x2140, cmd->stream_sram + 0x2000);
-          sceSdSetAddr(sibling->voice | 0x2140, sibling->stream_sram + 0x2000);
+          sceSdSetAddr(cmd->voice | 0x2140, cmd->stream_sram + 0x1000);
+          sceSdSetAddr(sibling->voice | 0x2140, sibling->stream_sram + 0x1000);
           iVar2 = 3;
           cmd->flags.bit15 = 1;
           cmd->flags.bit14 = 0;
@@ -485,9 +485,9 @@ u32 GetVAGStreamPos(ISO_VAGCommand* cmd) {
         }
       LAB_00010bc4:
         RestartVag(cmd, 1);
-        uVar1 = 0x2000;
+        uVar1 = 0x1000;
         iVar2 = 9;
-        uVar5 = 0x2000;
+        uVar5 = 0x1000;
         break;
       default:
         goto switchD_00010a60_caseD_1;
@@ -531,8 +531,8 @@ u32 GetVAGStreamPos(ISO_VAGCommand* cmd) {
           cmd->flags.bit16 = 1;
           cmd->flags.bit17 = 0;
           cmd->unk_gvsp_state2 = 7;
-          uVar1 = 0x4000;
-          uVar5 = 0x4000;
+          uVar1 = 0x2000;
+          uVar5 = 0x2000;
           sibling->flags.bit16 = 1;
           sibling->unk_gvsp_state2 = 7;
           goto LAB_00010db0;
@@ -575,9 +575,9 @@ u32 GetVAGStreamPos(ISO_VAGCommand* cmd) {
         }
       LAB_00010dd8:
         RestartVag(cmd, 0);
-        uVar1 = 0x4000;
+        uVar1 = 0x2000;
         iVar2 = 8;
-        uVar5 = 0x4000;
+        uVar5 = 0x2000;
         break;
       case 7:
         uVar1 = cmd->unk_gvsp_len;
@@ -620,13 +620,13 @@ u32 GetVAGStreamPos(ISO_VAGCommand* cmd) {
       sibling->clockc = uVar1;
     } else {
       iVar2 = sibling->unk_gvsp_cntr;
-      cmd->clockc = uVar1 + cmd->unk_gvsp_cntr * 0x2000 + -0x2000;
-      sibling->clockc = uVar5 + iVar2 * 0x2000 + -0x2000;
-      if (0x2000 < uVar1) {
-        cmd->clockc = cmd->clockc + -0x2000;
+      cmd->clockc = uVar1 + cmd->unk_gvsp_cntr * 0x1000 + -0x1000;
+      sibling->clockc = uVar5 + iVar2 * 0x1000 + -0x1000;
+      if (0x1000 <= uVar1) {
+        cmd->clockc = cmd->clockc + -0x1000;
       }
-      if (0x2000 < uVar5) {
-        sibling->clockc = sibling->clockc + -0x2000;
+      if (0x1000 <= uVar5) {
+        sibling->clockc = sibling->clockc + -0x1000;
       }
     }
     uVar4 = cmd->vag_file_rate;
@@ -657,8 +657,8 @@ u32 GetVAGStreamPos(ISO_VAGCommand* cmd) {
     return 0;
   }
 LAB_00011010:
-  if (uVar1 < 0x4001) {
-    if (uVar1 < 0x2000) {
+  if (uVar1 < 0x2000) {
+    if (uVar1 < 0x1000) {
       if (cmd->flags.bit21 == 0) {
         cmd->unk_gvsp_cntr = cmd->unk_gvsp_cntr + 1;
         cmd->flags.bit21 = 1;
@@ -692,7 +692,7 @@ LAB_00011010:
     switchD_000110d0_caseD_2:
       if (cmd->flags.dma_complete_odd_chunk_count == 0) {
         if (cmd->flags.bit20 != 0) {
-          uVar1 = 0x2000;
+          uVar1 = 0x1000;
           iVar2 = 4;
           cmd->flags.bit17 = 1;
         LAB_00011368:
@@ -703,7 +703,7 @@ LAB_00011010:
         if (cmd->flags.bit20 == 0) {
           BlockUntilVoiceSafe(cmd->voice, 0xf00);
           // CpuSuspendIntr(local_20);
-          sceSdSetAddr(cmd->voice | 0x2140, cmd->stream_sram + 0x2000);
+          sceSdSetAddr(cmd->voice | 0x2140, cmd->stream_sram + 0x1000);
           cmd->flags.bit15 = 1;
           cmd->unk_gvsp_state2 = 3;
           cmd->flags.bit14 = 0;
@@ -714,7 +714,7 @@ LAB_00011010:
         } else {
         LAB_00011188:
           RestartVag(cmd, 1);
-          uVar1 = 0x2000;
+          uVar1 = 0x1000;
         LAB_0001120c:
           iVar2 = 9;
         LAB_00011350:
@@ -725,10 +725,10 @@ LAB_00011010:
       if (cmd->unk_gvsp_cntr == 0) {
         cmd->clockc = uVar1;
       } else {
-        iVar2 = uVar1 + cmd->unk_gvsp_cntr * 0x2000;
-        cmd->clockc = iVar2 + -0x2000;
-        if (0x2000 < uVar1) {
-          cmd->clockc = iVar2 + -0x4000;
+        iVar2 = uVar1 + cmd->unk_gvsp_cntr * 0x1000;
+        cmd->clockc = iVar2 + -0x1000;
+        if (0x1000 <= uVar1) {
+          cmd->clockc = iVar2 + -0x2000;
         }
       }
       uVar5 = cmd->vag_file_rate;
@@ -773,7 +773,7 @@ LAB_00011010:
       if (cmd->flags.dma_complete_even_chunk_count == 0) {
         if (cmd->flags.bit20 == 0)
           goto switchD_000110d0_caseD_1;
-        uVar1 = 0x4000;
+        uVar1 = 0x2000;
         cmd->flags.bit16 = 1;
         iVar2 = 7;
         goto LAB_000112a0;
@@ -803,7 +803,7 @@ LAB_00011010:
       }
     LAB_000112bc:
       RestartVag(cmd, 0);
-      uVar1 = 0x4000;
+      uVar1 = 0x2000;
       goto LAB_0001134c;
     case 7:
       uVar1 = cmd->unk_gvsp_len;
@@ -856,8 +856,8 @@ u32 CheckVAGStreamProgress(ISO_VAGCommand* cmd) {
     uVar1 = cmd->unk_spu_mem_offset;
     pIVar3 = cmd->stereo_sibling;
     last_offset_in_stream_sram = cmd->unk_gvsp_len;
-    if ((uVar1 < 0x4000) && (((last_offset_in_stream_sram < 0x2001 && (uVar1 < 0x2001)) ||
-                              ((0x1fff < last_offset_in_stream_sram && (0x1fff < uVar1)))))) {
+    if ((uVar1 < 0x2000) && (((last_offset_in_stream_sram < 0x1001 && (uVar1 < 0x1001)) ||
+                              ((0xfff < last_offset_in_stream_sram && (0xfff < uVar1)))))) {
       if (uVar1 <= (last_offset_in_stream_sram & 0xfffffff0)) {
         return 0;
       }
@@ -890,7 +890,7 @@ u32 CheckVAGStreamProgress(ISO_VAGCommand* cmd) {
     if (cmd->unk_gvsp_flag != 0) {
       return 1;
     }
-    if (last_offset_in_stream_sram < 0x2000) {
+    if (last_offset_in_stream_sram < 0x1000) {
       uVar1 = cmd->num_isobuffered_chunks;
     } else {
       uVar1 = cmd->num_isobuffered_chunks ^ 1;

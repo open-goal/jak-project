@@ -782,6 +782,9 @@ std::unique_ptr<AtomicOp> convert_beql_1(const Instruction& i0,
   IR2_Condition condition;
   if (s0 == rr0() && s1 == rr0()) {
     condition = IR2_Condition(IR2_Condition::Kind::ALWAYS);
+  } else if (s0 == rs7() && s1 == rr0()) {
+    // (and 0 ...)
+    condition = IR2_Condition(IR2_Condition::Kind::FALSE, make_src_atom(s1, idx));
   } else if (s1 == rr0()) {
     condition = IR2_Condition(IR2_Condition::Kind::ZERO, make_src_atom(s0, idx));
   } else if (i0.get_src(0).is_reg(rs7())) {
@@ -1278,6 +1281,10 @@ std::unique_ptr<AtomicOp> convert_2(const Instruction& i0,
       return convert_slt_2(i0, i1, idx, false);
     case InstructionKind::CLTS:
       return convert_fp_branch_asm(i0, i1, IR2_Condition::Kind::FLOAT_LESS_THAN, idx);
+    case InstructionKind::CLES:
+      return convert_fp_branch_asm(i0, i1, IR2_Condition::Kind::FLOAT_LEQ, idx);
+    case InstructionKind::CEQS:
+      return convert_fp_branch_asm(i0, i1, IR2_Condition::Kind::FLOAT_EQUAL, idx);
     case InstructionKind::BLTZ:
       return convert_bltz_2(i0, i1, idx, version);
     case InstructionKind::BGEZ:
@@ -2493,6 +2500,47 @@ std::unique_ptr<AtomicOp> convert_12(const Instruction* instrs, int idx) {
   return nullptr;
 }
 
+bool is_fp_compare(const Instruction& instr) {
+  return instr.kind == InstructionKind::CLTS || instr.kind == InstructionKind::CLES ||
+         instr.kind == InstructionKind::CEQS;
+}
+
+bool is_fp_branch(const Instruction& instr) {
+  return instr.kind == InstructionKind::BC1T || instr.kind == InstructionKind::BC1F ||
+         instr.kind == InstructionKind::BC1TL || instr.kind == InstructionKind::BC1FL;
+}
+
+/*!
+ * Hand written assembly sometimes puts an unrelated instruction between a float compare and its
+ * branch. Is this the compare of such a sequence, where it is safe to do the middle instruction
+ * first?
+ */
+bool is_split_fp_compare_branch(std::vector<Instruction>::const_iterator instr, int n_instr) {
+  if (n_instr < 3 || !is_fp_compare(instr[0]) || !is_fp_branch(instr[2])) {
+    return false;
+  }
+  const auto& middle = instr[1];
+  if (is_fp_compare(middle) || is_fp_branch(middle) || is_branch(middle, {})) {
+    return false;
+  }
+  // handled by convert_fp_branch_with_nop
+  if (instr[0].kind == InstructionKind::CEQS && middle.kind == InstructionKind::VNOP) {
+    return false;
+  }
+  for (int dst_idx = 0; dst_idx < middle.n_dst; dst_idx++) {
+    const auto& dst = middle.get_dst(dst_idx);
+    if (!dst.is_reg()) {
+      return false;
+    }
+    for (int src_idx = 0; src_idx < instr[0].n_src; src_idx++) {
+      if (instr[0].get_src(src_idx).is_reg(dst.get_reg())) {
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
 }  // namespace
 
 /*!
@@ -2512,6 +2560,21 @@ int convert_block_to_atomic_ops(int begin_idx,
                                 bool hint_inline_asm,
                                 bool block_ends_in_asm_branch) {
   container->block_id_to_first_atomic_op.push_back(container->ops.size());
+  std::vector<Instruction> reordered;
+  for (auto it = begin; it < end; it++) {
+    if (is_split_fp_compare_branch(it, end - it)) {
+      if (reordered.empty()) {
+        reordered.assign(begin, end);
+      }
+      auto offset = it - begin;
+      std::swap(reordered[offset], reordered[offset + 1]);
+      it++;
+    }
+  }
+  if (!reordered.empty()) {
+    begin = reordered.begin();
+    end = reordered.end();
+  }
   for (auto& instr = begin; instr < end;) {
     // how many instructions can we look at, at most?
     int n_instr = end - instr;

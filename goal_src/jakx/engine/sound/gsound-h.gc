@@ -45,57 +45,29 @@
 ;; +++sound-command
 (defenum sound-command
   :type uint16
-  (iop-store)
-  (iop-free)
-  (load-bank)
-  (load-bank-from-iop)
-  (load-bank-from-ee)
-  (load-music)
-  (unload-bank)
-  (play)
-  (pause-sound)
-  (stop-sound)
-  (continue-sound)
-  (set-param)
-  (set-master-volume)
-  (pause-group)
-  (stop-group)
-  (continue-group)
-  (get-irx-version)
-  (set-falloff-curve)
-  (set-sound-falloff)
-  (reload-info)
-  (set-language)
-  (set-flava)
-  (set-midi-reg)
-  (set-reverb)
-  (set-ear-trans)
-  (shutdown)
-  (list-sounds)
-  (unload-music)
-  (set-fps)
-  (boot-load)
-  (game-load)
-  (num-tests)
-  (num-testruns)
-  (num-sectors)
-  (num-streamsectors)
-  (num-streambanks)
-  (track-pitch)
-  (linvel-nom)
-  (linvel-stm)
-  (seek-nom)
-  (seek-stm)
-  (read-seq-nom)
-  (read-seq-stm)
-  (read-spr-nom)
-  (read-spr-stm)
-  (read-spr-strn-nom)
-  (rand-stm-abort)
-  (rand-nom-abort)
-  (iop-mem)
-  (cancel-dgo)
-  (set-stereo-mode)
+  (load-bank            0)
+  (unload-bank          1)
+  (load-music           2)
+  (unload-music         3)
+  (play                 4)
+  (pause-sound          5)
+  (stop-sound           6)
+  (continue-sound       7)
+  (set-param            8)
+  (set-master-volume    9)
+  (pause-group          10)
+  (stop-group           11)
+  (continue-group       12)
+  (get-irx-version      13)
+  (set-language         14)
+  (set-reverb           15)
+  (shutdown             16)
+  (list-sounds          17)
+  (set-fps              18)
+  (iop-mem              19)
+  (cancel-dgo           20)
+  (set-stereo-mode      21)
+  (set-globals          22)
   ;; og:preserve-this mirror mode
   (set-mirror 201)
   )
@@ -224,6 +196,59 @@
           ))
   )
 
+;; +++sound-info-flag
+(defenum sound-info-flag
+  :type uint32
+  :bitfield #t
+  (no-pan 0)
+  (bit1 1)
+  (player-ear 2)
+  (bit3 3)
+  (bit4 4)
+  (doppler 5)
+  (slow-mo 6)
+  (slow-mo-nopitch 7)
+  (play-after-event-finished 8)
+  (bit9 9)
+  (always-positional 10)
+  (duck-music 11)
+  (duck-only-for-player 12)
+  (bit13 13)
+  )
+;; ---sound-info-flag
+
+;; +++sound-spec-flag
+(defenum sound-spec-flag
+  :type uint16
+  :bitfield #t
+  (bit0 0)
+  (fo-min 1)
+  (fo-max 2)
+  (fo-power 3)
+  (track-joint 4)
+  (no-track 5)
+  (needs-update 6)
+  (stopping 7)
+  (non-positional 8)
+  (mute-when-slow 9)
+  )
+;; ---sound-spec-flag
+
+;; +++sound-handle-flag
+(defenum sound-handle-flag
+  :type uint64
+  :bitfield #t
+  (player 0)
+  (camera-inside-view 1)
+  (bit2 2)
+  (bit3 3)
+  (bit4 4)
+  (bit5 5)
+  (bit6 6)
+  (bit7 7)
+  )
+;; ---sound-handle-flag
+
 ;; DECOMP BEGINS
 
 (define *debug-sound-sliders* #f)
@@ -270,7 +295,7 @@
 
 (deftype sound-rpc-cmd (structure)
   ((rsvd1    uint16)
-   (command  uint16)
+   (command  sound-command)
    )
   )
 
@@ -287,7 +312,7 @@
 
 
 (deftype sound-rpc-bank-cmd (sound-rpc-cmd)
-  ((bank-name  uint128)
+  ((bank-name  sound-name)
    )
   )
 
@@ -482,7 +507,7 @@
 
 
 (deftype sound-info (structure)
-  ((flags          uint32)
+  ((flags          sound-info-flag)
    (num-instances  uint32)
    (index          uint32)
    (name           sound-name)
@@ -504,7 +529,7 @@
    (info        sound-info)
    (info-index  uint32)
    (trans       vector  :inline)
-   (flags       uint16)
+   (flags       sound-spec-flag)
    (fo-min      float)
    (fo-max      float)
    (fo-power    float)
@@ -514,7 +539,7 @@
 
 (deftype sound-handle (structure)
   ((proc           handle)
-   (flags          uint64)
+   (flags          sound-handle-flag)
    (fader-cur      float)
    (fader-targ     float)
    (dist           float)
@@ -527,10 +552,10 @@
 
 
 (deftype sound-instance (sound-spec)
-  ((last-update  uint64)
+  ((last-update  time-frame)
    (joint        uint8)
    (sh           sound-handle)
-   (id           uint32)
+   (id           sound-id)
    (pan-angle    float)
    (volumef      float)
    )
@@ -597,7 +622,7 @@
 
 ;; og:preserve-this
 (define-extern effect-param->sound-spec (function sound-spec (pointer float) int process-focusable sound-spec))
-(define-extern sound-info-by-name (function string sound-info))
+(define-extern sound-info-by-name (function sound-name sound-info))
 (define-extern new-sound-id (function sound-id))
 
 ;; WARN: Return type mismatch object vs ambient-sound.
@@ -613,18 +638,15 @@
       (case (-> arg0 type)
         ((entity-actor)
          (let* ((a0-3
-                  (the-as
-                    basic
-                    ((method-of-type res-lump get-property-struct)
-                     (the-as res-lump arg0)
-                     'effect-name
-                     'exact
-                     arg2
-                     (the-as structure #f)
-                     (the-as (pointer res-tag) #f)
-                     *res-static-buf*
-                     )
-                    )
+                  ((method-of-type res-lump get-property-struct)
+                   (the-as res-lump arg0)
+                   'effect-name
+                   'exact
+                   arg2
+                   (the-as structure #f)
+                   (the-as (pointer res-tag) #f)
+                   *res-static-buf*
+                   )
                   )
                 (v1-2 (when a0-3
                         (case (rtype-of a0-3)
@@ -806,7 +828,7 @@
                        )
                      )
                    )
-                 (set! (-> s5-1 spec info) (sound-info-by-name (the-as string sv-32)))
+                 (set! (-> s5-1 spec info) (sound-info-by-name sv-32))
                  )
                )
              (set! (-> s5-1 playing-id) (new-sound-id))

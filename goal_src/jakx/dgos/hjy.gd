@@ -1,4 +1,4 @@
 ("HJY.DGO"
- ("tpage-1867.o"
-  "havjungy-vis.o"
+ ("tpage-1867.go"
+  "havjungy-vis.go"
  ))

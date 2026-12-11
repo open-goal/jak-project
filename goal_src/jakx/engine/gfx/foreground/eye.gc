@@ -23,6 +23,12 @@
     )
   )
 
+(defun fnv64-string ((str string))
+  (fnv64 (-> str data) (length str))
+  )
+
+(define *current-eye-merc-ctrl-name* (the string #f))
+
 ;; DECOMP BEGINS
 
 (define *eye-work* (new 'static 'eye-work
@@ -184,6 +190,8 @@
                 (set! (-> a0-21 2) 0)
                 (set! (-> a0-21 3) 0)
                 )
+              ;; og:preserve-this stash the hashed name of the merc-ctrl that will read these eyes
+              (set! (-> (the-as (pointer uint64) (&+ v1-24 48))) (fnv64-string *current-eye-merc-ctrl-name*))
               (let ((a0-22 (&+ v1-24 64)))
                 (set! (-> (the-as (pointer int32) a0-22) 0) 512)
                 (set! (-> (the-as (pointer int32) a0-22) 1) 512)
@@ -656,6 +664,8 @@
                 (set! (-> a0-21 2) 0)
                 (set! (-> a0-21 3) 0)
                 )
+              ;; og:preserve-this stash the hashed name of the merc-ctrl that will read these eyes
+              (set! (-> (the-as (pointer uint64) (&+ v1-24 48))) (fnv64-string *current-eye-merc-ctrl-name*))
               (let ((a0-22 (&+ v1-24 64)))
                 (set! (-> (the-as (pointer int32) a0-22) 0) 1024)
                 (set! (-> (the-as (pointer int32) a0-22) 1) 1024)
@@ -1222,7 +1232,9 @@
                      (logtest? (-> (the-as process-drawable s4-0) draw status) (draw-control-status on-screen))
                      )
                 )
-        (when (-> s5-0 shaders)
+        ;; og:preserve-this
+        (when (and (-> s5-0 shaders) s4-0)
+          (set! *current-eye-merc-ctrl-name* (-> (the process-drawable s4-0) draw mgeo name))
           (when (not (paused?))
             (cond
               ((and (>= (-> s5-0 left lid) 0.0) (>= (-> s5-0 right lid) 0.0))

@@ -2,6 +2,7 @@
 
 #include "common/global_profiler/GlobalProfiler.h"
 #include "common/log/log.h"
+#include "common/util/Assert.h"
 #include "common/util/Timer.h"
 
 #include "game/kernel/common/fileio.h"
@@ -39,8 +40,8 @@ void kdgo_init_globals() {
 void BeginLoadingDGO(const char* name, Ptr<u8> buffer1, Ptr<u8> buffer2, Ptr<u8> currentHeap) {
   u8 msgID = sMsgNum;
   RPC_Dgo_Cmd* mess = sMsg + sMsgNum;
-  sMsgNum = sMsgNum ^ 1;     // toggle message buffer.
-  RpcSync(DGO_RPC_CHANNEL);  // make sure old RPC is finished
+  sMsgNum = sMsgNum ^ 1;                     // toggle message buffer.
+  RpcSync(DGO_RPC_CHANNEL[g_game_version]);  // make sure old RPC is finished
 
   // put a dummy value here just to make sure the IOP overwrites it.
   sMsg[msgID].status = DGO_RPC_RESULT_INIT;  // !! this is 666
@@ -63,7 +64,7 @@ void BeginLoadingDGO(const char* name, Ptr<u8> buffer1, Ptr<u8> buffer2, Ptr<u8>
             buffer2.offset, currentHeap.offset);
   // this RPC will return once we have loaded the first object file.
   // but we call async, so we don't block here.
-  RpcCall(DGO_RPC_CHANNEL, DGO_RPC_LOAD_FNO, true, mess, sizeof(RPC_Dgo_Cmd), mess,
+  RpcCall(DGO_RPC_CHANNEL[g_game_version], DGO_RPC_LOAD_FNO, true, mess, sizeof(RPC_Dgo_Cmd), mess,
           sizeof(RPC_Dgo_Cmd));
   sLastMsg = mess;
 }
@@ -78,7 +79,7 @@ void BeginLoadingDGO(const char* name, Ptr<u8> buffer1, Ptr<u8> buffer2, Ptr<u8>
 Ptr<u8> GetNextDGO(u32* lastObjectFlag) {
   *lastObjectFlag = 1;
   // Wait for RPC function to respond. This will happen once the first object file is loaded.
-  RpcSync(DGO_RPC_CHANNEL);
+  RpcSync(DGO_RPC_CHANNEL[g_game_version]);
   Ptr<u8> buffer(0);
   if (sLastMsg) {
     // if we got a good result, get pointer to object
@@ -120,8 +121,8 @@ void ContinueLoadingDGO(Ptr<u8> b1, Ptr<u8> b2, Ptr<u8> heapPtr) {
   sMsg[msgID].buffer2 = b2.offset;
   sendBuff->buffer_heap_top = heapPtr.offset;
   // the IOP will wait for this RpcCall to continue the DGO state machine.
-  RpcCall(DGO_RPC_CHANNEL, DGO_RPC_LOAD_NEXT_FNO, true, sendBuff, sizeof(jakx::RPC_Dgo_Cmd),
-          sendBuff, sizeof(jakx::RPC_Dgo_Cmd));
+  RpcCall(DGO_RPC_CHANNEL[g_game_version], DGO_RPC_LOAD_NEXT_FNO, true, sendBuff,
+          sizeof(jakx::RPC_Dgo_Cmd), sendBuff, sizeof(jakx::RPC_Dgo_Cmd));
   // this async RPC call will complete when the next object is fully loaded.
   sLastMsg = sendBuff;
 }
@@ -166,70 +167,65 @@ void load_and_link_dgo_from_c(const char* name,
 
   // no stall messages, as this is a blocking load and when spending 100% CPU time on linking,
   // the linker can beat the DVD drive.
-  //
-  // TODO - jakx
-  // bool oldShowStall = setStallMsg_GW(false);
+  bool oldShowStall = setStallMsg_GW(false);
 
-  // if (!POWERING_OFF_W) {
-  //   // start load on IOP.
-  //   BeginLoadingDGO(
-  //       fileName, buffer1, buffer2,
-  //       Ptr<u8>((heap->current + 0x3f).offset & 0xffffffc0));  // 64-byte aligned for IOP DMA
+  if (!POWERING_OFF_W) {
+    // start load on IOP.
+    BeginLoadingDGO(
+        fileName, buffer1, buffer2,
+        Ptr<u8>((heap->current + 0x3f).offset & 0xffffffc0));  // 64-byte aligned for IOP DMA
 
-  //  u32 lastObjectLoaded = 0;
-  //  while (!lastObjectLoaded && !POWERING_OFF_W) {
-  //    // check to see if next object is loaded (I believe it always is?)
-  //    auto dgoObj = GetNextDGO(&lastObjectLoaded);
-  //    if (!dgoObj.offset) {
-  //      continue;
-  //    }
+    u32 lastObjectLoaded = 0;
+    while (!lastObjectLoaded && !POWERING_OFF_W) {
+      // check to see if next object is loaded (I believe it always is?)
+      auto dgoObj = GetNextDGO(&lastObjectLoaded);
+      if (!dgoObj.offset) {
+        continue;
+      }
 
-  //    // if we're on the last object, it is loaded at cheap->current.  So we can safely reset the
-  //    // two dgo-buffer allocations. We do this _before_ we link! This way, the last file loaded
-  //    has
-  //    // more heap available, which is important when we need to use the entire memory.
-  //    if (lastObjectLoaded) {
-  //      heap->top = oldHeapTop;
-  //    }
+      // if we're on the last object, it is loaded at cheap->current.  So we can safely reset the
+      // two dgo-buffer allocations. We do this _before_ we link! This way, the last file loaded has
+      // more heap available, which is important when we need to use the entire memory.
+      if (lastObjectLoaded) {
+        heap->top = oldHeapTop;
+      }
 
-  //    // FIXME: possibly enable this function call
-  //    // FUN_0027cc90_patch(dgoObj, bufferSize);
+      // FIXME: possibly enable this function call
+      // FUN_0027cc90_patch(dgoObj, bufferSize);
 
-  //    // determine the size and name of the object we got
-  //    auto obj = dgoObj + 0x40;             // seek past dgo object header
-  //    u32 objSize = *(dgoObj.cast<u32>());  // size from object's link block
+      // determine the size and name of the object we got
+      auto obj = dgoObj + 0x40;             // seek past dgo object header
+      u32 objSize = *(dgoObj.cast<u32>());  // size from object's link block
 
-  //    char objName[64];
-  //    strcpy(objName, (dgoObj + 4).cast<char>().c());  // name from dgo object header
-  //    lg::debug("[link and exec] {:18s} {} {:6d} heap-use {:8d} {:8d}: 0x{:x}", objName,
-  //              lastObjectLoaded, objSize, kheapused(kglobalheap),
-  //              kdebugheap.offset ? kheapused(kdebugheap) : 0, kglobalheap->current.offset);
-  //    {
-  //      auto p = scoped_prof(fmt::format("link-{}", objName).c_str());
-  //      link_and_exec(obj, objName, objSize, heap, linkFlag, jump_from_c_to_goal);  // link now!
-  //    }
+      char objName[64];
+      strcpy(objName, (dgoObj + 4).cast<char>().c());  // name from dgo object header
+      lg::debug("[link and exec] {:18s} {} {:6d} heap-use {:8d} {:8d}: 0x{:x}", objName,
+                lastObjectLoaded, objSize, kheapused(kglobalheap),
+                kdebugheap.offset ? kheapused(kdebugheap) : 0, kglobalheap->current.offset);
+      {
+        auto p = scoped_prof(fmt::format("link-{}", objName).c_str());
+        link_and_exec(obj, objName, objSize, heap, linkFlag, jump_from_c_to_goal);  // link now!
+      }
 
-  //    // inform IOP we are done
-  //    if (lastObjectLoaded) {
-  //      break;
-  //    }
-  //    if (POWERING_OFF_W == false) {
-  //      ContinueLoadingDGO(buffer1, buffer2, Ptr<u8>((heap->current + 0x3f).offset & 0xffffffc0));
-  //    }
-  //  }
-  //}
+      // inform IOP we are done
+      if (lastObjectLoaded) {
+        break;
+      }
+      if (POWERING_OFF_W == false) {
+        ContinueLoadingDGO(buffer1, buffer2, Ptr<u8>((heap->current + 0x3f).offset & 0xffffffc0));
+      }
+    }
+  }
 
-  // lg::info("load_and_link_dgo_from_c took {:.3f} s\n", timer.getSeconds());
-  // if (!POWERING_OFF_W) {
-  //   setStallMsg_GW(oldShowStall);
-  // } else {
-  //   KernelShutdown(3);
-  //   ShutdownMachine(3);
-  //   Msg(6, "load_and_link_dgo_from_c: cannot continue; load aborted\n");
-  //   while (true) {
-  //     ; /* WARNING: Do nothing block with infinite loop */
-  //   }
-  // }
+  lg::info("load_and_link_dgo_from_c took {:.3f} s\n", timer.getSeconds());
+  if (!POWERING_OFF_W) {
+    setStallMsg_GW(oldShowStall);
+  } else {
+    KernelShutdown(3);
+    ShutdownMachine(3);
+    Msg(6, "load_and_link_dgo_from_c: cannot continue; load aborted\n");
+    ASSERT_NOT_REACHED();
+  }
 }
 
 }  // namespace jakx

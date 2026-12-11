@@ -25,5 +25,5 @@
   "rustyh-small-fish-ag.go"
   "rustyh-bottle-d-ag.go"
   "rustyh-bottle-c-ag.go"
-  "rustyh-vis.o"
+  "rustyh-vis.go"
  ))

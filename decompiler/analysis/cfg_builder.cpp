@@ -162,7 +162,7 @@ void clean_up_return(FormPool& pool, ReturnElement* ir) {
   }
 }
 
-void clean_up_return_final(const Function& f, ReturnElement* ir) {
+void clean_up_return_final(Function& f, ReturnElement* ir) {
   SetVarElement* dead = dynamic_cast<SetVarElement*>(ir->dead_code->try_as_single_element());
   if (!dead) {
     dead = dynamic_cast<SetVarElement*>(ir->dead_code->elts().front());
@@ -181,14 +181,19 @@ void clean_up_return_final(const Function& f, ReturnElement* ir) {
   ASSERT(dead);
   auto src = dynamic_cast<SimpleExpressionElement*>(dead->src()->try_as_single_element());
   ASSERT(src);
-  auto ok = src->expr().is_identity() && src->expr().get_arg(0).is_int() &&
-            src->expr().get_arg(0).get_int() == 0;
-  if (!ok) {
+  const auto& expr = src->expr();
+  auto ok = expr.is_identity() && expr.get_arg(0).is_int(0);
+  // look for daddiu x, r0, <const>
+  auto const_add = expr.kind() == SimpleExpression::Kind::ADD && expr.get_arg(0).is_int(0) &&
+                   expr.get_arg(1).is_int();
+  if (!ok && !const_add) {
     throw std::runtime_error(
         fmt::format("secondary assertion hit in `clean_up_return_final` in function: {} ",
                     f.guessed_name.to_string()));
   }
-  ASSERT(ok);
+  if (const_add) {
+    f.warnings.warning("Removed dead code after return: {}", dead->to_string(f.ir2.env));
+  }
   ir->dead_code = nullptr;
 }
 
@@ -262,9 +267,13 @@ bool delay_slot_sets_false(BranchElement* branch, SetVarOp& delay) {
   }
 
   if (branch->op()->condition().kind() == IR2_Condition::Kind::FALSE) {
+    auto& cond = branch->op()->condition();
+    if (delay.src().is_identity() && !cond.src(0).is_var()) {
+      // constant condition, like (and 0 ...)
+      return delay.src().get_arg(0) == cond.src(0);
+    }
     if (delay.src().is_identity() && delay.src().get_arg(0).is_var()) {
       auto src_var = delay.src().get_arg(0).var();
-      auto& cond = branch->op()->condition();
       auto cond_reg = cond.src(0).var().reg();
       return cond_reg == src_var.reg();
     }
@@ -1644,7 +1653,10 @@ bool contains(const std::vector<T>& vec, const T& val) {
  * Will take of grouping the delay slots for likely asm branches into a single operation.
  */
 template <typename T>
-void push_back_form_regroup_asm_likely_branches(T* output, FormElement* x, Function& f) {
+void push_back_form_regroup_asm_likely_branches(T* output,
+                                                FormElement* x,
+                                                Function& f,
+                                                const AtomicOp* x_op = nullptr) {
   std::vector<FormElement*> hack_temp;
 
   if (output->size() > 0) {
@@ -1653,6 +1665,11 @@ void push_back_form_regroup_asm_likely_branches(T* output, FormElement* x, Funct
       auto back_as_branch = dynamic_cast<AsmBranchOp*>(back_as_asm->op());
       if (back_as_branch && back_as_branch->is_likely()) {
         auto& pool = *f.ir2.form_pool;
+        if (x_op) {
+          if (auto step = try_delay_slot_as_expr(x_op, pool, f.ir2.env)) {
+            x = step;
+          }
+        }
         auto elt = pool.alloc_element<AsmBranchElement>(back_as_branch,
                                                         pool.alloc_single_form(nullptr, x), true);
         output->pop_back();
@@ -1722,7 +1739,7 @@ void convert_and_inline(FormPool& pool, Function& f, const BlockVtx* as_block, T
     if (add) {
       add_map.push_back(output->size());
       // output->push_back(op);
-      push_back_form_regroup_asm_likely_branches(output, op, f);
+      push_back_form_regroup_asm_likely_branches(output, op, f, f.ir2.atomic_ops->ops.at(i).get());
     } else {
       add_map.push_back(-1);
     }

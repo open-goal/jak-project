@@ -5,7 +5,7 @@
 (deftype vehicle-wheel-init-params (structure)
   ((vehicle   vehicle)
    (skel      skeleton-group)
-   (level     symbol)
+   (level     level)
    (radius    float)
    (position  vector      :inline)
    (rotation  quaternion  :inline)
@@ -143,8 +143,8 @@
 
 ;; definition for method 66 of type vehicle-wheel
 ;; WARN: Return type mismatch int vs none.
-(defmethod rigid-body-object-method-66 ((this vehicle-wheel))
-  (rigid-body-object-method-64 this *vehicle-wheel-constants*)
+(defmethod init-rbody-control! ((this vehicle-wheel))
+  (alloc-rbody-control! this *vehicle-wheel-constants*)
   (set! (-> this root max-iteration-count) (the-as uint 3))
   (set! (-> this max-time-step) 0.05)
   (set! (-> this draw shadow-ctrl)
@@ -159,7 +159,7 @@
 
 ;; definition for method 61 of type vehicle-wheel
 ;; WARN: Return type mismatch int vs none.
-(defmethod rigid-body-object-method-61 ((this vehicle-wheel))
+(defmethod do-effects-and-ja-post ((this vehicle-wheel))
   (ja-post)
   (if (logtest? (-> this rbody flags) (rigid-body-flag display-marks))
       (update-transforms (-> this root))
@@ -171,7 +171,7 @@
 ;; definition for method 87 of type vehicle-wheel
 ;; INFO: Used lq/sq
 ;; WARN: Return type mismatch int vs none.
-(defmethod rigid-body-object-method-87 ((this vehicle-wheel))
+(defmethod simulate-remaining-time! ((this vehicle-wheel))
   (let ((v1-0 (new 'stack-no-clear 'rigid-body-move-work)))
     (set! (-> v1-0 cquery start-pos quad) (-> this rbody position quad))
     (vector-float*! (-> v1-0 cquery move-dist) (-> this rbody lin-velocity) (seconds-per-frame))
@@ -203,7 +203,7 @@
             (new 'static 'pat-surface :noentity #x1 :nojak #x1 :nopilot #x1 :probe #x1 :board #x1)
             )
       (set! (-> a0-4 action-mask) (collide-action solid))
-      (set! (-> a0-4 nav-mesh) #f)
+      (set! (-> a0-4 best-other-prim) #f)
       )
     (fill-using-line-sphere *collide-cache* (-> v1-0 cquery))
     )
@@ -217,35 +217,35 @@
 
 ;; definition for method 88 of type vehicle-wheel
 ;; WARN: Return type mismatch int vs none.
-(defmethod rigid-body-object-method-88 ((this vehicle-wheel))
+(defmethod finish-simulate! ((this vehicle-wheel))
   (set! (-> this camera-dist) (find-nearest-camera-distance (-> this rbody position)))
   (if (< 901120.0 (-> this camera-dist))
       (go (method-of-object this die))
       )
-  (rigid-body-object-method-70 this)
+  (do-engine-sounds this)
   (update-rbody-transform! (-> this rbody) (-> this root))
-  (rigid-body-object-method-61 this)
+  (do-effects-and-ja-post this)
   0
   (none)
   )
 
 ;; definition for method 71 of type vehicle-wheel
 ;; WARN: Return type mismatch int vs none.
-(defmethod rigid-body-object-method-71 ((this vehicle-wheel))
+(defmethod rbody-post ((this vehicle-wheel))
   0
   (none)
   )
 
 ;; definition for method 80 of type vehicle-wheel
-(defmethod rigid-body-object-method-80 ((this vehicle-wheel) (arg0 rigid-body-impact))
+(defmethod on-impact-impulse ((this vehicle-wheel) (arg0 rigid-body-impact))
   (when (< 40960.0 (-> arg0 impulse))
     (let ((f30-0 (* 0.000024414063 (+ -40960.0 (-> arg0 impulse))))
-          (v1-5 (make-sound-instance (-> *sound-info* 625) (new 'static 'sound-id) #f))
+          (v1-5 (make-sound-instance snd-car-tire-bounce (new 'static 'sound-id) (the-as handle #f)))
           )
       (cond
         (v1-5
           (set! (-> v1-5 volume) (the int (* 1024.0 (fmin 1.0 f30-0))))
-          (logior! (-> v1-5 flags) 64)
+          (logior! (-> v1-5 flags) (sound-spec-flag needs-update))
           (-> v1-5 id)
           )
         (else
@@ -255,12 +255,12 @@
       )
     (when (< 81920.0 (-> arg0 impulse))
       (let ((f30-1 (* 0.000024414063 (+ -81920.0 (-> arg0 impulse))))
-            (v1-13 (make-sound-instance (-> *sound-info* 624) (new 'static 'sound-id) #f))
+            (v1-13 (make-sound-instance snd-car-tire-impact (new 'static 'sound-id) (the-as handle #f)))
             )
         (cond
           (v1-13
             (set! (-> v1-13 volume) (the int (* 1024.0 (fmin 1.0 f30-1))))
-            (logior! (-> v1-13 flags) 64)
+            (logior! (-> v1-13 flags) (sound-spec-flag needs-update))
             (-> v1-13 id)
             )
           (else
@@ -325,7 +325,7 @@
     )
   :trans #f
   :post (behavior ()
-    (rigid-body-object-method-61 self)
+    (do-effects-and-ja-post self)
     )
   )
 
@@ -336,18 +336,15 @@
     (case message
       (('impact-impulse)
        (let ((a1-1 (-> block param 0)))
-         (rigid-body-object-method-80 self (the-as rigid-body-impact a1-1))
+         (on-impact-impulse self (the-as rigid-body-impact a1-1))
          )
        )
       )
     )
   :enter (behavior ()
     (set-time! (-> self state-time))
-    (let* ((f30-0 0.5)
-           (v1-4 (/ (the-as int (rand-uint31-gen *random-generator*)) 256))
-           (v1-5 (the-as number (logior #x3f800000 v1-4)))
-           )
-      (when (< f30-0 (+ -1.0 (the-as float v1-5)))
+    (let ((f30-0 0.5))
+      (when (< f30-0 (rand-float-gen))
         (set! (-> *launch-matrix* trans quad) (-> *null-vector* quad))
         (set! (-> *part-tracker-params-default* group) (-> *part-group-id-table* 42))
         (vector-reset! (-> *part-tracker-params-default* local-offset))
@@ -390,7 +387,7 @@
   :trans #f
   :code sleep-code
   :post (behavior ()
-    (rigid-body-object-method-71 self)
+    (rbody-post self)
     (if (time-elapsed? (-> self state-time) (seconds 4))
         (go-virtual fade-out)
         )
@@ -415,7 +412,7 @@
     (if (< (-> self draw force-fade) (the-as uint 2))
         (go-virtual die)
         )
-    (rigid-body-object-method-71 self)
+    (rbody-post self)
     )
   )
 
@@ -423,7 +420,7 @@
 (defstate die (vehicle-wheel)
   :virtual #t
   :code (behavior ()
-    (process-drawable-method-44 self)
+    (cleanup-for-death self)
     )
   )
 
@@ -434,8 +431,8 @@
   (set! (-> self root trans quad) (-> arg0 position quad))
   (quaternion-copy! (-> self root rotation) (-> arg0 rotation))
   (set! (-> self root scale quad) (-> arg0 scale quad))
-  (set! (-> self level) (the-as level (-> arg0 level)))
-  (process-drawable-method-42 self (-> arg0 skel) 0)
+  (set! (-> self level) (-> arg0 level))
+  (initialize-skeleton self (-> arg0 skel) 0)
   (let ((v1-10 (-> self draw)))
     (set! (-> v1-10 lod-set lod 0 dist) 4096.0)
     (set! (-> v1-10 lod-set lod 1 dist) 81920.0)
@@ -452,7 +449,7 @@
     (set! (-> self draw lod-set lod 0 dist) (/ (-> self draw lod-set lod 0 dist) 2))
     (set! (-> self draw lod-set lod 1 dist) (/ (-> self draw lod-set lod 1 dist) 2))
     )
-  (rigid-body-object-method-66 self)
+  (init-rbody-control! self)
   (go-virtual idle)
   )
 
@@ -460,16 +457,7 @@
 ;; WARN: Return type mismatch process vs vehicle-wheel.
 (defun vehicle-wheel-spawn ((arg0 process) (arg1 vehicle-wheel-init-params))
   (let ((gp-0 (the-as process #f)))
-    (let* ((s3-0 (get-process *default-dead-pool* vehicle-wheel #x4000 1))
-           (v1-1 (when s3-0
-                   (let ((t9-1 (method-of-type process activate)))
-                     (t9-1 s3-0 arg0 "vehicle-wheel" (the-as pointer #x70004000))
-                     )
-                   (run-now-in-process s3-0 vehicle-wheel-init-by-other arg1)
-                   (-> s3-0 ppointer)
-                   )
-                 )
-           )
+    (let ((v1-1 (process-spawn vehicle-wheel arg1 :name "vehicle-wheel" :to arg0 :runtime #t)))
       (if v1-1
           (set! gp-0 (-> v1-1 0))
           )

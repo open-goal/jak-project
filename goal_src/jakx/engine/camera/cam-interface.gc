@@ -43,20 +43,18 @@
 
 (define-perm *camera-dummy-velocity* vector (vector-reset! (new 'global 'vector)))
 
-;; WARN: Return type mismatch object vs vector.
 (defun camera-pos ()
-  (the-as vector (cond
-                   ((view-get-active-camera-combiner)
-                    (-> (view-get-active-camera-combiner) stack)
-                    )
-                   ((view-get-active-math-camera)
-                    (-> (view-get-active-math-camera) trans)
-                    )
-                   (else
-                     *camera-dummy-vector*
-                     )
-                   )
-          )
+  (cond
+    ((view-get-active-camera-combiner)
+     (-> (view-get-active-camera-combiner) trans)
+     )
+    ((view-get-active-math-camera)
+     (-> (view-get-active-math-camera) trans)
+     )
+    (else
+      *camera-dummy-vector*
+      )
+    )
   )
 
 (defun camera-vel ()
@@ -70,7 +68,7 @@
       (cond
         ((view-get-active-camera-combiner)
          (let ((gp-0 *camera-dummy-velocity*))
-           (.lvf vf1 (&-> (-> (the-as camera-combiner (view-get-active-camera-combiner)) velocity) quad))
+           (.lvf vf1 (&-> (-> (view-get-active-camera-combiner) velocity) quad))
            (let ((f0-0 (-> pp clock frames-per-second)))
              (.mov at-0 f0-0)
              )
@@ -145,13 +143,11 @@
   (sqrtf (math-camera-nearest-dist-sq arg0))
   )
 
-;; WARN: Return type mismatch object vs matrix.
 (defun camera-matrix ()
-  (the-as matrix (if (view-get-active-camera-combiner)
-                     (&-> (view-get-active-camera-combiner) stack 16)
-                     (-> (view-get-active-math-camera) inv-camera-rot)
-                     )
-          )
+  (if (view-get-active-camera-combiner)
+      (-> (view-get-active-camera-combiner) inv-camera-rot)
+      (-> (view-get-active-math-camera) inv-camera-rot)
+      )
   )
 
 (defun math-camera-matrix ()

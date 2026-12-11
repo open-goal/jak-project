@@ -2,5 +2,5 @@
  ("peak-part.o"
   "peak-obs.o"
   "ice-obs.o"
-  "icew.o"
+  "icew.go"
  ))

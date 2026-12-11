@@ -1430,93 +1430,79 @@
 ;; definition for method 132 of type metalkor-flitter
 (defmethod dying ((this metalkor-flitter))
   "Cleans-up the enemy and any associated resources. Potentially spawns skull gems"
-  (with-pp
-    (when (not (logtest? (enemy-flag called-dying) (-> this enemy-flags)))
-      (when (and (>= (-> this enemy-info gem-joint) 0)
-                 (not (logtest? (enemy-flag spawn-gem) (-> this enemy-flags)))
-                 (let ((a1-0 (new 'stack-no-clear 'event-message-block)))
-                   (set! (-> a1-0 from) (process->ppointer pp))
-                   (set! (-> a1-0 num-params) 0)
-                   (set! (-> a1-0 message) 'have-gem?)
-                   (or (send-event-function (ppointer->process (-> this parent)) a1-0)
-                       (task-node-closed? (game-task-node city-win-introduction))
-                       (logtest? (-> *game-info* secrets) (game-secrets hero-mode))
-                       )
+  (when (not (logtest? (enemy-flag called-dying) (-> this enemy-flags)))
+    (when (and (>= (-> this enemy-info gem-joint) 0)
+               (not (logtest? (enemy-flag spawn-gem) (-> this enemy-flags)))
+               (or (send-event (ppointer->process (-> this parent)) 'have-gem?)
+                   (task-node-closed? (game-task-node city-win-introduction))
+                   (logtest? (-> *game-info* secrets) (game-secrets hero-mode))
                    )
-                 )
-        (logior! (-> this enemy-flags) (enemy-flag spawn-gem))
-        (remove-from-process *part-engine* this)
-        (setup-masks
-          (-> this draw)
-          (the-as int (-> this enemy-info gem-no-seg))
-          (the-as int (-> this enemy-info gem-seg))
-          )
-        (let ((v1-30
-                (ppointer->process
-                  (birth-pickup-at-point
-                    (vector<-cspace! (new 'stack-no-clear 'vector) (-> this node-list data (-> this enemy-info gem-joint)))
-                    (pickup-type gem)
-                    1.0
-                    #t
-                    (ppointer->process (-> this parent))
-                    (-> this fact)
-                    )
+               )
+      (logior! (-> this enemy-flags) (enemy-flag spawn-gem))
+      (remove-from-process *part-engine* this)
+      (setup-masks
+        (-> this draw)
+        (the-as int (-> this enemy-info gem-no-seg))
+        (the-as int (-> this enemy-info gem-seg))
+        )
+      (let ((v1-30
+              (ppointer->process
+                (birth-pickup-at-point
+                  (vector<-cspace! (new 'stack-no-clear 'vector) (-> this node-list data (-> this enemy-info gem-joint)))
+                  (pickup-type gem)
+                  1.0
+                  #t
+                  (ppointer->process (-> this parent))
+                  (-> this fact)
                   )
                 )
               )
-          (send-event (ppointer->process (-> this parent)) 'flitter-change-gem this v1-30)
-          )
+            )
+        (send-event (ppointer->process (-> this parent)) 'flitter-change-gem this v1-30)
         )
       )
-    ((method-of-type flitter dying) this)
-    (none)
     )
+  ((method-of-type flitter dying) this)
+  (none)
   )
 
 ;; definition for method 132 of type metalkor-wasp
 (defmethod dying ((this metalkor-wasp))
   "Cleans-up the enemy and any associated resources. Potentially spawns skull gems"
-  (with-pp
-    (when (not (logtest? (enemy-flag called-dying) (-> this enemy-flags)))
-      (when (and (>= (-> this enemy-info gem-joint) 0)
-                 (not (logtest? (enemy-flag spawn-gem) (-> this enemy-flags)))
-                 (let ((a1-0 (new 'stack-no-clear 'event-message-block)))
-                   (set! (-> a1-0 from) (process->ppointer pp))
-                   (set! (-> a1-0 num-params) 0)
-                   (set! (-> a1-0 message) 'have-gem?)
-                   (or (send-event-function (ppointer->process (-> this parent)) a1-0)
-                       (task-node-closed? (game-task-node city-win-introduction))
-                       (logtest? (-> *game-info* secrets) (game-secrets hero-mode))
-                       )
+  (when (not (logtest? (enemy-flag called-dying) (-> this enemy-flags)))
+    (when (and (>= (-> this enemy-info gem-joint) 0)
+               (not (logtest? (enemy-flag spawn-gem) (-> this enemy-flags)))
+               (or (send-event (ppointer->process (-> this parent)) 'have-gem?)
+                   (task-node-closed? (game-task-node city-win-introduction))
+                   (logtest? (-> *game-info* secrets) (game-secrets hero-mode))
                    )
-                 )
-        (logior! (-> this enemy-flags) (enemy-flag spawn-gem))
-        (remove-from-process *part-engine* this)
-        (setup-masks
-          (-> this draw)
-          (the-as int (-> this enemy-info gem-no-seg))
-          (the-as int (-> this enemy-info gem-seg))
-          )
-        (let ((v1-28
-                (ppointer->process
-                  (birth-pickup-at-point
-                    (vector<-cspace! (new 'stack-no-clear 'vector) (-> this node-list data (-> this enemy-info gem-joint)))
-                    (pickup-type gem)
-                    1.0
-                    #t
-                    *entity-pool*
-                    (-> this fact)
-                    )
+               )
+      (logior! (-> this enemy-flags) (enemy-flag spawn-gem))
+      (remove-from-process *part-engine* this)
+      (setup-masks
+        (-> this draw)
+        (the-as int (-> this enemy-info gem-no-seg))
+        (the-as int (-> this enemy-info gem-seg))
+        )
+      (let ((v1-28
+              (ppointer->process
+                (birth-pickup-at-point
+                  (vector<-cspace! (new 'stack-no-clear 'vector) (-> this node-list data (-> this enemy-info gem-joint)))
+                  (pickup-type gem)
+                  1.0
+                  #t
+                  *entity-pool*
+                  (-> this fact)
                   )
                 )
               )
-          (send-event (ppointer->process (-> this parent)) 'wasp-change-gem this v1-28)
-          )
+            )
+        (send-event (ppointer->process (-> this parent)) 'wasp-change-gem this v1-28)
         )
       )
-    ((method-of-type wasp dying) this)
-    (none)
     )
+  ((method-of-type wasp dying) this)
+  (none)
   )
 
 ;; failed to figure out what this is:
@@ -1655,12 +1641,10 @@
     (set! (-> self root scale y) 1.0)
     (initialize-chain-joints (-> self chain))
     (set-time! (-> self state-time))
-    (let* ((f30-0 0.9)
-           (f28-0 0.2)
-           (v1-12 (/ (the-as int (rand-uint31-gen *random-generator*)) 256))
-           (v1-13 (the-as number (logior #x3f800000 v1-12)))
-           )
-      (set! (-> self anim-speed) (+ f30-0 (* f28-0 (+ -1.0 (the-as float v1-13)))))
+    (let ((f30-0 0.9)
+          (f28-0 0.2)
+          )
+      (set! (-> self anim-speed) (+ f30-0 (* f28-0 (rand-float-gen))))
       )
     (turn-off (-> self chain) (the-as time-frame (the int (* 300.0 (rand-vu-float-range 0.9 1.2)))))
     (ja-channel-push! 1 (seconds 0.1))
@@ -1755,12 +1739,10 @@
       )
     )
   :enter (behavior ()
-    (let* ((f30-0 0.9)
-           (f28-0 0.2)
-           (v1-3 (/ (the-as int (rand-uint31-gen *random-generator*)) 256))
-           (v1-4 (the-as number (logior #x3f800000 v1-3)))
-           )
-      (set! (-> self anim-speed) (+ f30-0 (* f28-0 (+ -1.0 (the-as float v1-4)))))
+    (let ((f30-0 0.9)
+          (f28-0 0.2)
+          )
+      (set! (-> self anim-speed) (+ f30-0 (* f28-0 (rand-float-gen))))
       )
     )
   :trans (behavior ()

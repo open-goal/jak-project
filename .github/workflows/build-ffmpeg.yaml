@@ -1,0 +1,104 @@
+name: Build FFmpeg
+
+on:
+  workflow_dispatch: {}
+
+env:
+  FFMPEG_VERSION: "9.1"
+  FFMPEG_SHA256: "1a4d394ae63d190a526cd052eb4415c156b5c5e2df37efab41a7de0b8fde2433"
+
+jobs:
+  build:
+    name: ${{ matrix.platform }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: linux-x64
+            os: ubuntu-22.04
+            configureArgs: ""
+          - platform: windows-x64
+            os: ubuntu-22.04
+            configureArgs: >-
+              --arch=x86_64 --target-os=mingw32 --cross-prefix=x86_64-w64-mingw32-
+              --extra-ldflags='-static-libgcc -static'
+              --disable-pthreads --enable-w32threads
+          - platform: macos-x64
+            os: macos-15-intel
+            configureArgs: "--install-name-dir=@rpath"
+          - platform: macos-arm64
+            os: macos-15
+            configureArgs: "--install-name-dir=@rpath"
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v7
+
+      - name: Install Package Dependencies (Linux)
+        if: ${{ runner.os == 'Linux' }}
+        run: |
+          sudo apt update
+          sudo apt install build-essential nasm
+          if [ "${{ matrix.platform }}" = "windows-x64" ]; then
+            sudo apt install mingw-w64
+          fi
+
+      - name: Install Package Dependencies (macOS)
+        if: ${{ runner.os == 'macOS' }}
+        env:
+          HOMEBREW_NO_INSTALL_CLEANUP: 1
+          HOMEBREW_NO_ANALYTICS: 1
+        run: brew install nasm
+
+      - name: Download Source
+        run: |
+          curl -fL -o ffmpeg.tar.xz "https://ffmpeg.org/releases/ffmpeg-${FFMPEG_VERSION}.tar.xz"
+          echo "${FFMPEG_SHA256}  ffmpeg.tar.xz" | shasum -a 256 -c -
+          tar xf ffmpeg.tar.xz
+
+      - name: Build
+        run: |
+          eval "set -- ${{ matrix.configureArgs }}"
+          mkdir ffmpeg-build
+          cd ffmpeg-build
+          "../ffmpeg-${FFMPEG_VERSION}/configure" \
+            --prefix="${GITHUB_WORKSPACE}/ffmpeg-out" \
+            --enable-shared --disable-static \
+            --disable-everything --disable-autodetect \
+            --disable-programs --disable-doc --disable-network \
+            --disable-avdevice --disable-avfilter --disable-swscale --disable-swresample \
+            --enable-decoder=mpeg2video,ipu \
+            --enable-parser=mpegvideo,ipu \
+            --enable-demuxer=mpegvideo,ipu \
+            --enable-protocol=file \
+            "$@"
+          make -j"$(getconf _NPROCESSORS_ONLN)"
+          make install
+
+      - name: Collect Libraries
+        run: |
+          dest="dist/${{ matrix.platform }}"
+          mkdir -p "$dest"
+          case "${{ matrix.platform }}" in
+            linux-*)
+              # the soname links
+              find ffmpeg-out/lib -type l -name 'lib*.so.*' -exec cp -L {} "$dest" \;
+              cp -r ffmpeg-out/include dist/include
+              ;;
+            windows-*)
+              cp ffmpeg-out/bin/*.dll ffmpeg-out/bin/*.lib "$dest"
+              ;;
+            macos-*)
+              find ffmpeg-out/lib -type l -name 'lib*.[0-9]*.dylib' -exec cp -L {} "$dest" \;
+              ;;
+          esac
+          ls -lR dist
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: ffmpeg-${{ matrix.platform }}
+          if-no-files-found: error
+          path: ./dist

@@ -5,5 +5,5 @@
   "tpage-2827.go"
   "time-freeze-ag.go"
   "time-freeze-debris-ag.go"
-  "jungtbox.o"
+  "jungtbox.go"
  ))

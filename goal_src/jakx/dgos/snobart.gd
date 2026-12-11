@@ -5,5 +5,5 @@
   "pre-artifact-d-ag.go"
   "pre-artifact-b-ag.go"
   "pre-artifact-c-ag.go"
-  "snobart.o"
+  "snobart.go"
  ))

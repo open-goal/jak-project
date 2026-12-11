@@ -994,16 +994,17 @@
                                    &key (stack-size #x4000)
                                    &key (stack *scratch-memory-top*)
                                    &key (unk 1)
+                                   &key (runtime #f)
                                    &rest args)
   "Start a new process and run an init function on it.
    Returns a pointer to the new process, or #f (or is it 0?) if something goes wrong."
 
   (with-gensyms (new-proc)
-    `(let ((,new-proc (the-as ,proc-type (get-process ,from ,proc-type ,stack-size ,unk))))
+    `(let ((,new-proc (the-as ,(if runtime 'process proc-type) (get-process ,from ,proc-type ,stack-size ,unk))))
         (when ,new-proc
-          ((method-of-type ,proc-type activate) ,new-proc ,to ,(if name name `(symbol->string ',proc-type)) ,stack)
+          ((method-of-type ,(if runtime 'process proc-type) activate) ,new-proc ,to ,(if name name `(symbol->string ',proc-type)) ,stack)
           (run-now-in-process ,new-proc ,(if init init (string->symbol (fmt #f "{}-init-by-other" proc-type))) ,@args)
-          (the (pointer ,proc-type) (-> ,new-proc ppointer))
+          (the (pointer ,(if runtime 'process proc-type)) (-> ,new-proc ppointer))
           )
         )
     )
@@ -1788,6 +1789,35 @@
            ((method-of-type process activate) ,proc ,to ,name ,stack)
            (run-now-in-process ,proc ,init ,params)
            (-> ,proc ppointer))))))
+
+(defmacro rand-float-gen (&key (gen *random-generator*))
+  "Generate a float from [0, 1)"
+  `(+ -1.0 (the-as float (logior #x3f800000 (/ (rand-uint31-gen ,gen) 256))))
+  )
+
+(defmacro abandon-thread ()
+  ;; abandon this one too.
+  ;; NOTE - this is different from GOAL.
+  ;; GOAL installs this as the return address for this function and returns normally.
+  ;; but we don't because I don't have an easy way to find where to stick this.
+  ;; I can't see how this makes a difference, as all non-main threads seem
+  ;; temporary, but if this turns out to be false, we will need to change this.
+  ;; keep #cond inside the quasiquote so it remains in the macro expansion
+  `(#cond
+    ((eq? INSTRUCTION_SET 'arm64)
+     ;; branch to return-from-thread through the executable alias
+     (rlet ((temp)
+            (xoff :reg exec-off :type uint :reset-here #t))
+       (.mov temp return-from-thread)
+       (.add temp xoff)
+       (.jr temp)))
+    (#t
+     (rlet ((temp)
+            (off :reg r15 :type uint :reset-here #t))
+       (.mov temp return-from-thread) ;; could probably just call this...
+       (.add temp off)
+       (.push temp)
+       (.ret)))))
 
 (import "goal_src/jak3/engine/data/tpages.gc")
 (import "goal_src/jak3/engine/data/textures.gc")

@@ -1,5 +1,5 @@
 ("FALCL.DGO"
- ("falcon-chassis-ag.o"
+ ("falcon-chassis-ag.go"
   "falcon-door-a-ag.go"
   "falcon-door-b-ag.go"
   "falcon-door-c-ag.go"
@@ -47,5 +47,5 @@
   "wheel-t-ag.go"
   "wheel-u-ag.go"
   "wheel-v-ag.go"
-  "falcl.o"
+  "falcl.go"
  ))

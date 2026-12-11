@@ -7,5 +7,5 @@
   "tpage-2852.go"
   "fuel-cell-ag.go"
   "fuel-cell-shield-ag.go"
-  "dkkrfoot.o"
+  "dkkrfoot.go"
  ))

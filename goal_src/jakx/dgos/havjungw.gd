@@ -10,5 +10,5 @@
   "construction-obs.o"
   "tpage-1635.go"
   "jungle-flaming-arrow-ag.go"
-  "havjungw.o"
+  "havjungw.go"
  ))

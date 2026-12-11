@@ -1,0 +1,3792 @@
+;;-*-Lisp-*-
+(in-package goal)
+
+;; definition for symbol *starting-race-grid*, type (pointer int8)
+(define *starting-race-grid* (new 'static 'array int8 8 0 0 0 0 0 0 0 0))
+
+;; definition for function shuffle-race-grid
+;; WARN: Return type mismatch int vs none.
+;; WARN: new jak 2 until loop case, check carefully
+(defun shuffle-race-grid ((arg0 int) (arg1 int))
+  (cond
+    ((and (or (zero? (if *net-world*
+                         (the-as int (-> *net-world* task-node-info net-play-mode))
+                         18
+                         )
+                     )
+              (= (if *net-world*
+                     (the-as int (-> *net-world* task-node-info net-play-mode))
+                     18
+                     )
+                 10
+                 )
+              )
+          *net-mgr*
+          (= (-> *net-mgr* game-type) 4)
+          )
+     (dotimes (s4-0 arg0)
+       (until #f
+         (set! (-> *starting-race-grid* s4-0)
+               (mod (the-as int (rand-uint31-gen *random-generator*)) (+ (min (+ arg0 -1) (if (< s4-0 arg1)
+                                                                                              2
+                                                                                              (+ arg0 -1)
+                                                                                              )
+                                                                              )
+                                                                         1
+                                                                         )
+                    )
+               )
+         (dotimes (v1-18 s4-0)
+           (when (= (-> *starting-race-grid* s4-0) (-> *starting-race-grid* v1-18))
+             (b! #t cfg-27 :delay (nop!))
+             (set! v1-18 (the-as int 0))
+             )
+           )
+         (goto cfg-28)
+         (label cfg-27)
+         )
+       #f
+       (label cfg-28)
+       )
+     )
+    (else
+      (dotimes (v1-27 arg0)
+        (set! (-> *starting-race-grid* v1-27) v1-27)
+        )
+      )
+    )
+  0
+  (none)
+  )
+
+;; definition for function change-to-eye-position
+;; INFO: Used lq/sq
+(defun change-to-eye-position ((arg0 vector) (arg1 vector) (arg2 quaternion))
+  (let ((s5-0 (new 'stack-no-clear 'eye-position-work)))
+    (quaternion->matrix (-> s5-0 mat) arg2)
+    (set! (-> s5-0 mat trans quad) (-> arg1 quad))
+    (set-vector! (-> s5-0 offset) 0.0 (* 102400.0 (sin 1820.4445)) (- (* 102400.0 (cos 1820.4445))) 1.0)
+    (vector-matrix*! arg0 (-> s5-0 offset) (-> s5-0 mat))
+    )
+  (set! (-> arg0 y) (-> arg0 y))
+  )
+
+;; definition for function set-race-camera-matrix
+;; INFO: Used lq/sq
+(defbehavior set-race-camera-matrix camera-slave ((arg0 vector) (arg1 quaternion) (arg2 symbol))
+  (let ((s4-0 (new 'stack-no-clear 'race-camera-matrix-work)))
+    (set! (-> s4-0 pos quad) (-> arg0 quad))
+    (change-to-eye-position (-> s4-0 pos) (-> s4-0 pos) arg1)
+    (vector-! (-> s4-0 dir) arg0 (-> s4-0 pos))
+    (vector-normalize! (-> s4-0 dir) 1.0)
+    (forward-down->inv-matrix (-> s4-0 mat) (-> s4-0 dir) (new 'static 'vector :y -1.0 :w 1.0))
+    (let ((s3-0 (new 'stack-no-clear 'inline-array 'quaternion 2)))
+      (matrix->quaternion (-> s3-0 1) (-> s4-0 mat))
+      (matrix->quaternion (-> s3-0 0) (-> self tracking inv-mat))
+      (cond
+        (arg2
+          (quaternion-slerp! (-> s3-0 0) (-> s3-0 0) (-> s3-0 1) 0.03)
+          (quaternion-normalize! (-> s3-0 0))
+          )
+        (else
+          (quaternion-copy! (-> s3-0 0) (-> s3-0 1))
+          )
+        )
+      (quaternion->matrix (-> self tracking inv-mat) (-> s3-0 0))
+      )
+    )
+  (vector+float*! (-> self trans) arg0 (-> self tracking inv-mat fvec) -102400.0)
+  )
+
+;; definition for function cam-race-intro-update
+;; INFO: Used lq/sq
+;; WARN: Return type mismatch int vs none.
+(defbehavior cam-race-intro-update camera-slave ((arg0 int) (arg1 vector) (arg2 handle) (arg3 symbol))
+  (fmin 1.0 (* 0.0016666667 (the float arg0)))
+  (let ((f30-0 (fmax 0.0 (fmin 1.0 (* 0.0016666667 (the float (+ arg0 -2100)))))))
+    (if (< 0.0 f30-0)
+        (send-event (handle->process arg2) 'kill-hud-instant 0)
+        )
+    (cond
+      ((= (-> *viewport-array* mode) (viewport-mode single))
+       (set-setting! 'letterbox 'abs (- 1.0 f30-0) 0)
+       )
+      ((< f30-0 1.0)
+       (set-setting! 'letterbox 'abs 0.01 0)
+       )
+      (else
+        (set-setting! 'letterbox 'abs 0.0 0)
+        )
+      )
+    )
+  (let ((f30-1 (fmax 0.0 (fmin 1.0 (* 0.0016666667 (the float (+ arg0 -1980)))))))
+    (if (< 0.0 f30-1)
+        (set! (-> self fov)
+              (lerp (-> self fov) (-> (the-as camera-master (view-get-active-camera)) settings fov) (/ f30-1 20))
+              )
+        (set! (-> self fov) 10922.667)
+        )
+    )
+  (-> self trans)
+  (let ((s3-1 (new 'stack-no-clear 'race-intro-cam-work)))
+    (let* ((a0-10 (-> *race-state* racer-count))
+           (v1-34 (min 2 a0-10))
+           (a0-13 (-> *race-state* racer-array v1-34))
+           )
+      (set! (-> s3-1 pos quad) (-> a0-13 start-position quad))
+      )
+    (set! (-> s3-1 dir quad) (-> *race-state* start-dir quad))
+    (set! (-> s3-1 up quad) (-> (new 'static 'vector :y 1.0 :w 1.0) quad))
+    (vector-cross! (-> s3-1 side) (-> s3-1 up) (-> s3-1 dir))
+    (set! (-> s3-1 side y) 0.0)
+    (set! (-> s3-1 dir y) 0.0)
+    (vector-normalize! (-> s3-1 side) 1.0)
+    (vector-normalize! (-> s3-1 dir) 1.0)
+    (quaternion-look-at! (-> s3-1 quat) (-> s3-1 dir) *up-vector*)
+    (quaternion-rotate-y! (-> s3-1 quat) (-> s3-1 quat) 32768.0)
+    (quaternion-rotate-y! (-> s3-1 quat) (-> s3-1 quat) -7281.778)
+    (let ((f0-18
+            (fmin
+              1.0
+              (/ (the float arg0)
+                 (the float (the int (* 0.0032552085 (vector-length (new 'static 'vector :x 143360.0 :z 32768.0 :w 1.0)))))
+                 )
+              )
+            )
+          )
+      (vector+float*! (-> s3-1 pos) (-> s3-1 pos) (-> s3-1 side) (- (* 143360.0 f0-18)))
+      (vector+float*! (-> s3-1 pos) (-> s3-1 pos) (-> s3-1 up) (* -8192.0 (- 1.0 f0-18)))
+      (vector+float*! (-> s3-1 pos) (-> s3-1 pos) (-> s3-1 dir) (* 32768.0 f0-18))
+      )
+    (let ((f0-21
+            (fmax
+              0.0
+              (fmin
+                1.0
+                (/ (the float
+                        (- arg0 (the int (* 0.0032552085 (vector-length (new 'static 'vector :x 143360.0 :z 32768.0 :w 1.0)))))
+                        )
+                   (the float
+                        (+ (the int (* 0.0032552085 (vector-length (new 'static 'vector :x 147456.0 :y -49152.0 :z 16384.0 :w 1.0))))
+                           150
+                           )
+                        )
+                   )
+                )
+              )
+            )
+          )
+      (vector+float*! (-> s3-1 pos) (-> s3-1 pos) (-> s3-1 dir) (* -147456.0 f0-21))
+      (vector+float*! (-> s3-1 pos) (-> s3-1 pos) (-> s3-1 side) (* -49152.0 f0-21))
+      (vector+float*! (-> s3-1 pos) (-> s3-1 pos) (-> s3-1 up) (* 16384.0 f0-21))
+      )
+    (let ((f0-24
+            (fmax
+              0.0
+              (fmin
+                1.0
+                (/ (the float arg0)
+                   (the float
+                        (+ (the int (* 0.0032552085 (vector-length (new 'static 'vector :x 147456.0 :y -49152.0 :z 16384.0 :w 1.0))))
+                           150
+                           (the int (* 0.0032552085 (vector-length (new 'static 'vector :x 143360.0 :z 32768.0 :w 1.0))))
+                           )
+                        )
+                   )
+                )
+              )
+            )
+          )
+      (quaternion-rotate-y! (-> s3-1 quat) (-> s3-1 quat) (* -17294.0 f0-24))
+      )
+    (let ((f30-2
+            (fmax
+              0.0
+              (fmin
+                1.0
+                (* 0.002
+                   (the float
+                        (- arg0
+                           (+ (the int (* 0.0032552085 (vector-length (new 'static 'vector :x 143360.0 :z 32768.0 :w 1.0))))
+                              550
+                              (the int (* 0.0032552085 (vector-length (new 'static 'vector :x 147456.0 :y -49152.0 :z 16384.0 :w 1.0))))
+                              )
+                           )
+                        )
+                   )
+                )
+              )
+            )
+          )
+      (let ((a0-42 (+ (view-get-active-index) (* (if *net-mgr*
+                                                     (-> *net-mgr* game-state local-machine-idx)
+                                                     0
+                                                     )
+                                                 2
+                                                 )
+                      )
+                   )
+            (v1-91 0)
+            )
+        (if (-> *net-players* a0-42)
+            (set! v1-91 (-> *net-players* a0-42 player-num))
+            )
+        (let ((a2-18 (-> *race-state* racer-array v1-91 start-position)))
+          (vector-lerp! (-> s3-1 pos) (-> s3-1 pos) a2-18 f30-2)
+          )
+        )
+      (quaternion-rotate-y! (-> s3-1 quat) (-> s3-1 quat) (* -8192.0 f30-2))
+      (vector+float*! (-> s3-1 pos) (-> s3-1 pos) (-> s3-1 dir) (* 32768.0 f30-2))
+      (vector+float*! (-> s3-1 pos) (-> s3-1 pos) (-> s3-1 up) (* 8192.0 f30-2))
+      )
+    (set-race-camera-matrix arg1 (-> s3-1 quat) arg3)
+    (let ((f0-34
+            (fmin
+              1.0
+              (/ (the float arg0)
+                 (the float (the int (* 0.0032552085 (vector-length (new 'static 'vector :x 143360.0 :z 32768.0 :w 1.0)))))
+                 )
+              )
+            )
+          (f1-31
+            (fmax
+              0.0
+              (fmin
+                1.0
+                (* 0.002
+                   (the float
+                        (- arg0
+                           (+ (the int (* 0.0032552085 (vector-length (new 'static 'vector :x 143360.0 :z 32768.0 :w 1.0))))
+                              1050
+                              (the int (* 0.0032552085 (vector-length (new 'static 'vector :x 147456.0 :y -49152.0 :z 16384.0 :w 1.0))))
+                              )
+                           )
+                        )
+                   )
+                )
+              )
+            )
+          (a1-30 (new 'stack-no-clear 'collide-query))
+          )
+      (set! (-> a1-30 start-pos quad) (-> self trans quad))
+      (+! (-> a1-30 start-pos y) 24576.0)
+      (set! (-> a1-30 move-dist quad) (-> (new 'static 'vector :y -24576.0 :w 1.0) quad))
+      (let ((v1-117 a1-30))
+        (set! (-> v1-117 radius) (* 18432.0 (- 1.0 f1-31) f0-34))
+        (set! (-> v1-117 collide-with) (collide-spec backgnd))
+        (set! (-> v1-117 ignore-process0) #f)
+        (set! (-> v1-117 ignore-process1) #f)
+        (set! (-> v1-117 ignore-pat)
+              (new 'static 'pat-surface :noentity #x1 :nojak #x1 :probe #x1 :noendlessfall #x1 :board #x1)
+              )
+        (set! (-> v1-117 action-mask) (collide-action solid))
+        (set! (-> v1-117 best-other-prim) #f)
+        )
+      (let ((f0-36 (fill-and-probe-using-line-sphere *collide-cache* a1-30)))
+        (when (!= f0-36 -100000000.0)
+          (+! (-> arg1 y) (* 1720.3201 (- 1.0 f0-36)))
+          (+! (-> s3-1 pos y) (* 24576.0 (- 1.0 f0-36)))
+          )
+        )
+      )
+    (if arg3
+        (vector-lerp! arg1 arg1 (-> s3-1 pos) 0.05)
+        (set! (-> arg1 quad) (-> s3-1 pos quad))
+        )
+    )
+  0
+  (none)
+  )
+
+;; failed to figure out what this is:
+(defstate cam-race-intro (camera-slave)
+  :enter (behavior ()
+    (set! (-> self blend-from-type) (camera-blend-from-type unknown-1))
+    (set! (-> self blend-to-type) (camera-blend-to-type unknown-0))
+    0
+    )
+  :exit (behavior ()
+    (send-event (handle->process (-> self intro-handle)) 'kill-hud-instant 0)
+    )
+  :code (behavior ()
+    (let ((gp-0 (new 'stack-no-clear 'inline-array 'vector 1)))
+      (set! (-> self intro-handle) (process->handle (spawn-intro-hud)))
+      (cam-race-intro-update 0 (-> gp-0 0) (-> self intro-handle) #f)
+      (suspend-for (seconds 10)
+        (let ((a0-5 (- (current-time) time)))
+          (cam-race-intro-update (the-as int a0-5) (-> gp-0 0) (-> self intro-handle) #t)
+          )
+        )
+      )
+    (send-event (handle->process (-> self intro-handle)) 'kill-hud-instant 0)
+    (until #f
+      (suspend)
+      )
+    #f
+    )
+  )
+
+;; definition for method 65 of type net-game-mgr-race
+(defmethod get-rules-string ((this net-game-mgr-race) (arg0 int))
+  (let ((v1-0 arg0))
+    (cond
+      ((= v1-0 3)
+       (format
+         (clear *temp-string*)
+         "~s:  ~d"
+         (lookup-text! *common-text* (text-id text-id-2408) #f)
+         (-> *net-world* net-state options advanced-options param1)
+         )
+       *temp-string*
+       )
+      ((zero? v1-0)
+       (cond
+         ((logtest? (-> *net-world* net-state options advanced-options flags)
+                    (game-task-advanced-options-flag time-limit)
+                    )
+          (let ((s4-1 (-> *net-world* net-state options advanced-options param1)))
+            (format
+              (clear *temp-string*)
+              "~s:  ~d ~s"
+              (lookup-text! *common-text* (text-id text-id-2491) #f)
+              s4-1
+              (if (= s4-1 1)
+                  (lookup-text! *common-text* (text-id text-id-4915) #f)
+                  (lookup-text! *common-text* (text-id text-id-3889) #f)
+                  )
+              )
+            )
+          *temp-string*
+          )
+         (else
+           (format (clear *temp-string*) "")
+           *temp-string*
+           )
+         )
+       )
+      (else
+        (format (clear *temp-string*) "")
+        *temp-string*
+        )
+      )
+    )
+  )
+
+;; definition for function set-race-end-camera
+;; INFO: Used lq/sq
+;; WARN: Return type mismatch uint128 vs none.
+(defbehavior set-race-end-camera camera-slave ((arg0 vector) (arg1 quaternion))
+  (quaternion->matrix (-> self tracking inv-mat) arg1)
+  (set! (-> self trans quad) (-> arg0 quad))
+  (none)
+  )
+
+;; definition for function get-race-line-info
+;; INFO: Used lq/sq
+(defun get-race-line-info ((arg0 vector) (arg1 vector) (arg2 vector))
+  (let ((a0-1 (-> *race-state* mesh)))
+    0
+    (if *race-end-camera-pos-valid*
+        (set! arg0 *race-end-camera-pos*)
+        )
+    (let ((s3-0 (new 'stack-no-clear 'race-mesh-slice-query)))
+      (set! (-> s3-0 search-sphere quad) (-> arg0 quad))
+      (set! (-> s3-0 search-sphere r) 327680.0)
+      (set! (-> s3-0 slice-range 0) 0)
+      (set! (-> s3-0 slice-range 1) -1)
+      (set! (-> s3-0 race-line) #f)
+      (find-slice a0-1 (the-as race-mesh-slice-query (-> s3-0 search-sphere)))
+      (let ((s3-1 (-> s3-0 slice-id)))
+        (cond
+          ((and (as-type *net-game-mgr* net-game-mgr-race) (-> *race-state* mesh) (!= s3-1 -1))
+           (let ((a0-5 (find-closest-race-line (-> *race-state* mesh) arg0 s3-1 #f)))
+             (when a0-5
+               (let ((s2-1 (new 'stack-no-clear 'race-line-query-info)))
+                 (set! (-> s2-1 query-position quad) (-> arg0 quad))
+                 (set! (-> s2-1 angle-sum-distance) 0.0)
+                 (set! (-> s2-1 look-ahead-distance) 0.0)
+                 (set! (-> s2-1 current-slice) s3-1)
+                 (set! (-> s2-1 current-line) a0-5)
+                 (set! (-> s2-1 skip-gaps?) #f)
+                 (-> s2-1 query-position)
+                 (when (query-line-info a0-5 (the-as race-line-query-info (-> s2-1 query-position)))
+                   (set! (-> arg1 quad) (-> s2-1 nearest-position quad))
+                   (set! (-> arg2 quad) (-> s2-1 direction quad))
+                   arg2
+                   )
+                 )
+               )
+             )
+           )
+          (else
+            (set! (-> arg1 quad) (-> arg0 quad))
+            (let ((v0-3 arg2))
+              (set! (-> v0-3 quad) (-> *z-vector* quad))
+              v0-3
+              )
+            )
+          )
+        )
+      )
+    )
+  )
+
+;; definition for function adjust-position-to-above-ground
+;; INFO: Used lq/sq
+(defun adjust-position-to-above-ground ((arg0 vector))
+  (let ((s5-0 (new 'stack-no-clear 'collide-query)))
+    (set! (-> s5-0 start-pos quad) (-> arg0 quad))
+    (+! (-> s5-0 start-pos y) 122880.0)
+    (set-vector! (-> s5-0 move-dist) 0.0 -286720.0 0.0 1.0)
+    (let ((v1-3 s5-0))
+      (set! (-> v1-3 radius) 20480.0)
+      (set! (-> v1-3 collide-with) (collide-spec backgnd))
+      (set! (-> v1-3 ignore-process0) #f)
+      (set! (-> v1-3 ignore-process1) #f)
+      (set! (-> v1-3 ignore-pat)
+            (new 'static 'pat-surface :noentity #x1 :nojak #x1 :probe #x1 :noendlessfall #x1 :board #x1)
+            )
+      (set! (-> v1-3 action-mask) (collide-action solid))
+      (set! (-> v1-3 best-other-prim) #f)
+      )
+    (let ((f0-7 (fill-and-probe-using-line-sphere *collide-cache* s5-0)))
+      (if (< 0.0 f0-7)
+          (vector+float*! arg0 (-> s5-0 start-pos) (-> s5-0 move-dist) f0-7)
+          0
+          )
+      )
+    )
+  )
+
+;; definition for function cam-race-end-side-view
+;; INFO: Used lq/sq
+(defbehavior cam-race-end-side-view camera-slave ()
+  (let ((gp-0 (new 'stack-no-clear 'race-end-cam-work)))
+    (let* ((a0-0 (-> *race-state* racer-count))
+           (v1-2 (min 2 a0-0))
+           (v1-5 (-> *race-state* racer-array v1-2))
+           (s5-0 (new 'stack-no-clear 'inline-array 'vector 1))
+           )
+      (get-race-line-info (-> v1-5 start-position) (-> gp-0 pos) (-> s5-0 0))
+      (adjust-position-to-above-ground (-> gp-0 pos))
+      (quaternion-look-at! (-> gp-0 quat) (-> s5-0 0) *up-vector*)
+      )
+    (quaternion-rotate-y! (-> gp-0 quat) (-> gp-0 quat) 32768.0)
+    (let ((s5-1 (new 'stack-no-clear 'inline-array 'matrix 1)))
+      (quaternion->matrix (-> s5-1 0) (-> gp-0 quat))
+      (set! (-> s5-1 0 trans quad) (-> gp-0 pos quad))
+      (vector-matrix*! (-> gp-0 pos) (new 'static 'vector :x 102400.0 :y 4096.0 :z -114688.0 :w 1.0) (-> s5-1 0))
+      )
+    (adjust-position-to-above-ground (-> gp-0 pos))
+    (quaternion-rotate-y! (-> gp-0 quat) (-> gp-0 quat) -16384.0)
+    (set! (-> self fov) 18204.445)
+    (set-race-end-camera (-> gp-0 pos) (-> gp-0 quat))
+    )
+  (none)
+  )
+
+;; definition for function cam-race-end-low-fixed
+;; INFO: Used lq/sq
+;; WARN: Return type mismatch degrees vs none.
+(defbehavior cam-race-end-low-fixed camera-slave ()
+  (let ((gp-0 (new 'stack-no-clear 'race-end-cam-work)))
+    (let* ((a0-0 (-> *race-state* racer-count))
+           (v1-2 (min 2 a0-0))
+           (v1-5 (-> *race-state* racer-array v1-2))
+           (s5-0 (new 'stack-no-clear 'inline-array 'vector 2))
+           )
+      (get-race-line-info (-> v1-5 start-position) (-> gp-0 pos) (-> s5-0 0))
+      (case (-> (get-open-task-node-info) level)
+        (('spatour)
+         (vector+float*! (-> gp-0 pos) (-> gp-0 pos) (-> s5-0 0) -20480.0)
+         )
+        )
+      (adjust-position-to-above-ground (-> gp-0 pos))
+      (vector+float*! (-> s5-0 1) (-> gp-0 pos) (-> s5-0 0) -409600.0)
+      (get-race-line-info (-> s5-0 1) (-> s5-0 1) (-> s5-0 0))
+      (vector-float*! (-> s5-0 0) (-> s5-0 0) -1.0)
+      (quaternion-look-at! (-> gp-0 quat) (-> s5-0 0) *up-vector*)
+      )
+    (let ((s5-1 (new 'stack-no-clear 'inline-array 'matrix 1)))
+      (quaternion->matrix (-> s5-1 0) (-> gp-0 quat))
+      (set! (-> s5-1 0 trans quad) (-> gp-0 pos quad))
+      (vector-matrix*! (-> gp-0 pos) (new 'static 'vector :y 4096.0 :w 1.0) (-> s5-1 0))
+      )
+    (quaternion-rotate-y! (-> gp-0 quat) (-> gp-0 quat) 7281.778)
+    (set-race-end-camera (-> gp-0 pos) (-> gp-0 quat))
+    )
+  (set! (-> self fov) (-> (the-as camera-master (view-get-active-camera)) settings fov))
+  (none)
+  )
+
+;; definition for function cam-race-end-high-aiming
+;; INFO: Used lq/sq
+;; WARN: Return type mismatch none vs object.
+;; WARN: rewrite_to_get_var got a none typed variable. Is there unreachable code? [OP: 2]
+;; WARN: rewrite_to_get_var got a none typed variable. Is there unreachable code? [OP: 67]
+(defbehavior cam-race-end-high-aiming camera-slave ((arg0 net-player))
+  (if (not arg0)
+      (return (the-as object #f))
+      )
+  (let ((gp-0 (new 'stack-no-clear 'race-end-cam-work)))
+    (let* ((a0-1 (-> *race-state* racer-count))
+           (v1-4 (min 2 a0-1))
+           (v1-7 (-> *race-state* racer-array v1-4))
+           (s4-0 (new 'stack-no-clear 'inline-array 'vector 1))
+           )
+      (get-race-line-info (-> v1-7 start-position) (-> gp-0 pos) (-> s4-0 0))
+      (adjust-position-to-above-ground (-> gp-0 pos))
+      (quaternion-look-at! (-> gp-0 quat) (-> s4-0 0) *up-vector*)
+      )
+    (quaternion-rotate-y! (-> gp-0 quat) (-> gp-0 quat) 32768.0)
+    (let ((s4-1 (new 'stack-no-clear 'inline-array 'matrix 1)))
+      (quaternion->matrix (-> s4-1 0) (-> gp-0 quat))
+      (set! (-> s4-1 0 trans quad) (-> gp-0 pos quad))
+      (vector-matrix*! (-> gp-0 pos) (new 'static 'vector :x -122880.0 :y 40960.0 :w 1.0) (-> s4-1 0))
+      )
+    (let ((s4-2 (new 'stack-no-clear 'inline-array 'vector 1)))
+      (let ((a0-13 (get-vehicle arg0)))
+        (cond
+          (a0-13
+            (vector-! (-> s4-2 0) (-> a0-13 root trans) (-> gp-0 pos))
+            (vector-normalize! (-> s4-2 0) 1.0)
+            )
+          (else
+            (return (the-as object #f))
+            )
+          )
+        )
+      (quaternion-look-at! (-> gp-0 quat) (-> s4-2 0) *up-vector*)
+      )
+    (set! (-> self fov) (-> (the-as camera-master (view-get-active-camera)) settings fov))
+    (set-race-end-camera (-> gp-0 pos) (-> gp-0 quat))
+    )
+  )
+
+;; definition for function do-race-end
+;; WARN: new jak 2 until loop case, check carefully
+(defbehavior do-race-end camera-slave ()
+  (let ((s4-0 (+ (- (- -1080000 (if *net-world*
+                                    (-> *net-world* net-state total-pause-time)
+                                    0
+                                    )
+                       )
+                    (if *net-world*
+                        (-> *net-world* net-state game-start-time)
+                        0
+                        )
+                    )
+                 (if *net-mgr*
+                     (-> *net-mgr* game-state time)
+                     0
+                     )
+                 )
+              )
+        (s5-0 3)
+        (gp-0 -1)
+        )
+    (until #f
+      (if (not (-> *net-players* gp-0))
+          (set! gp-0 -1)
+          )
+      (cond
+        ((!= gp-0 -1)
+         (get-vehicle (-> *net-players* gp-0))
+         )
+        (else
+          )
+        )
+      (when (< 1200 (- (- (- (if *net-mgr*
+                                 (-> *net-mgr* game-state time)
+                                 0
+                                 )
+                             (if *net-world*
+                                 (-> *net-world* net-state game-start-time)
+                                 0
+                                 )
+                             )
+                          (if *net-world*
+                              (-> *net-world* net-state total-pause-time)
+                              0
+                              )
+                          )
+                       s4-0
+                       )
+               )
+        (let ((f0-0 0.0))
+          (- (- (- (if *net-mgr*
+                       (-> *net-mgr* game-state time)
+                       0
+                       )
+                   (if *net-world*
+                       (-> *net-world* net-state game-start-time)
+                       0
+                       )
+                   )
+                (if *net-world*
+                    (-> *net-world* net-state total-pause-time)
+                    0
+                    )
+                )
+             s4-0
+             )
+          (dotimes (v1-22 *active-net-non-spectator-count*)
+            (let ((a0-26 (-> *active-net-non-spectators* v1-22)))
+              (when a0-26
+                (let ((a1-7 (-> (the-as net-player-race a0-26) rstate)))
+                  (when (< f0-0 (-> a1-7 lap-distance))
+                    (set! f0-0 (-> a1-7 lap-distance))
+                    (set! gp-0 (-> a0-26 player-id))
+                    )
+                  )
+                )
+              )
+            )
+          )
+        (let ((v1-25 s5-0))
+          (while (or (= v1-25 s5-0) (and (or (= -1 gp-0) (not (-> *net-players* gp-0))) (= s5-0 1)))
+            (set! v1-25 (the-as int (mod (rand-uint31-gen *random-generator*) (the-as uint 3))))
+            )
+          (set! s5-0 v1-25)
+          )
+        (set! s4-0 (- (- (if *net-mgr*
+                             (-> *net-mgr* game-state time)
+                             0
+                             )
+                         (if *net-world*
+                             (-> *net-world* net-state game-start-time)
+                             0
+                             )
+                         )
+                      (if *net-world*
+                          (-> *net-world* net-state total-pause-time)
+                          0
+                          )
+                      )
+              )
+        )
+      (when (!= gp-0 -1)
+        (let ((v1-34 s5-0))
+          (cond
+            ((zero? v1-34)
+             (cam-race-end-low-fixed)
+             )
+            ((= v1-34 1)
+             (if (!= gp-0 -1)
+                 (cam-race-end-high-aiming (-> *net-players* gp-0))
+                 )
+             )
+            ((= v1-34 2)
+             (cam-race-end-side-view)
+             )
+            ((= v1-34 3)
+             (goto cfg-76)
+             )
+            (else
+              (break!)
+              0
+              )
+            )
+          )
+        )
+      (suspend)
+      )
+    )
+  #f
+  (label cfg-76)
+  (format *stdebug* "no target comming! quit the state")
+  )
+
+;; failed to figure out what this is:
+(defstate cam-race-end (camera-slave)
+  :enter (behavior ()
+    0
+    )
+  :code (behavior ()
+    (until #f
+      (do-race-end)
+      (suspend)
+      )
+    #f
+    (until #f
+      (suspend)
+      )
+    #f
+    )
+  )
+
+;; definition for function get-nearest-race-point
+;; INFO: Used lq/sq
+;; WARN: Return type mismatch int vs none.
+(defun get-nearest-race-point ((arg0 vector))
+  (let ((a0-1 (-> *race-state* mesh)))
+    0
+    (let ((s5-0 (new 'stack-no-clear 'race-mesh-slice-query)))
+      (set! (-> s5-0 search-sphere quad) (-> arg0 quad))
+      (set! (-> s5-0 search-sphere r) 61440.0)
+      (set! (-> s5-0 slice-range 0) 0)
+      (set! (-> s5-0 slice-range 1) 4)
+      (set! (-> s5-0 race-line) #f)
+      (find-slice a0-1 (the-as race-mesh-slice-query (-> s5-0 search-sphere)))
+      (let ((s5-1 (-> s5-0 slice-id)))
+        (when (and (as-type *net-game-mgr* net-game-mgr-race) (-> *race-state* mesh))
+          (let ((a0-4 (find-closest-race-line (-> *race-state* mesh) arg0 s5-1 #f)))
+            (when a0-4
+              (let ((s4-1 (new 'stack-no-clear 'race-line-query-info)))
+                (set! (-> s4-1 query-position quad) (-> arg0 quad))
+                (set! (-> s4-1 angle-sum-distance) 0.0)
+                (set! (-> s4-1 look-ahead-distance) 0.0)
+                (set! (-> s4-1 current-slice) s5-1)
+                (if (query-line-info a0-4 (the-as race-line-query-info (-> s4-1 query-position)))
+                    (set! (-> arg0 quad) (-> s4-1 nearest-position quad))
+                    )
+                )
+              )
+            )
+          )
+        )
+      )
+    )
+  0
+  (none)
+  )
+
+;; definition for function net-game-mgr-race-startup
+;; WARN: Return type mismatch int vs none.
+(defbehavior net-game-mgr-race-startup net-game-mgr-race ()
+  (local-vars (v1-27 symbol))
+  (set! (-> *race-state* race-state) (race-state-enum pre-race))
+  (when (= (if *net-mgr*
+               (-> *net-mgr* game-state local-machine-idx)
+               0
+               )
+           (-> *net-mgr* game-state session-master-idx)
+           )
+    (let ((gp-0 (alloc-msg self 'set-intro-end-time)))
+      (write-int32 gp-0 (+ (- (- (if *net-mgr*
+                                     (-> *net-mgr* game-state time)
+                                     0
+                                     )
+                                 (if *net-world*
+                                     (-> *net-world* net-state game-start-time)
+                                     0
+                                     )
+                                 )
+                              (if *net-world*
+                                  (-> *net-world* net-state total-pause-time)
+                                  0
+                                  )
+                              )
+                           (the int (get-intro-duration self))
+                           )
+                   )
+      (send-msg self gp-0 -1 80)
+      (free-msg self gp-0)
+      )
+    )
+  (until v1-27
+    (suspend)
+    (set! v1-27
+          (or (and (!= (-> self scheduled-finish-time) -1) (>= (- (- (- (if *net-mgr*
+                                                                            (-> *net-mgr* game-state time)
+                                                                            0
+                                                                            )
+                                                                        (if *net-world*
+                                                                            (-> *net-world* net-state game-start-time)
+                                                                            0
+                                                                            )
+                                                                        )
+                                                                     (if *net-world*
+                                                                         (-> *net-world* net-state total-pause-time)
+                                                                         0
+                                                                         )
+                                                                     )
+                                                                  (-> self scheduled-finish-time)
+                                                                  )
+                                                               0
+                                                               )
+                   )
+              (!= (-> self intro-end-time) -1)
+              )
+          )
+    )
+  (finish-startup self)
+  0
+  (none)
+  )
+
+;; failed to figure out what this is:
+(defstate startup (net-game-mgr-race)
+  :virtual #t
+  :code (behavior ()
+    (wait-for-all-net-players)
+    (net-game-mgr-race-startup)
+    (go-virtual waiting-race-start)
+    )
+  )
+
+;; definition for method 75 of type net-game-mgr-race
+(defmethod set-intro-camera ((this net-game-mgr-race))
+  (with-pp
+    (cam-reconnect *setting-control* (view-get-active-index) pp 'mode-name 'cam-battle-intro 0.0 0)
+    (none)
+    )
+  )
+
+;; failed to figure out what this is:
+(defstate waiting-race-start (net-game-mgr-race)
+  :virtual #t
+  :event (behavior ((proc process) (argc int) (message symbol) (block event-message-block))
+    (net-game-mgr-default-handler proc argc message block)
+    )
+  :enter (behavior ()
+    (set! (-> self banner) (ppointer->handle (race-banner-spawn self)))
+    (cond
+      ((= (-> *viewport-array* mode) (viewport-mode split-horizontal))
+       (spawn-hud-top-split-bar)
+       )
+      ((= (-> *viewport-array* mode) (viewport-mode split-vertical))
+       (spawn-hud-side-split-bar)
+       )
+      )
+    (dotimes (gp-0 *view-count*)
+      (view-push-context gp-0)
+      (cam-reconnect *setting-control* (view-get-active-index) self 'interp-time 'abs 0.0 0)
+      (set-intro-camera self)
+      (view-pop-context)
+      )
+    )
+  :exit (behavior ()
+    '()
+    )
+  :trans (behavior ()
+    (when (and (or (= (-> *net-mgr* game-type) 4) (= (if *net-world*
+                                                         (the-as int (-> *net-world* task-node-info net-play-mode))
+                                                         18
+                                                         )
+                                                     3
+                                                     )
+                   )
+               (not (and (nonzero? (+ (-> self intro-end-time) -900 1))
+                         (>= (- (- (- (if *net-mgr*
+                                          (-> *net-mgr* game-state time)
+                                          0
+                                          )
+                                      (if *net-world*
+                                          (-> *net-world* net-state game-start-time)
+                                          0
+                                          )
+                                      )
+                                   (if *net-world*
+                                       (-> *net-world* net-state total-pause-time)
+                                       0
+                                       )
+                                   )
+                                (+ (-> self intro-end-time) -900)
+                                )
+                             0
+                             )
+                         )
+                    )
+               )
+      (when (and (not (paused?)) (cpad-pressed? (view-get-active-index) x))
+        (set-blackout-frames 0)
+        (set-blackout-frames (seconds 0.015))
+        (set! (-> self intro-end-time) (min
+                                         (+ (- (- 900 (if *net-world*
+                                                          (-> *net-world* net-state total-pause-time)
+                                                          0
+                                                          )
+                                                  )
+                                               (if *net-world*
+                                                   (-> *net-world* net-state game-start-time)
+                                                   0
+                                                   )
+                                               )
+                                            (if *net-mgr*
+                                                (-> *net-mgr* game-state time)
+                                                0
+                                                )
+                                            )
+                                         (-> self intro-end-time)
+                                         )
+              )
+        (dotimes (gp-2 *view-count*)
+          (view-push-context gp-2)
+          (set! *teleport* #t)
+          (cam-connect-pers
+            *setting-control*
+            (view-get-active-index)
+            'interp-time
+            (seconds 1.5)
+            'interp-time
+            'abs
+            0.0
+            0
+            )
+          (cam-disconnect *setting-control* (view-get-active-index) self 'interp-time)
+          (cam-disconnect *setting-control* (view-get-active-index) self 'mode-name)
+          (view-pop-context)
+          )
+        (kill-current-talker '() '() 'exit)
+        )
+      )
+    (when (>= (- (- (if *net-mgr*
+                        (-> *net-mgr* game-state time)
+                        0
+                        )
+                    (if *net-world*
+                        (-> *net-world* net-state game-start-time)
+                        0
+                        )
+                    )
+                 (if *net-world*
+                     (-> *net-world* net-state total-pause-time)
+                     0
+                     )
+                 )
+              (+ (-> self intro-end-time) -30)
+              )
+      (set! (-> self race-count-down) 1)
+      (dotimes (gp-3 *active-net-player-count*)
+        (send-event (-> *active-net-players* gp-3) 'race-count-down 0)
+        )
+      )
+    (when (and (nonzero? (+ (-> self intro-end-time) -450 1))
+               (>= (- (- (- (if *net-mgr*
+                                (-> *net-mgr* game-state time)
+                                0
+                                )
+                            (if *net-world*
+                                (-> *net-world* net-state game-start-time)
+                                0
+                                )
+                            )
+                         (if *net-world*
+                             (-> *net-world* net-state total-pause-time)
+                             0
+                             )
+                         )
+                      (+ (-> self intro-end-time) -450)
+                      )
+                   0
+                   )
+               )
+      (dotimes (gp-4 *view-count*)
+        (view-push-context gp-4)
+        (cam-connect-pers
+          *setting-control*
+          (view-get-active-index)
+          'interp-time
+          (seconds 1.5)
+          'interp-time
+          'abs
+          420.0
+          0
+          )
+        (cam-disconnect *setting-control* (view-get-active-index) self 'interp-time)
+        (cam-disconnect *setting-control* (view-get-active-index) self 'mode-name)
+        (view-pop-context)
+        )
+      )
+    (if (or (and (!= (-> self scheduled-finish-time) -1) (>= (- (- (- (if *net-mgr*
+                                                                          (-> *net-mgr* game-state time)
+                                                                          0
+                                                                          )
+                                                                      (if *net-world*
+                                                                          (-> *net-world* net-state game-start-time)
+                                                                          0
+                                                                          )
+                                                                      )
+                                                                   (if *net-world*
+                                                                       (-> *net-world* net-state total-pause-time)
+                                                                       0
+                                                                       )
+                                                                   )
+                                                                (-> self scheduled-finish-time)
+                                                                )
+                                                             0
+                                                             )
+                 )
+            (and (!= (-> self intro-end-time) -1) (>= (- (- (- (if *net-mgr*
+                                                                   (-> *net-mgr* game-state time)
+                                                                   0
+                                                                   )
+                                                               (if *net-world*
+                                                                   (-> *net-world* net-state game-start-time)
+                                                                   0
+                                                                   )
+                                                               )
+                                                            (if *net-world*
+                                                                (-> *net-world* net-state total-pause-time)
+                                                                0
+                                                                )
+                                                            )
+                                                         (-> self intro-end-time)
+                                                         )
+                                                      0
+                                                      )
+                 )
+            )
+        (go-virtual racing)
+        )
+    )
+  :code (behavior ()
+    (local-vars (v1-42 symbol))
+    (while (or (< (-> *display* base-clock frame-counter) (-> *game-info* blackout-time))
+               (!= (-> *setting-control* user-current bg-a) 0.0)
+               (!= (-> *setting-control* user-current bg-a-force) 0.0)
+               )
+      (suspend)
+      )
+    (suspend-for (seconds 0.25)
+      )
+    (when (not (or (= (if *net-world*
+                          (the-as int (-> *net-world* task-node-info net-play-mode))
+                          18
+                          )
+                      15
+                      )
+                   (= (if *net-world*
+                          (the-as int (-> *net-world* task-node-info net-play-mode))
+                          18
+                          )
+                      16
+                      )
+                   )
+               )
+      (dotimes (gp-1 *active-net-player-count*)
+        (let ((s5-0 (-> *active-net-players* gp-1)))
+          (when (not (logtest? (-> s5-0 flags) (net-player-flag start-speech)))
+            (cond
+              ((= (if *net-world*
+                      (the-as int (-> *net-world* task-node-info net-play-mode))
+                      18
+                      )
+                  17
+                  )
+               (speak-start s5-0)
+               (set-time! (-> s5-0 last-speech-time))
+               )
+              ((and (and (>= (-> s5-0 player-id) 0) (< (-> s5-0 player-id) 16))
+                    (= (/ (-> s5-0 player-id) 2) (if *net-mgr*
+                                                     (-> *net-mgr* game-state local-machine-idx)
+                                                     0
+                                                     )
+                       )
+                    )
+               (set! v1-42
+                     (and (= *game-mode* 'adventure)
+                          (let* ((v0-1 (get-open-task-node-info))
+                                 (s4-0 (if (-> *game-info* playing-grand-prix?)
+                                           (-> v0-1 gp-start-speech)
+                                           (-> v0-1 race-start-speech)
+                                           )
+                                       )
+                                 )
+                            (cond
+                              ((nonzero? s4-0)
+                               (let* ((s3-0 (-> s4-0 length))
+                                      (s2-0 0)
+                                      (v1-47 (-> s4-0 s2-0))
+                                      )
+                                 (while (< s2-0 s3-0)
+                                   (when (nonzero? (talker-spawn-func (-> *talker-speech* v1-47) *entity-pool* (target-pos 0) (the-as region #f)))
+                                     (set! v1-42 #t)
+                                     (goto cfg-54)
+                                     )
+                                   (+! s2-0 1)
+                                   (set! v1-47 (-> s4-0 s2-0))
+                                   )
+                                 )
+                               #f
+                               )
+                              (else
+                                #f
+                                )
+                              )
+                            )
+                          )
+                     )
+               (label cfg-54)
+               (cond
+                 (v1-42
+                   )
+                 (else
+                   (speak-start s5-0)
+                   )
+                 )
+               (set-time! (-> s5-0 last-speech-time))
+               )
+              )
+            )
+          (logior! (-> s5-0 flags) (net-player-flag start-speech))
+          )
+        )
+      )
+    (sleep-code)
+    )
+  :post (behavior ()
+    (update-vehicle-info self)
+    )
+  )
+
+;; failed to figure out what this is:
+(defstate racing (net-game-mgr-race)
+  :virtual #t
+  :event (behavior ((proc process) (argc int) (message symbol) (block event-message-block))
+    (net-game-mgr-default-handler proc argc message block)
+    )
+  :enter (behavior ()
+    (set! (-> *race-state* race-state) (race-state-enum racing))
+    (set! (-> *race-state* start-time) (- (- (if *net-mgr*
+                                                 (-> *net-mgr* game-state time)
+                                                 0
+                                                 )
+                                             (if *net-world*
+                                                 (-> *net-world* net-state game-start-time)
+                                                 0
+                                                 )
+                                             )
+                                          (if *net-world*
+                                              (-> *net-world* net-state total-pause-time)
+                                              0
+                                              )
+                                          )
+          )
+    (remove-setting! 'letterbox)
+    (dotimes (gp-0 (the-as int (-> *viewport-array* num-viewports)))
+      (view-push-context gp-0)
+      (spawn-hud-indicators self (the-as vehicle #f))
+      (view-pop-context)
+      )
+    (dotimes (gp-1 *active-net-player-count*)
+      (send-event (-> *active-net-players* gp-1) 'begin-race)
+      )
+    )
+  :code (behavior ()
+    (local-vars (v1-6 symbol))
+    (spawn-huds self)
+    (until v1-6
+      (update-race self)
+      (suspend)
+      (set! v1-6
+            (and (!= (-> self scheduled-finish-time) -1) (>= (- (- (- (if *net-mgr*
+                                                                          (-> *net-mgr* game-state time)
+                                                                          0
+                                                                          )
+                                                                      (if *net-world*
+                                                                          (-> *net-world* net-state game-start-time)
+                                                                          0
+                                                                          )
+                                                                      )
+                                                                   (if *net-world*
+                                                                       (-> *net-world* net-state total-pause-time)
+                                                                       0
+                                                                       )
+                                                                   )
+                                                                (-> self scheduled-finish-time)
+                                                                )
+                                                             0
+                                                             )
+                 )
+            )
+      )
+    (set! (-> *race-state* race-state) (race-state-enum finished))
+    (dotimes (gp-0 *view-count*)
+      (view-push-context gp-0)
+      (cam-disconnect *setting-control* (view-get-active-index) self 'interp-time)
+      (cam-disconnect *setting-control* (view-get-active-index) self 'mode-name)
+      (view-pop-context)
+      )
+    (set-setting! 'bg-a 'abs 0.0 0)
+    (apply-settings! *setting-control*)
+    (while (!= (-> *setting-control* user-current bg-a) 0.0)
+      (suspend)
+      )
+    (set-blackout-frames (seconds 1))
+    (reset-game-now)
+    )
+  :post (behavior ()
+    (update-vehicle-info self)
+    )
+  )
+
+;; definition for method 17 of type net-game-mgr-race
+;; WARN: Return type mismatch int vs none.
+(defmethod handle-net-msg ((this net-game-mgr-race) (arg0 symbol) (arg1 mem-buffer) (arg2 int))
+  (case arg0
+    (('set-intro-end-time)
+     (set! (-> this intro-end-time) (read-int32 arg1))
+     (set! (-> *net-world* net-state green-room-stats intro-end-time) (-> this intro-end-time))
+     (send-event *net-world* 'green-room-stats-update)
+     )
+    (else
+      ((method-of-type net-game-mgr handle-net-msg) this arg0 arg1 arg2)
+      )
+    )
+  0
+  (none)
+  )
+
+;; definition for method 56 of type net-game-mgr-race
+(defmethod init-local ((this net-game-mgr-race))
+  (set! (-> this racer-ct) 0)
+  (dotimes (s5-0 24)
+    (when (player-idx-vehicle-selected? *net-world* s5-0)
+      (set! (-> this racer-ids (-> this racer-ct)) s5-0)
+      (+! (-> this racer-ct) 1)
+      )
+    )
+  (set! (-> this intro-end-time) -1)
+  ((method-of-type net-game-mgr init-local) this)
+  (none)
+  )
+
+;; definition for method 52 of type net-game-mgr-race
+;; WARN: Return type mismatch process vs net-player.
+(defmethod spawn-net-player ((this net-game-mgr-race) (arg0 int))
+  (the-as
+    net-player
+    (ppointer->process (process-spawn net-player-race :init net-player-init-local arg0 :name "net-player-race"))
+    )
+  )
+
+;; definition for method 57 of type net-game-mgr-race
+;; WARN: Return type mismatch int vs none.
+(defmethod init-common ((this net-game-mgr-race))
+  (let ((t9-0 (method-of-type net-game-mgr init-common)))
+    (t9-0 this)
+    )
+  (set! (-> this banner) (the-as handle #f))
+  (set! (-> this auto-end-time) -1)
+  (set! (-> this lap-count) (the-as int (-> *net-world* net-state options advanced-options param1)))
+  (init-race-state this)
+  0
+  (none)
+  )
+
+;; definition for method 15 of type net-game-mgr-race
+;; WARN: Return type mismatch int vs none.
+(defmethod write-create-data ((this net-game-mgr-race) (arg0 mem-buffer))
+  (write-int32 arg0 (-> this intro-end-time))
+  (write-int8 arg0 (-> this racer-ct))
+  (dotimes (s4-0 (-> this racer-ct))
+    (write-int8 arg0 (-> this racer-ids s4-0))
+    )
+  ((method-of-type net-game-mgr write-create-data) this arg0)
+  0
+  (none)
+  )
+
+;; definition for method 35 of type net-game-mgr-race
+;; WARN: Return type mismatch int vs none.
+(defmethod init-remote ((this net-game-mgr-race) (arg0 mem-buffer))
+  (set! (-> this intro-end-time) (read-int32 arg0))
+  (set! (-> this racer-ct) (read-int8 arg0))
+  (dotimes (s4-0 (-> this racer-ct))
+    (set! (-> this racer-ids s4-0) (read-int8 arg0))
+    )
+  ((method-of-type net-game-mgr init-remote) this arg0)
+  0
+  (none)
+  )
+
+;; definition for method 82 of type net-game-mgr-race
+;; INFO: Used lq/sq
+(defmethod find-grid-ground-pos ((this net-game-mgr-race) (arg0 vector) (arg1 vector))
+  (set! (-> arg0 quad) (-> arg1 quad))
+  (let ((s5-0 (new 'stack-no-clear 'collide-query)))
+    (new 'stack-no-clear 'vector)
+    (let ((f30-0 163840.0))
+      (when (find-nav-mesh s5-0 arg1 81920.0 163840.0 8192.0 *collide-cache*)
+        (set! (-> s5-0 start-pos quad) (-> s5-0 rlength quad))
+        (+! (-> s5-0 start-pos y) (/ f30-0 2))
+        (set-vector! (-> s5-0 move-dist) 0.0 (- f30-0) 0.0 1.0)
+        (let ((v1-7 s5-0))
+          (set! (-> v1-7 radius) 4096.0)
+          (set! (-> v1-7 collide-with) (collide-spec backgnd))
+          (set! (-> v1-7 ignore-process0) #f)
+          (set! (-> v1-7 ignore-process1) #f)
+          (set! (-> v1-7 ignore-pat)
+                (new 'static 'pat-surface :noentity #x1 :nojak #x1 :probe #x1 :noendlessfall #x1 :board #x1)
+                )
+          (set! (-> v1-7 action-mask) (collide-action solid))
+          (set! (-> v1-7 best-other-prim) #f)
+          )
+        (let ((f0-7 (fill-and-probe-using-line-sphere *collide-cache* s5-0)))
+          (if (>= f0-7 0.0)
+              (vector+float*! arg0 (-> s5-0 start-pos) (-> s5-0 move-dist) f0-7)
+              )
+          )
+        )
+      )
+    )
+  arg0
+  )
+
+;; definition for method 87 of type net-game-mgr-race
+(defmethod get-racer-count ((this net-game-mgr-race))
+  (-> *race-state* racer-count)
+  )
+
+;; definition for function race-info-find-ground
+;; INFO: Used lq/sq
+(defun race-info-find-ground ((arg0 vector) (arg1 vector))
+  (let ((s5-0 (new 'stack-no-clear 'collide-query)))
+    (set! (-> s5-0 start-pos quad) (-> arg1 quad))
+    (vector-reset! (-> s5-0 move-dist))
+    (set! (-> s5-0 move-dist y) -409600.0)
+    (let ((v1-3 s5-0))
+      (set! (-> v1-3 radius) 2048.0)
+      (set! (-> v1-3 collide-with) (collide-spec backgnd))
+      (set! (-> v1-3 ignore-process0) #f)
+      (set! (-> v1-3 ignore-process1) #f)
+      (set! (-> v1-3 ignore-pat)
+            (new 'static 'pat-surface :noentity #x1 :nojak #x1 :probe #x1 :noendlessfall #x1 :board #x1)
+            )
+      (set! (-> v1-3 action-mask) (collide-action solid))
+      (set! (-> v1-3 best-other-prim) #f)
+      )
+    (let ((f0-2 (fill-and-probe-using-line-sphere *collide-cache* s5-0)))
+      (when (>= f0-2 0.0)
+        (vector+*! arg0 (-> s5-0 start-pos) (-> s5-0 move-dist) f0-2)
+        #t
+        )
+      )
+    )
+  )
+
+;; definition for method 83 of type net-game-mgr-race
+;; INFO: Used lq/sq
+;; WARN: Return type mismatch int vs none.
+(defmethod init-race-state ((this net-game-mgr-race))
+  (let ((gp-0 *race-state*))
+    (mem-set32! (the-as pointer gp-0) 268 0)
+    (set! (-> gp-0 racer-count) (-> this racer-ct))
+    (set! (-> gp-0 first-place-human-id) 0)
+    (set! (-> gp-0 lap-count) (-> this lap-count))
+    (let ((v1-8 (entity-by-name (-> *task-level-info* (-> *net-world* task-info task-level) race-mesh-name))))
+      (cond
+        (v1-8
+          (let ((s4-0 (-> (the-as entity-race-mesh v1-8) race-mesh)))
+            (case (-> *task-level* (-> *net-world* task-info task-level))
+              (('docks 'havtour 'kratour 'spatour 'iceberg 'spargus 'drome)
+               (logior! (-> s4-0 flags) (race-mesh-flag loop))
+               )
+              (('sewer)
+               (logior! (-> s4-0 flags) (race-mesh-flag loop kill-off-mesh))
+               )
+              )
+            (set! (-> gp-0 mesh) s4-0)
+            (when (-> gp-0 mesh)
+              (let ((s3-0 (-> s4-0 edges 0)))
+                (vector-average! (-> gp-0 start-sphere) (-> s3-0 left) (-> s3-0 right))
+                (+! (-> gp-0 start-sphere y) 204800.0)
+                (race-info-find-ground (-> gp-0 start-sphere) (-> gp-0 start-sphere))
+                (set! (-> gp-0 start-sphere r) (* 0.5 (vector-vector-distance (-> s3-0 left) (-> s3-0 right))))
+                (let ((v1-25 (new 'stack-no-clear 'vector)))
+                  (vector-! v1-25 (-> s3-0 right) (-> s3-0 left))
+                  (set-vector! (-> gp-0 start-dir) (-> v1-25 z) 0.0 (- (-> v1-25 x)) 1.0)
+                  )
+                )
+              (vector-normalize! (-> gp-0 start-dir) 1.0)
+              (let* ((a0-21 (+ (-> s4-0 edge-count) -1))
+                     (s3-1 (-> s4-0 edges a0-21))
+                     )
+                (vector-average! (-> gp-0 finish-sphere) (-> s3-1 left) (-> s3-1 right))
+                (set! (-> gp-0 finish-sphere r) (* 0.75 (vector-vector-distance (-> s3-1 left) (-> s3-1 right))))
+                (let ((v1-31 (new 'stack-no-clear 'vector)))
+                  (vector-! v1-31 (-> s3-1 right) (-> s3-1 left))
+                  (set-vector! (-> gp-0 finish-dir) (-> v1-31 z) 0.0 (- (-> v1-31 x)) 1.0)
+                  )
+                )
+              (vector-normalize! (-> gp-0 finish-dir) 1.0)
+              (when (< (vector-vector-xz-distance-squared (-> gp-0 start-sphere) (-> gp-0 finish-sphere)) (square 409600.0))
+                (logior! (-> s4-0 flags) (race-mesh-flag laps))
+                (set! (-> gp-0 finish-dir quad) (-> gp-0 start-dir quad))
+                (set! (-> gp-0 finish-sphere quad) (-> gp-0 start-sphere quad))
+                )
+              )
+            (if (> (-> s4-0 race-line-count) 0)
+                (set! (-> gp-0 longest-race-line-dist) (-> s4-0 race-lines (+ (-> s4-0 race-line-count) -1) length))
+                )
+            )
+          )
+        (else
+          (set! (-> gp-0 mesh) #f)
+          )
+        )
+      )
+    (let ((v1-53 (string->symbol (-> *task-level-info* (-> *net-world* task-info task-level) race-ai-tuning-name))))
+      (if (and (nonzero? v1-53) v1-53)
+          (set! (-> gp-0 race-ai-tuning) (the-as (array race-ai-tuning-info) (-> v1-53 value)))
+          )
+      )
+    (dotimes (s4-1 10)
+      (init-racer! (-> gp-0 racer-array s4-1) (the-as process-drawable #f))
+      )
+    (let ((s4-2 (new 'stack-no-clear 'race-start-grid-work)))
+      (set! (-> s4-2 racer-count) (the float (get-racer-count this)))
+      (let ((f0-20 (-> s4-2 racer-count)))
+        (set! (-> s4-2 columns) (cond
+                                  ((= f0-20 1.0)
+                                   1
+                                   )
+                                  ((= f0-20 2.0)
+                                   2
+                                   )
+                                  ((= f0-20 4.0)
+                                   4
+                                   )
+                                  (else
+                                    3
+                                    )
+                                  )
+              )
+        )
+      (let ((f0-21 (-> s4-2 racer-count)))
+        (set! (-> s4-2 side-start) (cond
+                                     ((= f0-21 1.0)
+                                      0.0
+                                      )
+                                     ((= f0-21 2.0)
+                                      -32768.0
+                                      )
+                                     ((= f0-21 4.0)
+                                      -98304.0
+                                      )
+                                     (else
+                                       -65536.0
+                                       )
+                                     )
+              )
+        )
+      (set! (-> s4-2 fwd-start) -81920.0)
+      (set! (-> s4-2 side-spacing) 65536.0)
+      (set! (-> s4-2 fwd-spacing) -81920.0)
+      (set! (-> s4-2 start-pos quad) (-> gp-0 start-sphere quad))
+      (set! (-> s4-2 start-dir quad) (-> gp-0 start-dir quad))
+      (set-vector! (-> s4-2 side-dir) (-> s4-2 start-dir z) 0.0 (- (-> s4-2 start-dir x)) 1.0)
+      (shuffle-race-grid (the int (-> s4-2 racer-count)) *lobby-local-players*)
+      (let ((s3-2 0))
+        (dotimes (s2-0 (the int (-> s4-2 racer-count)))
+          (let* ((a0-49 (-> *starting-race-grid* s2-0))
+                 (v1-80 (/ a0-49 (-> s4-2 columns)))
+                 )
+            (let ((a0-50 (- a0-49 (* v1-80 (-> s4-2 columns)))))
+              (set! (-> s4-2 side-offset)
+                    (+ (-> s4-2 side-start) (* (-> s4-2 side-spacing) (the float a0-50)) (if (= (logand v1-80 1) 1)
+                                                                                             32768.0
+                                                                                             0.0
+                                                                                             )
+                       )
+                    )
+              )
+            (set! (-> s4-2 fwd-offset) (+ (-> s4-2 fwd-start) (* (-> s4-2 fwd-spacing) (the float v1-80))))
+            )
+          (let ((s1-0 (-> gp-0 racer-array s3-2)))
+            (set! (-> s4-2 grid-pos quad) (-> s4-2 start-pos quad))
+            (vector+*! (-> s4-2 grid-pos) (-> s4-2 grid-pos) (-> s4-2 start-dir) (-> s4-2 fwd-offset))
+            (vector+*! (-> s4-2 grid-pos) (-> s4-2 grid-pos) (-> s4-2 side-dir) (-> s4-2 side-offset))
+            (find-grid-ground-pos this (-> s4-2 grid-pos) (-> s4-2 grid-pos))
+            (set! (-> s1-0 position quad) (-> s4-2 grid-pos quad))
+            (set! (-> s1-0 start-position quad) (-> s4-2 grid-pos quad))
+            (set! (-> s1-0 racer) (the-as handle #f))
+            )
+          (+! s3-2 1)
+          )
+        )
+      )
+    (let ((v1-97 (-> *net-world* task-node)))
+      (when v1-97
+        (let* ((s5-1 (-> *game-info* sub-task-list v1-97 ai-tuning-indices))
+               (a0-65 s5-1)
+               (s3-3 ((method-of-type (rtype-of a0-65) length) a0-65))
+               (s4-3 (+ (-> gp-0 race-ai-tuning length) -1))
+               )
+          (when (-> *game-info* playing-grand-prix?)
+            (let ((v1-110 (-> *game-info* grand-prix-index)))
+              (cond
+                ((zero? v1-110)
+                 (set! s5-1 (-> *game-info* playing-grand-prix? ai-tuning-indices1))
+                 )
+                ((= v1-110 1)
+                 (set! s5-1 (-> *game-info* playing-grand-prix? ai-tuning-indices2))
+                 )
+                ((= v1-110 2)
+                 (set! s5-1 (-> *game-info* playing-grand-prix? ai-tuning-indices3))
+                 )
+                )
+              )
+            (let ((a0-70 s5-1))
+              (set! s3-3 ((method-of-type (rtype-of a0-70) length) a0-70))
+              )
+            )
+          (set! (-> gp-0 ai-tuning-indices) (new 'process 'boxed-array int32 s3-3))
+          (dotimes (s2-1 s3-3)
+            (set! (-> gp-0 ai-tuning-indices s2-1) (min s4-3 (the-as int (/ (the-as int (ref s5-1 s2-1)) 8))))
+            )
+          )
+        )
+      )
+    (when *debug-segment*
+      (when (not (and (nonzero? (-> gp-0 mesh)) (-> gp-0 mesh)))
+        (format 0 "ERROR: *********************************************~%")
+        (format 0 "ERROR: ************ Missing race-mesh!! ************~%")
+        (format 0 "ERROR: *********************************************~%")
+        (break!)
+        0
+        )
+      (when (<= (-> gp-0 mesh race-line-count) 0)
+        (format 0 "ERROR: *********************************************~%")
+        (format 0 "ERROR: *********** Missing race-line(s)!! **********~%")
+        (format 0 "ERROR: *********************************************~%")
+        (break!)
+        0
+        )
+      (when (zero? (-> gp-0 race-ai-tuning))
+        (format 0 "ERROR: *********************************************~%")
+        (format 0 "ERROR: ********** Missing race-ai-tuning!! *********~%")
+        (format 0 "ERROR: *********************************************~%")
+        (break!)
+        0
+        )
+      )
+    )
+  0
+  (none)
+  )
+
+;; definition for method 7 of type net-game-mgr-race
+(defmethod relocate ((this net-game-mgr-race) (offset int))
+  (if (nonzero? (-> *race-state* ai-tuning-indices))
+      (&+! (-> *race-state* ai-tuning-indices) offset)
+      )
+  (call-parent-method this offset)
+  )
+
+;; definition for method 10 of type net-game-mgr-race
+(defmethod deactivate ((this net-game-mgr-race))
+  "Make a process dead, clean it up, remove it from the active pool, and return to dead pool."
+  (set! (-> *race-state* ai-tuning-indices) #f)
+  (call-parent-method this)
+  (none)
+  )
+
+;; definition for method 67 of type net-game-mgr-race
+;; INFO: Used lq/sq
+;; WARN: Stack slot offset 148 signed mismatch
+;; WARN: Stack slot offset 160 signed mismatch
+;; WARN: Stack slot offset 148 signed mismatch
+;; WARN: Stack slot offset 160 signed mismatch
+;; WARN: Stack slot offset 148 signed mismatch
+;; WARN: Stack slot offset 160 signed mismatch
+;; WARN: Stack slot offset 148 signed mismatch
+;; WARN: Stack slot offset 160 signed mismatch
+;; WARN: Stack slot offset 148 signed mismatch
+;; WARN: Stack slot offset 160 signed mismatch
+;; WARN: Stack slot offset 148 signed mismatch
+;; WARN: Stack slot offset 160 signed mismatch
+;; WARN: Return type mismatch int vs none.
+(defmethod update-vehicles ((this net-game-mgr-race) (arg0 net-game-mgr-vehicle-info))
+  (let ((t9-0 (method-of-type net-game-mgr update-vehicles)))
+    (t9-0 this arg0)
+    )
+  (when (not (paused?))
+    (dotimes (v1-2 (-> arg0 all-vehicle-count))
+      (let* ((a1-2 (-> arg0 all-vehicles v1-2))
+             (a0-4 (-> a1-2 race racer-state))
+             )
+        (set! (-> a0-4 last-race-line) (-> a1-2 race line))
+        (set! (-> a0-4 max-speed) (-> a1-2 max-speed))
+        )
+      )
+    (let ((s4-0 (new 'stack-no-clear 'race-mesh-slice-query))
+          (s3-0 (-> *race-state* mesh))
+          )
+      (dotimes (s2-0 (-> *race-state* racer-count))
+        (let ((s1-0 (-> *race-state* racer-array s2-0)))
+          (set! (-> s4-0 search-sphere quad) (-> s1-0 position quad))
+          (set! (-> s4-0 search-sphere r) 327680.0)
+          (set! (-> s4-0 slice-range 0) (+ (-> s1-0 last-slice) -6))
+          (set! (-> s4-0 slice-range 1) (+ (-> s1-0 last-slice) 6))
+          (set! (-> s4-0 race-line) (-> s1-0 last-race-line))
+          (find-slice s3-0 s4-0)
+          (set! (-> s1-0 last-slice) (-> s4-0 slice-id))
+          (set! (-> s1-0 lap-distance) (-> s4-0 lap-dist))
+          (set! (-> s1-0 last-race-mesh-position quad) (-> s4-0 pt-on-slice quad))
+          )
+        )
+      )
+    (let* ((a0-13 (-> *race-state* mesh))
+           (v1-25 (-> this lap-count))
+           (f0-4 (* 4096.0 (-> a0-13 race-lines (+ (-> a0-13 race-line-count) -1) length)))
+           )
+      (dotimes (a0-16 (-> arg0 all-vehicle-count))
+        (let ((a2-1 (-> arg0 all-vehicles a0-16)))
+          (when (and a2-1 (-> a2-1 race line))
+            (let ((a1-12 (-> a2-1 race racer-state)))
+              (set! (-> a1-12 end-of-race-dist)
+                    (+ (* 4096.0 (-> a2-1 race line length) (- 1.0 (-> a1-12 lap-distance)))
+                       (the float (* (max 0 (+ (- -1 (-> a1-12 lap-count)) v1-25)) (the int f0-4)))
+                       )
+                    )
+              )
+            )
+          )
+        )
+      )
+    )
+  (when (not (paused?))
+    (let ((f0-5 (current-level-difficulty)))
+      (dotimes (v1-29 (-> arg0 ai-vehicle-count))
+        (set! (-> arg0 ai-vehicles v1-29 ai weapon-aggression) f0-5)
+        )
+      )
+    )
+  (when (and *debug-segment* *display-ai-tuning*)
+    (let ((v1-41 (string->symbol (-> *task-level-info* (-> *net-world* task-info task-level) race-ai-tuning-name))))
+      (if (and (nonzero? v1-41) v1-41)
+          (set! (-> *race-state* race-ai-tuning) (the-as (array race-ai-tuning-info) (-> v1-41 value)))
+          )
+      )
+    (let* ((sv-144 (-> *race-state* ai-tuning-indices))
+           (sv-148 (+ (-> sv-144 length) -1))
+           )
+      (let ((sv-152 (/ (the float (-> sv-144 length)) (the float (-> this lap-count)))))
+        )
+      (let ((sv-156 (-> *race-state* race-ai-tuning))
+            (sv-160 (-> this lap-count))
+            (sv-256
+              (the-as racer-state (send-event (-> *net-players* (-> *race-state* first-place-human-id)) 'get-racer-state))
+              )
+            )
+        (dotimes (s5-1 (-> arg0 ai-vehicle-count))
+          (let ((sv-260 (-> arg0 ai-vehicles s5-1)))
+            (when (and (logtest? (-> sv-260 race racer-state flags) (racer-state-flag racing))
+                       (not (logtest? (-> sv-260 ai flags) (wvehicle-ai-state-flag race-finished)))
+                       (-> sv-260 race line)
+                       )
+              (let ((s4-1 (new 'stack-no-clear 'race-ai-speed-debug-work)))
+                (mem-copy! (the-as pointer (-> s4-1 rstate)) (the-as pointer (-> sv-260 race racer-state)) 92)
+                (set! (-> s4-1 line-length) (* 4096.0 (-> sv-260 race line length)))
+                (set! (-> s4-1 lap) (-> s4-1 rstate lap))
+                (set! (-> s4-1 player-dist) (- (-> sv-256 end-of-race-dist) (-> s4-1 rstate end-of-race-dist)))
+                (set! (-> s4-1 adventure?) (= *game-mode* 'adventure))
+                (cond
+                  ((and (-> s4-1 adventure?) (logtest? (-> *game-info* secrets) (game-secrets hero-mode)))
+                   (set! (-> s4-1 tuning-idx) 0)
+                   0
+                   )
+                  (else
+                    (set! (-> s4-1 tuning-idx)
+                          (-> sv-144 (the int (+ 0.5 (lerp-scale 0.0 (the float sv-148) (-> s4-1 lap) 0.0 (the float sv-160)))))
+                          )
+                    )
+                  )
+                (let ((s3-1 (-> sv-156 (-> s4-1 tuning-idx))))
+                  (let ((v1-97 (-> s3-1 tuning-entry (-> s4-1 rstate ai-rank))))
+                    (cond
+                      ((-> s4-1 adventure?)
+                       (set! (-> s4-1 base-speed)
+                             (+ (-> s3-1 base-speed adventure-minimum)
+                                (* (-> s3-1 base-speed adventure-diff-mod)
+                                   (fmax 0.0 (- (-> sv-256 max-speed) (-> s3-1 base-speed adventure-minimum)))
+                                   )
+                                )
+                             )
+                       )
+                      ((zero? (-> *net-world* net-state vehicle-class))
+                       (set! (-> s4-1 base-speed) (-> s3-1 base-speed exhibition-rookie))
+                       )
+                      ((= (-> *net-world* net-state vehicle-class) 1)
+                       (set! (-> s4-1 base-speed) (-> s3-1 base-speed exhibition-pro))
+                       )
+                      (else
+                        (set! (-> s4-1 base-speed) (-> sv-256 max-speed))
+                        )
+                      )
+                    (set! (-> s4-1 player-ahead-distance) (-> v1-97 player-ahead-distance))
+                    (set! (-> s4-1 ahead-speed-delta) (-> v1-97 ahead-speed-delta))
+                    (set! (-> s4-1 behind-speed-delta) (-> v1-97 behind-speed-delta))
+                    )
+                  (set! (-> s4-1 rel-dist) (- (-> s4-1 player-dist) (-> s4-1 player-ahead-distance)))
+                  (set! (-> s4-1 ahead-speed-mod)
+                        (lerp-scale 0.0 (-> s4-1 ahead-speed-delta) (-> s4-1 rel-dist) 0.0 (-> s3-1 ahead-threshold))
+                        )
+                  (set! (-> s4-1 behind-speed-mod)
+                        (lerp-scale (-> s4-1 behind-speed-delta) 0.0 (-> s4-1 rel-dist) (-> s3-1 behind-threshold) 0.0)
+                        )
+                  )
+                (set! (-> s4-1 target-speed) (+ (-> s4-1 base-speed) (-> s4-1 ahead-speed-mod) (-> s4-1 behind-speed-mod)))
+                (let ((sv-416 *temp-string*))
+                  (clear sv-416)
+                  (format
+                    sv-416
+                    "~0k~2d~s (~2,'0d/~d):"
+                    (+ (-> s4-1 rstate rank) 1)
+                    (-> *place-suffix* (-> s4-1 rstate rank))
+                    (-> sv-260 player-id)
+                    (-> s4-1 tuning-idx)
+                    )
+                  (format
+                    sv-416
+                    "~7,,1m-(~6,,1m)=~7,,1m(~5,,1m+~5,,1m=~6,,1m)~%"
+                    (-> s4-1 player-dist)
+                    (-> s4-1 player-ahead-distance)
+                    (-> s4-1 rel-dist)
+                    (-> s4-1 base-speed)
+                    (+ (-> s4-1 ahead-speed-mod) (-> s4-1 behind-speed-mod))
+                    (-> sv-260 ai desired-speed)
+                    )
+                  (with-dma-buffer-add-bucket ((s2-1 (-> *display* frames (-> *display* on-screen) debug-buf))
+                                               (bucket-id debug)
+                                               )
+                    (draw-string-xy
+                      sv-416
+                      s2-1
+                      (+ (the int (-> *font-context* origin x)) 20)
+                      (+ (the int (-> *font-context* origin y)) 40 (* 15 (-> s4-1 rstate rank)))
+                      (font-color default)
+                      (font-flags shadow kerning)
+                      )
+                    )
+                  )
+                )
+              )
+            )
+          )
+        (dotimes (s5-2 (-> arg0 player-vehicle-count))
+          (let ((s4-2 (-> arg0 player-vehicles s5-2)))
+            (when (not (or (not (logtest? (-> s4-2 race racer-state flags) (racer-state-flag racing)))
+                           (logtest? (-> s4-2 ai flags) (wvehicle-ai-state-flag race-finished))
+                           (not (-> s4-2 race line))
+                           )
+                       )
+              (let ((sv-420 (-> s4-2 race)))
+                (let ((sv-424 (-> sv-420 racer-state lap)))
+                  )
+                (let ((sv-428 (* 4096.0 (-> s4-2 race line length))))
+                  )
+                (let ((sv-432 (- (-> sv-256 end-of-race-dist) (-> sv-420 racer-state end-of-race-dist)))
+                      (sv-436 *temp-string*)
+                      )
+                  (clear sv-436)
+                  (format
+                    sv-436
+                    "~0k~2d~s (~2,'0d  ):"
+                    (+ (-> sv-420 racer-state rank) 1)
+                    (-> *place-suffix* (-> sv-420 racer-state rank))
+                    (-> s4-2 player-id)
+                    )
+                  (format
+                    sv-436
+                    "~7,,1m-(      )=       (            ~6,,1m)~%"
+                    sv-432
+                    (vector-length (-> s4-2 rbody lin-velocity))
+                    )
+                  (with-dma-buffer-add-bucket ((s3-3 (-> *display* frames (-> *display* on-screen) debug-buf))
+                                               (bucket-id debug)
+                                               )
+                    (draw-string-xy
+                      sv-436
+                      s3-3
+                      (+ (the int (-> *font-context* origin x)) 20)
+                      (+ (the int (-> *font-context* origin y)) 40 (* 15 (-> sv-420 racer-state rank)))
+                      (font-color default)
+                      (font-flags shadow kerning)
+                      )
+                    )
+                  )
+                )
+              )
+            )
+          )
+        )
+      )
+    )
+  0
+  (none)
+  )
+
+;; definition for method 85 of type net-game-mgr-race
+;; WARN: Return type mismatch int vs none.
+(defmethod update-race ((this net-game-mgr-race))
+  (if (and *display-race-mesh* *debug-segment*)
+      (debug-draw this)
+      )
+  (sort-players this #f)
+  (dotimes (v1-7 (-> this sorted-ct))
+    (let* ((a0-3 (-> this net-players))
+           (a2-0 (-> this sorted-ids-s8))
+           (a1-6 (-> (the-as net-player-race (-> a0-3 (-> a2-0 v1-7))) rstate))
+           )
+      (-> a1-6 lap)
+      (if (> v1-7 0)
+          (set! (-> a1-6 next-racer-lap) (-> (the-as net-player-race (-> a0-3 (-> a2-0 (+ v1-7 -1)))) rstate lap))
+          (set! (-> a1-6 next-racer-lap) (-> a1-6 lap))
+          )
+      (if (< v1-7 (+ (-> this sorted-ct) -1))
+          (set! (-> a1-6 prev-racer-lap) (-> (the-as net-player-race (-> a0-3 (-> a2-0 (+ v1-7 1)))) rstate lap))
+          (set! (-> a1-6 prev-racer-lap) (-> a1-6 lap))
+          )
+      )
+    )
+  (let ((v1-10 0))
+    (dotimes (a0-10 (-> this sorted-ct))
+      (let* ((a1-7 (-> this net-players))
+             (a2-8 (-> a1-7 (-> this sorted-ids-s8 a0-10)))
+             (a1-9 (-> (the-as net-player-race a2-8) rstate))
+             )
+        (set! (-> a1-9 rank) a0-10)
+        (when (not (and (>= (-> a2-8 player-id) 0) (< (-> a2-8 player-id) 16)))
+          (set! (-> a1-9 ai-rank) v1-10)
+          (+! v1-10 1)
+          )
+        )
+      )
+    )
+  (when (-> *game-info* playing-grand-prix?)
+    (let ((v1-16 0))
+      (dotimes (a0-11 (-> this racer-ct))
+        (set! (-> (the-as net-player-race (-> this net-players (-> this racer-ids a0-11))) rstate ai-rank) v1-16)
+        (+! v1-16 1)
+        )
+      )
+    )
+  (let ((v1-19 *race-state*))
+    (let ((f0-5 0.0))
+      (let ((f1-0 1000.0))
+        (dotimes (a0-13 (-> v1-19 racer-count))
+          (when (and (>= (-> this racer-ids a0-13) 0) (< (-> this racer-ids a0-13) 16))
+            (let ((f2-0 (-> v1-19 racer-array a0-13 lap)))
+              (set! f1-0 (fmin f2-0 f1-0))
+              (set! f0-5 (fmax f2-0 f0-5))
+              )
+            )
+          )
+        (set! (-> v1-19 min-player-lap) f1-0)
+        )
+      (set! (-> v1-19 max-player-lap) f0-5)
+      )
+    (set! (-> v1-19 rubberband-ref-lap)
+          (-> (the-as net-player-race (-> this net-players (-> this sorted-ids-s8 (min 3 (+ (-> this sorted-ct) -1)))))
+              rstate
+              lap
+              )
+          )
+    )
+  (dotimes (v1-21 (-> this sorted-ct))
+    (when (and (>= (-> this sorted-ids-s8 v1-21) 0) (< (-> this sorted-ids-s8 v1-21) 16))
+      (set! (-> *race-state* first-place-human-id) (-> this sorted-ids-s8 v1-21))
+      #t
+      (goto cfg-45)
+      )
+    )
+  (label cfg-45)
+  (running-post this)
+  0
+  (none)
+  )
+
+;; definition for method 54 of type net-game-mgr-race
+(defmethod game-mgr-event-handler ((this net-game-mgr-race) (arg0 process) (arg1 int) (arg2 symbol) (arg3 event-message-block))
+  (case arg2
+    (('player-finished)
+     (let ((s5-0 (the-as net-player arg0)))
+       (when (and (>= (-> s5-0 player-id) 0) (< (-> s5-0 player-id) 16))
+         (if (= (-> this auto-end-time) -1)
+             (set! (-> this auto-end-time) (+ (- (- 9000 (if *net-world*
+                                                             (-> *net-world* net-state total-pause-time)
+                                                             0
+                                                             )
+                                                    )
+                                                 (if *net-world*
+                                                     (-> *net-world* net-state game-start-time)
+                                                     0
+                                                     )
+                                                 )
+                                              (if *net-mgr*
+                                                  (-> *net-mgr* game-state time)
+                                                  0
+                                                  )
+                                              )
+                   )
+             )
+         )
+       (dotimes (s4-0 2)
+         (send-event
+           (handle->process (-> this stats-hud s4-0))
+           'player-finished
+           (-> s5-0 player-id)
+           (-> (the-as net-player-race s5-0) finish-time)
+           )
+         )
+       )
+     #f
+     )
+    (else
+      ((method-of-type net-game-mgr game-mgr-event-handler) this arg0 arg1 arg2 arg3)
+      )
+    )
+  )
+
+;; definition for method 86 of type net-game-mgr-race
+;; INFO: Used lq/sq
+;; WARN: Return type mismatch int vs none.
+(defmethod debug-draw ((this net-game-mgr-race))
+  (if *display-race-mesh*
+      (debug-draw-edges (-> *race-state* mesh))
+      )
+  (let ((v1-5 (new 'stack-no-clear 'inline-array 'vector 6)))
+    (set! (-> v1-5 0 quad) (-> *race-state* start-sphere quad))
+    (set! (-> v1-5 1 quad) (-> *race-state* start-dir quad))
+    (set! (-> v1-5 2 y) 0.0)
+    (set! (-> v1-5 2 x) (- (-> v1-5 1 z)))
+    (set! (-> v1-5 2 z) (-> v1-5 1 x))
+    (vector-float*! (-> v1-5 3) (-> v1-5 2) (-> v1-5 0 w))
+    (vector+! (-> v1-5 4) (-> v1-5 0) (-> v1-5 3))
+    (vector-! (-> v1-5 5) (-> v1-5 0) (-> v1-5 3))
+    )
+  0
+  0
+  (none)
+  )
+
+;; definition for method 49 of type net-game-mgr-race
+;; WARN: Return type mismatch int vs none.
+(defmethod running-post ((this net-game-mgr-race))
+  (let ((sv-16 this))
+    (when (= (if *net-mgr*
+                 (-> *net-mgr* game-state local-machine-idx)
+                 0
+                 )
+             (-> *net-mgr* game-state session-master-idx)
+             )
+      (let ((gp-0 #t))
+        (dotimes (s5-0 16)
+          (when (-> sv-16 net-players s5-0)
+            (if (not (finish-scheduled? (-> sv-16 net-players s5-0)))
+                (set! gp-0 #f)
+                )
+            )
+          )
+        (if (and (!= (-> sv-16 auto-end-time) -1) (>= (- (- (- (if *net-mgr*
+                                                                   (-> *net-mgr* game-state time)
+                                                                   0
+                                                                   )
+                                                               (if *net-world*
+                                                                   (-> *net-world* net-state game-start-time)
+                                                                   0
+                                                                   )
+                                                               )
+                                                            (if *net-world*
+                                                                (-> *net-world* net-state total-pause-time)
+                                                                0
+                                                                )
+                                                            )
+                                                         (-> sv-16 auto-end-time)
+                                                         )
+                                                      0
+                                                      )
+                 )
+            (set! gp-0 #t)
+            )
+        (when gp-0
+          (if (demo?)
+              (send-event sv-16 'finish-game 3000)
+              (send-event sv-16 'finish-game (get-finish-delay sv-16))
+              )
+          )
+        )
+      )
+    )
+  0
+  (none)
+  )
+
+;; definition for method 51 of type net-game-mgr-race
+(defmethod all-players-finished? ((this net-game-mgr-race))
+  (if (and (!= (-> this auto-end-time) -1) (>= (- (- (- (if *net-mgr*
+                                                            (-> *net-mgr* game-state time)
+                                                            0
+                                                            )
+                                                        (if *net-world*
+                                                            (-> *net-world* net-state game-start-time)
+                                                            0
+                                                            )
+                                                        )
+                                                     (if *net-world*
+                                                         (-> *net-world* net-state total-pause-time)
+                                                         0
+                                                         )
+                                                     )
+                                                  (-> this auto-end-time)
+                                                  )
+                                               0
+                                               )
+           )
+      (return #t)
+      )
+  (dotimes (gp-0 *active-net-player-count*)
+    (if (not (finish-scheduled? (-> *active-net-players* gp-0)))
+        (return #f)
+        )
+    )
+  #t
+  )
+
+;; failed to figure out what this is:
+(defstate waiting (net-player-race)
+  :virtual #t
+  :enter (behavior ()
+    (let ((t9-0 (-> (method-of-type net-player waiting) enter)))
+      (if t9-0
+          (t9-0)
+          )
+      )
+    (set! (-> self next-spawn-time) 0)
+    (set-time! (-> self last-speech-time))
+    )
+  :exit (behavior ()
+    (send-event (get-vehicle self) 'set 'force-lod -1)
+    (send-event (the-as vehicle-rev-manager (handle->process (-> self rev-mgr))) 'die)
+    )
+  :trans (behavior ()
+    (let ((gp-0 (get-vehicle self)))
+      (when gp-0
+        (send-event gp-0 'set 'player-wait)
+        (send-event gp-0 'set 'force-lod 0)
+        (when (not (if (= (/ (-> self player-id) 2) (if *net-mgr*
+                                                        (-> *net-mgr* game-state local-machine-idx)
+                                                        0
+                                                        )
+                          )
+                       #t
+                       #f
+                       )
+                   )
+          (if (not (the-as vehicle-rev-manager (handle->process (-> self rev-mgr))))
+              (set! (-> self rev-mgr)
+                    (process->handle
+                      (vehicle-rev-manager-spawn gp-0 (the-as time-frame (the int (* 300.0 (rand-vu-float-range 1.5 2.5)))))
+                      )
+                    )
+              )
+          )
+        )
+      )
+    )
+  :code (behavior ()
+    (while (not (time-elapsed? (-> self state-time) (seconds 1)))
+      (set-blackout-frames (seconds 0.2))
+      (suspend)
+      )
+    (if (can-spawn-vehicle? self)
+        (respawn self)
+        )
+    (when (and (and (>= (-> self player-id) 0) (< (-> self player-id) 16))
+               (= (/ (-> self player-id) 2) (if *net-mgr*
+                                                (-> *net-mgr* game-state local-machine-idx)
+                                                0
+                                                )
+                  )
+               )
+      (if (and (= *game-mode* 'adventure)
+               (let ((v1-18 (get-open-task-node-info)))
+                 (and (= (-> v1-18 task) (game-task peak-race))
+                      (logtest? (-> v1-18 flags) (game-task-node-flag cup4))
+                      (not (-> *game-info* playing-grand-prix?))
+                      )
+                 )
+               (not (the-as vehicle-rev-manager (handle->process (-> self rev-mgr))))
+               )
+          (set! (-> self rev-mgr) (process->handle (sabotage-sequence-start self)))
+          )
+      )
+    (sleep-code)
+    )
+  )
+
+;; failed to figure out what this is:
+(defstate running (net-player-race)
+  :virtual #t
+  :event net-player-default-handler
+  :enter (behavior ()
+    (set! (-> self wrong-way-bot) (the-as handle #f))
+    (set! (-> self last-valid-vehicle-time)
+          (the-as time-frame (- (- (if *net-mgr*
+                                       (-> *net-mgr* game-state time)
+                                       0
+                                       )
+                                   (if *net-world*
+                                       (-> *net-world* net-state game-start-time)
+                                       0
+                                       )
+                                   )
+                                (if *net-world*
+                                    (-> *net-world* net-state total-pause-time)
+                                    0
+                                    )
+                                )
+                  )
+          )
+    (let ((v1-5 (-> self vehicle)))
+      (send-event (the-as wvehicle (handle->process v1-5)) 'begin-race)
+      )
+    (let ((t9-1 (-> (method-of-type net-player running) enter)))
+      (if t9-1
+          (t9-1)
+          )
+      )
+    )
+  :post (behavior ()
+    (let ((t9-0 (-> (method-of-type net-player running) post)))
+      (if t9-0
+          ((the-as (function none) t9-0))
+          )
+      )
+    (when (and (if (= (/ (-> self player-id) 2) (if *net-mgr*
+                                                    (-> *net-mgr* game-state local-machine-idx)
+                                                    0
+                                                    )
+                      )
+                   #t
+                   #f
+                   )
+               (and (!= (-> self mgr auto-end-time) -1)
+                    (and (nonzero? (+ (-> self mgr auto-end-time) -6000 1))
+                         (>= (- (- (- (if *net-mgr*
+                                          (-> *net-mgr* game-state time)
+                                          0
+                                          )
+                                      (if *net-world*
+                                          (-> *net-world* net-state game-start-time)
+                                          0
+                                          )
+                                      )
+                                   (if *net-world*
+                                       (-> *net-world* net-state total-pause-time)
+                                       0
+                                       )
+                                   )
+                                (+ (-> self mgr auto-end-time) -6000)
+                                )
+                             0
+                             )
+                         )
+                    (not (and (!= (-> self mgr auto-end-time) -1) (>= (- (- (- (if *net-mgr*
+                                                                                   (-> *net-mgr* game-state time)
+                                                                                   0
+                                                                                   )
+                                                                               (if *net-world*
+                                                                                   (-> *net-world* net-state game-start-time)
+                                                                                   0
+                                                                                   )
+                                                                               )
+                                                                            (if *net-world*
+                                                                                (-> *net-world* net-state total-pause-time)
+                                                                                0
+                                                                                )
+                                                                            )
+                                                                         (-> self mgr auto-end-time)
+                                                                         )
+                                                                      0
+                                                                      )
+                              )
+                         )
+                    (not (finish-scheduled? self))
+                    )
+               )
+      (let ((gp-0 (new
+                    'stack
+                    'font-context
+                    *font-default-matrix*
+                    0
+                    0
+                    8396850.0
+                    (font-color default)
+                    (font-flags shadow kerning middle large)
+                    )
+                  )
+            )
+        (let ((a1-1 (-> *viewport-array* data (view-get-active-index))))
+          (set-width! gp-0 (-> a1-1 screen-sx))
+          (set-origin! gp-0 (-> a1-1 minx-on-screen) (+ (-> a1-1 miny-on-screen) (/ (* (-> a1-1 screen-sy) 2) 3)))
+          )
+        (case (-> *viewport-array* mode)
+          (((viewport-mode split-vertical))
+           (set! (-> gp-0 scale) 0.5)
+           )
+          (((viewport-mode split-horizontal))
+           (set! (-> gp-0 scale) 0.7)
+           )
+          (else
+            (set! (-> gp-0 scale) 1.0)
+            )
+          )
+        (set! (-> gp-0 effect) (the-as uint 8))
+        (let ((a0-29 gp-0))
+          (set! (-> a0-29 color) (font-color font-color-54))
+          )
+        (logior! (-> gp-0 flags) (font-flags ff8))
+        (let ((s5-1 print-game-text))
+          (format
+            (clear *temp-string*)
+            "~s ~D!"
+            (lookup-text! *common-text* (text-id text-id-3362) #f)
+            (the int
+                 (+ 1.0 (* 0.0033333334
+                           (the float (- (-> self mgr auto-end-time) (- (- (if *net-mgr*
+                                                                               (-> *net-mgr* game-state time)
+                                                                               0
+                                                                               )
+                                                                           (if *net-world*
+                                                                               (-> *net-world* net-state game-start-time)
+                                                                               0
+                                                                               )
+                                                                           )
+                                                                        (if *net-world*
+                                                                            (-> *net-world* net-state total-pause-time)
+                                                                            0
+                                                                            )
+                                                                        )
+                                         )
+                                )
+                           )
+                    )
+                 )
+            )
+          (s5-1 *temp-string* gp-0 #f 44 (bucket-id hud-draw-hud-alpha) (the-as string #f) (the-as dma-buffer #f))
+          )
+        )
+      )
+    )
+  )
+
+;; definition for method 54 of type net-player-race
+;; INFO: Used lq/sq
+(defmethod get-respawn-info ((this net-player-race) (arg0 net-player-respawn-info))
+  (set! (-> arg0 want-count) 0)
+  (cond
+    ((and (-> this next-state) (= (-> this next-state name) 'running))
+     (cond
+       ((< 450 (- (the-as time-frame (- (- (if *net-mgr*
+                                               (-> *net-mgr* game-state time)
+                                               0
+                                               )
+                                           (if *net-world*
+                                               (-> *net-world* net-state game-start-time)
+                                               0
+                                               )
+                                           )
+                                        (if *net-world*
+                                            (-> *net-world* net-state total-pause-time)
+                                            0
+                                            )
+                                        )
+                          )
+                  (-> this last-valid-vehicle-time)
+                  )
+           )
+        (set! (-> arg0 position quad) (-> this last-on-track-pos quad))
+        (quaternion-copy! (-> arg0 quat) (-> this last-on-track-rot))
+        (vector-z-quaternion! (-> arg0 velocity) (-> arg0 quat))
+        (+! (-> arg0 position y) 2048.0)
+        (vector-normalize! (-> arg0 velocity) 61440.0)
+        #t
+        )
+       ((find-best-respawn-position this (-> arg0 position) (-> arg0 quat))
+        (vector-z-quaternion! (-> arg0 velocity) (-> arg0 quat))
+        (vector-normalize! (-> arg0 velocity) 409600.0)
+        #t
+        )
+       )
+     )
+    ((and (-> this next-state) (= (-> this next-state name) 'waiting))
+     (set! (-> arg0 position quad) (-> this rstate start-position quad))
+     (forward-up-nopitch->quaternion (-> arg0 quat) (-> *race-state* start-dir) *y-vector*)
+     (vector-reset! (-> arg0 velocity))
+     #t
+     )
+    )
+  )
+
+;; definition for method 98 of type net-player-race
+;; WARN: Return type mismatch int vs none.
+(defmethod begin-lap ((this net-player-race))
+  (when (and (> (-> this rstate lap-count) 0)
+             (< (-> this rstate lap-count) (-> (the-as net-game-mgr-race *net-game-mgr*) lap-count))
+             (if (= (/ (-> this player-id) 2) (if *net-mgr*
+                                                  (-> *net-mgr* game-state local-machine-idx)
+                                                  0
+                                                  )
+                    )
+                 #t
+                 #f
+                 )
+             )
+    (let ((v1-10 (make-sound-instance snd-lap-chime (new 'static 'sound-id) (the-as handle #f))))
+      (cond
+        (v1-10
+          (logior! (-> v1-10 flags) (sound-spec-flag needs-update non-positional))
+          (-> v1-10 id)
+          )
+        (else
+          0
+          )
+        )
+      )
+    )
+  (logior! (-> this rstate flags) (racer-state-flag racing))
+  (logclear! (-> this rstate flags) (racer-state-flag pre-start))
+  (set! (-> this current-lap-start-time) (- (- (if *net-mgr*
+                                                   (-> *net-mgr* game-state time)
+                                                   0
+                                                   )
+                                               (if *net-world*
+                                                   (-> *net-world* net-state game-start-time)
+                                                   0
+                                                   )
+                                               )
+                                            (if *net-world*
+                                                (-> *net-world* net-state total-pause-time)
+                                                0
+                                                )
+                                            )
+        )
+  0
+  (none)
+  )
+
+;; definition for method 99 of type net-player-race
+;; WARN: Return type mismatch int vs none.
+(defmethod end-lap ((this net-player-race))
+  (when (= (-> this rstate lap-count) (-> this max-lap-reached))
+    (let ((s5-0 (- (- (- (if *net-mgr*
+                             (-> *net-mgr* game-state time)
+                             0
+                             )
+                         (if *net-world*
+                             (-> *net-world* net-state game-start-time)
+                             0
+                             )
+                         )
+                      (if *net-world*
+                          (-> *net-world* net-state total-pause-time)
+                          0
+                          )
+                      )
+                   (-> this current-lap-start-time)
+                   )
+                )
+          )
+      (format 0 "lap-time: ~F secs~%" (* 0.0033333334 (the float s5-0)))
+      (if (< s5-0 (-> this best-lap-time))
+          (set! (-> this best-lap-time) s5-0)
+          )
+      )
+    )
+  (+! (-> this rstate lap-count) 1)
+  (set! (-> this max-lap-reached) (max (-> this max-lap-reached) (-> this rstate lap-count)))
+  (when (owner-is-local? (get-vehicle this))
+    (set! (-> this current-lap) (-> this rstate lap-count))
+    (let ((s5-1 (alloc-msg this 'lap-changed)))
+      (write-int8 s5-1 (-> this current-lap))
+      (write-int16 s5-1 (get-game-time *net-process-mgr*))
+      (send-msg this s5-1 -2 80)
+      (free-msg this s5-1)
+      )
+    (set! (-> *net-world* net-state green-room-stats laps (-> this player-num))
+          (the-as uint (-> this current-lap))
+          )
+    (send-event *net-world* 'green-room-player-stats-update (-> this player-num))
+    )
+  (cond
+    ((or (= (-> this current-lap) (-> this mgr lap-count))
+         (not (logtest? (-> *race-state* mesh flags) (race-mesh-flag laps)))
+         )
+     (finish-race this)
+     )
+    (else
+      (if (and (if (= (/ (-> this player-id) 2) (if *net-mgr*
+                                                    (-> *net-mgr* game-state local-machine-idx)
+                                                    0
+                                                    )
+                      )
+                   #t
+                   #f
+                   )
+               (> (-> this rstate lap-count) 0)
+               )
+          (play-lap-speech this)
+          )
+      )
+    )
+  0
+  (none)
+  )
+
+;; definition for method 100 of type net-player-race
+;; WARN: Return type mismatch int vs none.
+(defmethod finish-race ((this net-player-race))
+  (send-event this 'player-finished)
+  (when (cond
+          ((and (>= (-> this player-id) 0) (< (-> this player-id) 16))
+           (= (/ (-> this player-id) 2) (if *net-mgr*
+                                            (-> *net-mgr* game-state local-machine-idx)
+                                            0
+                                            )
+              )
+           )
+          (else
+            (let ((a0-8 (get-vehicle this)))
+              (if a0-8
+                  (owner-is-local? a0-8)
+                  )
+              )
+            )
+          )
+    (let ((s5-0 (alloc-msg this 'player-finished)))
+      (write-int32 s5-0 (-> this finish-time))
+      (send-msg this s5-0 -2 80)
+      (free-msg this s5-0)
+      )
+    )
+  (send-event (-> this mgr) 'player-finished)
+  0
+  (none)
+  )
+
+;; definition for method 91 of type net-player-race
+;; WARN: Return type mismatch symbol vs object.
+(defmethod use-target-cam? ((this net-player-race) (arg0 wvehicle))
+  (let ((a1-1 (get-vehicle this)))
+    (if a1-1
+        (use-target-cam-base-helper this a1-1 arg0 #t)
+        )
+    )
+  )
+
+;; definition for method 90 of type net-player-race
+;; WARN: Return type mismatch int vs none.
+(defmethod switch-vehicle-to-ai ((this net-player-race))
+  (with-pp
+    (let ((s5-0 (get-vehicle this)))
+      (when s5-0
+        (send-event (handle->process (-> s5-0 hud-hand)) 'kill-hud 0)
+        (send-event s5-0 'go 'race)
+        (when (!= *view-count* 1)
+          (when (< (-> *event-queue* length) (-> *event-queue* allocated-length))
+            (let ((v1-21 (-> *event-queue* data (-> *event-queue* length))))
+              (+! (-> *event-queue* length) 1)
+              (set! (-> v1-21 from-handle) (process->handle pp))
+              (set! (-> v1-21 to-handle) (process->handle s5-0))
+              (set! (-> v1-21 num-params) 2)
+              (set! (-> v1-21 message) 'set)
+              (set! (-> v1-21 param 0) (the-as uint 'camera))
+              (set! (-> v1-21 param 1) (the-as uint #t))
+              )
+            )
+          )
+        (logior! (-> s5-0 ai flags) (wvehicle-ai-state-flag race-finished))
+        (logclear! (-> s5-0 ai flags) (wvehicle-ai-state-flag seek-pickups use-weapons))
+        (update-ai-speed this s5-0)
+        (set! (-> this last-slice-change-time) (- (- (if *net-mgr*
+                                                         (-> *net-mgr* game-state time)
+                                                         0
+                                                         )
+                                                     (if *net-world*
+                                                         (-> *net-world* net-state game-start-time)
+                                                         0
+                                                         )
+                                                     )
+                                                  (if *net-world*
+                                                      (-> *net-world* net-state total-pause-time)
+                                                      0
+                                                      )
+                                                  )
+              )
+        )
+      )
+    (none)
+    )
+  )
+
+;; definition for method 104 of type net-player-race
+;; WARN: Return type mismatch int vs none.
+(defmethod update-race-line ((this net-player-race) (arg0 wvehicle))
+  (-> this rstate)
+  (when (and (-> this last-known-pos-valid) (!= (-> this last-slice) -1))
+    (let ((a0-2 (select-race-line (-> *race-state* mesh) (-> this last-known-pos) (-> this last-slice) 1.0 #f)))
+      (if a0-2
+          (set! (-> arg0 race line) a0-2)
+          )
+      )
+    )
+  0
+  (none)
+  )
+
+;; definition for method 105 of type net-player-race
+;; INFO: Used lq/sq
+;; WARN: Return type mismatch int vs none.
+(defmethod update-wrong-way ((this net-player-race) (arg0 wvehicle))
+  (let* ((v1-0 (-> this rstate))
+         (a0-1 (-> arg0 race line))
+         (s4-0 (handle->process (-> this wrong-way-bot)))
+         (v1-1
+           (and a0-1
+                (and (not *debug-player-vehicle-unkillable*)
+                     (-> this last-known-pos-valid)
+                     (logtest? (-> v1-0 flags) (racer-state-flag racing pre-start))
+                     (not (logtest? (-> v1-0 flags) (racer-state-flag finished)))
+                     (let ((s3-0 (new 'stack-no-clear 'race-line-query-info)))
+                       (set! (-> s3-0 query-position quad) (-> this last-known-pos quad))
+                       (set! (-> s3-0 angle-sum-distance) 0.0)
+                       (set! (-> s3-0 look-ahead-distance) 0.0)
+                       (set! (-> s3-0 current-slice) (-> this last-slice))
+                       (set! (-> s3-0 current-line) #f)
+                       (set! (-> s3-0 skip-gaps?) #t)
+                       (-> s3-0 query-position)
+                       (if (query-line-info a0-1 (the-as race-line-query-info (-> s3-0 query-position)))
+                           (or (and (not s4-0) (< (vector-dot (-> arg0 rbody lin-velocity) (-> s3-0 direction)) -61440.0))
+                               (and s4-0 (< (vector-dot (-> arg0 rbody lin-velocity) (-> s3-0 direction)) -20480.0))
+                               )
+                           )
+                       )
+                     )
+                )
+           )
+         )
+    (cond
+      (s4-0
+        (send-event s4-0 (if v1-1
+                             'enter
+                             'exit
+                             )
+                    )
+        )
+      (v1-1
+        (set! (-> this wrong-way-bot) (process->handle (wrong-way-spawn #f arg0 #f)))
+        )
+      )
+    )
+  0
+  (none)
+  )
+
+;; definition for method 70 of type net-player-race
+(defmethod finish-scheduled? ((this net-player-race))
+  (logtest? (-> this rstate flags) (racer-state-flag finished))
+  )
+
+;; definition for method 106 of type net-player-race
+;; WARN: Return type mismatch int vs none.
+(defmethod update-ai-speed ((this net-player-race) (arg0 wvehicle))
+  (cond
+    ((and (finish-scheduled? this) (not (logtest? (-> *race-state* mesh flags) (race-mesh-flag laps))))
+     (set! (-> arg0 ai desired-speed) 0.0)
+     )
+    ((logtest? (-> arg0 ai flags) (wvehicle-ai-state-flag race-finished))
+     (set! (-> arg0 ai desired-speed) (-> arg0 max-speed))
+     )
+    ((and (logtest? (-> arg0 race racer-state flags) (racer-state-flag racing))
+          (not (focus-test? arg0 dead))
+          (-> arg0 race line)
+          )
+     (let* ((s3-0 (-> *race-state* ai-tuning-indices))
+            (s0-0 (+ (-> s3-0 length) -1))
+            (s1-0 (-> this mgr lap-count))
+            )
+       (/ (the float (-> s3-0 length)) (the float s1-0))
+       (let ((s2-0 (-> *race-state* race-ai-tuning))
+             (s4-0
+               (the-as racer-state (send-event (-> *net-players* (-> *race-state* first-place-human-id)) 'get-racer-state))
+               )
+             )
+         (when s4-0
+           (let ((s5-1 (new 'stack-no-clear 'race-ai-speed-work)))
+             (mem-copy! (the-as pointer (-> s5-1 rstate)) (the-as pointer (-> arg0 race racer-state)) 92)
+             (set! (-> s5-1 line-length) (* 4096.0 (-> arg0 race line length)))
+             (set! (-> s5-1 lap) (-> s5-1 rstate lap))
+             (set! (-> s5-1 player-dist) (- (-> s4-0 end-of-race-dist) (-> s5-1 rstate end-of-race-dist)))
+             (set! (-> s5-1 adventure?) (= *game-mode* 'adventure))
+             (cond
+               ((and (-> s5-1 adventure?) (logtest? (-> *game-info* secrets) (game-secrets hero-mode)))
+                (set! (-> s5-1 tuning-idx) 0)
+                0
+                )
+               (else
+                 (set! (-> s5-1 tuning-idx)
+                       (-> s3-0 (the int (+ 0.5 (lerp-scale 0.0 (the float s0-0) (-> s5-1 lap) 0.0 (the float s1-0)))))
+                       )
+                 )
+               )
+             (let ((s3-1 (-> s2-0 (-> s5-1 tuning-idx))))
+               (let ((v1-47 (-> s3-1 tuning-entry (-> s5-1 rstate ai-rank))))
+                 (cond
+                   ((-> s5-1 adventure?)
+                    (set! (-> s5-1 base-speed)
+                          (+ (-> s3-1 base-speed adventure-minimum)
+                             (* (-> s3-1 base-speed adventure-diff-mod)
+                                (fmax 0.0 (- (-> s4-0 max-speed) (-> s3-1 base-speed adventure-minimum)))
+                                )
+                             )
+                          )
+                    )
+                   ((zero? (-> *net-world* net-state vehicle-class))
+                    (set! (-> s5-1 base-speed) (-> s3-1 base-speed exhibition-rookie))
+                    )
+                   ((= (-> *net-world* net-state vehicle-class) 1)
+                    (set! (-> s5-1 base-speed) (-> s3-1 base-speed exhibition-pro))
+                    )
+                   (else
+                     (set! (-> s5-1 base-speed) (-> s4-0 max-speed))
+                     )
+                   )
+                 (set! (-> s5-1 player-ahead-distance) (-> v1-47 player-ahead-distance))
+                 (set! (-> s5-1 ahead-speed-delta) (-> v1-47 ahead-speed-delta))
+                 (set! (-> s5-1 behind-speed-delta) (-> v1-47 behind-speed-delta))
+                 )
+               (set! (-> s5-1 rel-dist) (- (-> s5-1 player-dist) (-> s5-1 player-ahead-distance)))
+               (set! (-> s5-1 ahead-speed-mod)
+                     (lerp-scale 0.0 (-> s5-1 ahead-speed-delta) (-> s5-1 rel-dist) 0.0 (-> s3-1 ahead-threshold))
+                     )
+               (set! (-> s5-1 behind-speed-mod)
+                     (lerp-scale (-> s5-1 behind-speed-delta) 0.0 (-> s5-1 rel-dist) (-> s3-1 behind-threshold) 0.0)
+                     )
+               )
+             (set! (-> arg0 ai desired-speed)
+                   (+ (-> s5-1 base-speed) (-> s5-1 ahead-speed-mod) (-> s5-1 behind-speed-mod))
+                   )
+             )
+           )
+         )
+       )
+     )
+    )
+  0
+  (none)
+  )
+
+;; definition for method 56 of type net-player-race
+;; INFO: Used lq/sq
+(defmethod vehicle-update ((this net-player-race) (arg0 wvehicle))
+  (local-vars (v1-169 object) (v1-217 object) (s4-3 int))
+  (set! (-> this last-valid-vehicle-time)
+        (the-as time-frame (- (- (if *net-mgr*
+                                     (-> *net-mgr* game-state time)
+                                     0
+                                     )
+                                 (if *net-world*
+                                     (-> *net-world* net-state game-start-time)
+                                     0
+                                     )
+                                 )
+                              (if *net-world*
+                                  (-> *net-world* net-state total-pause-time)
+                                  0
+                                  )
+                              )
+                )
+        )
+  (when (!= *game-mode* 'adventure)
+    (when (and (>= (-> this player-id) 0) (< (-> this player-id) 16))
+      (let ((f30-0 (fmax 0.8 (fmin 1.0 (- 1.0 (* (/ (-> *race-state* longest-race-line-dist) 5000)
+                                                 (- (-> this rstate lap) (-> *race-state* rubberband-ref-lap))
+                                                 )
+                                          )
+                                   )
+                         )
+                   )
+            )
+        (let* ((v1-19 (-> *game-info* turbo-disabled))
+               (s4-0 arg0)
+               (a0-9 v1-19)
+               )
+          (if (and (and (>= a0-9 0) (< a0-9 24) (-> *net-players* a0-9))
+                   (and (!= v1-19 (-> s4-0 player-id))
+                        (not (is-friendly-fire-helper (get-vehicle (-> *net-players* v1-19)) s4-0))
+                        )
+                   )
+              (set! f30-0 (* 0.95 f30-0))
+              )
+          )
+        (seek! (-> this speed-factor) f30-0 (* 0.05 (seconds-per-frame)))
+        )
+      (set-speed-factor! arg0 (-> this speed-factor))
+      0
+      )
+    )
+  (let ((sv-16 (-> this rstate)))
+    (let ((sv-24 (- (- (if *net-mgr*
+                           (-> *net-mgr* game-state time)
+                           0
+                           )
+                       (if *net-world*
+                           (-> *net-world* net-state game-start-time)
+                           0
+                           )
+                       )
+                    (if *net-world*
+                        (-> *net-world* net-state total-pause-time)
+                        0
+                        )
+                    )
+                 )
+          )
+      (if (not (focus-test? arg0 dead))
+          (set! (-> sv-16 position quad) (-> arg0 root trans quad))
+          )
+      (when (not (finish-scheduled? this))
+        (cond
+          ((>= (-> sv-16 last-slice) 0)
+           (logior! (-> sv-16 flags) (racer-state-flag on-track))
+           (set! (-> this last-on-track-time) sv-24)
+           )
+          (else
+            (logclear! (-> sv-16 flags) (racer-state-flag on-track))
+            )
+          )
+        (cond
+          ((logtest? (-> *race-state* mesh flags) (race-mesh-flag laps))
+           (when (>= (-> sv-16 last-slice) 0)
+             (let ((v1-61 (min 3 (the int (* 4.0 (-> sv-16 lap-distance))))))
+               (cond
+                 ((= v1-61 (logand (+ (-> sv-16 lap-quadrant) 1) 3))
+                  (set! (-> sv-16 lap-quadrant) v1-61)
+                  (when (zero? v1-61)
+                    (if (logtest? (-> sv-16 flags) (racer-state-flag racing))
+                        (end-lap this)
+                        )
+                    (begin-lap this)
+                    )
+                  )
+                 ((= v1-61 (logand (+ (-> sv-16 lap-quadrant) -1) 3))
+                  (when (= v1-61 3)
+                    (set! (-> sv-16 lap-quadrant) v1-61)
+                    (+! (-> this rstate lap-count) -1)
+                    (set! (-> this current-lap) (-> this rstate lap-count))
+                    )
+                  )
+                 )
+               )
+             )
+           )
+          ((logtest? (-> sv-16 flags) (racer-state-flag racing))
+           (let ((v1-76 (new 'stack-no-clear 'inline-array 'vector 1)))
+             (when (= (-> this last-slice) (+ (-> *race-state* mesh slice-count) -1))
+               (vector-! (-> v1-76 0) (-> sv-16 position) (the-as vector (-> *race-state* finish-sphere)))
+               (if (and (< (vector-length-squared (-> v1-76 0)) (square (-> *race-state* finish-sphere r)))
+                        (< 0.0 (vector-dot (-> v1-76 0) (-> *race-state* finish-dir)))
+                        )
+                   (end-lap this)
+                   )
+               )
+             )
+           )
+          (else
+            (if (< 0.000001 (-> sv-16 lap-distance))
+                (begin-lap this)
+                )
+            )
+          )
+        )
+      )
+    (cond
+      ((finish-scheduled? this)
+       (set! (-> sv-16 lap) (the float (-> this mgr lap-count)))
+       (when (not (logtest? (-> this flags) (net-player-flag finish-speech)))
+         (cond
+           ((or (and (= *game-mode* 'adventure)
+                     (-> *game-info* playing-grand-prix?)
+                     (= (-> *game-info* grand-prix-index) 2)
+                     (begin
+                       (set! s4-3
+                             (when (!= (-> *last-game-mgr-grand-prix* (get-driver-type this)) (-> *net-game-mgr* pid))
+                               (set! (-> *game-info* this-race-grand-prix-score (get-driver-type this))
+                                     (the-as uint (calc-grand-prix-score this))
+                                     )
+                               (set! (-> *game-info* cumulative-grand-prix-score (get-driver-type this))
+                                     (the-as
+                                       uint
+                                       (+ (-> *game-info* cumulative-grand-prix-score-s32 (get-driver-type this)) (calc-grand-prix-score this))
+                                       )
+                                     )
+                               (set! s4-3 (-> *net-game-mgr* pid))
+                               (set! (-> *last-game-mgr-grand-prix* (get-driver-type this)) s4-3)
+                               s4-3
+                               )
+                             )
+                       (and s4-3 (sort-players *net-game-mgr* #t) (zero? (calc-player-rank (-> this player-id) #t)))
+                       )
+                     )
+                (and (or (!= *game-mode* 'adventure)
+                         (not (-> *game-info* playing-grand-prix?))
+                         (!= (-> *game-info* grand-prix-index) 2)
+                         )
+                     (or (or (and (= (if *net-world*
+                                         (the-as int (-> *net-world* task-node-info net-play-mode))
+                                         18
+                                         )
+                                     2
+                                     )
+                                  (!= (get-medal-reward-ignore-medal (* 0.0033333334 (the float (-> this score)))) 0)
+                                  )
+                             (and (or (= (if *net-world*
+                                             (the-as int (-> *net-world* task-node-info net-play-mode))
+                                             18
+                                             )
+                                         13
+                                         )
+                                      (and (= (if *net-world*
+                                                  (the-as int (-> *net-world* task-node-info net-play-mode))
+                                                  18
+                                                  )
+                                              1
+                                              )
+                                           (= (-> *net-game-mgr* human-ct) 1)
+                                           )
+                                      )
+                                  (!= (get-medal-reward-ignore-medal (the float (-> this score))) 0)
+                                  )
+                             )
+                         (let ((v1-156 (if *net-world*
+                                           (the-as int (-> *net-world* task-node-info net-play-mode))
+                                           18
+                                           )
+                                       )
+                               )
+                           (and (cond
+                                  ((or (= v1-156 2) (= v1-156 13))
+                                   #f
+                                   )
+                                  ((= v1-156 1)
+                                   (>= (-> *net-game-mgr* human-ct) 2)
+                                   )
+                                  (else
+                                    #t
+                                    )
+                                  )
+                                (and (sort-players *net-game-mgr* #f) (zero? (calc-player-rank (-> this player-id) #f)))
+                                )
+                           )
+                         )
+                     )
+                )
+            (cond
+              ((and (= (/ (-> this player-id) 2) (if *net-mgr*
+                                                     (-> *net-mgr* game-state local-machine-idx)
+                                                     0
+                                                     )
+                       )
+                    (and (>= (-> this player-id) 0) (< (-> this player-id) 16))
+                    )
+               (set! v1-169
+                     (and (= *game-mode* 'adventure)
+                          (-> *game-info* playing-grand-prix?)
+                          (let ((sv-52 (-> (get-open-task-node-info) gp-win-speech)))
+                            (cond
+                              ((nonzero? sv-52)
+                               (let* ((s4-10 (-> sv-52 length))
+                                      (s3-3 0)
+                                      (v1-178 (-> sv-52 s3-3))
+                                      )
+                                 (while (< s3-3 s4-10)
+                                   (when (nonzero? (talker-spawn-func (-> *talker-speech* v1-178) *entity-pool* (target-pos 0) (the-as region #f)))
+                                     (set! v1-169 #t)
+                                     (goto cfg-155)
+                                     )
+                                   (+! s3-3 1)
+                                   (set! v1-178 (-> sv-52 s3-3))
+                                   )
+                                 )
+                               #f
+                               )
+                              (else
+                                #f
+                                )
+                              )
+                            )
+                          )
+                     )
+               (label cfg-155)
+               (cond
+                 (v1-169
+                   )
+                 (else
+                   (play-win-speech this)
+                   )
+                 )
+               )
+              ((or (!= *game-mode* 'adventure) (not (-> *game-info* playing-grand-prix?)))
+               (cond
+                 ((and (= (net-world-method-86 *net-world* 20) -1)
+                       (or (!= (net-world-method-86 *net-world* 19) -1) (and (rand-vu-percent? 0.5) (pecker-can-speak?)))
+                       )
+                  (play-on-channel
+                    *speech-control*
+                    this
+                    (the-as uint 7)
+                    (speech-type announce-race-end)
+                    (the-as string #f)
+                    #f
+                    (seconds 1)
+                    )
+                  )
+                 ((= (net-world-method-86 *net-world* 19) -1)
+                  (play-on-channel
+                    *speech-control*
+                    this
+                    (the-as uint 6)
+                    (speech-type announce-race-end)
+                    (the-as string #f)
+                    #f
+                    (seconds 1)
+                    )
+                  )
+                 )
+               )
+              )
+            )
+           ((and (= (/ (-> this player-id) 2) (if *net-mgr*
+                                                  (-> *net-mgr* game-state local-machine-idx)
+                                                  0
+                                                  )
+                    )
+                 (and (>= (-> this player-id) 0) (< (-> this player-id) 16))
+                 )
+            (set! v1-217
+                  (and (= *game-mode* 'adventure)
+                       (-> *game-info* playing-grand-prix?)
+                       (let ((sv-60 (-> (get-open-task-node-info) gp-finish-speech)))
+                         (cond
+                           ((nonzero? sv-60)
+                            (let* ((s4-12 (-> sv-60 length))
+                                   (s3-4 0)
+                                   (v1-226 (-> sv-60 s3-4))
+                                   )
+                              (while (< s3-4 s4-12)
+                                (when (nonzero? (talker-spawn-func (-> *talker-speech* v1-226) *entity-pool* (target-pos 0) (the-as region #f)))
+                                  (set! v1-217 #t)
+                                  (goto cfg-198)
+                                  )
+                                (+! s3-4 1)
+                                (set! v1-226 (-> sv-60 s3-4))
+                                )
+                              )
+                            #f
+                            )
+                           (else
+                             #f
+                             )
+                           )
+                         )
+                       )
+                  )
+            (label cfg-198)
+            (cond
+              (v1-217
+                )
+              (else
+                (play-lose-speech this)
+                )
+              )
+            )
+           )
+         (logior! (-> this flags) (net-player-flag finish-speech))
+         )
+       )
+      ((logtest? (-> sv-16 flags) (racer-state-flag racing))
+       (set! (-> sv-16 lap) (+ (-> sv-16 lap-distance) (the float (-> this current-lap))))
+       )
+      (else
+        (set! (-> sv-16 lap) 0.0)
+        )
+      )
+    (if (and (logtest? (-> *race-state* mesh flags) (race-mesh-flag kill-off-mesh))
+             (< 409600.0 (vector-vector-xz-distance (-> arg0 root trans) (-> sv-16 last-race-mesh-position)))
+             )
+        (send-event this 'kill-vehicle)
+        )
+    (when (and (logtest? (-> sv-16 flags) (racer-state-flag on-track))
+               (!= (-> sv-16 last-slice) (-> this last-slice))
+               (or (not (logtest? (-> arg0 rbody flags) (rigid-body-flag enable-physics)))
+                   (not (logtest? (-> arg0 v-flags) (vehicle-flag in-air)))
+                   )
+               )
+      (set! (-> this last-slice) (-> sv-16 last-slice))
+      (set! (-> this last-slice-change-time) (- (- (if *net-mgr*
+                                                       (-> *net-mgr* game-state time)
+                                                       0
+                                                       )
+                                                   (if *net-world*
+                                                       (-> *net-world* net-state game-start-time)
+                                                       0
+                                                       )
+                                                   )
+                                                (if *net-world*
+                                                    (-> *net-world* net-state total-pause-time)
+                                                    0
+                                                    )
+                                                )
+            )
+      )
+    (when (and (logtest? (-> sv-16 flags) (racer-state-flag on-track))
+               (not (logtest? (vehicle-flag in-air sinking) (-> arg0 v-flags)))
+               (logtest? (-> arg0 v-flags) (vehicle-flag on-ground))
+               (not (logtest? (-> arg0 focus-status) (focus-status dead)))
+               )
+      (set! (-> this last-on-track-pos quad) (-> arg0 root trans quad))
+      (quaternion-copy! (-> this last-on-track-rot) (-> arg0 root rotation))
+      )
+    (if (and (>= (-> this player-id) 0) (< (-> this player-id) 16))
+        (update-race-line this arg0)
+        )
+    (cond
+      ((owner-is-local? arg0)
+       (cond
+         ((and (and (>= (-> this player-id) 0) (< (-> this player-id) 16)) (not (finish-scheduled? this)))
+          (update-wrong-way this arg0)
+          )
+         (else
+           (when (and (not (logtest? (-> sv-16 flags) (racer-state-flag finished)))
+                      (!= (-> this last-slice-change-time) -1)
+                      (not (logtest? (vehicle-flag ghost) (-> arg0 v-flags)))
+                      (>= (- (- (- (if *net-mgr*
+                                       (-> *net-mgr* game-state time)
+                                       0
+                                       )
+                                   (if *net-world*
+                                       (-> *net-world* net-state game-start-time)
+                                       0
+                                       )
+                                   )
+                                (if *net-world*
+                                    (-> *net-world* net-state total-pause-time)
+                                    0
+                                    )
+                                )
+                             (-> this last-slice-change-time)
+                             )
+                          3000
+                          )
+                      )
+             (send-event arg0 'go 'explode)
+             (set! (-> this last-slice-change-time) (+ (- (- 9000 (if *net-world*
+                                                                      (-> *net-world* net-state total-pause-time)
+                                                                      0
+                                                                      )
+                                                             )
+                                                          (if *net-world*
+                                                              (-> *net-world* net-state game-start-time)
+                                                              0
+                                                              )
+                                                          )
+                                                       (if *net-mgr*
+                                                           (-> *net-mgr* game-state time)
+                                                           0
+                                                           )
+                                                       )
+                   )
+             (if (= (-> sv-16 last-slice) -1)
+                 (set! (-> sv-16 last-slice) (-> this last-slice))
+                 )
+             )
+           (update-ai-speed this arg0)
+           )
+         )
+       )
+      (else
+        (let ((v1-341 (- (- (- (if *net-mgr*
+                                   (-> *net-mgr* game-state time)
+                                   0
+                                   )
+                               (if *net-world*
+                                   (-> *net-world* net-state game-start-time)
+                                   0
+                                   )
+                               )
+                            (if *net-world*
+                                (-> *net-world* net-state total-pause-time)
+                                0
+                                )
+                            )
+                         (-> this last-lap-update-time)
+                         )
+                      )
+              )
+          (if (and (!= (-> this last-lap-update-time) -1) (< v1-341 1500))
+              (set! (-> sv-16 lap-count) (-> this current-lap))
+              )
+          )
+        )
+      )
+    )
+  ((method-of-type net-player vehicle-update) this arg0)
+  (none)
+  )
+
+;; definition for method 51 of type net-player-race
+(defmethod init! ((this net-player-race) (arg0 int))
+  (set! (-> this finish-time) -1)
+  (set! (-> this current-lap) 0)
+  (set! (-> this last-lap-update-time) -1)
+  (set! (-> this last-slice) -1)
+  (set! (-> this best-lap-time) #x7fffffff)
+  (set! (-> this last-on-track-time) (- (- (if *net-mgr*
+                                               (-> *net-mgr* game-state time)
+                                               0
+                                               )
+                                           (if *net-world*
+                                               (-> *net-world* net-state game-start-time)
+                                               0
+                                               )
+                                           )
+                                        (if *net-world*
+                                            (-> *net-world* net-state total-pause-time)
+                                            0
+                                            )
+                                        )
+        )
+  (set! (-> this last-slice-change-time) (- (- (if *net-mgr*
+                                                   (-> *net-mgr* game-state time)
+                                                   0
+                                                   )
+                                               (if *net-world*
+                                                   (-> *net-world* net-state game-start-time)
+                                                   0
+                                                   )
+                                               )
+                                            (if *net-world*
+                                                (-> *net-world* net-state total-pause-time)
+                                                0
+                                                )
+                                            )
+        )
+  (set! (-> this speed-factor) 1.0)
+  (set! (-> this max-lap-reached) 0)
+  (let ((t9-0 (method-of-type net-player init!)))
+    (t9-0 this arg0)
+    )
+  (let ((a2-0 (-> *net-world* net-state players (-> this player-id) player-num)))
+    (set! (-> this racer-idx) a2-0)
+    (set! (-> this rstate) (-> *race-state* racer-array a2-0))
+    (race-state-method-9 *race-state* (the-as process-drawable #f) a2-0)
+    )
+  (none)
+  )
+
+;; definition for method 46 of type net-player-race
+;; WARN: Return type mismatch int vs none.
+(defmethod write-player-state ((this net-player-race) (arg0 mem-buffer))
+  (let ((t9-0 (method-of-type net-player write-player-state)))
+    (t9-0 this arg0)
+    )
+  (write-int32 arg0 (-> this finish-time))
+  (write-int8 arg0 (-> this current-lap))
+  0
+  (none)
+  )
+
+;; definition for method 47 of type net-player-race
+;; WARN: Return type mismatch int vs none.
+(defmethod read-player-state ((this net-player-race) (arg0 mem-buffer))
+  (let ((t9-0 (method-of-type net-player read-player-state)))
+    (t9-0 this arg0)
+    )
+  (set! (-> this finish-time) (read-int32 arg0))
+  (set! (-> this current-lap) (read-int8 arg0))
+  0
+  (none)
+  )
+
+;; definition for method 48 of type net-player-race
+;; WARN: disable def twice: 430. This may happen when a cond (no else) is nested inside of another conditional, but it should be rare.
+(defmethod handle-events ((this net-player-race) (arg0 process) (arg1 int) (arg2 symbol) (arg3 event-message-block))
+  (with-pp
+    (case arg2
+      (('game-finished)
+       (when (and (= (-> arg3 param 0) 'finish)
+                  (not (finish-scheduled? this))
+                  (>= (-> this player-id) 0)
+                  (< (-> this player-id) 16)
+                  )
+         (logior! (-> this rstate flags) (racer-state-flag no-finish-time))
+         (send-event this 'player-finished)
+         )
+       )
+      (('player-finished)
+       (when (not (finish-scheduled? this))
+         (logior! (-> this rstate flags) (racer-state-flag finished))
+         (if (= (if *net-mgr*
+                    (-> *net-mgr* game-state local-machine-idx)
+                    0
+                    )
+                (-> *net-mgr* game-state session-master-idx)
+                )
+             (generate-random-stats this)
+             )
+         (let ((v1-27 (- (- (- (if *net-mgr*
+                                   (-> *net-mgr* game-state time)
+                                   0
+                                   )
+                               (if *net-world*
+                                   (-> *net-world* net-state game-start-time)
+                                   0
+                                   )
+                               )
+                            (if *net-world*
+                                (-> *net-world* net-state total-pause-time)
+                                0
+                                )
+                            )
+                         (-> *race-state* start-time)
+                         )
+                      )
+               )
+           (if (and (= (if *net-world*
+                           (the-as int (-> *net-world* task-node-info net-play-mode))
+                           18
+                           )
+                       3
+                       )
+                    (= (-> this player-id) 16)
+                    )
+               (set! v1-27 (the-as int (-> *ghost-rec* total-time)))
+               )
+           (if (= (-> this finish-time) -1)
+               (set! (-> this finish-time) v1-27)
+               )
+           )
+         (on-game-finished this 'finish)
+         (when (and (= (if *net-mgr*
+                           (-> *net-mgr* game-state local-machine-idx)
+                           0
+                           )
+                       (-> *net-mgr* game-state session-master-idx)
+                       )
+                    (not (and (>= (-> this player-id) 0) (< (-> this player-id) 16)))
+                    )
+           (let ((v1-40 (get-vehicle this)))
+             (when v1-40
+               (logior! (-> v1-40 ai flags) (wvehicle-ai-state-flag race-finished))
+               (logclear! (-> v1-40 ai flags) (wvehicle-ai-state-flag seek-pickups use-weapons))
+               )
+             )
+           )
+         (set-time! (-> this state-time))
+         #t
+         )
+       )
+      (('kill-vehicle)
+       (when (and (= (/ (-> this player-id) 2) (if *net-mgr*
+                                                   (-> *net-mgr* game-state local-machine-idx)
+                                                   0
+                                                   )
+                     )
+                  (and (>= (-> this player-id) 0) (< (-> this player-id) 16))
+                  (and (not *debug-player-vehicle-unkillable*)
+                       (< (-> this next-spawn-time) (current-time))
+                       (and (not (or (handle->process (-> *target-camera-runtime* vehicle-release-timer)) (target-camera-active?)))
+                            (< *target-cam-off-time* (current-time))
+                            )
+                       )
+                  )
+         (let ((s5-1 (get-vehicle this)))
+           (when (and s5-1 (not (logtest? (-> s5-1 focus-status) (focus-status dead))))
+             (let ((a0-66 (handle->process (-> this wrong-way-bot))))
+               (if a0-66
+                   (send-event a0-66 'exit)
+                   )
+               )
+             (wrong-way-spawn #f s5-1 #t)
+             (when (not (finish-scheduled? this))
+               (cam-reconnect *setting-control* (view-get-active-index) pp 'interp-time 'abs 0.0 0)
+               (cam-reconnect *setting-control* (view-get-active-index) pp 'mode-name 'cam-vehicle-crash 0.0 0)
+               (cam-connect-pers
+                 *setting-control*
+                 (view-get-active-index)
+                 'crash-cam-force-freeze
+                 (seconds 3.5)
+                 'crash-cam-force-freeze
+                 #t
+                 0.0
+                 0
+                 )
+               )
+             )
+           )
+         )
+       )
+      (('get-weapon-mask)
+       (cond
+         ((and (not (and (>= (-> this player-id) 0) (< (-> this player-id) 16)))
+               (and (= *game-mode* 'adventure)
+                    (not (-> *game-info* playing-grand-prix?))
+                    (logtest? (-> *game-info* secrets) (game-secrets hero-mode))
+                    (= (-> *net-world* task-info task-level) (task-level peak))
+                    )
+               )
+          32
+          )
+         ((or (and (>= (-> this player-id) 0) (< (-> this player-id) 16))
+              (< (/ (-> this rstate lap) (the float (-> this mgr lap-count))) 0.7)
+              )
+          ((method-of-type net-player handle-events) this arg0 arg1 arg2 arg3)
+          )
+         (else
+           32
+           )
+         )
+       )
+      (('get-racer-state)
+       (-> this rstate)
+       )
+      (('waiting-race-start)
+       (go (method-of-object this waiting))
+       )
+      (('begin-race)
+       (go (method-of-object this running))
+       )
+      (('race-count-down)
+       (send-event (get-vehicle this) 'set 'start-boost-latch)
+       )
+      (('kill-outside-range)
+       (let ((s4-1 (command-get-int (-> arg3 param 0) 0))
+             (v1-105 (command-get-int (-> arg3 param 1) 0))
+             (a0-92 (-> this rstate last-slice))
+             )
+         (when (or (< a0-92 s4-1) (< v1-105 a0-92))
+           (when (< (-> *event-queue* length) (-> *event-queue* allocated-length))
+             (let ((v0-1 (the-as object (-> *event-queue* data (-> *event-queue* length)))))
+               (+! (-> *event-queue* length) 1)
+               (set! (-> (the-as event-message-block v0-1) from-handle) (process->handle pp))
+               (set! (-> (the-as event-message-block v0-1) to-handle) (process->handle this))
+               (set! (-> (the-as event-message-block v0-1) num-params) 0)
+               (set! (-> (the-as event-message-block v0-1) message) 'kill-vehicle)
+               v0-1
+               )
+             )
+           )
+         )
+       )
+      (else
+        ((method-of-type net-player handle-events) this arg0 arg1 arg2 arg3)
+        )
+      )
+    )
+  )
+
+;; definition for method 17 of type net-player-race
+;; WARN: Return type mismatch object vs none.
+(defmethod handle-net-msg ((this net-player-race) (arg0 symbol) (arg1 mem-buffer) (arg2 int))
+  (case arg0
+    (('lap-changed)
+     (let ((s4-0 (read-int8 arg1))
+           (v1-4 (expand-game-time *net-process-mgr* (read-int16 arg1)))
+           )
+       (set! (-> this current-lap) s4-0)
+       (set! (-> this last-lap-update-time) v1-4)
+       )
+     (set! (-> *net-world* net-state green-room-stats laps (-> this player-num))
+           (the-as uint (-> this current-lap))
+           )
+     )
+    (('player-finished)
+     (set! (-> this finish-time) (read-int32 arg1))
+     (if (not (logtest? (-> this rstate flags) (racer-state-flag finished)))
+         (finish-race this)
+         )
+     )
+    (else
+      ((method-of-type net-player handle-net-msg) this arg0 arg1 arg2)
+      )
+    )
+  (none)
+  )
+
+;; definition for method 55 of type net-player-race
+;; WARN: Return type mismatch int vs none.
+(defmethod update-vehicle-stats ((this net-player-race))
+  (call-parent-method this)
+  (set! (-> this health) (the-as uint 255))
+  0
+  (none)
+  )
+
+;; definition for method 59 of type net-player-race
+;; WARN: Return type mismatch int vs none.
+(defmethod init-spawn-params ((this net-player-race) (arg0 vehicle-spawn-params))
+  (set! (-> arg0 behavior) (vehicle-behavior race))
+  0
+  (none)
+  )
+
+;; definition for method 52 of type net-player-race
+;; WARN: Return type mismatch object vs symbol.
+(defmethod can-spawn-vehicle? ((this net-player-race))
+  (let ((t9-0 (method-of-type net-player can-spawn-vehicle?)))
+    (the-as symbol (and (t9-0 this) (-> this rstate)))
+    )
+  )
+
+;; definition for method 102 of type net-player-race
+;; INFO: Used lq/sq
+(defmethod find-best-respawn-position ((this net-player-race) (arg0 vector) (arg1 quaternion))
+  (let ((sv-192 (new 'stack 'race-line-query-info)))
+    (let ((sv-196 (new-stack-vector0)))
+      )
+    (let ((sv-200 (new-stack-vector0)))
+      )
+    (let ((sv-204 (new 'stack-no-clear 'vector)))
+      )
+    (let ((sv-208 (new 'stack-no-clear 'vector)))
+      )
+    (let ((sv-212 (-> this last-on-track-pos)))
+      (let ((sv-216 (-> this rstate)))
+        (quaternion-copy! arg1 (-> this last-on-track-rot))
+        (set! (-> sv-192 query-position quad) (-> sv-212 quad))
+        (set! (-> sv-192 angle-sum-distance) 0.0)
+        (set! (-> sv-192 look-ahead-distance) 0.0)
+        (set! (-> sv-192 current-slice) (-> this last-slice))
+        (let ((a0-6 (-> sv-216 last-race-line)))
+          (when (not a0-6)
+            (set! a0-6 (select-race-line (-> *race-state* mesh) sv-212 (-> this last-slice) 1.0 #f))
+            (if (not a0-6)
+                (return #f)
+                )
+            )
+          (when (not (and a0-6 (query-line-info a0-6 sv-192)))
+            (format 0 "ERROR: <DL> Failed to find race-line in net-player-race::find-best-respawn-position~%")
+            (return #f)
+            )
+          )
+        )
+      (let ((s3-0 (new 'stack-no-clear 'vector))
+            (s2-0 (new 'stack-no-clear 'vector))
+            (f30-0 61440.0)
+            )
+        (vector-cross! s2-0 *up-vector* (-> sv-192 direction))
+        (vector-normalize! s2-0 1.0)
+        (dotimes (s1-0 3)
+          (set! (-> s3-0 quad) (-> sv-192 nearest-position quad))
+          (case s1-0
+            ((1)
+             (vector+float*! s3-0 s3-0 s2-0 f30-0)
+             )
+            ((2)
+             (vector+float*! s3-0 s3-0 s2-0 (- f30-0))
+             )
+            )
+          (if (adjust-spawn-position this arg0 (-> arg1 vec) (-> sv-192 direction) s3-0 sv-212)
+              (return #t)
+              )
+          )
+        )
+      )
+    )
+  #f
+  )
+
+;; definition for method 60 of type net-player-race
+;; INFO: Used lq/sq
+(defmethod on-vehicle-spawn ((this net-player-race) (arg0 wvehicle))
+  (send-event arg0 'set 'setup-race (-> this racer-idx))
+  (set! (-> this rstate position quad) (-> arg0 root trans quad))
+  ((method-of-type net-player on-vehicle-spawn) this arg0)
+  (none)
+  )
+
+;; definition for method 73 of type net-player-race
+;; WARN: Return type mismatch int vs none.
+(defmethod play-win-speech ((this net-player-race))
+  (play-on-channel
+    *speech-control*
+    this
+    (-> this speech-id)
+    (speech-type race-finish-win)
+    (the-as string #f)
+    #f
+    (seconds 1)
+    )
+  0
+  (none)
+  )
+
+;; definition for method 75 of type net-player-race
+;; WARN: Return type mismatch int vs none.
+(defmethod play-lose-speech ((this net-player-race))
+  (play-on-channel
+    *speech-control*
+    this
+    (-> this speech-id)
+    (speech-type race-finish-lose)
+    (the-as string #f)
+    #f
+    (seconds 1)
+    )
+  0
+  (none)
+  )
+
+;; definition for method 72 of type net-player-race
+;; WARN: Return type mismatch int vs none.
+(defmethod speak-start ((this net-player-race))
+  (let ((s5-0 (!= (net-world-method-86 *net-world* 19) -1))
+        (s4-0 (!= (net-world-method-86 *net-world* 20) -1))
+        )
+    (cond
+      ((and (rand-vu-percent? 0.66) (not s5-0) (not s4-0))
+       (cond
+         ((and (not s4-0) (or s5-0 (and (rand-vu-percent? 0.5) (pecker-can-speak?))))
+          (play-on-channel
+            *speech-control*
+            this
+            (the-as uint 7)
+            (speech-type announce-race-start)
+            (the-as string #f)
+            #f
+            (seconds 1)
+            )
+          )
+         ((not s5-0)
+          (play-on-channel
+            *speech-control*
+            this
+            (the-as uint 6)
+            (speech-type announce-race-start)
+            (the-as string #f)
+            #f
+            (seconds 1)
+            )
+          )
+         )
+       )
+      (else
+        (play-on-channel
+          *speech-control*
+          this
+          (-> this speech-id)
+          (speech-type race-start)
+          (the-as string #f)
+          #f
+          (seconds 1)
+          )
+        )
+      )
+    )
+  0
+  (none)
+  )
+
+;; definition for method 103 of type net-player-race
+;; WARN: Return type mismatch int vs none.
+(defmethod play-lap-speech ((this net-player-race))
+  (let ((s3-0 (-> this rstate lap-count))
+        (s2-0 (-> this mgr lap-count))
+        (s5-0 (the-as int (-> this speech-id)))
+        (s4-0 8)
+        )
+    (cond
+      ((and (= (get-driver-type this) 0) (rand-vu-percent? 0.5) (= (net-world-method-86 *net-world* 18) -1))
+       (set! s5-0 2)
+       (cond
+         ((= s2-0 1)
+          (set! s4-0 11)
+          )
+         ((and (= s3-0 1) (nonzero? (get-channel-len *speech-control* s5-0 (speech-type lap-count-1))))
+          (set! s4-0 12)
+          )
+         (else
+           (set! s5-0 (the-as int (-> this speech-id)))
+           )
+         )
+       )
+      ((= s2-0 1)
+       (set! s4-0 11)
+       )
+      (else
+        (if (and (= s3-0 1) (nonzero? (get-channel-len *speech-control* s5-0 (speech-type lap-count-1))))
+            (set! s4-0 12)
+            )
+        )
+      )
+    (play-on-channel
+      *speech-control*
+      this
+      (the-as uint s5-0)
+      (the-as speech-type s4-0)
+      (the-as string #f)
+      #f
+      (seconds 1)
+      )
+    )
+  (set-time! (-> this last-speech-time))
+  0
+  (none)
+  )
+
+;; definition for method 83 of type net-player-race
+;; WARN: Return type mismatch int vs none.
+(defmethod play-passing-speech ((this net-player-race))
+  (when (not (finish-scheduled? this))
+    (play-on-channel
+      *speech-control*
+      this
+      (-> this speech-id)
+      (speech-type passing)
+      (the-as string #f)
+      #f
+      (seconds 4)
+      )
+    (set-time! (-> this last-speech-time))
+    )
+  0
+  (none)
+  )
+
+;; definition for method 82 of type net-player-race
+(defmethod play-bumping-speech ((this net-player-race))
+  (if (not (finish-scheduled? this))
+      ((method-of-type net-player play-bumping-speech) this)
+      )
+  (none)
+  )
+
+;; definition for method 85 of type net-player-race
+(defmethod play-taking-hits-speech ((this net-player-race))
+  (if (not (finish-scheduled? this))
+      ((method-of-type net-player play-taking-hits-speech) this)
+      )
+  (none)
+  )
+
+;; definition for method 62 of type net-game-mgr-race
+(defmethod include-in-ranking? ((this net-game-mgr-race) (arg0 net-player))
+  (if (-> (the-as net-player-race arg0) rstate)
+      #t
+      #f
+      )
+  )
+
+;; definition for method 61 of type net-player-race
+(defmethod player-score-higher? ((this net-player-race) (arg0 net-player))
+  (let* ((a2-0 arg0)
+         (a1-1 (-> this rstate))
+         (v1-0 (-> (the-as net-player-race a2-0) rstate))
+         )
+    (cond
+      ((or (not v1-0) (not (logtest? (-> v1-0 flags) (racer-state-flag racing))))
+       #t
+       )
+      ((or (not a1-1) (not (logtest? (-> a1-1 flags) (racer-state-flag racing))))
+       #f
+       )
+      ((and (logtest? (-> a1-1 flags) (racer-state-flag finished))
+            (not (logtest? (-> a1-1 flags) (racer-state-flag no-finish-time)))
+            )
+       (if (and (logtest? (-> v1-0 flags) (racer-state-flag finished))
+                (not (logtest? (-> v1-0 flags) (racer-state-flag no-finish-time)))
+                )
+           (< (-> this finish-time) (-> (the-as net-player-race a2-0) finish-time))
+           #t
+           )
+       )
+      ((and (logtest? (-> v1-0 flags) (racer-state-flag finished))
+            (not (logtest? (-> v1-0 flags) (racer-state-flag no-finish-time)))
+            )
+       #f
+       )
+      ((< (-> v1-0 lap) (-> a1-1 lap))
+       #t
+       )
+      ((< (-> a1-1 lap) (-> v1-0 lap))
+       #f
+       )
+      ((and (>= (-> this player-id) 0) (< (-> this player-id) 16))
+       #t
+       )
+      (else
+        #f
+        )
+      )
+    )
+  )
+
+;; definition for method 80 of type net-player-race
+(defmethod player-score-same? ((this net-player-race) (arg0 net-player))
+  #f
+  )
+
+;; definition for method 107 of type net-player-race
+(defmethod get-racer-ahead ((this net-player-race))
+  (let ((sv-16 (-> this rstate))
+        (v1-2 (-> *race-state* racer-count))
+        (a0-2 (-> *race-state* racer-array))
+        (v0-0 (the-as racer-state #f))
+        )
+    (dotimes (a1-0 v1-2)
+      (let ((f0-0 (-> a0-2 a1-0 lap)))
+        (if (and (< (-> sv-16 lap) f0-0) (or (not v0-0) (< f0-0 (-> v0-0 lap))))
+            (set! v0-0 (-> a0-2 a1-0))
+            )
+        )
+      )
+    v0-0
+    )
+  )
+
+;; definition of type race-mesh-debug
+(deftype race-mesh-debug (process)
+  ((mesh  race-mesh)
+   )
+  (:state-methods
+    idle
+    )
+  )
+
+;; definition for method 3 of type race-mesh-debug
+(defmethod inspect ((this race-mesh-debug))
+  (when (not this)
+    (set! this this)
+    (goto cfg-4)
+    )
+  (let ((t9-0 (method-of-type process inspect)))
+    (t9-0 this)
+    )
+  (format #t "~2Tmesh: ~A~%" (-> this mesh))
+  (label cfg-4)
+  this
+  )
+
+;; failed to figure out what this is:
+(defstate idle (race-mesh-debug)
+  :virtual #t
+  :code sleep-code
+  :post (behavior ()
+    (debug-draw-edges (-> self mesh))
+    )
+  )
+
+;; definition for function race-mesh-debug-init-by-other
+(defbehavior race-mesh-debug-init-by-other race-mesh-debug ((arg0 race-mesh))
+  (set! (-> self mesh) arg0)
+  (go-virtual idle)
+  )
+
+;; definition for function spawn-race-mesh-debug
+;; WARN: Return type mismatch (pointer process) vs (pointer race-mesh-debug).
+(defun spawn-race-mesh-debug ((arg0 string))
+  (kill-by-type race-mesh-debug *active-pool*)
+  (let ((gp-1 (entity-by-name arg0)))
+    (the-as
+      (pointer race-mesh-debug)
+      (if gp-1
+          (process-spawn race-mesh-debug (-> (the-as entity-race-mesh gp-1) race-mesh) :name "race-mesh-debug")
+          )
+      )
+    )
+  )

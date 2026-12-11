@@ -6,5 +6,5 @@
   "tpage-2635.go"
   "tpage-3971.go"
   "tpage-2636.go"
-  "desisle-vis.o"
+  "desisle-vis.go"
  ))

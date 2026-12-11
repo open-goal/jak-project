@@ -1351,34 +1351,26 @@
 
 ;; WARN: disable def twice: 62. This may happen when a cond (no else) is nested inside of another conditional, but it should be rare.
 (defmethod should-hide? ((this crate))
-  (with-pp
-    (cond
-      ((or (and (> (-> this fact suck-count) 0) (< (you-suck-stage *game-info* #f 0) (-> this fact suck-count)))
-           (-> *setting-control* user-current hide-crates?)
-           )
-       #t
-       )
-      ((logtest? (actor-option cond-low-ammo) (-> this fact options))
-       (case (-> this fact pickup-type)
-         (((pickup-type ammo-yellow) (pickup-type ammo-red) (pickup-type ammo-blue) (pickup-type ammo-dark))
-          (let ((a1-4 (new 'stack-no-clear 'event-message-block)))
-            (set! (-> a1-4 from) (process->ppointer pp))
-            (set! (-> a1-4 num-params) 1)
-            (set! (-> a1-4 message) 'test-pickup)
-            (set! (-> a1-4 param 0) (the-as uint (-> this fact pickup-type)))
-            (let ((v1-17 (the-as float (send-event-function *target* a1-4))))
-              (or (not v1-17) (< 10.0 v1-17))
-              )
-            )
+  (cond
+    ((or (and (> (-> this fact suck-count) 0) (< (you-suck-stage *game-info* #f 0) (-> this fact suck-count)))
+         (-> *setting-control* user-current hide-crates?)
+         )
+     #t
+     )
+    ((logtest? (actor-option cond-low-ammo) (-> this fact options))
+     (case (-> this fact pickup-type)
+       (((pickup-type ammo-yellow) (pickup-type ammo-red) (pickup-type ammo-blue) (pickup-type ammo-dark))
+        (let ((v1-17 (the-as float (send-event *target* 'test-pickup (-> this fact pickup-type)))))
+          (or (not v1-17) (< 10.0 v1-17))
           )
-         (else
-           #f
-           )
+        )
+       (else
+         #f
          )
        )
-      (else
-        #f
-        )
+     )
+    (else
+      #f
       )
     )
   )

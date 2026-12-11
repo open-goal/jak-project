@@ -1,10 +1,10 @@
 ("ASHVL3.DGO"
- ("wheel-t-ag.o"
+ ("wheel-t-ag.go"
   "wombat-chassis-ag.go"
   "wombat-door-e-ag.go"
   "wombat-hood-e-ag.go"
   "wombat-r-fender-b-ag.go"
   "wombat-roof-b-ag.go"
   "wombat-trunk-d-ag.go"
-  "ashvl3.o"
+  "ashvl3.go"
  ))

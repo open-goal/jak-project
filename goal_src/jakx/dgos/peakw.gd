@@ -4,5 +4,5 @@
   "peak-part.o"
   "peak-obs.o"
   "tpage-2734.go"
-  "peakw.o"
+  "peakw.go"
  ))

@@ -378,6 +378,11 @@ TP_Type DecompilerTypeSystem::tp_lca(const TP_Type& existing,
         // a bit lazy here, but I don't think you can ever merge these.
         *changed = true;
         return TP_Type::make_from_ts("int");
+      case TP_Type::Kind::LEFT_SHIFTED_BITFIELD:
+      case TP_Type::Kind::PCPYUD_BITFIELD:
+      case TP_Type::Kind::PCPYUD_BITFIELD_AND:
+        *changed = true;
+        return TP_Type::make_from_ts("int");
 
       case TP_Type::Kind::VIRTUAL_METHOD:
         // never allow this to remain method
@@ -504,6 +509,7 @@ int DecompilerTypeSystem::get_format_arg_count(const std::string& str) const {
       "30L",  "1T",   "2T",   "100h", "200h", "350h", "t",   "0N",   "1N",   "30H",
       "134H", "370H", "252H", "27H",  "270H", "140H", "10H", "267H", "272H", "131H",
       "134H", "370H", "252H", "27H",  "270H", "140H", "10H", "267H", "272H", "131H",
+      "20H",  "4L",   "0L",   "350H", "8L",   "6L",
   };
 
   int arg_count = 0;

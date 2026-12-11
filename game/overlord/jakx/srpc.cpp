@@ -81,7 +81,6 @@ void* RPC_Player(unsigned int, void* msg, int size) {
     return nullptr;
   }
 
-  // const auto* cmd = (RPC_Player_Cmd*)msg;
   ovrld_log(LogCategory::PLAYER_RPC, "Got Player RPC with {} cmds", size / kPlayerCommandStride);
   const u8* m_ptr = (const u8*)msg;
   const u8* end = m_ptr + size;
@@ -93,107 +92,34 @@ void* RPC_Player(unsigned int, void* msg, int size) {
         ovrld_log(LogCategory::PLAYER_RPC, "[Player RPC] command PLAY {} id {}", cmd->name.data,
                   cmd->sound_id);
         s32 id = cmd->sound_id;
-        if (id) {
-          auto* sound = LookupSound(id);
-          if (!sound) {
-            ovrld_log(LogCategory::PLAYER_RPC, "[Player RPC] allocating a new one");
-            sound = AllocateSound();
-            if (sound) {
-              SFXUserData user_val;
-              strcpy_toupper(sound->name.data, cmd->name.data);
-              sound->params = cmd->params;
-              sound->auto_time = 0;
-              s32 get_status =
-                  snd_GetSoundUserData(nullptr, nullptr, -1, sound->name.data, &user_val);
-              s32 mask = sound->params.mask;
-              if ((mask & 8) == 0) {
-                sound->params.group = 0;
-              }
-              if ((mask & 0x40) == 0) {
-                if (get_status == 0 || user_val.data[0] == 0) {
-                  sound->params.fo_min = 5;
-                } else {
-                  sound->params.fo_min = (int16_t)user_val.data[0];
-                }
-              }
-              if ((mask & 0x80) == 0) {
-                if (get_status == 0 || user_val.data[1] == 0) {
-                  sound->params.fo_max = 0x1e;
-                } else {
-                  sound->params.fo_max = (int16_t)user_val.data[1];
-                }
-              }
-              if ((mask & 0x100) == 0) {
-                u32 fo_curve = 0;
-                if (get_status != 0) {
-                  fo_curve = user_val.data[2];
-                }
-                (sound->params).fo_curve = fo_curve;
-              }
-              (sound->params).fo_curve = GetFalloffCurve(sound->params.fo_curve);
-              auto handle = snd_PlaySoundByNameVolPanPMPB(
-                  0, 0, sound->name.data, GetVolume(sound), GetPan(sound),
-                  (int)(sound->params).pitch_mod, (int)(sound->params).bend);
-              sound->id = id;
-              sound->sound_handle = handle;
-              if (handle != 0) {
-                if ((sound->params.mask & 0x800) != 0) {
-                  snd_SetSoundReg(sound->sound_handle, 0, sound->params.reg[0]);
-                }
-                if ((sound->params.mask & 0x1000) != 0) {
-                  snd_SetSoundReg(sound->sound_handle, 1, sound->params.reg[1]);
-                }
-                if ((sound->params.mask & 0x2000) != 0) {
-                  snd_SetSoundReg(sound->sound_handle, 2, sound->params.reg[2]);
-                }
-              }
-            }
-          } else {
-            SFXUserData user_val;
-            sound->params = cmd->params;
-            s32 get_status =
-                snd_GetSoundUserData(nullptr, nullptr, -1, sound->name.data, &user_val);
-            s32 mask = (sound->params).mask;
-            if ((mask & 8) == 0) {
-              (sound->params).group = 0;
-            }
-            if ((mask & 0x40) == 0) {
-              if (get_status == 0 || user_val.data[0] == 0) {
-                (sound->params).fo_min = 5;
-              } else {
-                (sound->params).fo_min = user_val.data[0];
-              }
-            }
-            if ((mask & 0x80) == 0) {
-              if (get_status == 0 || user_val.data[1] == 0) {
-                (sound->params).fo_max = 0x1e;
-              } else {
-                (sound->params).fo_max = user_val.data[1];
-              }
-            }
-            if ((mask & 0x100) == 0) {
-              s8 fo_curve = 0;
-              if (get_status != 0) {
-                fo_curve = user_val.data[2];
-              }
-              (sound->params).fo_curve = fo_curve;
-            }
-            (sound->params).fo_curve = GetFalloffCurve(sound->params.fo_curve);
-            UpdateVolume(sound);
-            snd_SetSoundPitchModifier(sound->sound_handle, (int)(sound->params).pitch_mod);
-            if (((sound->params).mask & 4) != 0) {
-              snd_SetSoundPitchBend(sound->sound_handle, (int)(sound->params).bend);
-            }
-            if (((sound->params).mask & 0x800) != 0) {
-              snd_SetSoundReg(sound->sound_handle, 0, sound->params.reg[0]);
-            }
-            if (((sound->params).mask & 0x1000) != 0) {
-              snd_SetSoundReg(sound->sound_handle, 1, (int)(char)(sound->params).reg[1]);
-            }
-            if (((sound->params).mask & 0x2000) != 0) {
-              snd_SetSoundReg(sound->sound_handle, 2, sound->params.reg[2]);
-            }
+        if (!id) {
+          break;
+        }
+        auto* sound = LookupSound(id);
+        if (sound) {
+          sound->params = cmd->params;
+          UpdateVolume(sound);
+          if (sound->params.mask & SoundMask::PITCH) {
+            snd_SetSoundPitchModifier(sound->sound_handle, sound->params.pitch_mod);
           }
+          if (sound->params.mask & SoundMask::BEND) {
+            snd_SetSoundPitchBend(sound->sound_handle, sound->params.bend);
+          }
+          break;
+        }
+        sound = AllocateSound();
+        if (!sound) {
+          break;
+        }
+        strcpy_toupper(sound->name.data, cmd->name.data);
+        sound->params = cmd->params;
+        sound->auto_time = 0;
+        auto handle = snd_PlaySoundByNameVolPanPMPB(0, 0, sound->name.data, sound->params.volume,
+                                                    sound->params.pan, sound->params.pitch_mod,
+                                                    sound->params.bend);
+        sound->sound_handle = handle;
+        if (handle) {
+          sound->id = id;
         }
       } break;
       case SoundCommand::PAUSE_SOUND: {
@@ -202,14 +128,10 @@ void* RPC_Player(unsigned int, void* msg, int size) {
         if (cmd->sound_id) {
           auto* sound = LookupSound(cmd->sound_id);
           if (sound) {
-            ovrld_log(LogCategory::PLAYER_RPC, "[RPC Player] Found matching Sound {} to pause",
-                      sound->name.data);
             snd_PauseSound(sound->sound_handle);
           } else {
             auto* vag = FindVagStreamId(cmd->sound_id);
             if (vag) {
-              ovrld_log(LogCategory::PLAYER_RPC, "[RPC Player] Found matching VAG {} to pause",
-                        vag->name);
               PauseVAG(vag);
             }
           }
@@ -221,14 +143,10 @@ void* RPC_Player(unsigned int, void* msg, int size) {
         if (cmd->sound_id) {
           auto* sound = LookupSound(cmd->sound_id);
           if (sound) {
-            ovrld_log(LogCategory::PLAYER_RPC, "[RPC Player] Found matching Sound {} to stop",
-                      sound->name.data);
             snd_StopSound(sound->sound_handle);
           } else {
             auto* vag = FindVagStreamId(cmd->sound_id);
             if (vag) {
-              ovrld_log(LogCategory::PLAYER_RPC, "[RPC Player] Found matching VAG {} to stop",
-                        vag->name);
               StopVagStream(vag);
             }
           }
@@ -240,14 +158,10 @@ void* RPC_Player(unsigned int, void* msg, int size) {
         if (cmd->sound_id) {
           auto* sound = LookupSound(cmd->sound_id);
           if (sound) {
-            ovrld_log(LogCategory::PLAYER_RPC, "[RPC Player] Found matching Sound {} to continue",
-                      sound->name.data);
             snd_ContinueSound(sound->sound_handle);
           } else {
             auto* vag = FindVagStreamId(cmd->sound_id);
             if (vag) {
-              ovrld_log(LogCategory::PLAYER_RPC, "[RPC Player] Found matching VAG {} to continue",
-                        vag->name);
               UnPauseVAG(vag);
             }
           }
@@ -256,107 +170,50 @@ void* RPC_Player(unsigned int, void* msg, int size) {
       case SoundCommand::SET_PARAM: {
         const auto* cmd = (const Rpc_Player_Set_Param_Cmd*)m_ptr;
         ovrld_log(LogCategory::PLAYER_RPC, "[RPC Player] SET_PARAM Sound ID {}", cmd->sound_id);
-        if (cmd->sound_id) {
-          auto* sound = LookupSound(cmd->sound_id);
-          if (sound) {
-            ovrld_log(LogCategory::PLAYER_RPC, "[RPC Player] Found matching Sound {} to SET_PARAM",
-                      sound->name.data);
-            auto& params = cmd->params;
-            u16 mask = cmd->params.mask;
-            s32 atime = cmd->auto_time;
-            s32 afrom = cmd->auto_from;
-            if ((mask & 1) != 0) {
-              if ((mask & 0x10) == 0) {
-                sound->params.volume = params.volume;
-              } else {
-                sound->auto_time = atime;
-                sound->new_volume = params.volume;
-              }
-            }
-            if ((mask & 0x20) != 0) {
-              sound->params.trans[0] = params.trans[0];
-              sound->params.trans[1] = params.trans[1];
-              sound->params.trans[2] = params.trans[2];
-            }
-            if ((mask & 0x21) != 0) {
-              UpdateVolume(sound);
-            }
-            if ((mask & 2) != 0) {
-              auto pitch_mod = params.pitch_mod;
-              sound->params.pitch_mod = pitch_mod;
-              if ((mask & 0x10) == 0) {
-                snd_SetSoundPitchModifier(sound->sound_handle, params.pitch_mod);
-              } else {
-                snd_AutoPitch(sound->sound_handle, pitch_mod, atime, afrom);
-              }
-            }
-            if ((mask & 4) != 0) {
-              auto bend = params.bend;
-              sound->params.bend = bend;
-              if ((mask & 0x10) == 0) {
-                snd_SetSoundPitchBend(sound->sound_handle, params.bend);
-              } else {
-                snd_AutoPitchBend(sound->sound_handle, (int)bend, atime, afrom);
-              }
-            }
-            if ((mask & 0x400) != 0) {
-              sound->params.priority = params.priority;
-            }
-            if ((mask & 8) != 0) {
-              sound->params.group = params.group;
-            }
-            if ((mask & 0x40) != 0) {
-              sound->params.fo_min = params.fo_min;
-            }
-            if ((mask & 0x80) != 0) {
-              sound->params.fo_max = params.fo_max;
-            }
-            if ((mask & 0x100) != 0) {
-              sound->params.fo_curve = GetFalloffCurve(params.fo_curve);
-            }
-            if ((mask & 0x800) != 0) {
-              sound->params.reg[0] = params.reg[0];
-              snd_SetSoundReg(sound->sound_handle, 0, params.reg[0]);
-            }
-            if ((mask & 0x1000) != 0) {
-              sound->params.reg[1] = params.reg[1];
-              snd_SetSoundReg(sound->sound_handle, 1, params.reg[1]);
-            }
-            if ((mask & 0x2000) != 0) {
-              sound->params.reg[2] = params.reg[2];
-              snd_SetSoundReg(sound->sound_handle, 2, params.reg[2]);
-            }
+        if (!cmd->sound_id) {
+          break;
+        }
+        const auto& params = cmd->params;
+        u8 mask = params.mask;
+        auto* sound = LookupSound(cmd->sound_id);
+        if (sound) {
+          bool automatic = mask & SoundMask::AUTO;
+          if (automatic) {
+            sound->new_volume = params.volume;
+            sound->auto_time = cmd->auto_time;
           } else {
-            auto* vag = FindVagStreamId(cmd->sound_id);
-            if (vag) {
-              ovrld_log(LogCategory::PLAYER_RPC, "[RPC Player] Found matching VAG {} to SET_PARAM",
-                        vag->name);
-              auto& params = cmd->params;
-              auto mask = params.mask;
-              if ((mask & 2) != 0) {
-                SetVAGStreamPitch(cmd->sound_id, params.pitch_mod);
-              }
-              if ((mask & 0x20) != 0) {
-                vag->trans[0] = params.trans[0];
-                vag->trans[1] = params.trans[1];
-                vag->trans[2] = params.trans[2];
-                vag->updated_trans = 1;
-              }
-              if ((mask & 8) != 0) {
-                vag->play_group = params.group;
-              }
-              if ((mask & 0x40) != 0) {
-                vag->fo_min = (int)params.fo_min;
-              }
-              if ((mask & 0x80) != 0) {
-                vag->fo_max = (int)params.fo_max;
-              }
-              if ((mask & 0x100) != 0) {
-                vag->fo_curve = GetFalloffCurve(params.fo_curve);
-              }
-              if ((mask & 1) != 0) {
-                vag->play_volume = params.volume;
-              }
+            sound->params.volume = params.volume;
+            sound->params.pan = params.pan;
+          }
+          UpdateVolume(sound);
+          if (mask & SoundMask::PITCH) {
+            sound->params.pitch_mod = params.pitch_mod;
+            if (automatic) {
+              snd_AutoPitch(sound->sound_handle, params.pitch_mod, cmd->auto_time, cmd->auto_from);
+            } else {
+              snd_SetSoundPitchModifier(sound->sound_handle, params.pitch_mod);
+            }
+          }
+          if (mask & SoundMask::BEND) {
+            sound->params.bend = params.bend;
+            if (automatic) {
+              snd_AutoPitchBend(sound->sound_handle, params.bend, cmd->auto_time, cmd->auto_from);
+            } else {
+              snd_SetSoundPitchBend(sound->sound_handle, params.bend);
+            }
+          }
+          sound->params.group = params.group;
+        } else {
+          auto* vag = FindVagStreamId(cmd->sound_id);
+          if (vag) {
+            if (mask & SoundMask::PITCH) {
+              SetVAGStreamPitch(cmd->sound_id, params.pitch_mod);
+            }
+            vag->play_group = params.group;
+            vag->play_volume = params.volume;
+            vag->pan = params.pan;
+            if (!(mask & SoundMask::NO_PAN)) {
+              vag->use_pan = 1;
             }
           }
         }
@@ -387,18 +244,6 @@ void* RPC_Player(unsigned int, void* msg, int size) {
         const auto* cmd = (const Rpc_Player_Group_Cmd*)m_ptr;
         ovrld_log(LogCategory::PLAYER_RPC, "[RPC Player] Stop groups 0b{:b}", cmd->group);
         KillSoundsInGroup(cmd->group);
-        if (cmd->group & 4) {
-          ISO_VAGCommand vag_cmd;
-          vag_cmd.msg_type = ISO_Hdr::MsgType::VAG_STOP;  // seems unsupported by iso thread.
-          vag_cmd.mbox_reply = 0;
-          vag_cmd.thread_to_wake = 0;
-          vag_cmd.vag_dir_entry = nullptr;
-          vag_cmd.name[0] = 0;
-          vag_cmd.maybe_sound_handler = 0;
-          vag_cmd.id = 0;
-          vag_cmd.priority_pq = 0;
-          StopVagStream(&vag_cmd);
-        }
       } break;
       case SoundCommand::CONTINUE_GROUP: {
         const auto* cmd = (const Rpc_Player_Group_Cmd*)m_ptr;
@@ -413,12 +258,6 @@ void* RPC_Player(unsigned int, void* msg, int size) {
       } break;
       case SoundCommand::SET_REVERB: {
         ovrld_log(LogCategory::WARN, "[RPC Player] Unimplemented set reverb.");
-      } break;
-      case SoundCommand::SET_EAR_TRANS: {
-        const auto* cmd = (const Rpc_Player_Set_Ear_Trans_Cmd*)m_ptr;
-        ovrld_log(LogCategory::PLAYER_RPC, "[RPC Player] set ear trans");
-        SetEarTrans(cmd->ear_trans0, cmd->ear_trans1, cmd->ear_trans, cmd->cam_forward,
-                    cmd->cam_left, cmd->cam_scale, (cmd->cam_inverted != 0));
       } break;
       case SoundCommand::SHUTDOWN: {
         ovrld_log(LogCategory::PLAYER_RPC, "[RPC Player] Shutdown!");
@@ -439,9 +278,11 @@ void* RPC_Player(unsigned int, void* msg, int size) {
         ovrld_log(LogCategory::PLAYER_RPC, "[RPC Player] cancel dgo {}", cmd->id);
         CancelDGONoSync(cmd->id);
       } break;
-      case SoundCommand::SET_MIDI_REG:
-        // this is what the real overlord does - just ignore it!
-        break;
+      case SoundCommand::SET_GLOBALS: {
+        const auto* cmd = (const Rpc_Player_Set_Globals_Cmd*)m_ptr;
+        g_CameraInvert = cmd->cam_inverted != 0;
+        g_nMusicPitchMod = cmd->music_pitch_mod;
+      } break;
       default:
         ovrld_log(LogCategory::WARN, "[RPC Player] Unsupported Player {}",
                   (int)((const Rpc_Player_Base_Cmd*)m_ptr)->command);
@@ -469,9 +310,9 @@ void* RPC_Loader(unsigned int, void* msg, int size) {
         auto* cmd = (const Rpc_Loader_Load_Bank_Cmd*)m_ptr;
         ovrld_log(LogCategory::PLAYER_RPC, "[RPC Loader] Got sound bank load command: {}",
                   cmd->bank_name.data);
-        // src = &cmd->bank_name;
-        if (!LookupBank(cmd->bank_name.data)) {
-          auto* info = AllocateBankName(cmd->bank_name.data, cmd->mode);
+        auto* slot = LookupBank(cmd->mode);
+        if (slot && !slot->in_use) {
+          auto* info = AllocateBank(cmd->mode);
           if (info) {
             strncpyz(info->m_name1, cmd->bank_name.data, 0x10);
             info->in_use = 1;
@@ -501,6 +342,7 @@ void* RPC_Loader(unsigned int, void* msg, int size) {
         // set music name
         if ((cmd->bank_name).data[0] == 0) {
           g_szTargetMusicName[0] = 0;
+          g_szTargetMusicName[1] = 0;
         } else {
           strcpy(g_szTargetMusicName, cmd->bank_name.data);
         }
@@ -510,11 +352,11 @@ void* RPC_Loader(unsigned int, void* msg, int size) {
       } break;
 
       case SoundCommand::UNLOAD_BANK: {
-        auto* cmd = (const Rpc_Loader_Bank_Cmd*)m_ptr;
-        ovrld_log(LogCategory::PLAYER_RPC, "[RPC Loader] Got bank load unload command: {}",
-                  cmd->bank_name.data);
-        SoundBankInfo* ifno = LookupBank(cmd->bank_name.data);
-        if (ifno) {
+        auto* cmd = (const Rpc_Loader_Unload_Bank_Cmd*)m_ptr;
+        ovrld_log(LogCategory::PLAYER_RPC, "[RPC Loader] Got bank unload command: mode {}",
+                  cmd->mode);
+        SoundBankInfo* ifno = LookupBank(cmd->mode);
+        if (ifno && ifno->in_use) {
           auto snd_handle = ifno->snd_handle;
           ifno->snd_handle = nullptr;
           if (ifno->unk0 == 0) {
@@ -554,6 +396,7 @@ void* RPC_Loader(unsigned int, void* msg, int size) {
 
         // set music name
         g_szTargetMusicName[0] = 0;
+        g_szTargetMusicName[1] = 0;
 
         // release
         SignalSema(g_nMusicSemaphore);
@@ -596,14 +439,21 @@ void* RPC_Loader(unsigned int, void* msg, int size) {
 
 void SetVagStreamName(ISO_VAGCommand* cmd, int len) {
   ASSERT(cmd);
-  if (!cmd->music_flag && cmd->info_idx < 4) {
-    if (!len) {
-      g_SRPCSoundIOPInfo.stream_name[cmd->info_idx].chars[0] = 0;
-    } else {
-      strncpy(g_SRPCSoundIOPInfo.stream_name[cmd->info_idx].chars, cmd->name, 0x30);
+  char* dest = nullptr;
+  if (cmd->music_flag) {
+    if (!cmd->flags.stereo_secondary) {
+      dest = g_SRPCSoundIOPInfo.music_name;
     }
+  } else if (cmd->info_idx < 4) {
+    dest = g_SRPCSoundIOPInfo.stream_name[cmd->info_idx].chars;
+  }
+  if (!dest) {
+    return;
+  }
+  if (!len) {
+    dest[0] = 0;
   } else {
-    //    ASSERT_NOT_REACHED();
+    strncpy(dest, cmd->name, 0x30);
   }
 }
 

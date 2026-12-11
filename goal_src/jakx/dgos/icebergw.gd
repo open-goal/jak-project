@@ -3,5 +3,5 @@
   "common-obs.o"
   "peak-part.o"
   "tpage-2996.go"
-  "icebergw.o"
+  "icebergw.go"
  ))

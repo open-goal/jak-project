@@ -8,12 +8,14 @@
 (define-extern rigid-body-object-event-handler (function process int symbol event-message-block object :behavior rigid-body-object))
 (define-extern *simple-sprite-system* simple-sprite-system)
 
+;; +++cquery-with-pad
 (deftype cquery-with-pad (structure)
   "construction-object::71"
   ((cquery collide-query :inline)
    (pad   uint32        )
    )
   )
+;; ---cquery-with-pad
 
 ;; DECOMP BEGINS
 
@@ -50,12 +52,10 @@
   :enter (behavior ()
     (ja-post)
     (set! (-> self splash) #f)
-    (let* ((gp-0 (current-time))
-           (f30-0 150.0)
-           (v1-3 (/ (the-as int (rand-uint31-gen *random-generator*)) 256))
-           (v1-4 (the-as number (logior #x3f800000 v1-3)))
-           )
-      (set! (-> self blink-start-time) (the-as int (+ gp-0 (the int (* f30-0 (+ -1.0 (the-as float v1-4)))))))
+    (let ((gp-0 (current-time))
+          (f30-0 150.0)
+          )
+      (set! (-> self blink-start-time) (the-as int (+ gp-0 (the int (* f30-0 (rand-float-gen))))))
       )
     (logclear! (-> self root penetrated-by) (penetrate vehicle))
     )
@@ -101,7 +101,7 @@
   )
 
 ;; WARN: Return type mismatch object vs symbol.
-(defmethod rigid-body-object-method-80 ((this construction-object) (arg0 rigid-body-impact))
+(defmethod on-impact-impulse ((this construction-object) (arg0 rigid-body-impact))
   (the-as
     symbol
     (cond
@@ -127,7 +127,7 @@
          )
        )
       (else
-        ((method-of-type rigid-body-object rigid-body-object-method-80) this arg0)
+        ((method-of-type rigid-body-object on-impact-impulse) this arg0)
         )
       )
     )
@@ -165,16 +165,16 @@
   (none)
   )
 
-(defmethod rigid-body-object-method-71 ((this construction-object))
+(defmethod rbody-post ((this construction-object))
   (when (not (-> this splash))
     (let ((s5-0 (new 'stack-no-clear 'water-info)))
       (water-info-init! (-> this root) s5-0 (collide-action solid semi-solid))
       (when (logtest? (-> s5-0 flags) (water-flag dark-eco))
-        (let ((v1-8 (make-sound-instance (-> *sound-info* 568) (new 'static 'sound-id) #f)))
+        (let ((v1-8 (make-sound-instance snd-cone-splash (new 'static 'sound-id) (the-as handle #f))))
           (cond
             (v1-8
               (set! (-> v1-8 trans quad) (-> this root trans quad))
-              (logior! (-> v1-8 flags) 96)
+              (logior! (-> v1-8 flags) (sound-spec-flag no-track needs-update))
               (-> v1-8 id)
               )
             (else
@@ -205,22 +205,16 @@
             (new 'static 'pat-surface :noentity #x1 :nojak #x1 :probe #x1 :noendlessfall #x1 :board #x1)
             )
       (set! (-> a0-16 action-mask) (collide-action solid))
-      (set! (-> a0-16 nav-mesh) #f)
+      (set! (-> a0-16 best-other-prim) #f)
       )
     (fill-using-line-sphere *collide-cache* (-> v1-28 cquery))
     )
-  ((method-of-type rigid-body-object rigid-body-object-method-71) this)
+  ((method-of-type rigid-body-object rbody-post) this)
   (none)
   )
 
 (defmethod construction-object-method-92 ((this construction-object) (arg0 object))
-  (let ((gp-0 (entity-more-perm-hash-method-12
-                *entity-more-perm*
-                (-> this entity extra perm aid)
-                (the-as (pointer symbol) #f)
-                )
-              )
-        )
+  (let ((gp-0 (lookup-or-alloc *entity-more-perm* (-> this entity extra perm aid) (the-as (pointer symbol) #f))))
     (cond
       (arg0
         (logior! (-> gp-0 user-uint64) 1)
@@ -258,7 +252,7 @@
 (define *was-allocated* #f)
 
 (defmethod construction-object-method-91 ((this construction-object))
-  (let ((s5-0 (entity-more-perm-hash-method-11 *entity-more-perm* (-> this entity extra perm aid))))
+  (let ((s5-0 (lookup *entity-more-perm* (-> this entity extra perm aid))))
     (when s5-0
       (when (logtest? (-> s5-0 user-uint64) 1)
         (logior! (-> this entity extra perm status) (entity-perm-status dead))

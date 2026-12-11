@@ -106,9 +106,9 @@
   (dotimes (v1-4 1)
     (set! (-> this want-sound v1-4) (-> arg0 want-sound v1-4 name))
     )
-  (set! (-> this camera-trans quad) (-> (the-as camera-combiner (view-get-active-camera-combiner)) trans quad))
+  (set! (-> this camera-trans quad) (-> (view-get-active-camera-combiner) trans quad))
   (when (view-get-active-camera-combiner)
-    (let ((a0-13 (-> (the-as camera-combiner (view-get-active-camera-combiner)) inv-camera-rot))
+    (let ((a0-13 (-> (view-get-active-camera-combiner) inv-camera-rot))
           (v1-10 (-> this camera-rot))
           )
       (set! (-> v1-10 0) (the int (* 32767.0 (-> a0-13 rvec x))))
@@ -127,8 +127,8 @@
   )
 
 (defmethod continue-point-method-11 ((this continue-point))
-  (set! (-> (the-as camera-combiner (view-get-active-camera-combiner)) trans quad) (-> this camera-trans quad))
-  (let ((gp-0 (-> (the-as camera-combiner (view-get-active-camera-combiner)) inv-camera-rot))
+  (set! (-> (view-get-active-camera-combiner) trans quad) (-> this camera-trans quad))
+  (let ((gp-0 (-> (view-get-active-camera-combiner) inv-camera-rot))
         (s5-1 (-> this camera-rot))
         )
     (matrix-identity! gp-0)
@@ -322,7 +322,10 @@
   )
 
 (defmethod copy-vehicle-pos! ((this game-info) (arg0 vector) (arg1 int))
-  (let ((a0-5 (as-type (handle->process (-> this player-info arg1 vehicle)) process-focusable)))
+  (let ((a0-5
+          (as-type (the-as process-drawable (handle->process (-> this player-info arg1 vehicle))) process-focusable)
+          )
+        )
     (when a0-5
       (set! (-> arg0 quad) (-> (get-trans a0-5 0) quad))
       #t
@@ -503,12 +506,10 @@
                  )
                )
              (let ((v1-102 (-> *car-upgrade-info* data s1-1)))
-               (set! (-> s0-2 tuning) (logior (logand (-> s0-2 tuning) -256) (shr (shl (-> v1-102 data 0 base) 56) 56)))
-               (set! (-> s0-2 tuning) (logior (logand (-> s0-2 tuning) -65281) (shr (shl (-> v1-102 data 1 base) 56) 48)))
-               (set! (-> s0-2 tuning) (logior (logand (-> s0-2 tuning) -16711681) (shr (shl (-> v1-102 data 2 base) 56) 40)))
-               (set! (-> s0-2 tuning)
-                     (logior (logand (-> s0-2 tuning) (the-as uint #xffffffff00ffffff)) (shr (shl (-> v1-102 data 3 base) 56) 32))
-                     )
+               (set! (-> s0-2 tuning engine) (-> v1-102 data 0 base))
+               (set! (-> s0-2 tuning gearbox) (-> v1-102 data 1 base))
+               (set! (-> s0-2 tuning armor) (-> v1-102 data 2 base))
+               (set! (-> s0-2 tuning turbo) (-> v1-102 data 3 base))
                )
              )
            )
@@ -649,15 +650,16 @@
                                    )
                                  (sv-208 (-> this mode))
                                  )
-                             (if arg2
-                                 (empty)
-                                 (get-current-continue-forced this s2-0)
-                                 )
-                             ((the-as (function cpu-thread function continue-point game-save object :behavior process) s0-8)
+                             ((the-as (function cpu-thread function symbol symbol continue-point game-save object :behavior process) s0-8)
                               sv-176
                               sv-192
-                              (the-as continue-point sv-208)
-                              (the-as game-save arg0)
+                              sv-208
+                              arg0
+                              (if arg2
+                                  arg2
+                                  (get-current-continue-forced this s2-0)
+                                  )
+                              arg1
                               )
                              )
                            (-> s1-7 ppointer)

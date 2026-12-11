@@ -158,6 +158,11 @@ void OceanMid::run_jak2(DmaFollower& dma,
     ASSERT(VifCodeUnpack(unpack).addr_qw == Vu1Data::CONSTANTS);
     memcpy(&m_constants, constants.data, sizeof(Constants));
     memcpy(m_vu_data + Vu1Data::CONSTANTS, &m_constants, sizeof(Constants));
+    if (render_state->version == GameVersion::JakX) {
+      u64 tex0;
+      memcpy(&tex0, constants.data + 144, sizeof(u64));
+      m_common_ocean_renderer.set_ocean_tex_tbp(GsTex0(tex0).tbp0());
+    }
   }
 
   // next is call 0

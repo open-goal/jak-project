@@ -5,6 +5,60 @@
 ;; name in dgo: wvehicle-weapons-h
 ;; dgos: ENGINE, GAME
 
+;; +++v-wpn-type
+(defenum v-wpn-type
+  :type uint8
+  (none 0)
+  (yellow-default-gun 1)
+  (yellow-chain-gun 2)
+  (yellow-grenade 3)
+  (yellow-guided-missile 4)
+  (success-seeker 5)
+  (chicken-drone 6)
+  (red-tractor-beam 7)
+  (red-mine-launcher 8)
+  (red-sentry-gun 9)
+  (purple-shield 10)
+  (red-smoke 11)
+  (red-oil 12)
+  (red-drone-gun 13)
+  (red-turbo-preventor 14)
+  (yellow-seismic-blaster 15)
+  )
+;; ---v-wpn-type
+
+;; +++v-wpn-slot
+(defenum v-wpn-slot
+  :type uint8
+  (left 0)
+  (right 1)
+  (shield 2)
+  (drone 3)
+  (oil 4)
+  (turbo 5)
+  (bulldog-gun 6)
+  )
+;; ---v-wpn-slot
+
+
+(declare-type v-wpn-ptable structure)
+(declare-type rapid-fire-control basic)
+(declare-type rapid-fire-callback-gun-hitspang-params structure)
+(declare-type vehicle-weapon-slot process-drawable)
+(declare-type warning-hud-icon basic)
+
+(define-extern mine-compute-landing-point! (function vector vector vector vector vector float symbol))
+(define-extern vehicle-get-weapon-level (function vehicle v-wpn-type int))
+(define-extern v-wpn-type->color (function v-wpn-type int))
+(define-extern v-wpn-choose-random (function int int v-wpn-ptable v-wpn-type))
+(define-extern v-wpn-get-selection-table (function int int v-wpn-ptable))
+(define-extern v-wpn-pack-msg (function wvehicle mem-buffer none))
+(define-extern v-wpn-num-available (function int int int))
+(define-extern v-wpn-type->gunmount-config (function v-wpn-type uint))
+(define-extern v-wpn-mask-selection-table! (function v-wpn-ptable v-wpn-ptable int v-wpn-ptable))
+(define-extern make-vehicle-weapon-slot (function v-wpn-type wvehicle int vehicle-weapon-slot))
+(define-extern warning-hud-draw (function warning-hud-icon vector level none))
+
 ;; DECOMP BEGINS
 
 (define V_R_MINE1_ARMED? #t)
@@ -37,48 +91,129 @@
   ((owning-vehicle  handle)
    (ammunition      int8)
    (flags           uint8)
-   (in-slot         uint8)
+   (in-slot         v-wpn-slot)
    (powerup-level   uint8)
-   (my-type         uint8)
+   (my-type         v-wpn-type)
    )
   (:state-methods
     idle
     )
   (:methods
-    (vehicle-weapon-slot-method-51 () none)
-    (vehicle-weapon-slot-method-52 () none)
-    (vehicle-weapon-slot-method-53 () none)
-    (vehicle-weapon-slot-method-54 () none)
-    (vehicle-weapon-slot-method-55 () none)
-    (vehicle-weapon-slot-method-56 () none)
-    (vehicle-weapon-slot-method-57 () none)
-    (vehicle-weapon-slot-method-58 () none)
-    (vehicle-weapon-slot-method-59 () none)
+    (get-launch-offset (_type_ vector) none)
+    (get-launch-pos (_type_ vector) none)
+    (get-ammo (_type_) int)
+    (get-max-ammo (_type_) int)
+    (reset-weapon (_type_) none)
+    (fire-projectile (_type_) handle)
+    (find-target (_type_) handle)
+    (send-countermeasure (_type_ process) int)
+    (vehicle-weapon-slot-method-59 (_type_) none)
     )
   )
 
+
+;; WARN: Return type mismatch uint vs object.
+(defbehavior v-wpn-base-common-trans vehicle-weapon-slot ()
+  (let ((gp-0 (the-as wvehicle (handle->process (-> self owning-vehicle)))))
+    (if (or (not gp-0) (focus-test? gp-0 dead))
+        (go empty-state)
+        )
+    (let ((s5-0 (-> self powerup-level)))
+      (when (owner-is-local? gp-0)
+        (let ((v0-2 (vehicle-get-weapon-level gp-0 (-> self my-type))))
+          (set! (-> self powerup-level) (the-as uint v0-2))
+          (if (!= s5-0 v0-2)
+              (send-event gp-0 'weapon 'powerup-changed (-> self powerup-level) s5-0)
+              )
+          )
+        )
+      )
+    )
+  (when (logtest? (-> self flags) 1)
+    (send-event self 'fire)
+    (let ((v0-4 (logand -2 (-> self flags))))
+      (set! (-> self flags) v0-4)
+      v0-4
+      )
+    )
+  )
+
+(defbehavior v-wpn-event-base vehicle-weapon-slot ((arg0 process) (arg1 int) (arg2 symbol) (arg3 event-message-block))
+  (local-vars (v0-0 object))
+  (case arg2
+    (('done)
+     (deactivate self)
+     )
+    (('ammo-remaining)
+     (get-ammo self)
+     )
+    (('refill-ammo)
+     (let ((v1-4 (get-max-ammo self)))
+       (set! v0-0 (< (-> self ammunition) v1-4))
+       (set! (-> self ammunition) v1-4)
+       )
+     v0-0
+     )
+    (('get-color)
+     (v-wpn-type->color (-> self my-type))
+     )
+    (('acquire-target)
+     (find-target self)
+     )
+    (('defer-fire)
+     (set! v0-0 (logior (-> self flags) 1))
+     (set! (-> self flags) (the-as uint v0-0))
+     v0-0
+     )
+    )
+  )
+
+(defstate idle (vehicle-weapon-slot)
+  :virtual #t
+  :event (behavior ((proc process) (argc int) (message symbol) (block event-message-block))
+    (format 0 "WARNING: abstract base class vehicle-weapon-slot received event ~A~%" message)
+    (case message
+      (('fire)
+       (format #t "~s fire!~%" (-> self name))
+       )
+      (else
+        (v-wpn-event-base proc argc message block)
+        )
+      )
+    )
+  :trans v-wpn-base-common-trans
+  :code sleep-code
+  )
+
+(defmethod init-from-entity! ((this vehicle-weapon-slot) (arg0 entity-actor))
+  (format #t "WARNING: abstract base class vehicle-weapon-slot has been initialized.~%")
+  (go (method-of-object this idle))
+  )
+
 (deftype gunmount-drawable (process-drawable)
-  ((mounted-on  uint64)
+  ((mounted-on  handle)
    (hardpoint   int8)
    )
+  (:state-methods
+    idle
+    )
   (:methods
-    (gunmount-drawable-method-50 () none)
-    (gunmount-drawable-method-51 () none)
-    (gunmount-drawable-method-52 () none)
-    (gunmount-drawable-method-53 () none)
+    (init-gunmount! (_type_) none)
+    (get-launch-bone (_type_) bone)
+    (modify-draw-status (_type_ draw-control-status draw-control-status) none)
     )
   )
 
 
 (deftype gunmount-generic-drawable (gunmount-drawable)
   ((config           uint8)
-   (flash            uint64)
+   (flash            handle)
    (changeover-anim  int32)
    (powerup-level    int8)
    )
-  (:methods
-    (gunmount-generic-drawable-method-54 () none)
-    (gunmount-generic-drawable-method-55 () none)
+  (:state-methods
+    changing
+    lobby
     )
   )
 
@@ -100,7 +235,7 @@
     (set! (-> gp-0 hsprite scale-x) 1.0)
     (set! (-> gp-0 hsprite scale-y) 1.0)
     (set! (-> gp-0 hsprite angle) 0.0)
-    (set! (-> gp-0 hsprite flags) (hud-sprite-flags hsf3))
+    (set! (-> gp-0 hsprite flags) (hud-sprite-flags center))
     (set! (-> gp-0 hsprite tex) (get-texture car-reticle-07 level-default-minimap))
     gp-0
     )
@@ -111,8 +246,8 @@
    (shot-radius             float)
    (shot-range              float)
    (beam-effect             uint16)
-   (impact-callback         basic)
-   (impact-callback-params  basic)
+   (impact-callback         (function rapid-fire-control collide-query float rapid-fire-callback-gun-hitspang-params object))
+   (impact-callback-params  rapid-fire-callback-gun-hitspang-params)
    (shot-sound              uint16)
    (hit-sound               uint16)
    (wpn-type                uint8)
@@ -126,16 +261,17 @@
    (params          rapid-fire-params)
    (shot-clock      uint16)
    (next-shot-from  int8)
-   (hit-spang-part  basic)
+   (hit-spang-part  sparticle-launch-control)
    (old-origin      vector      :inline)
    (old-rot         quaternion  :inline)
-   (emitters        basic)
+   (emitters        vector-array)
    )
   (:methods
-    (rapid-fire-control-method-9 () none)
-    (rapid-fire-control-method-10 () none)
-    (rapid-fire-control-method-11 () none)
-    (rapid-fire-control-method-12 () none)
+    (new (symbol type rapid-fire-params int process) _type_)
+    (set-emitter-local! (_type_ int vector) none)
+    (reset-origin! (_type_ vector quaternion) none)
+    (fire-shots (_type_ vector quaternion float wvehicle vector) int)
+    (rapid-fire-control-method-12 (_type_ vector vector float wvehicle vector) none)
     )
   )
 
@@ -149,41 +285,43 @@
 
 
 (deftype vehicle-weapon-drone (process-focusable)
-  ((owning-vehicle     uint64)
-   (owning-slot        uint64)
-   (target             uint64)
+  ((owning-vehicle     handle)
+   (owning-slot        handle)
+   (target             handle)
    (orbit-height       float)
    (orbit-radius       float)
    (orbit-period       uint32)
    (orbit-phase        uint32)
-   (scaled-last-frame  basic)
+   (scaled-last-frame  symbol)
    (ammunition         uint32)
    (next-gaze          quaternion  :inline)
-   (next-gaze-time     uint64)
-   (last-gaze-time     uint64)
+   (next-gaze-time     time-frame)
+   (last-gaze-time     time-frame)
    (pitch-bend         float)
-   (sweep-loop         uint32)
-   (muzzle-flashes     uint64      4)
-   (next-target-poll   uint64)
-   (firecontrol        basic)
-   (blam               uint32)
+   (sweep-loop         sound-id)
+   (muzzle-flashes     handle      4)
+   (next-target-poll   time-frame)
+   (firecontrol        rapid-fire-control)
+   (blam               sound-id)
    )
+  (:state-methods
+    popping-out
+    orbiting
+    going-in
+    bulldog-firing
+    )
   (:methods
-    (vehicle-weapon-drone-method-59 () none)
-    (vehicle-weapon-drone-method-60 () none)
-    (vehicle-weapon-drone-method-61 () none)
-    (vehicle-weapon-drone-method-62 () none)
-    (vehicle-weapon-drone-method-63 () none)
-    (vehicle-weapon-drone-method-64 () none)
-    (vehicle-weapon-drone-method-65 () none)
-    (vehicle-weapon-drone-method-66 () none)
+    (init-collision! (_type_) none)
+    (draw-glows (_type_) none)
+    (vehicle-weapon-drone-method-65 (_type_) none)
+    (find-target! (_type_) none)
     )
   )
 
 
 (deftype v-wpn-ptable-entry (structure)
   ((chance       uint16)
-   (weapon-type  uint8)
+   (weapon-type  v-wpn-type)
    (pad1         uint8)
    )
   :pack-me
@@ -209,12 +347,14 @@
 
 
 (deftype v-wpn-net-info (structure)
-  ()
+  ((left-type    v-wpn-type)
+   (right-type   v-wpn-type)
+   (left-power   uint8)
+   (right-power  uint8)
+   )
   )
 
-;; ERROR: failed type prop at 14: Could not figure out load: (set! a2 (l.bu gp))
 
-;; ERROR: failed type prop at 9: Could not figure out load: (set! a2 (l.bu gp))
-;; WARN: Return type mismatch none vs v-wpn-net-info.
+;; WARN: Return type mismatch object vs v-wpn-net-info.
 
 (define *cheat-defaultgun-in-race* #f)

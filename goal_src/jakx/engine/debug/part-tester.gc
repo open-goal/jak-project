@@ -123,8 +123,8 @@
   (kill-by-type save-memcard *active-pool*)
   (set! (-> *mc-common-data* net-accounts default-idx) 0)
   (set! (-> *mc-common-data* net-accounts ct) 1)
-  (charp<-string (-> *mc-common-data* data) arg0)
-  (charp<-string (&-> *mc-common-data* data 64) "retset")
+  (charp<-string (the-as (pointer uint8) (-> *mc-common-data* net-accounts)) arg0)
+  (charp<-string (-> *mc-common-data* net-accounts accounts 0 password) "retset")
   (process-spawn save-memcard arg0 :name "save-memcard" :from *debug-save-memcard-dead-pool*)
   )
 
@@ -665,7 +665,7 @@
 (defmethod deactivate ((this part-tester))
   "Make a process dead, clean it up, remove it from the active pool, and return to dead pool."
   (if (nonzero? (-> this part))
-      (sparticle-launch-control-method-19 (-> this part))
+      (kill-particles (-> this part))
       )
   ((method-of-type process deactivate) this)
   (none)
@@ -694,22 +694,22 @@
         (let ((s5-1 (-> self root trans)))
           (when (!= gp-1 (-> self old-group))
             (when (nonzero? (-> self part))
-              (sparticle-launch-control-method-19 (-> self part))
+              (kill-particles (-> self part))
               (set! (-> self heap-cur) (&-> self part type))
               )
             (set! (-> self part) (create-launch-control gp-1 self))
             )
           (if (nonzero? (-> self part))
-              (sparticle-launch-control-method-16 (-> self part) (cond
-                                                                   ((logtest? (-> gp-1 flags) (sp-group-flag sp2))
-                                                                    *zero-vector*
-                                                                    )
-                                                                   (else
-                                                                     (empty)
-                                                                     s5-1
-                                                                     )
-                                                                   )
-                                                  )
+              (spawn (-> self part) (cond
+                                      ((logtest? (-> gp-1 flags) (sp-group-flag sp2))
+                                       *zero-vector*
+                                       )
+                                      (else
+                                        (empty)
+                                        s5-1
+                                        )
+                                      )
+                     )
               )
           )
         (set! (-> self old-group) gp-1)
@@ -767,7 +767,7 @@
         (set! (-> a0-8 color) (font-color font-color-62))
         )
       (let ((a0-10 (lookup-text! *common-text* (text-id text-id-2632) #f)))
-        (print-game-text a0-10 gp-0 #f 44 (bucket-id hud-draw-hud-alpha) #f (the-as dma-buffer #f))
+        (print-game-text a0-10 gp-0 #f 44 (bucket-id hud-draw-hud-alpha) (the-as string #f) (the-as dma-buffer #f))
         )
       )
     )

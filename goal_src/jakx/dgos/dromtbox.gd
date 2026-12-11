@@ -5,5 +5,5 @@
   "tpage-3442.go"
   "time-freeze-ag.go"
   "time-freeze-debris-ag.go"
-  "dromtbox.o"
+  "dromtbox.go"
  ))

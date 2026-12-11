@@ -574,7 +574,6 @@
         )
     (/ s5-0 64)
     )
-  (none)
   )
 
 (defmethod lay-out-driver-tex ((this texture-pool) (arg0 level))
@@ -705,6 +704,11 @@
 
 ;; WARN: Return type mismatch symbol vs none.
 (defun upload-vram-data ((arg0 dma-buffer) (arg1 int) (arg2 pointer) (arg3 int) (arg4 int))
+  ;; og:preserve-this
+  (#when PC_PORT
+    ;; disabled.
+    (return #f)
+    )
   (let ((v1-0 *display*)
         (a0-2 (* 96 (+ (sar arg3 11) 1)))
         )
@@ -811,6 +815,12 @@
                 )
               )
             (dma-buffer-add-gs-set s3-0 (texflush 1))
+            ;; og:preserve-this
+            (#when PC_PORT
+              (dma-buffer-add-cnt-vif2 s3-0 1 (new 'static 'vif-tag :cmd (vif-cmd pc-port)) (the-as vif-tag 3))
+              (dma-buffer-add-uint64 s3-0 arg2)
+              (dma-buffer-add-uint64 s3-0 arg3)
+              )
             )
           )
         )
@@ -847,6 +857,12 @@
               )
             (upload-vram-data s3-0 (the-as int (* v1-3 64)) a2-1 (the-as int (* s5-0 32)) 128)
             (dma-buffer-add-gs-set s3-0 (texflush 1))
+            ;; og:preserve-this
+            (#when PC_PORT
+              (dma-buffer-add-cnt-vif2 s3-0 1 (new 'static 'vif-tag :cmd (vif-cmd pc-port)) (the-as vif-tag 3))
+              (dma-buffer-add-uint64 s3-0 arg1)
+              (dma-buffer-add-uint64 s3-0 -1)
+              )
             )
           )
         )
@@ -901,6 +917,76 @@
               )
             )
           )
+        )
+      )
+    )
+  0
+  )
+
+;; og:preserve-this pc port function
+(defun upload-vram-pages-pris-pc ((pool texture-pool)
+                                  (dest-seg texture-pool-segment)
+                                  (tpage texture-page)
+                                  (bucket bucket-id)
+                                  (mask (pointer int32))
+                                  )
+  "Build DMA for uploading the given texture-page in pc format.
+  We don't use the mask system of the original game properly."
+  (if (not tpage)
+      (return 0)
+      )
+  (let* ((dma-buf (-> *display* frames (-> *display* on-screen) global-buf))
+         (s4-0 (-> dma-buf base))
+         (any-uploads #f)
+         (vram-ptr (shr (-> tpage segment 0 dest) 12))
+         (tpage-num-chunks (the-as int (-> tpage size)))
+         (tpage-id (-> tpage id))
+         )
+    ;; align and truncate
+    (set! tpage-num-chunks (shr (min (the-as int (-> dest-seg size)) (the-as int (+ tpage-num-chunks 4095))) 12))
+
+    ;; loop over chunks, seeing if any need to be uploaded.
+    (dotimes (chunk-idx tpage-num-chunks)
+      (let ((mask-work (-> mask (/ chunk-idx 32))))
+        (when (logtest? mask-work (ash 1 (logand chunk-idx 31)))
+          (set! any-uploads #t)
+          )
+        )
+      )
+
+    ;; not used at all. we don't set merc masks on PC, so this should happen most of the time.
+    ; (when (not any-uploads)
+    ;   (return 0)
+    ;   )
+
+    ;; but non-merc users of this function (like map/hud) will get here
+
+    ;; upload everything in the tpage.
+    ;; uploads are "free" on PC, so no harm, but we have to tell the game we're doing this
+    ;; otherwise it might think that an old texture was left behind and skip a later upload
+    (dotimes (chunk-idx tpage-num-chunks)
+      (let ((chunk-dest (+ vram-ptr chunk-idx)))
+        (set! (-> pool ids chunk-dest) tpage-id)
+        )
+      )
+
+    ;; tell pc port we upload everything.
+    (dma-buffer-add-cnt-vif2 dma-buf 1 (new 'static 'vif-tag :cmd (vif-cmd pc-port)) (the-as vif-tag 3))
+    (dma-buffer-add-uint64 dma-buf tpage)
+    (dma-buffer-add-uint64 dma-buf -1)
+
+    (let ((a3-5 (-> dma-buf base)))
+      (let ((v1-43 (the-as dma-packet (-> dma-buf base))))
+        (set! (-> v1-43 dma) (new 'static 'dma-tag :id (dma-tag-id next)))
+        (set! (-> v1-43 vif0) (new 'static 'vif-tag))
+        (set! (-> v1-43 vif1) (new 'static 'vif-tag))
+        (set! (-> dma-buf base) (the-as pointer (&+ v1-43 16)))
+        )
+      (dma-bucket-insert-tag
+        (-> *display* frames (-> *display* on-screen) bucket-group)
+        bucket
+        s4-0
+        (the-as (pointer dma-tag) a3-5)
         )
       )
     )
@@ -1212,7 +1298,8 @@
           (else
             (if (and (< (the-as uint arg1) (the-as uint 7)) (!= arg1 5))
                 (set! (-> arg0 upload-size arg1)
-                      (upload-vram-pages-pris
+                      ;; og:preserve-this
+                      (upload-vram-pages-pris-pc
                         this
                         (-> this segment-common)
                         a1-1
@@ -1315,7 +1402,7 @@
                   )
            )
       (if (and (-> v1-24 display?) (nonzero? (-> v1-24 texture-mask 12 mask dword 0)))
-          (car-info-full-method-16 (-> *car-level-array* data gp-1) (the-as bucket-id a1-13))
+          (draw-textures (-> *car-level-array* data gp-1) (the-as bucket-id a1-13))
           )
       )
     )
@@ -1340,6 +1427,11 @@
 (kmemclose)
 
 (defmethod upload-now! ((this texture-page) (arg0 tex-upload-mode))
+  ;; og:preserve-this
+  (#when PC_PORT
+    ;; load it to the PC Port's texture pool.
+    (__pc-texture-upload-now this arg0)
+    )
   (let ((gp-0 *txt-dma-list*))
     (let ((v1-0 gp-0))
       (set! (-> v1-0 base) (-> v1-0 data))
@@ -1350,11 +1442,15 @@
     (let* ((v1-6 gp-0)
            (a0-7 (-> v1-6 base))
            )
-      (set! (-> (the-as (pointer uint64) a0-7) 0) (the-as uint #x70000000))
+      ;; og:preserve-this
+      (set! (-> (the-as (pointer uint64) a0-7) 0) (scratchpad-object uint))
       (set! (-> (the-as (pointer uint64) a0-7) 1) (the-as uint 0))
       (set! (-> v1-6 base) (&-> (the-as (pointer uint64) a0-7) 2))
       )
-    (dma-buffer-send-chain (the-as dma-bank-source #x1000a000) gp-0)
+    ;; og:preserve-this
+    (#unless PC_PORT
+      (dma-buffer-send-chain (the-as dma-bank-source #x1000a000) gp-0)
+      )
     )
   (dma-sync (the-as pointer #x1000a000) 0 0)
   (none)
@@ -1405,6 +1501,11 @@
   )
 
 (defun texture-relocate ((arg0 dma-buffer) (arg1 texture) (arg2 int) (arg3 gs-psm) (arg4 int))
+  ;; og:preserve-this
+  (#when PC_PORT
+    (__pc-texture-relocate (/ arg2 64) (-> arg1 dest 0) arg3)
+    (return arg0)
+    )
   (dotimes (v1-0 (the-as int (-> arg1 num-mips)))
     (let ((t1-1 (ash (-> arg1 w) (- v1-0)))
           (t2-3 (ash (-> arg1 h) (- v1-0)))
@@ -1538,11 +1639,15 @@
       (let* ((v1-30 s4-0)
              (a0-32 (-> v1-30 base))
              )
-        (set! (-> (the-as (pointer uint64) a0-32) 0) (the-as uint #x70000000))
+        ;; og:preserve-this
+        (set! (-> (the-as (pointer uint64) a0-32) 0) (scratchpad-object uint))
         (set! (-> (the-as (pointer uint64) a0-32) 1) (the-as uint 0))
         (set! (-> v1-30 base) (&-> (the-as (pointer uint64) a0-32) 2))
         )
-      (dma-buffer-send-chain (the-as dma-bank-source #x10009000) s4-0)
+      ;; og:preserve-this
+      (#unless PC_PORT
+        (dma-buffer-send-chain (the-as dma-bank-source #x10009000) s4-0)
+        )
       )
     (dma-sync (the-as pointer #x10009000) 0 0)
     (if (and s5-0 (-> s5-0 page) (= (-> this cur) (+ sv-16 (-> s5-0 page size))))
@@ -1620,6 +1725,14 @@
         )
       (set! (-> this segment 1 dest) (-> this segment 0 size))
       (set! (-> this segment 2 dest) (+ (-> this segment 0 size) (-> this segment 1 size)))
+      ;; og:preserve-this added texture remap
+      (dotimes (texture-idx (-> this length))
+        (let ((tex (-> this data texture-idx)))
+          (when (and tex (nonzero? tex))
+            (+! (-> tex dest 0) (__pc-get-tex-remap (the int (-> this id)) texture-idx))
+            )
+          )
+        )
       (set! (-> this vram-size) (-> this size))
       (let* ((s3-0 (-> this id))
              (s4-0 (find-entry *texture-page-dir* (-> *level* loading-level) s3-0))
@@ -2019,7 +2132,8 @@
     )
   )
 
-(when (not *debug-segment*)
+;; og:preserve-this the debug-mode texture login does not work on pc
+(when (or (not *debug-segment*) PC_PORT)
   (set! adgif-shader-login adgif-shader-login-fast)
   (set! adgif-shader-login-no-remap adgif-shader-login-no-remap-fast)
   )
@@ -2151,5 +2265,47 @@
   (none)
   )
 
+(defun adgif-shader<-texture! ((arg0 adgif-shader) (arg1 texture))
+  "Set up an adgif-shader from a texture."
+  (set! (-> arg0 tex1 mxl) (+ (-> arg1 num-mips) -1))
+  (set! (-> arg0 tex1 l) (-> arg1 mip-shift))
+  (set! (-> arg0 tex1 mmag) (logand (-> arg1 tex1-control) 1))
+  (set! (-> arg0 tex1 mmin) (shr (-> arg1 tex1-control) 1))
+  (set! (-> arg0 tex0) (new 'static 'gs-tex0
+                         :tcc #x1
+                         :cld #x1
+                         :cpsm (-> arg1 clutpsm)
+                         :cbp (-> arg1 clutdest)
+                         :tfx (-> arg0 tex0 tfx)
+                         :th (log2 (-> arg1 h))
+                         :tw (log2 (-> arg1 w))
+                         :tbw (-> arg1 width 0)
+                         :tbp0 (-> arg1 dest 0)
+                         :psm (the-as int (-> arg1 psm))
+                         )
+        )
+  (set! (-> arg0 miptbp1) (new 'static 'gs-miptbp
+                            :tbp1 (-> arg1 dest 1)
+                            :tbw1 (-> arg1 width 1)
+                            :tbp2 (-> arg1 dest 2)
+                            :tbw2 (-> arg1 width 2)
+                            :tbp3 (-> arg1 dest 3)
+                            :tbw3 (-> arg1 width 3)
+                            )
+        )
+  (when (< (the-as uint 4) (-> arg1 num-mips))
+    (set! (-> arg0 alpha-as-miptb2) (new 'static 'gs-miptbp
+                                      :tbp1 (-> arg1 dest 4)
+                                      :tbw1 (-> arg1 width 4)
+                                      :tbp2 (-> arg1 dest 5)
+                                      :tbw2 (-> arg1 width 5)
+                                      :tbp3 (-> arg1 dest 6)
+                                      :tbw3 (-> arg1 width 6)
+                                      )
+          )
+    (set! (-> (&-> arg0 reg-4-u32) 0) (gs-reg32 miptbp2-1))
+    )
+  arg0
+  )
 
 (define *texture-pool* (new 'global 'texture-pool))

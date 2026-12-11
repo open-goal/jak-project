@@ -42,9 +42,14 @@ extern char DebugBootLevel[64];
 // Pass to GOAL kernel on boot
 extern char DebugBootMessage[64];
 
+// Added in Jak X, set to false by Sce callback
+extern bool POWERING_OFF_W;
+
 // Added in PC port, option to run listener functions without the kernel for debugging
 extern u32 MasterUseKernel;
 
+// Added in Jak X
+extern bool USE_OVERLORD2_W;
 // Added in PC port for splash screen
 extern Timer SplashTimer;
 extern u32 SplashScreen;
@@ -57,8 +62,6 @@ struct MasterConfig {
   u16 timeout;           // todo           8
   u16 jak2_only_unused;  // seems unused   12
   u16 volume;            // todo           14 in jak 2, 12 in jak 1
-
-  u16 disable_sound = 0;  // added. disables all sound code.
 };
 
 extern MasterConfig masterConfig;

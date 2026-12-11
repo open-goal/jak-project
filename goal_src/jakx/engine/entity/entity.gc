@@ -870,27 +870,18 @@
 
 ;; WARN: Return type mismatch symbol vs object.
 (defun expand-bounding-box-from-nav-meshes ((arg0 entity) (arg1 vector) (arg2 vector))
-  (local-vars (r0-0 uint128) (v1-7 uint128))
-  (let ((sv-16 0))
-    (res-lump-data arg0 'nav-mesh-actor pointer :tag-ptr (the-as (pointer res-tag) (& sv-16)))
-    (let ((s3-0 0))
-      (while (begin
-               (let ((v1-6 (the-as uint128 sv-16)))
-                 (.pcpyud v1-7 v1-6 r0-0)
-                 )
-               (< s3-0 (shr (* (the-as int v1-7) 2) 49))
-               )
-        (let ((a0-3 (nav-mesh-from-res-tag arg0 'nav-mesh-actor s3-0)))
-          (when a0-3
-            (let ((s2-0 (new 'stack-no-clear 'vector))
-                  (s1-0 (new 'stack-no-clear 'vector))
-                  )
-              ((method-of-object a0-3 nav-mesh-method-20))
-              (expand-bounding-box arg1 arg2 s2-0 s1-0)
-              )
+  (let ((sv-16 (new 'static 'res-tag)))
+    (res-lump-data arg0 'nav-mesh-actor pointer :tag-ptr (& sv-16))
+    (dotimes (s3-0 (the-as int (-> sv-16 elt-count)))
+      (let ((a0-3 (nav-mesh-from-res-tag arg0 'nav-mesh-actor s3-0)))
+        (when a0-3
+          (let ((s2-0 (new 'stack-no-clear 'vector))
+                (s1-0 (new 'stack-no-clear 'vector))
+                )
+            (compute-bounding-box-from-vertices a0-3 s2-0 s1-0)
+            (expand-bounding-box arg1 arg2 s2-0 s1-0)
             )
           )
-        (+! s3-0 1)
         )
       )
     )
@@ -1169,9 +1160,7 @@
   (let ((sv-16 (-> arg0 entity))
         (sv-20 1)
         )
-    (if (and (process-nettable-method-25 (the-as process-drawable arg0))
-             (not (process-nettable-method-22 (the-as process-drawable arg0)))
-             )
+    (if (and (registered? (the-as process-drawable arg0)) (not (owner-is-local? (the-as process-drawable arg0))))
         (set! sv-20 4)
         )
     (cond
@@ -1721,8 +1710,6 @@
   )
 
 ;; WARN: Return type mismatch bsp-header vs none.
-;; ERROR: Unsupported inline assembly instruction kind - [mfc0 s5, Count]
-;; ERROR: Unsupported inline assembly instruction kind - [mfc0 v1, Count]
 (defmethod birth ((this bsp-header))
   (local-vars (v1-75 int) (s5-0 int))
   (.mfc0 s5-0 Count)
@@ -2184,7 +2171,7 @@
        )
   )
 
-(defmethod actors-update ((this level-group) (arg0 int))
+(defmethod actors-update ((this level-group))
   (let ((sv-16 this))
     (when *compact-actors*
       (if (and (= *compact-actors* 'debug) (= (-> *nk-dead-pool* alive-list prev) (-> *nk-dead-pool* first-gap)))
@@ -2199,12 +2186,11 @@
         (if (nonzero? *debug-dead-pool*)
             (compact *debug-dead-pool* 10)
             )
-        (set! arg0 gp-0)
+        (compact *nk-dead-pool* gp-0)
         )
-      (compact *nk-dead-pool* arg0)
       )
     (update-actor-hash)
-    (attackable-hash-update *attackable-hash* arg0)
+    (attackable-hash-update *attackable-hash*)
     (when (not (paused?))
       (let ((gp-1 (-> *display* frames (-> *display* last-screen) run-time)))
         (let ((f0-5 (fmax
@@ -2484,7 +2470,6 @@
     )
   )
 
-;; ERROR: Unsupported inline assembly instruction kind - [mfc0 s4, Count]
 (defun-debug entity-speed-test ((arg0 string))
   (local-vars (s4-0 int))
   (let ((gp-0 (entity-by-name arg0)))

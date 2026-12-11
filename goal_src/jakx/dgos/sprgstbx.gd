@@ -5,5 +5,5 @@
   "tpage-2819.go"
   "time-freeze-ag.go"
   "time-freeze-debris-ag.go"
-  "sprgstbx.o"
+  "sprgstbx.go"
  ))

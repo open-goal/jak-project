@@ -433,40 +433,23 @@
         )
       )
     (when (not (handle->process (-> this trail-handle)))
-      (cond
-        (*target*
-          (let ((s5-2 (new 'stack-no-clear 'light-trail-tracker-spawn-params)))
-            (set! (-> s5-2 tracked-obj) (process->handle *target*))
-            (set! (-> s5-2 appearance) *eco-green-trail*)
-            (set! (-> s5-2 max-num-crumbs) (the int (* 0.5 (the float (-> s5-2 appearance max-age)))))
-            (set! (-> s5-2 track-immediately?) #t)
-            (let* ((v1-62
-                     (estimate-light-trail-mem-usage
-                       (the-as uint (-> s5-2 max-num-crumbs))
-                       (the-as uint (= (-> s5-2 appearance lie-mode) (lie-mode use-two-strips)))
-                       )
-                     )
-                   (s4-2 (get-process *default-dead-pool* eco-green-trail-tracker (+ v1-62 8192) 1))
-                   )
-              (set! (-> this trail-handle)
-                    (process->handle (-> (when s4-2
-                                           (let ((t9-14 (method-of-type process activate)))
-                                             (t9-14 s4-2 this "light-trail" (the-as pointer #x70004000))
-                                             )
-                                           (run-now-in-process s4-2 light-trail-tracker-init-by-other s5-2)
-                                           (-> s4-2 ppointer)
-                                           )
-                                         0
-                                         )
+      (if *target*
+          (set! (-> this trail-handle)
+                (process->handle (-> (light-trail-tracker-spawn
+                                       eco-green-trail-tracker
+                                       :to this
+                                       :param-list ((tracked-obj (process->handle *target*))
+                                        (appearance *eco-green-trail*)
+                                        (max-num-crumbs (the int (* 0.5 (the float (-> *eco-green-trail* max-age)))))
+                                        (track-immediately? #t)
+                                        )
+                                       )
+                                     0
                                      )
-                    )
-              )
-            )
-          )
-        (else
+                                 )
+                )
           (set! (-> this trail-handle) (the-as handle #f))
           )
-        )
       )
     (let ((s5-3 0))
       0

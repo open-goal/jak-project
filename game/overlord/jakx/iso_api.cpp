@@ -148,7 +148,7 @@ void PlayMusicStream(VagStreamData* stream) {
     cmd.plugin_id = 0;
     cmd.art_flag = 0;
     cmd.movie_flag = 0;
-    cmd.updated_trans = 0;
+    cmd.use_pan = 0;
     IsoPlayMusicStream(&cmd);
   }
 }
@@ -188,7 +188,7 @@ void QueueVAGStream(VagStreamData* stream) {
   if (bVar1) {
     cmd.flags.movie = 1;
   }
-  cmd.updated_trans = 0;
+  cmd.use_pan = 0;
   IsoQueueVagStream(&cmd);
 }
 

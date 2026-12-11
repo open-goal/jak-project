@@ -7,5 +7,5 @@
   "tpage-2825.go"
   "fuel-cell-ag.go"
   "fuel-cell-shield-ag.go"
-  "cnspfoot.o"
+  "cnspfoot.go"
  ))

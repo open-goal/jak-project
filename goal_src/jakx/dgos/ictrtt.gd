@@ -1,4 +1,4 @@
 ("ICTRTT.DGO"
  ("net-time-trial.o"
-  "ictrtt.o"
+  "ictrtt.go"
  ))

@@ -4,6 +4,7 @@
 #include "common/util/Assert.h"
 
 #include "game/overlord/jakx/basefile.h"
+#include "game/overlord/jakx/iso_queue.h"
 #include "game/overlord/jakx/overlord.h"
 #include "game/overlord/jakx/vag.h"
 #include "game/sce/iop.h"
@@ -143,43 +144,12 @@ int voice_trans_wrapper(s16 chan, u32 mode, const void* iop_addr, u32 spu_addr, 
     g_voiceTransRunning = true;
     g_voiceTransTime = GetSystemTimeLow();
 
-    switch (spu_addr) {
-      case 0x5040:
-        g_overlord_stream_memory.update_name(g_current_stream_name, 0, 0);
+    for (int i = 0; i < 6; i++) {
+      u32 offset = spu_addr - g_auStrmSRAM[i];
+      if (offset == 0 || offset == 0x1000) {
+        g_overlord_stream_memory.update_name(g_current_stream_name, i, offset != 0);
         break;
-      case 0x7040:
-        g_overlord_stream_memory.update_name(g_current_stream_name, 0, 1);
-        break;
-      case 0x9080:
-        g_overlord_stream_memory.update_name(g_current_stream_name, 1, 0);
-        break;
-      case 0xb080:
-        g_overlord_stream_memory.update_name(g_current_stream_name, 1, 1);
-        break;
-      case 0xd0c0:
-        g_overlord_stream_memory.update_name(g_current_stream_name, 2, 0);
-        break;
-      case 0xf0c0:
-        g_overlord_stream_memory.update_name(g_current_stream_name, 2, 1);
-        break;
-      case 0x11100:
-        g_overlord_stream_memory.update_name(g_current_stream_name, 3, 0);
-        break;
-      case 0x13100:
-        g_overlord_stream_memory.update_name(g_current_stream_name, 3, 1);
-        break;
-      case 0x15140:
-        g_overlord_stream_memory.update_name(g_current_stream_name, 4, 0);
-        break;
-      case 0x17140:
-        g_overlord_stream_memory.update_name(g_current_stream_name, 4, 1);
-        break;
-      case 0x19180:
-        g_overlord_stream_memory.update_name(g_current_stream_name, 5, 0);
-        break;
-      case 0x1b180:
-        g_overlord_stream_memory.update_name(g_current_stream_name, 5, 1);
-        break;
+      }
     }
     return sceSdVoiceTrans(chan, mode, iop_addr, spu_addr, size);
   }
@@ -264,7 +234,7 @@ int SPUDmaIntr(int channel, void* userdata) {
         if ((g_nSpuDmaChunks & 1) == 0) {
           spu_addr = g_pDmaStereoVagCmd->stream_sram;
         } else {
-          spu_addr = g_pDmaStereoVagCmd->stream_sram + 0x2000;
+          spu_addr = g_pDmaStereoVagCmd->stream_sram + 0x1000;
         }
 
         // these lines reordered to possibly support immediate dma completion callback??

@@ -435,15 +435,10 @@
   :exit (-> target-stance exit)
   :trans (-> target-stance trans)
   :code (behavior ()
-    (while (let ((a1-0 (new 'stack-no-clear 'event-message-block)))
-             (set! (-> a1-0 from) self)
-             (set! (-> a1-0 num-params) 0)
-             (set! (-> a1-0 message) 'dist-from-interp-src)
-             (and (< (send-event-function *camera* a1-0) 4915.2)
-                  (not (time-elapsed? (-> self state-time) (seconds 0.07)))
-                  (zero? (ja-group-size))
-                  )
-             )
+    (while (and (< (send-event *camera* 'dist-from-interp-src) 4915.2)
+                (not (time-elapsed? (-> self state-time) (seconds 0.07)))
+                (zero? (ja-group-size))
+                )
       (suspend)
       )
     (let ((v1-8 target-stance))
@@ -1359,29 +1354,22 @@
         (set! (-> s5-2 y) 0.0)
         (vector-normalize! s5-2 (-> *TARGET-bank* yellow-projectile-speed))
         (when (and (= (-> self fact eco-type) (pickup-type eco-yellow)) (>= (-> self fact eco-level) 1.0))
-          (let ((gp-1 (get-process *default-dead-pool* projectile-yellow #x4000)))
-            (set! gp-0 (ppointer->handle
-                         (when gp-1
-                           (let ((t9-12 (method-of-type projectile-yellow activate)))
-                             (t9-12 (the-as projectile-yellow gp-1) self 'projectile-yellow (the-as pointer #x70004000))
-                             )
-                           (run-now-in-process
-                             gp-1
-                             projectile-init-by-other
-                             (-> self entity)
-                             (vector<-cspace! (new 'stack-no-clear 'vector) (joint-node eichar-lod0-jg sk_rhand))
-                             s5-2
-                             (if (>= (-> self fact eco-level) (-> *FACT-bank* eco-level-max))
-                                 25
-                                 9
-                                 )
-                             #f
-                             )
-                           (-> gp-1 ppointer)
-                           )
-                         )
-                  )
-            )
+          (set! gp-0
+                (ppointer->handle (process-spawn
+                                    projectile-yellow
+                                    :init projectile-init-by-other
+                                    (-> self entity)
+                                    (vector<-cspace! (new 'stack-no-clear 'vector) (joint-node eichar-lod0-jg sk_rhand))
+                                    s5-2
+                                    (if (>= (-> self fact eco-level) (-> *FACT-bank* eco-level-max))
+                                        25
+                                        9
+                                        )
+                                    #f
+                                    :to self
+                                    )
+                                  )
+                )
           (set-time! (-> self control unknown-dword82))
           )
         )

@@ -8,6 +8,7 @@
 #include "game/graphics/jakx_texture_remap.h"
 #include "game/graphics/sceGraphicsInterface.h"
 #include "game/kernel/common/fileio.h"
+#include "game/kernel/common/kboot.h"
 #include "game/kernel/common/kdgo.h"
 #include "game/kernel/common/kdsnetm.h"
 #include "game/kernel/common/kernel_types.h"
@@ -23,9 +24,11 @@
 #include "game/kernel/jakx/klisten.h"
 #include "game/kernel/jakx/kmachine_extras.h"
 #include "game/kernel/jakx/kmalloc.h"
+#include "game/kernel/jakx/knetwork.h"
 #include "game/kernel/jakx/kscheme.h"
 #include "game/kernel/jakx/ksound.h"
 #include "game/sce/deci2.h"
+#include "game/sce/libcdvd_ee.h"
 #include "game/sce/libdma.h"
 #include "game/sce/libgraph.h"
 #include "game/sce/sif_ee.h"
@@ -209,57 +212,43 @@ void InitParms(int argc, const char* const* argv) {
       Msg(6, "dkernel: no kernel mode\n");
       MasterUseKernel = false;
     }
-
-    // an added mode to allow booting without sound for testing
-    if (arg == "-nosound") {
-      Msg(6, "dkernel: no sound mode\n");
-      masterConfig.disable_sound = true;
-    }
   }
 }
 
-/*!
- * This is mostly copy-pasted from jak2 and very simplified until we have overlord 2.
- */
+void initializePowerOffHandler_W() {
+  POWERING_OFF_W = false;
+  // scePowerOffHandler(globalPowerOff_W,0x0);
+}
+
 void InitIOP() {
+  if ((modsrc != 0) || (reboot_iop != 0) || (isodrv != 0)) {
+    cd_S_INITIALIZE_CD_W = false;
+  } else {
+    cd_S_INITIALIZE_CD_W = true;
+  }
+
   Msg(6, "dkernel: boot:%d debug:%d mem:%d syms:%d dev:%d mod:%d\n", DiskBoot, MasterDebug,
       DebugSegment, DebugSymbols, isodrv, modsrc);
   sceSifInitRpc(0);
-
-  // init cd if we need it
-  if (((isodrv == iso_cd) || (modsrc == 1)) || (reboot_iop == 1)) {
-    InitCD();
-  }
-
-  if ((isodrv == iso_cd) || (modsrc == 1)) {
-    InitCD();
-  }
-
+  InitCD();
+  sceSifInitRpc(0);
+  // sceSifInitIopHeap();
+  // sceSifLoadFileReset();
+  sceFsReset();
+  InitCD();
+  sceCdMmode(0);
   char overlord_boot_command[256];
   char* cmd = overlord_boot_command;
   kstrcpy(cmd, init_types[(int)isodrv]);
   cmd = cmd + strlen(cmd) + 1;
-  if (!strncmp(DebugBootMessage, "demo", 4)) {
-    kstrcpy(cmd, "SCREEN1.DEM");
-  } else {
-    kstrcpy(cmd, "SCREEN1.USA");
-  }
+  initializePowerOffHandler_W();
+
+  kstrcpy(cmd, "SCREEN1.USA");
   cmd = cmd + strlen(cmd) + 1;
-  if (masterConfig.disable_sound) {
-    kstrcpy(cmd, "-nosound");
-    cmd = cmd + strlen(cmd) + 1;
-  }
-
   int total_len = cmd - overlord_boot_command;
-
-  if (modsrc == 0) {
-    printf("Initializing CD library in FAKEISO mode\n");
-    if (sceSifLoadModule("host0:bin/overlord.irx", total_len, overlord_boot_command) < 0) {
-      MsgErr("loading overlord.irx <3> failed\n");
-      exit(0);
-    }
-  } else {
-    ASSERT_NOT_REACHED();
+  if (sceSifLoadModule("host0:bin/overlord.irx", total_len, overlord_boot_command) < 0) {
+    MsgErr("loading overlord.irx <3> failed\n");
+    exit(0);
   }
   int rv = sceMcInit();
   if (rv < 0) {
@@ -509,9 +498,10 @@ void InitMachineScheme() {
   make_function_symbol_from_c("scf-get-inactive-timeout", (void*)DecodeInactiveTimeout);
   make_function_symbol_from_c("dma-to-iop", (void*)dma_to_iop);
   make_function_symbol_from_c("kernel-shutdown", (void*)KernelShutdown);
-  make_function_symbol_from_c("rpc-call", (void*)RpcCall);
+  // make_function_symbol_from_c("rpc-call", (void*)RpcCall);
   make_function_symbol_from_c("rpc-busy?", (void*)RpcBusy);
   make_function_symbol_from_c("test-load-dgo-c", (void*)LoadDGOTest);
+  make_function_symbol_from_c("network-bootstrap", (void*)network_bootstrap);
 
   InitMachine_PCPort();
 

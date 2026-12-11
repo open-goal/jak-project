@@ -5,6 +5,45 @@
 ;; name in dgo: level
 ;; dgos: ENGINE, GAME
 
+(defmacro start-debug (str &rest args)
+  `(format 0 ,(string-append "[START] " str) ,@args)
+  )
+
+(defmacro test-play ()
+  "Temporary start macro"
+  `(begin
+     (start-debug "test-play~%")
+     (define *kernel-boot-message* 'play)
+     (start-debug "loading GAME.DGO~%")
+     (load-package "game" global)
+     (play-boot)
+
+     ;; wait 10 frames and then turn on profile bars.
+     ;; they get shut off as part of startup, so we can't do it here.
+     (process-spawn-function
+       process
+       (lambda ()
+         (dotimes (i 10)
+           (suspend)
+           )
+         ;; (true! *display-profile*)
+         ;; (true! *stats-profile-bars*)
+         ;; (true! *display-actor-marks*)
+         ;; (true! *display-bones*)
+        ;;  (give-all-stuff)
+         )
+       )
+     )
+  )
+(defglobalconstant NUM_LEVEL_PAGES 96)
+(defglobalconstant LEVEL_PAGE_SIZE_KB 126)
+(defglobalconstant LEVEL_PAGE_SIZE (* LEVEL_PAGE_SIZE_KB 1024))
+
+(defglobalconstant LEVEL_HEAP_SIZE (* NUM_LEVEL_PAGES LEVEL_PAGE_SIZE))
+(defglobalconstant DEBUG_LEVEL_HEAP_MULT 2)
+(defglobalconstant DEBUG_LEVEL_PAGE_SIZE (* 1024 (* DEBUG_LEVEL_HEAP_MULT LEVEL_PAGE_SIZE_KB)))
+(defglobalconstant DEBUG_LEVEL_HEAP_SIZE (* NUM_LEVEL_PAGES DEBUG_LEVEL_PAGE_SIZE))
+
 ;; DECOMP BEGINS
 
 (define *max-dma* 0)
@@ -1046,24 +1085,25 @@
                (sv-32 0)
                (sv-40 0)
                (v1-76 s5-0)
+               ;; og:preserve-this level heap size constants
                (sv-48 (cond
                         ((= v1-76 (level-memory-mode superhuge))
-                         #xbd0000
+                         (* LEVEL_PAGE_SIZE 96)
                          )
                         ((= v1-76 (level-memory-mode huge))
-                         #x9d8000
+                         (* LEVEL_PAGE_SIZE 80)
                          )
                         ((= v1-76 (level-memory-mode medium))
-                         #x4ec000
+                         (* LEVEL_PAGE_SIZE 40)
                          )
                         ((= v1-76 (level-memory-mode small))
-                         #x2f4000
+                         (* LEVEL_PAGE_SIZE 24)
                          )
                         ((= v1-76 (level-memory-mode tiny))
-                         #x1f8000
+                         (* LEVEL_PAGE_SIZE 16)
                          )
                         (else
-                          #x9d8000
+                          (* LEVEL_PAGE_SIZE 80)
                           )
                         )
                       )
@@ -1152,19 +1192,22 @@
               (set! (-> this memory-mask) (the-as level-memory-mask sv-56))
               (format 0 "lev ~A ~X micro ~X tiny ~X~%" (-> this name) (-> this memory-mask) sv-32 sv-40)
               (cond
-                ((= (&- (-> *level* heap top) (the-as uint (-> *level* heap base))) #x17a0000)
+                ;; og:preserve-this
+                ((= (&- (-> *level* heap top) (the-as uint (-> *level* heap base))) DEBUG_LEVEL_HEAP_SIZE)
                  (format 0 "init heap debug ~A ~D ~DK~%" (-> this name) sv-24 (sar sv-48 10))
                  (let ((v1-113 (-> this heap)))
-                   (set! (-> v1-113 base) (&+ (-> *level* heap base) (* #x3f000 sv-24)))
+                   ;; og:preserve-this
+                   (set! (-> v1-113 base) (&+ (-> *level* heap base) (* DEBUG_LEVEL_PAGE_SIZE sv-24)))
                    (set! (-> v1-113 current) (-> v1-113 base))
-                   (set! (-> v1-113 top-base) (&+ (-> v1-113 base) (* sv-48 2)))
+                   (set! (-> v1-113 top-base) (&+ (-> v1-113 base) (* DEBUG_LEVEL_PAGE_SIZE (/ sv-48 LEVEL_PAGE_SIZE))))
                    (set! (-> v1-113 top) (-> v1-113 top-base))
                    )
                  )
                 (else
                   (format 0 "init heap ~A ~D ~DK mask #x~X~%" (-> this name) sv-24 (sar sv-48 10) sv-56)
                   (let ((v1-115 (-> this heap)))
-                    (set! (-> v1-115 base) (&+ (-> *level* heap base) (* #x1f800 sv-24)))
+                    ;; og:preserve-this
+                    (set! (-> v1-115 base) (&+ (-> *level* heap base) (* LEVEL_PAGE_SIZE sv-24)))
                     (set! (-> v1-115 current) (-> v1-115 base))
                     (set! (-> v1-115 top-base) (&+ (-> v1-115 base) sv-48))
                     (set! (-> v1-115 top) (-> v1-115 top-base))
@@ -1337,6 +1380,14 @@
                  (let ((v1-21 (the-as basic (-> s3-0 data s2-0))))
                    (set! (-> (the-as texture-page v1-21) dram-size) (-> (the-as texture-page v1-21) size))
                    (set! (-> (the-as texture-page v1-21) vram-size) (-> (the-as texture-page v1-21) size))
+                   ;; og:preserve-this added texture remap
+                   (dotimes (texture-idx (-> (the texture-page v1-21) length))
+                     (let ((tex (-> (the-as texture-page v1-21) data texture-idx)))
+                       (when (and tex (nonzero? tex))
+                         (+! (-> tex dest 0) (__pc-get-tex-remap (the int (-> (the texture-page v1-21) id)) texture-idx))
+                         )
+                       )
+                     )
                    (set! (-> this bsp texture-ids s4-0 page) (-> (the-as texture-page v1-21) id))
                    (set! (-> this loaded-texture-page (-> this loaded-texture-page-count)) (the-as texture-page v1-21))
                    (let ((s1-0 (-> this texture-page-dir (-> this loaded-texture-page-count))))
@@ -1363,7 +1414,7 @@
          )
        (cond
          ((and this (>= (-> this index) 6) (>= 11 (-> this index)))
-          (car-info-full-method-15 (-> *car-level-array* data (+ (-> this index) -6)))
+          (lookup-textures! (-> *car-level-array* data (+ (-> this index) -6)))
           )
          ((and this (>= (-> this index) 12) (>= 17 (-> this index)))
           (lay-out-driver-tex *texture-pool* this)
@@ -1439,25 +1490,23 @@
   )
 
 ;; WARN: Found some very strange gotos. Check result carefully, this is not well tested.
-;; ERROR: Unsupported inline assembly instruction kind - [mfc0 s5, Count]
-;; ERROR: Unsupported inline assembly instruction kind - [mfc0 v1, Count]
-;; ERROR: Unsupported inline assembly instruction kind - [mfc0 v1, Count]
 (defun level-update-after-load ((arg0 level) (arg1 login-state))
   (local-vars (v1-5 int) (v1-278 int) (s5-0 int))
   (set! *level-index* (-> arg0 index))
   0
   (let ((s3-0 (-> arg0 bsp drawable-trees)))
     0
-    (.mfc0 s5-0 Count)
+    ;; og:preserve-this
+    ; (.mfc0 s5-0 Count)
     (label cfg-1)
     0
-    (.mfc0 v1-5 Count)
-    (let ((v1-6 (- v1-5 s5-0)))
-      (when (< #x186a0 v1-6)
-        (set! arg0 arg0)
-        (goto cfg-130)
-        )
-      )
+    ; (.mfc0 v1-5 Count)
+    ; (let ((v1-6 (- v1-5 s5-0)))
+    ;   (when (< #x186a0 v1-6)
+    ;     (set! arg0 arg0)
+    ;     (goto cfg-130)
+    ;     )
+    ;   )
     (let ((s1-0 (the-as int (-> arg1 pos))))
       (when (= (-> arg1 state) -1)
         (when (< s1-0 (-> s3-0 length))
@@ -1737,8 +1786,8 @@
   (set! (-> *level* log-in-level-bsp) #f)
   (set! (-> arg0 load-stop-time) (-> *display* real-clock frame-counter))
   0
-  (.mfc0 v1-278 Count)
-  (- v1-278 s5-0)
+  ; (.mfc0 v1-278 Count)
+  ; (- v1-278 s5-0)
   (set! (-> *level* load-login-time)
         (* 0.016666668 (the float (- (-> *display* real-clock integral-frame-counter) *dgo-time*)))
         )
@@ -1820,7 +1869,7 @@
                  )
              )
            (format 0 "birth level - doing network things~%")
-           (entity-more-perm-hash-method-13 *entity-more-perm* this)
+           (link-level *entity-more-perm* this)
            (tweak-local-net-entities)
            (set! (-> this status) s1-2)
            )
@@ -1911,7 +1960,7 @@
   )
 
 (defmethod unload! ((this level))
-  (entity-more-perm-hash-method-14 *entity-more-perm* this)
+  (unlink-level *entity-more-perm* this)
   (deactivate this)
   (cond
     ((= (-> *level* wide-level 0) this)
@@ -2090,16 +2139,13 @@
   this
   )
 
-;; ERROR: Unsupported inline assembly instruction kind - [addiu a0, a0, 56]
 (defmethod is-object-visible? ((this level) (arg0 int) (arg1 int))
   (local-vars (a0-1 int) (a0-3 int))
   (let ((v1-2 (-> this vis-bits arg1)))
     (shift-arith-right-32 a0-1 arg0 3)
     (let ((v1-4 (-> (the-as (pointer int8) (+ a0-1 (the-as int v1-2))))))
       (let ((a0-2 (logand arg0 7)))
-        ;; og:preserve-this
-        ; (.addiu a0-3 a0-2 56)
-        (set! a0-3 (+ a0-2 56))
+        (.addiu a0-3 a0-2 56)
         )
       (< (shl v1-4 a0-3) 0)
       )
@@ -2216,10 +2262,14 @@
       (set! (-> s4-0 top-base) (&+ (-> s4-0 base) s3-0))
       (set! (-> s4-0 top) (-> s4-0 top-base))
       )
-    (let ((s3-1 (if (and arg0 (not *debug-segment*))
-                    #xbd0000
-                    #xbd0000
-                    )
+    ;; og:preserve-this always use the debug level heap size on pc
+    (let ((s3-1 (#if PC_PORT
+                     DEBUG_LEVEL_HEAP_SIZE
+                     (if (and arg0 (not *debug-segment*))
+                         LEVEL_HEAP_SIZE
+                         LEVEL_HEAP_SIZE
+                         )
+                     )
                 )
           (s4-1 (-> this heap))
           )
@@ -3539,10 +3589,30 @@
         )
       )
     )
-  (let ((v1-165 (- #x2000000 (the-as int (-> global current)))))
-    (if (and (not *debug-segment*) (< v1-165 #x8000))
+  ;; og:preserve-this
+  (let ((v1-165 (&- (-> global top-base) (-> global current))))
+    (if (and (not *debug-segment*) (< v1-165 (* 32 1024)))
         (format *stdcon* "~3Lglobal heap fatally low at ~DK free~%~0L" (sar v1-165 10))
         )
+    )
+  ;; og:preserve-this added
+  (let ((lev-names (new 'stack-no-clear 'array 'string 18))
+        (active-lev-names (new 'stack-no-clear 'array 'string 18)))
+    (dotimes (i 18)
+      (set! (-> active-lev-names i) "none")
+      (set! (-> lev-names i) "none")
+      (cond
+        ((or (= (-> this level i status) 'active)
+             (= (-> this level i status) 'alive)
+             (= (-> this level i status) 'loaded))
+          (set! (-> lev-names i) (symbol->string (bsp-name (-> this level i))))
+          (if (-> this level i display?)
+              (set! (-> active-lev-names i) (-> lev-names i)))
+          )
+        )
+      )
+    (__pc-set-levels lev-names)
+    (__pc-set-active-levels active-lev-names)
     )
   0
   (none)

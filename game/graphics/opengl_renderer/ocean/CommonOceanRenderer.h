@@ -1,4 +1,6 @@
 #pragma once
+#include <optional>
+
 #include "game/graphics/opengl_renderer/BucketRenderer.h"
 
 class CommonOceanRenderer {
@@ -13,6 +15,8 @@ class CommonOceanRenderer {
   void init_for_mid();
   void kick_from_mid(const u8* data);
   void flush_mid(SharedRenderState* render_state, ScopedProfilerNode& prof);
+
+  void set_ocean_tex_tbp(u32 tbp) { m_ocean_tex_tbp = tbp; }
 
  private:
   void handle_near_vertex_gif_data_fan(const u8* data, u32 offset, u32 loop);
@@ -47,6 +51,7 @@ class CommonOceanRenderer {
   u32 m_next_free_index[NUM_BUCKETS] = {0};
 
   u32 m_envmap_tex = 0;
+  std::optional<u32> m_ocean_tex_tbp;
 
   struct {
     GLuint vertex_buffer, index_buffer[NUM_BUCKETS], vao;

@@ -68,17 +68,19 @@
    (mat               matrix)
    (effect-time       float)
    (color             font-color)
+   (color-signed      int8    :overlay-at color)
+   (ialpha-unsigned   uint32  :overlay-at ialpha)
    (effect            uint8)
    (effect-color      font-color)
    )
   (:methods
     (new (symbol type matrix int int float font-color font-flags) _type_)
-    (font-context-method-9 (_type_) none)
-    (set-origin! (font-context int int) font-context)
-    (font-context-method-11 (_type_ int) int)
-    (font-context-method-12 (_type_ int) none)
+    (setup-2d! (_type_ string) none)
+    (setup-3d! (font-context int int) font-context)
+    (count-lines (_type_ string) int)
+    (center-vertically! (_type_ int) none)
     (set-mat! (_type_ matrix) none)
-    (set-x-y! (_type_ int int) none)
+    (set-origin! (_type_ int int) none)
     (set-z! (_type_ int) none)
     (set-w! (_type_ float) none)
     (set-width! (_type_ int) none)
@@ -138,7 +140,7 @@
 
 ;; definition for method 14 of type font-context
 ;; WARN: Return type mismatch font-context vs none.
-(defmethod set-x-y! ((this font-context) (arg0 int) (arg1 int))
+(defmethod set-origin! ((this font-context) (arg0 int) (arg1 int))
   (set! (-> this origin x) (the float arg0))
   (set! (-> this origin y) (the float arg1))
   (none)
@@ -560,7 +562,10 @@
    (screen-max              vector2w        :inline)
    (last-color              uint8)
    (save-last-color         uint8)
-   (buf                     basic)
+   (last-color-signed       int8                    :overlay-at last-color)
+   (save-last-color-signed  int8                    :overlay-at save-last-color)
+   (last-color-word         int32                   :overlay-at last-color)
+   (buf                     dma-buffer)
    (str-ptr                 uint32)
    )
   )
@@ -1285,9 +1290,9 @@
                             0
                             0.0
                             (font-color default)
-                            (font-flags shadow kerning ff9)
+                            (font-flags shadow kerning draw-3d)
                             )
         )
 
-;; definition for symbol *font-char-effect*, type font-char-effect
-(define *font-char-effect* (the-as font-char-effect (malloc 'global 6144)))
+;; definition for symbol *font-char-effect*, type (inline-array font-char-effect)
+(define *font-char-effect* (the-as (inline-array font-char-effect) (malloc 'global 6144)))

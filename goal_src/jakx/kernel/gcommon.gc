@@ -60,7 +60,7 @@
   (/ a b)
   )
 
-(defun ash ((x int) (shift-amount int))
+(defun ash ((x int) (shift-amount integer))
   "64-bit arithmetic shift. (sign-extends)"
   ;; og:preserve-this
   (declare (inline))
@@ -1610,11 +1610,11 @@ over a normal (array uint32), since both store data the same way."
   (the-as int #f)
   )
 
-(defun itoa ((arg0 int) (arg1 pointer))
+(defun itoa ((arg0 int) (arg1 (pointer uint8)))
   (when (< arg0 0)
     (set! arg0 (- arg0))
-    (set! (-> (the-as (pointer int8) arg1)) 45)
-    (set! arg1 (&+ arg1 1))
+    (set! (-> arg1 0) (the-as uint 45))
+    (set! arg1 (&-> arg1 1))
     )
   (let ((v1-5 10))
     (while (>= arg0 v1-5)
@@ -1622,13 +1622,13 @@ over a normal (array uint32), since both store data the same way."
       )
     (let ((v1-6 (/ v1-5 10)))
       (while (> v1-6 0)
-        (set! (-> (the-as (pointer int8) arg1)) (+ (mod (/ arg0 v1-6) 10) 48))
-        (&+! arg1 1)
+        (set! (-> arg1 0) (the-as uint (+ (mod (/ arg0 v1-6) 10) 48)))
+        (set! arg1 (&-> arg1 1))
         (set! v1-6 (/ v1-6 10))
         )
       )
     )
-  (set! (-> (the-as (pointer int8) arg1)) 0)
+  (set! (-> arg1 0) (the-as uint 0))
   0
   0
   )
@@ -1754,6 +1754,48 @@ over a normal (array uint32), since both store data the same way."
 
 (defmacro .sra (result in sa)
   `(set! ,result (sext32 (sar (logand #xffffffff (the-as int ,in)) ,sa)))
+  )
+
+(defmacro .sll (result in sa)
+  `(set! ,result (sext32 (the-as int (shl (logand ,in #xffffffff) ,sa))))
+  )
+
+(defmacro .srl (result in sa)
+  `(set! ,result (sext32 (shr (logand #xffffffff (the-as int ,in)) ,sa)))
+  )
+
+(defmacro .addiu (result in imm)
+  `(set! ,result (sext32 (+ (the-as int ,in) ,imm)))
+  )
+
+(defmacro .rsqrt.s (dst fs ft)
+  `(set! ,dst (/ (the float ,fs) (sqrtf ,ft)))
+  )
+
+(defmacro .pminw (dst a b)
+  (with-gensyms (mask diff)
+    `(rlet ((,mask :class i128 :type uint128)
+            (,diff :class i128 :type uint128)
+            )
+       (.pcgtw ,mask ,a ,b)
+       (.pxor ,diff ,a ,b)
+       (.pand ,diff ,diff ,mask)
+       (.pxor ,dst ,a ,diff)
+       )
+    )
+  )
+
+(defmacro .pmaxw (dst a b)
+  (with-gensyms (mask diff)
+    `(rlet ((,mask :class i128 :type uint128)
+            (,diff :class i128 :type uint128)
+            )
+       (.pcgtw ,mask ,a ,b)
+       (.pxor ,diff ,a ,b)
+       (.pand ,diff ,diff ,mask)
+       (.pxor ,dst ,b ,diff)
+       )
+    )
   )
 
 (defmacro l32-false-check (in)

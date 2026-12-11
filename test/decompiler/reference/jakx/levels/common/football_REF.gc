@@ -1,0 +1,5032 @@
+;;-*-Lisp-*-
+(in-package goal)
+
+;; definition for symbol *powercell-footie-constants*, type rigid-body-object-constants
+(define *powercell-footie-constants* (new 'static 'rigid-body-object-constants
+                                       :info (new 'static 'rigid-body-info
+                                         :max-time-step 0.016666668
+                                         :mass 0.1
+                                         :inv-mass 10.0
+                                         :linear-damping 0.001
+                                         :angular-damping 0.03
+                                         :bounce-factor 0.4
+                                         :friction-factor 0.98
+                                         :cm-offset-joint (new 'static 'vector :w 1.0)
+                                         :inertial-tensor-box (new 'static 'array meters 3 (meters 1) (meters 1) (meters 1))
+                                         :gravity 368640.0
+                                         )
+                                       :name '*powercell-footie-constants*
+                                       )
+        )
+
+;; definition for symbol *vehicle-control-football-throttle-jammed-open*, type vehicle-controls
+(define *vehicle-control-football-throttle-jammed-open*
+  (new 'static 'vehicle-controls
+    :steering (the-as float #xffffffff)
+    :throttle 1.0
+    :brake (the-as float #xffffffff)
+    :lean-z (the-as float #xffffffff)
+    :handbrake (the-as float #xffffffff)
+    :flags (vehicle-controls-flag jump turbo fire-left fire-right look-behind toggle-view bit-6 bit-7)
+    :prev-flags (vehicle-controls-flag jump turbo fire-left fire-right look-behind toggle-view bit-6 bit-7)
+    )
+  )
+
+;; definition for function football-find-borrow-level
+(defun football-find-borrow-level ()
+  (let ((v0-0 (-> (the-as net-game-mgr-football *net-game-mgr*) borrow-level)))
+    (when (not v0-0)
+      (set! v0-0 (level-get *level* 'canfoot))
+      (cond
+        (v0-0
+          )
+        ((begin (set! v0-0 (level-get *level* 'cnspfoot)) v0-0)
+         )
+        ((begin (set! v0-0 (level-get *level* 'dkkrfoot)) v0-0)
+         )
+        ((begin (set! v0-0 (level-get *level* 'dockfoot)) v0-0)
+         )
+        ((begin (set! v0-0 (level-get *level* 'drdkfoot)) v0-0)
+         )
+        ((begin (set! v0-0 (level-get *level* 'dromfoot)) v0-0)
+         )
+        ((begin (set! v0-0 (level-get *level* 'havnfoot)) v0-0)
+         )
+        ((begin (set! v0-0 (level-get *level* 'havtfoot)) v0-0)
+         )
+        ((begin (set! v0-0 (level-get *level* 'hjngfoot)) v0-0)
+         )
+        ((begin (set! v0-0 (level-get *level* 'hvswfoot)) v0-0)
+         )
+        ((begin (set! v0-0 (level-get *level* 'icebfoot)) v0-0)
+         )
+        ((begin (set! v0-0 (level-get *level* 'icefoot)) v0-0)
+         )
+        ((begin (set! v0-0 (level-get *level* 'icepfoot)) v0-0)
+         )
+        ((begin (set! v0-0 (level-get *level* 'icetfoot)) v0-0)
+         )
+        ((begin (set! v0-0 (level-get *level* 'jungfoot)) v0-0)
+         )
+        ((begin (set! v0-0 (level-get *level* 'krasfoot)) v0-0)
+         )
+        ((begin (set! v0-0 (level-get *level* 'kratfoot)) v0-0)
+         )
+        ((begin (set! v0-0 (level-get *level* 'peakfoot)) v0-0)
+         )
+        ((begin (set! v0-0 (level-get *level* 'sewfoot)) v0-0)
+         )
+        ((begin (set! v0-0 (level-get *level* 'snowfoot)) v0-0)
+         )
+        ((begin (set! v0-0 (level-get *level* 'sparfoot)) v0-0)
+         )
+        ((begin (set! v0-0 (level-get *level* 'spatfoot)) v0-0)
+         )
+        ((begin (set! v0-0 (level-get *level* 'sptmfoot)) v0-0)
+         )
+        ((begin (set! v0-0 (level-get *level* 'tempfoot)) v0-0)
+         )
+        (else
+          (set! v0-0 (the-as level #f))
+          )
+        )
+      (set! (-> (the-as net-game-mgr-football *net-game-mgr*) borrow-level) v0-0)
+      )
+    v0-0
+    )
+  )
+
+;; definition of type hud-item-football-lap
+(deftype hud-item-football-lap (hud-item-group)
+  ()
+  )
+
+;; definition for method 3 of type hud-item-football-lap
+(defmethod inspect ((this hud-item-football-lap))
+  (when (not this)
+    (set! this this)
+    (goto cfg-4)
+    )
+  (format #t "[~8x] ~A~%" this (-> this type))
+  (format #t "~1Talpha: ~D~%" (-> this alpha))
+  (format #t "~1Treal-alpha: ~D~%" (-> this real-alpha))
+  (format #t "~1Tposition-x: ~D~%" (-> this position-x))
+  (format #t "~1Tposition-y: ~D~%" (-> this position-y))
+  (format #t "~1Treal-position-x: ~D~%" (-> this real-position-x))
+  (format #t "~1Treal-position-y: ~D~%" (-> this real-position-y))
+  (format #t "~1Twidth: ~D~%" (-> this width))
+  (format #t "~1Theight: ~D~%" (-> this height))
+  (format #t "~1Treal-width: ~D~%" (-> this real-width))
+  (format #t "~1Treal-height: ~D~%" (-> this real-height))
+  (format #t "~1Tzval: ~D~%" (-> this zval))
+  (format #t "~1Treal-scale: ~D~%" (-> this real-scale))
+  (format #t "~1Tscale: ~D~%" (-> this scale))
+  (format #t "~1Tflags: ~D~%" (-> this flags))
+  (format #t "~1Teffect: ~A~%" (-> this effect))
+  (format #t "~1Tparent: ~A~%" (-> this parent))
+  (format #t "~1Titems: ~A~%" (-> this items))
+  (label cfg-4)
+  this
+  )
+
+;; definition for method 19 of type hud-item-football-lap
+(defmethod update ((this hud-item-football-lap))
+  (let* ((s5-0 (-> *net-players* (+ (view-get-active-index) (* (if *net-mgr*
+                                                                   (-> *net-mgr* game-state local-machine-idx)
+                                                                   0
+                                                                   )
+                                                               2
+                                                               )
+                                    )
+                   )
+               )
+         (s4-0 (the-as hud-item-string (-> this items 1)))
+         (s3-0 (method-of-object s4-0 set-string!))
+         )
+    (format
+      (clear *temp-string*)
+      "x~D"
+      (* (+ (-> (the-as net-player-football s5-0) current-lap) 1) (-> s5-0 multiplier))
+      )
+    (s3-0 s4-0 *temp-string*)
+    )
+  (call-parent-method this)
+  (none)
+  )
+
+;; definition of type hud-powerbar-slider
+(deftype hud-powerbar-slider (hud-item-group)
+  ()
+  (:methods
+    (set-fill! (_type_ float) none)
+    )
+  )
+
+;; definition for method 3 of type hud-powerbar-slider
+(defmethod inspect ((this hud-powerbar-slider))
+  (when (not this)
+    (set! this this)
+    (goto cfg-4)
+    )
+  (format #t "[~8x] ~A~%" this (-> this type))
+  (format #t "~1Talpha: ~D~%" (-> this alpha))
+  (format #t "~1Treal-alpha: ~D~%" (-> this real-alpha))
+  (format #t "~1Tposition-x: ~D~%" (-> this position-x))
+  (format #t "~1Tposition-y: ~D~%" (-> this position-y))
+  (format #t "~1Treal-position-x: ~D~%" (-> this real-position-x))
+  (format #t "~1Treal-position-y: ~D~%" (-> this real-position-y))
+  (format #t "~1Twidth: ~D~%" (-> this width))
+  (format #t "~1Theight: ~D~%" (-> this height))
+  (format #t "~1Treal-width: ~D~%" (-> this real-width))
+  (format #t "~1Treal-height: ~D~%" (-> this real-height))
+  (format #t "~1Tzval: ~D~%" (-> this zval))
+  (format #t "~1Treal-scale: ~D~%" (-> this real-scale))
+  (format #t "~1Tscale: ~D~%" (-> this scale))
+  (format #t "~1Tflags: ~D~%" (-> this flags))
+  (format #t "~1Teffect: ~A~%" (-> this effect))
+  (format #t "~1Tparent: ~A~%" (-> this parent))
+  (format #t "~1Titems: ~A~%" (-> this items))
+  (label cfg-4)
+  this
+  )
+
+;; definition for method 24 of type hud-powerbar-slider
+(defmethod set-fill! ((this hud-powerbar-slider) (arg0 float))
+  (let ((v1-3 (-> (the-as hud-item-group (-> this items 0)) items 1)))
+    (set! (-> v1-3 scale) (the int (* 12288.0 arg0)))
+    )
+  (mark-size-dirty this)
+  (mark-position-dirty this)
+  (none)
+  )
+
+;; definition for symbol *hud-intro-turbo-meter*, type float
+(define *hud-intro-turbo-meter* 0.0)
+
+;; definition of type hud-football-turbojuice-meter
+(deftype hud-football-turbojuice-meter (hud-item-group)
+  ()
+  )
+
+;; definition for method 3 of type hud-football-turbojuice-meter
+(defmethod inspect ((this hud-football-turbojuice-meter))
+  (when (not this)
+    (set! this this)
+    (goto cfg-4)
+    )
+  (format #t "[~8x] ~A~%" this (-> this type))
+  (format #t "~1Talpha: ~D~%" (-> this alpha))
+  (format #t "~1Treal-alpha: ~D~%" (-> this real-alpha))
+  (format #t "~1Tposition-x: ~D~%" (-> this position-x))
+  (format #t "~1Tposition-y: ~D~%" (-> this position-y))
+  (format #t "~1Treal-position-x: ~D~%" (-> this real-position-x))
+  (format #t "~1Treal-position-y: ~D~%" (-> this real-position-y))
+  (format #t "~1Twidth: ~D~%" (-> this width))
+  (format #t "~1Theight: ~D~%" (-> this height))
+  (format #t "~1Treal-width: ~D~%" (-> this real-width))
+  (format #t "~1Treal-height: ~D~%" (-> this real-height))
+  (format #t "~1Tzval: ~D~%" (-> this zval))
+  (format #t "~1Treal-scale: ~D~%" (-> this real-scale))
+  (format #t "~1Tscale: ~D~%" (-> this scale))
+  (format #t "~1Tflags: ~D~%" (-> this flags))
+  (format #t "~1Teffect: ~A~%" (-> this effect))
+  (format #t "~1Tparent: ~A~%" (-> this parent))
+  (format #t "~1Titems: ~A~%" (-> this items))
+  (label cfg-4)
+  this
+  )
+
+;; definition for method 9 of type hud-football-turbojuice-meter
+(defmethod init ((this hud-football-turbojuice-meter))
+  (cond
+    ((or (nonzero? (-> *viewport-array* mode)) (< (- (- (if *net-mgr*
+                                                            (-> *net-mgr* game-state time)
+                                                            0
+                                                            )
+                                                        (if *net-world*
+                                                            (-> *net-world* net-state game-start-time)
+                                                            0
+                                                            )
+                                                        )
+                                                     (if *net-world*
+                                                         (-> *net-world* net-state total-pause-time)
+                                                         0
+                                                         )
+                                                     )
+                                                  (-> *net-game-mgr* intro-end-time)
+                                                  )
+         )
+     (set! (-> this items 0 scale) 0)
+     0
+     )
+    (else
+      (set! (-> this items 0 scale) 128)
+      )
+    )
+  ((method-of-type hud-item-group init) this)
+  )
+
+;; definition for method 19 of type hud-football-turbojuice-meter
+(defmethod update ((this hud-football-turbojuice-meter))
+  (let* ((v1-7 (-> *net-players* (+ (view-get-active-index) (* (if *net-mgr*
+                                                                   (-> *net-mgr* game-state local-machine-idx)
+                                                                   0
+                                                                   )
+                                                               2
+                                                               )
+                                    )
+                   )
+               )
+         (s5-0 (-> (the-as hud-item-group (-> this items 1)) items 0))
+         (s4-0 (-> (the-as hud-item-group (-> this items 1)) items 1))
+         (f30-0 (if (< (-> *net-game-mgr* intro-end-time) (- (- (if *net-mgr*
+                                                                    (-> *net-mgr* game-state time)
+                                                                    0
+                                                                    )
+                                                                (if *net-world*
+                                                                    (-> *net-world* net-state game-start-time)
+                                                                    0
+                                                                    )
+                                                                )
+                                                             (if *net-world*
+                                                                 (-> *net-world* net-state total-pause-time)
+                                                                 0
+                                                                 )
+                                                             )
+                       )
+                    (-> (the-as net-player-football v1-7) turbo-meter)
+                    *hud-intro-turbo-meter*
+                    )
+                )
+         )
+    (let ((s3-0 (method-of-object (the-as hud-item-string s4-0) set-string!)))
+      (format (clear *temp-string*) "~D" (the int (* 100.0 f30-0)))
+      (s3-0 (the-as hud-item-string s4-0) *temp-string*)
+      )
+    (let* ((s4-1 (the-as hud-item-string (-> (the-as hud-item-group (-> this items 1)) items 2)))
+           (s3-1 (method-of-object s4-1 set-string!))
+           )
+      (format (clear *temp-string*) "%")
+      (s3-1 s4-1 *temp-string*)
+      )
+    (set-fill! (the-as hud-powerbar-slider s5-0) f30-0)
+    )
+  ((method-of-type hud-item-group update) this)
+  (none)
+  )
+
+;; definition for symbol *hud-football-stats-aux-view00*, type (array hud-item)
+(define *hud-football-stats-aux-view00*
+  (new 'static 'boxed-array :type hud-item
+    (new 'static 'hud-football-turbojuice-meter
+      :scale #x100
+      :flags (hud-item-flag center-x bit10 bit17)
+      :effect #f
+      :items (new 'static 'boxed-array :type hud-item
+        (new 'static 'hud-item-string
+          :alpha #xff
+          :width #x168
+          :height 40
+          :zval #xfff0
+          :scale #x80
+          :flags (hud-item-flag center-x)
+          :effect (new 'static 'hud-effect-group
+            :items (new 'static 'boxed-array :type hud-effect
+              (new 'static 'hud-effect-font-effect :message 'enter :font-effect #x1)
+              (new 'static 'hud-effect-font-effect :message 'succeed :font-effect #x3)
+              (new 'static 'hud-effect-font-effect :message 'fail :font-effect #x5)
+              )
+            )
+          :text-id (text-id text-id-1989)
+          :font-effect #x8
+          :font-effect-color #x1
+          :color (font-color yellow)
+          :font-flags (hud-string-flag middle)
+          :has-outline #t
+          )
+        (new 'static 'hud-item-group
+          :position-x 30
+          :position-y 5
+          :scale #x100
+          :flags (hud-item-flag below-prev bit8)
+          :effect #f
+          :items (new 'static 'boxed-array :type hud-item
+            (new 'static 'hud-powerbar-slider
+              :width 80
+              :height 30
+              :scale #x80
+              :flags (hud-item-flag bit8)
+              :effect (new 'static 'hud-effect-group
+                :items (new 'static 'boxed-array :type hud-effect
+                  (new 'static 'hud-effect-fade :message 'enter :fade-time 75.0 :fade-out-on 'exit)
+                  (new 'static 'hud-effect-fade :message 'fail :fade-time 75.0 :fade-out-on 'fail)
+                  (new 'static 'hud-effect-scale :message 'succeed :scale-time 30.0 :target-scale 1.1 :dont-move-me #f)
+                  (new 'static 'hud-effect-scale :message 'succeed :delay 30 :scale-time 90.0 :dont-move-me #f)
+                  (new 'static 'hud-effect-emit-score-icon :message 'succeed :delay 90)
+                  (new 'static 'hud-effect-offscreen :message 'succeed :delay #x78 :offscreen-type #x1)
+                  )
+                )
+              :items (new 'static 'boxed-array :type hud-item
+                (new 'static 'hud-item-group
+                  :width 80
+                  :scale #x100
+                  :flags (hud-item-flag center-x)
+                  :effect #f
+                  :items (new 'static 'boxed-array :type hud-item
+                    (new 'static 'hud-item-sprite
+                      :alpha #xff
+                      :position-x 10
+                      :position-y 20
+                      :width 8
+                      :height 8
+                      :zval #xfff0
+                      :scale #x3000
+                      :flags (hud-item-flag at-prev)
+                      :effect #f
+                      :scale-y #x200
+                      :color (new 'static 'vector4w :z 63 :w #x7f)
+                      :tex-id (new 'static 'texture-id :index #x121 :page #x9)
+                      )
+                    (new 'static 'hud-item-sprite
+                      :alpha #xff
+                      :width 8
+                      :height 8
+                      :zval #xfff0
+                      :scale #x3000
+                      :flags (hud-item-flag at-prev)
+                      :effect #f
+                      :scale-y #x200
+                      :color (new 'static 'vector4w :x #x80 :y #xa0 :z #xff :w #x7f)
+                      :tex-id (new 'static 'texture-id :index #x121 :page #x9)
+                      )
+                    )
+                  )
+                (new 'static 'hud-item-sprite
+                  :alpha #xff
+                  :width 32
+                  :height 32
+                  :zval #xfff0
+                  :scale #x200
+                  :flags (hud-item-flag at-prev)
+                  :effect #f
+                  :scale-y #x200
+                  :color (new 'static 'vector4w :x #x80 :y #x80 :z #x80 :w #x80)
+                  :tex-id (new 'static 'texture-id :index #x11f :page #x9)
+                  )
+                (new 'static 'hud-item-sprite
+                  :alpha #xff
+                  :width 8
+                  :height 18
+                  :zval #xfff0
+                  :scale #xa00
+                  :flags (hud-item-flag right-of-prev)
+                  :effect #f
+                  :scale-y #x200
+                  :color (new 'static 'vector4w :x #x80 :y #x80 :z #x80 :w #x80)
+                  :tex-id (new 'static 'texture-id :index #x120 :page #x9)
+                  )
+                (new 'static 'hud-item-sprite
+                  :alpha #xff
+                  :position-x 64
+                  :width 32
+                  :height 32
+                  :zval #xfff0
+                  :scale -512
+                  :flags (hud-item-flag right-of-prev)
+                  :effect #f
+                  :scale-y #x200
+                  :color (new 'static 'vector4w :x #x80 :y #x80 :z #x80 :w #x80)
+                  :tex-id (new 'static 'texture-id :index #x11f :page #x9)
+                  )
+                )
+              )
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :position-x 60
+              :width 70
+              :height 32
+              :zval #xfff0
+              :scale #x100
+              :flags (hud-item-flag right-of-prev)
+              :effect (new 'static 'hud-effect-group
+                :items (new 'static 'boxed-array :type hud-effect
+                  (new 'static 'hud-effect-font-effect :message 'enter :font-effect #x1)
+                  (new 'static 'hud-effect-font-effect :message 'succeed :font-effect #x3)
+                  (new 'static 'hud-effect-font-effect :message 'fail :font-effect #x5)
+                  )
+                )
+              :font-effect #x8
+              :color (font-color font-color-59)
+              :font-flags (hud-string-flag right)
+              :has-outline #t
+              )
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :width 32
+              :height 32
+              :zval #xfff0
+              :scale #xaa
+              :flags (hud-item-flag right-of-prev)
+              :effect (new 'static 'hud-effect-group
+                :items (new 'static 'boxed-array :type hud-effect
+                  (new 'static 'hud-effect-font-effect :message 'enter :font-effect #x1)
+                  (new 'static 'hud-effect-font-effect :message 'succeed :font-effect #x3)
+                  (new 'static 'hud-effect-font-effect :message 'fail :font-effect #x5)
+                  )
+                )
+              :font-effect #x8
+              :color (font-color font-color-59)
+              :has-outline #t
+              )
+            )
+          )
+        )
+      )
+    )
+  )
+
+;; definition for symbol *hud-football-stats-aux-view00-proc*, type hud-football-stats-aux-view00
+(define *hud-football-stats-aux-view00-proc* (the-as hud-football-stats-aux-view00 #f))
+
+;; definition of type hud-football-stats-aux-view00
+(deftype hud-football-stats-aux-view00 (in-game-hud)
+  ()
+  )
+
+;; definition for method 3 of type hud-football-stats-aux-view00
+(defmethod inspect ((this hud-football-stats-aux-view00))
+  (when (not this)
+    (set! this this)
+    (goto cfg-4)
+    )
+  (let ((t9-0 (method-of-type in-game-hud inspect)))
+    (t9-0 this)
+    )
+  (label cfg-4)
+  this
+  )
+
+;; definition for method 7 of type hud-football-stats-aux-view00
+;; WARN: Return type mismatch in-game-hud vs hud-football-stats-aux-view00.
+(defmethod relocate ((this hud-football-stats-aux-view00) (offset int))
+  (set! *hud-football-stats-aux-view00-proc* this)
+  (if (nonzero? *hud-football-stats-aux-view00-proc*)
+      (set! *hud-football-stats-aux-view00-proc* (&+ *hud-football-stats-aux-view00-proc* offset))
+      )
+  (the-as hud-football-stats-aux-view00 ((method-of-type in-game-hud relocate) this offset))
+  )
+
+;; definition for method 26 of type hud-football-stats-aux-view00
+(defmethod init-callback ((this hud-football-stats-aux-view00))
+  (set! (-> this items) *hud-football-stats-aux-view00*)
+  (set! (-> this manager) (new 'static 'basic-manager))
+  (set! *hud-football-stats-aux-view00-proc* this)
+  ((method-of-type in-game-hud init-callback) this)
+  (none)
+  )
+
+;; definition for method 10 of type hud-football-stats-aux-view00
+(defmethod deactivate ((this hud-football-stats-aux-view00))
+  "Make a process dead, clean it up, remove it from the active pool, and return to dead pool."
+  (set! *hud-football-stats-aux-view00-proc* #f)
+  ((method-of-type in-game-hud deactivate) this)
+  (none)
+  )
+
+;; definition for method 24 of type hud-football-stats-aux-view00
+(defmethod draw ((this hud-football-stats-aux-view00))
+  (when *debug-hud*
+    (set! (-> this real-items) *hud-football-stats-aux-view00*)
+    (init-callback this)
+    )
+  ((method-of-type in-game-hud draw) this)
+  (none)
+  )
+
+;; definition for function spawn-hud-football-stats-aux-view00
+;; WARN: Return type mismatch process vs hud-football-stats-aux-view00.
+(defun spawn-hud-football-stats-aux-view00 ()
+  (the-as
+    hud-football-stats-aux-view00
+    (cond
+      (*hud-football-stats-aux-view00-proc*
+        *hud-football-stats-aux-view00-proc*
+        )
+      (*net-game-mgr*
+        (let ((v0-0 (ppointer->process (process-spawn
+                                         hud-football-stats-aux-view00
+                                         :init hud-init-by-other
+                                         :name "hud-football-stats-aux-view00"
+                                         :to *net-game-mgr*
+                                         )
+                                       )
+                    )
+              )
+          (when v0-0
+            (set! (-> (the-as hud-football-stats-aux-view00 v0-0) inited-strings-count) 0)
+            0
+            )
+          v0-0
+          )
+        )
+      (else
+        (the-as process #f)
+        )
+      )
+    )
+  )
+
+;; definition for symbol *hud-football-stats-aux-view01*, type (array hud-item)
+(define *hud-football-stats-aux-view01*
+  (new 'static 'boxed-array :type hud-item
+    (new 'static 'hud-football-turbojuice-meter
+      :scale #x100
+      :flags (hud-item-flag center-x bit10 bit17)
+      :effect #f
+      :items (new 'static 'boxed-array :type hud-item
+        (new 'static 'hud-item-string
+          :alpha #xff
+          :width #x168
+          :height 40
+          :zval #xfff0
+          :scale #x80
+          :flags (hud-item-flag center-x)
+          :effect (new 'static 'hud-effect-group
+            :items (new 'static 'boxed-array :type hud-effect
+              (new 'static 'hud-effect-font-effect :message 'enter :font-effect #x1)
+              (new 'static 'hud-effect-font-effect :message 'succeed :font-effect #x3)
+              (new 'static 'hud-effect-font-effect :message 'fail :font-effect #x5)
+              )
+            )
+          :text-id (text-id text-id-1989)
+          :font-effect #x8
+          :font-effect-color #x1
+          :color (font-color yellow)
+          :font-flags (hud-string-flag middle)
+          :has-outline #t
+          )
+        (new 'static 'hud-item-group
+          :position-x 30
+          :position-y 5
+          :scale #x100
+          :flags (hud-item-flag below-prev bit8)
+          :effect #f
+          :items (new 'static 'boxed-array :type hud-item
+            (new 'static 'hud-powerbar-slider
+              :width 80
+              :height 30
+              :scale #x80
+              :flags (hud-item-flag bit8)
+              :effect (new 'static 'hud-effect-group
+                :items (new 'static 'boxed-array :type hud-effect
+                  (new 'static 'hud-effect-fade :message 'enter :fade-time 75.0 :fade-out-on 'exit)
+                  (new 'static 'hud-effect-fade :message 'fail :fade-time 75.0 :fade-out-on 'fail)
+                  (new 'static 'hud-effect-scale :message 'succeed :scale-time 30.0 :target-scale 1.1 :dont-move-me #f)
+                  (new 'static 'hud-effect-scale :message 'succeed :delay 30 :scale-time 90.0 :dont-move-me #f)
+                  (new 'static 'hud-effect-emit-score-icon :message 'succeed :delay 90)
+                  (new 'static 'hud-effect-offscreen :message 'succeed :delay #x78 :offscreen-type #x1)
+                  )
+                )
+              :items (new 'static 'boxed-array :type hud-item
+                (new 'static 'hud-item-group
+                  :width 80
+                  :scale #x100
+                  :flags (hud-item-flag center-x)
+                  :effect #f
+                  :items (new 'static 'boxed-array :type hud-item
+                    (new 'static 'hud-item-sprite
+                      :alpha #xff
+                      :position-x 10
+                      :position-y 20
+                      :width 8
+                      :height 8
+                      :zval #xfff0
+                      :scale #x3000
+                      :flags (hud-item-flag at-prev)
+                      :effect #f
+                      :scale-y #x200
+                      :color (new 'static 'vector4w :z 63 :w #x7f)
+                      :tex-id (new 'static 'texture-id :index #x121 :page #x9)
+                      )
+                    (new 'static 'hud-item-sprite
+                      :alpha #xff
+                      :width 8
+                      :height 8
+                      :zval #xfff0
+                      :scale #x3000
+                      :flags (hud-item-flag at-prev)
+                      :effect #f
+                      :scale-y #x200
+                      :color (new 'static 'vector4w :x #x80 :y #xa0 :z #xff :w #x7f)
+                      :tex-id (new 'static 'texture-id :index #x121 :page #x9)
+                      )
+                    )
+                  )
+                (new 'static 'hud-item-sprite
+                  :alpha #xff
+                  :width 32
+                  :height 32
+                  :zval #xfff0
+                  :scale #x200
+                  :flags (hud-item-flag at-prev)
+                  :effect #f
+                  :scale-y #x200
+                  :color (new 'static 'vector4w :x #x80 :y #x80 :z #x80 :w #x80)
+                  :tex-id (new 'static 'texture-id :index #x11f :page #x9)
+                  )
+                (new 'static 'hud-item-sprite
+                  :alpha #xff
+                  :width 8
+                  :height 18
+                  :zval #xfff0
+                  :scale #xa00
+                  :flags (hud-item-flag right-of-prev)
+                  :effect #f
+                  :scale-y #x200
+                  :color (new 'static 'vector4w :x #x80 :y #x80 :z #x80 :w #x80)
+                  :tex-id (new 'static 'texture-id :index #x120 :page #x9)
+                  )
+                (new 'static 'hud-item-sprite
+                  :alpha #xff
+                  :position-x 64
+                  :width 32
+                  :height 32
+                  :zval #xfff0
+                  :scale -512
+                  :flags (hud-item-flag right-of-prev)
+                  :effect #f
+                  :scale-y #x200
+                  :color (new 'static 'vector4w :x #x80 :y #x80 :z #x80 :w #x80)
+                  :tex-id (new 'static 'texture-id :index #x11f :page #x9)
+                  )
+                )
+              )
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :position-x 60
+              :width 70
+              :height 32
+              :zval #xfff0
+              :scale #x100
+              :flags (hud-item-flag right-of-prev)
+              :effect (new 'static 'hud-effect-group
+                :items (new 'static 'boxed-array :type hud-effect
+                  (new 'static 'hud-effect-font-effect :message 'enter :font-effect #x1)
+                  (new 'static 'hud-effect-font-effect :message 'succeed :font-effect #x3)
+                  (new 'static 'hud-effect-font-effect :message 'fail :font-effect #x5)
+                  )
+                )
+              :font-effect #x8
+              :color (font-color font-color-59)
+              :font-flags (hud-string-flag right)
+              :has-outline #t
+              )
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :width 32
+              :height 32
+              :zval #xfff0
+              :scale #xaa
+              :flags (hud-item-flag right-of-prev)
+              :effect (new 'static 'hud-effect-group
+                :items (new 'static 'boxed-array :type hud-effect
+                  (new 'static 'hud-effect-font-effect :message 'enter :font-effect #x1)
+                  (new 'static 'hud-effect-font-effect :message 'succeed :font-effect #x3)
+                  (new 'static 'hud-effect-font-effect :message 'fail :font-effect #x5)
+                  )
+                )
+              :font-effect #x8
+              :color (font-color font-color-59)
+              :has-outline #t
+              )
+            )
+          )
+        )
+      )
+    )
+  )
+
+;; definition for symbol *hud-football-stats-aux-view01-proc*, type hud-football-stats-aux-view01
+(define *hud-football-stats-aux-view01-proc* (the-as hud-football-stats-aux-view01 #f))
+
+;; definition of type hud-football-stats-aux-view01
+(deftype hud-football-stats-aux-view01 (in-game-hud)
+  ()
+  )
+
+;; definition for method 3 of type hud-football-stats-aux-view01
+(defmethod inspect ((this hud-football-stats-aux-view01))
+  (when (not this)
+    (set! this this)
+    (goto cfg-4)
+    )
+  (let ((t9-0 (method-of-type in-game-hud inspect)))
+    (t9-0 this)
+    )
+  (label cfg-4)
+  this
+  )
+
+;; definition for method 7 of type hud-football-stats-aux-view01
+;; WARN: Return type mismatch in-game-hud vs hud-football-stats-aux-view01.
+(defmethod relocate ((this hud-football-stats-aux-view01) (offset int))
+  (set! *hud-football-stats-aux-view01-proc* this)
+  (if (nonzero? *hud-football-stats-aux-view01-proc*)
+      (set! *hud-football-stats-aux-view01-proc* (&+ *hud-football-stats-aux-view01-proc* offset))
+      )
+  (the-as hud-football-stats-aux-view01 ((method-of-type in-game-hud relocate) this offset))
+  )
+
+;; definition for method 26 of type hud-football-stats-aux-view01
+(defmethod init-callback ((this hud-football-stats-aux-view01))
+  (set! (-> this items) *hud-football-stats-aux-view01*)
+  (set! (-> this manager) (new 'static 'basic-manager))
+  (set! *hud-football-stats-aux-view01-proc* this)
+  ((method-of-type in-game-hud init-callback) this)
+  (none)
+  )
+
+;; definition for method 10 of type hud-football-stats-aux-view01
+(defmethod deactivate ((this hud-football-stats-aux-view01))
+  "Make a process dead, clean it up, remove it from the active pool, and return to dead pool."
+  (set! *hud-football-stats-aux-view01-proc* #f)
+  ((method-of-type in-game-hud deactivate) this)
+  (none)
+  )
+
+;; definition for method 24 of type hud-football-stats-aux-view01
+(defmethod draw ((this hud-football-stats-aux-view01))
+  (when *debug-hud*
+    (set! (-> this real-items) *hud-football-stats-aux-view01*)
+    (init-callback this)
+    )
+  ((method-of-type in-game-hud draw) this)
+  (none)
+  )
+
+;; definition for function spawn-hud-football-stats-aux-view01
+;; WARN: Return type mismatch process vs hud-football-stats-aux-view01.
+(defun spawn-hud-football-stats-aux-view01 ()
+  (the-as
+    hud-football-stats-aux-view01
+    (cond
+      (*hud-football-stats-aux-view01-proc*
+        *hud-football-stats-aux-view01-proc*
+        )
+      (*net-game-mgr*
+        (let ((v0-0 (ppointer->process (process-spawn
+                                         hud-football-stats-aux-view01
+                                         :init hud-init-by-other
+                                         :name "hud-football-stats-aux-view01"
+                                         :to *net-game-mgr*
+                                         )
+                                       )
+                    )
+              )
+          (when v0-0
+            (set! (-> (the-as hud-football-stats-aux-view01 v0-0) inited-strings-count) 0)
+            0
+            )
+          v0-0
+          )
+        )
+      (else
+        (the-as process #f)
+        )
+      )
+    )
+  )
+
+;; definition for function spawn-unused-hud-football-stats-aux-view0
+(defun spawn-unused-hud-football-stats-aux-view0 ()
+  (cond
+    ((not *hud-football-stats-aux-view00-proc*)
+     (spawn-hud-football-stats-aux-view00)
+     )
+    ((not *hud-football-stats-aux-view01-proc*)
+     (spawn-hud-football-stats-aux-view01)
+     )
+    (else
+      (the-as in-game-hud #f)
+      )
+    )
+  )
+
+;; definition for symbol *hud-football-stats-aux-view10*, type (array hud-item)
+(define *hud-football-stats-aux-view10*
+  (new 'static 'boxed-array :type hud-item
+    (new 'static 'hud-football-turbojuice-meter
+      :scale #x100
+      :flags (hud-item-flag center-x bit10 bit17)
+      :effect #f
+      :items (new 'static 'boxed-array :type hud-item
+        (new 'static 'hud-item-string
+          :alpha #xff
+          :width #x168
+          :height 40
+          :zval #xfff0
+          :scale #x80
+          :flags (hud-item-flag center-x)
+          :effect (new 'static 'hud-effect-group
+            :items (new 'static 'boxed-array :type hud-effect
+              (new 'static 'hud-effect-font-effect :message 'enter :font-effect #x1)
+              (new 'static 'hud-effect-font-effect :message 'succeed :font-effect #x3)
+              (new 'static 'hud-effect-font-effect :message 'fail :font-effect #x5)
+              )
+            )
+          :text-id (text-id text-id-1989)
+          :font-effect #x8
+          :font-effect-color #x1
+          :color (font-color yellow)
+          :font-flags (hud-string-flag middle)
+          :has-outline #t
+          )
+        (new 'static 'hud-item-group
+          :position-x 30
+          :position-y 5
+          :scale #x100
+          :flags (hud-item-flag below-prev bit8)
+          :effect #f
+          :items (new 'static 'boxed-array :type hud-item
+            (new 'static 'hud-powerbar-slider
+              :width 80
+              :height 30
+              :scale #x80
+              :flags (hud-item-flag bit8)
+              :effect (new 'static 'hud-effect-group
+                :items (new 'static 'boxed-array :type hud-effect
+                  (new 'static 'hud-effect-fade :message 'enter :fade-time 75.0 :fade-out-on 'exit)
+                  (new 'static 'hud-effect-fade :message 'fail :fade-time 75.0 :fade-out-on 'fail)
+                  (new 'static 'hud-effect-scale :message 'succeed :scale-time 30.0 :target-scale 1.1 :dont-move-me #f)
+                  (new 'static 'hud-effect-scale :message 'succeed :delay 30 :scale-time 90.0 :dont-move-me #f)
+                  (new 'static 'hud-effect-emit-score-icon :message 'succeed :delay 90)
+                  (new 'static 'hud-effect-offscreen :message 'succeed :delay #x78 :offscreen-type #x1)
+                  )
+                )
+              :items (new 'static 'boxed-array :type hud-item
+                (new 'static 'hud-item-group
+                  :width 80
+                  :scale #x100
+                  :flags (hud-item-flag center-x)
+                  :effect #f
+                  :items (new 'static 'boxed-array :type hud-item
+                    (new 'static 'hud-item-sprite
+                      :alpha #xff
+                      :position-x 10
+                      :position-y 20
+                      :width 8
+                      :height 8
+                      :zval #xfff0
+                      :scale #x3000
+                      :flags (hud-item-flag at-prev)
+                      :effect #f
+                      :scale-y #x200
+                      :color (new 'static 'vector4w :z 63 :w #x7f)
+                      :tex-id (new 'static 'texture-id :index #x121 :page #x9)
+                      )
+                    (new 'static 'hud-item-sprite
+                      :alpha #xff
+                      :width 8
+                      :height 8
+                      :zval #xfff0
+                      :scale #x3000
+                      :flags (hud-item-flag at-prev)
+                      :effect #f
+                      :scale-y #x200
+                      :color (new 'static 'vector4w :x #x80 :y #xa0 :z #xff :w #x7f)
+                      :tex-id (new 'static 'texture-id :index #x121 :page #x9)
+                      )
+                    )
+                  )
+                (new 'static 'hud-item-sprite
+                  :alpha #xff
+                  :width 32
+                  :height 32
+                  :zval #xfff0
+                  :scale #x200
+                  :flags (hud-item-flag at-prev)
+                  :effect #f
+                  :scale-y #x200
+                  :color (new 'static 'vector4w :x #x80 :y #x80 :z #x80 :w #x80)
+                  :tex-id (new 'static 'texture-id :index #x11f :page #x9)
+                  )
+                (new 'static 'hud-item-sprite
+                  :alpha #xff
+                  :width 8
+                  :height 18
+                  :zval #xfff0
+                  :scale #xa00
+                  :flags (hud-item-flag right-of-prev)
+                  :effect #f
+                  :scale-y #x200
+                  :color (new 'static 'vector4w :x #x80 :y #x80 :z #x80 :w #x80)
+                  :tex-id (new 'static 'texture-id :index #x120 :page #x9)
+                  )
+                (new 'static 'hud-item-sprite
+                  :alpha #xff
+                  :position-x 64
+                  :width 32
+                  :height 32
+                  :zval #xfff0
+                  :scale -512
+                  :flags (hud-item-flag right-of-prev)
+                  :effect #f
+                  :scale-y #x200
+                  :color (new 'static 'vector4w :x #x80 :y #x80 :z #x80 :w #x80)
+                  :tex-id (new 'static 'texture-id :index #x11f :page #x9)
+                  )
+                )
+              )
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :position-x 60
+              :width 70
+              :height 32
+              :zval #xfff0
+              :scale #x100
+              :flags (hud-item-flag right-of-prev)
+              :effect (new 'static 'hud-effect-group
+                :items (new 'static 'boxed-array :type hud-effect
+                  (new 'static 'hud-effect-font-effect :message 'enter :font-effect #x1)
+                  (new 'static 'hud-effect-font-effect :message 'succeed :font-effect #x3)
+                  (new 'static 'hud-effect-font-effect :message 'fail :font-effect #x5)
+                  )
+                )
+              :font-effect #x8
+              :color (font-color font-color-59)
+              :font-flags (hud-string-flag right)
+              :has-outline #t
+              )
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :width 32
+              :height 32
+              :zval #xfff0
+              :scale #xaa
+              :flags (hud-item-flag right-of-prev)
+              :effect (new 'static 'hud-effect-group
+                :items (new 'static 'boxed-array :type hud-effect
+                  (new 'static 'hud-effect-font-effect :message 'enter :font-effect #x1)
+                  (new 'static 'hud-effect-font-effect :message 'succeed :font-effect #x3)
+                  (new 'static 'hud-effect-font-effect :message 'fail :font-effect #x5)
+                  )
+                )
+              :font-effect #x8
+              :color (font-color font-color-59)
+              :has-outline #t
+              )
+            )
+          )
+        )
+      )
+    )
+  )
+
+;; definition for symbol *hud-football-stats-aux-view10-proc*, type hud-football-stats-aux-view10
+(define *hud-football-stats-aux-view10-proc* (the-as hud-football-stats-aux-view10 #f))
+
+;; definition of type hud-football-stats-aux-view10
+(deftype hud-football-stats-aux-view10 (in-game-hud)
+  ()
+  )
+
+;; definition for method 3 of type hud-football-stats-aux-view10
+(defmethod inspect ((this hud-football-stats-aux-view10))
+  (when (not this)
+    (set! this this)
+    (goto cfg-4)
+    )
+  (let ((t9-0 (method-of-type in-game-hud inspect)))
+    (t9-0 this)
+    )
+  (label cfg-4)
+  this
+  )
+
+;; definition for method 7 of type hud-football-stats-aux-view10
+;; WARN: Return type mismatch in-game-hud vs hud-football-stats-aux-view10.
+(defmethod relocate ((this hud-football-stats-aux-view10) (offset int))
+  (set! *hud-football-stats-aux-view10-proc* this)
+  (if (nonzero? *hud-football-stats-aux-view10-proc*)
+      (set! *hud-football-stats-aux-view10-proc* (&+ *hud-football-stats-aux-view10-proc* offset))
+      )
+  (the-as hud-football-stats-aux-view10 ((method-of-type in-game-hud relocate) this offset))
+  )
+
+;; definition for method 26 of type hud-football-stats-aux-view10
+(defmethod init-callback ((this hud-football-stats-aux-view10))
+  (set! (-> this items) *hud-football-stats-aux-view10*)
+  (set! (-> this manager) (new 'static 'basic-manager))
+  (set! *hud-football-stats-aux-view10-proc* this)
+  ((method-of-type in-game-hud init-callback) this)
+  (none)
+  )
+
+;; definition for method 10 of type hud-football-stats-aux-view10
+(defmethod deactivate ((this hud-football-stats-aux-view10))
+  "Make a process dead, clean it up, remove it from the active pool, and return to dead pool."
+  (set! *hud-football-stats-aux-view10-proc* #f)
+  ((method-of-type in-game-hud deactivate) this)
+  (none)
+  )
+
+;; definition for method 24 of type hud-football-stats-aux-view10
+(defmethod draw ((this hud-football-stats-aux-view10))
+  (when *debug-hud*
+    (set! (-> this real-items) *hud-football-stats-aux-view10*)
+    (init-callback this)
+    )
+  ((method-of-type in-game-hud draw) this)
+  (none)
+  )
+
+;; definition for function spawn-hud-football-stats-aux-view10
+;; WARN: Return type mismatch process vs hud-football-stats-aux-view10.
+(defun spawn-hud-football-stats-aux-view10 ()
+  (the-as
+    hud-football-stats-aux-view10
+    (cond
+      (*hud-football-stats-aux-view10-proc*
+        *hud-football-stats-aux-view10-proc*
+        )
+      (*net-game-mgr*
+        (let ((v0-0 (ppointer->process (process-spawn
+                                         hud-football-stats-aux-view10
+                                         :init hud-init-by-other
+                                         :name "hud-football-stats-aux-view10"
+                                         :to *net-game-mgr*
+                                         )
+                                       )
+                    )
+              )
+          (when v0-0
+            (set! (-> (the-as hud-football-stats-aux-view10 v0-0) inited-strings-count) 0)
+            0
+            )
+          v0-0
+          )
+        )
+      (else
+        (the-as process #f)
+        )
+      )
+    )
+  )
+
+;; definition for symbol *hud-football-stats-aux-view11*, type (array hud-item)
+(define *hud-football-stats-aux-view11*
+  (new 'static 'boxed-array :type hud-item
+    (new 'static 'hud-football-turbojuice-meter
+      :scale #x100
+      :flags (hud-item-flag center-x bit10 bit17)
+      :effect #f
+      :items (new 'static 'boxed-array :type hud-item
+        (new 'static 'hud-item-string
+          :alpha #xff
+          :width #x168
+          :height 40
+          :zval #xfff0
+          :scale #x80
+          :flags (hud-item-flag center-x)
+          :effect (new 'static 'hud-effect-group
+            :items (new 'static 'boxed-array :type hud-effect
+              (new 'static 'hud-effect-font-effect :message 'enter :font-effect #x1)
+              (new 'static 'hud-effect-font-effect :message 'succeed :font-effect #x3)
+              (new 'static 'hud-effect-font-effect :message 'fail :font-effect #x5)
+              )
+            )
+          :text-id (text-id text-id-1989)
+          :font-effect #x8
+          :font-effect-color #x1
+          :color (font-color yellow)
+          :font-flags (hud-string-flag middle)
+          :has-outline #t
+          )
+        (new 'static 'hud-item-group
+          :position-x 30
+          :position-y 5
+          :scale #x100
+          :flags (hud-item-flag below-prev bit8)
+          :effect #f
+          :items (new 'static 'boxed-array :type hud-item
+            (new 'static 'hud-powerbar-slider
+              :width 80
+              :height 30
+              :scale #x80
+              :flags (hud-item-flag bit8)
+              :effect (new 'static 'hud-effect-group
+                :items (new 'static 'boxed-array :type hud-effect
+                  (new 'static 'hud-effect-fade :message 'enter :fade-time 75.0 :fade-out-on 'exit)
+                  (new 'static 'hud-effect-fade :message 'fail :fade-time 75.0 :fade-out-on 'fail)
+                  (new 'static 'hud-effect-scale :message 'succeed :scale-time 30.0 :target-scale 1.1 :dont-move-me #f)
+                  (new 'static 'hud-effect-scale :message 'succeed :delay 30 :scale-time 90.0 :dont-move-me #f)
+                  (new 'static 'hud-effect-emit-score-icon :message 'succeed :delay 90)
+                  (new 'static 'hud-effect-offscreen :message 'succeed :delay #x78 :offscreen-type #x1)
+                  )
+                )
+              :items (new 'static 'boxed-array :type hud-item
+                (new 'static 'hud-item-group
+                  :width 80
+                  :scale #x100
+                  :flags (hud-item-flag center-x)
+                  :effect #f
+                  :items (new 'static 'boxed-array :type hud-item
+                    (new 'static 'hud-item-sprite
+                      :alpha #xff
+                      :position-x 10
+                      :position-y 20
+                      :width 8
+                      :height 8
+                      :zval #xfff0
+                      :scale #x3000
+                      :flags (hud-item-flag at-prev)
+                      :effect #f
+                      :scale-y #x200
+                      :color (new 'static 'vector4w :z 63 :w #x7f)
+                      :tex-id (new 'static 'texture-id :index #x121 :page #x9)
+                      )
+                    (new 'static 'hud-item-sprite
+                      :alpha #xff
+                      :width 8
+                      :height 8
+                      :zval #xfff0
+                      :scale #x3000
+                      :flags (hud-item-flag at-prev)
+                      :effect #f
+                      :scale-y #x200
+                      :color (new 'static 'vector4w :x #x80 :y #xa0 :z #xff :w #x7f)
+                      :tex-id (new 'static 'texture-id :index #x121 :page #x9)
+                      )
+                    )
+                  )
+                (new 'static 'hud-item-sprite
+                  :alpha #xff
+                  :width 32
+                  :height 32
+                  :zval #xfff0
+                  :scale #x200
+                  :flags (hud-item-flag at-prev)
+                  :effect #f
+                  :scale-y #x200
+                  :color (new 'static 'vector4w :x #x80 :y #x80 :z #x80 :w #x80)
+                  :tex-id (new 'static 'texture-id :index #x11f :page #x9)
+                  )
+                (new 'static 'hud-item-sprite
+                  :alpha #xff
+                  :width 8
+                  :height 18
+                  :zval #xfff0
+                  :scale #xa00
+                  :flags (hud-item-flag right-of-prev)
+                  :effect #f
+                  :scale-y #x200
+                  :color (new 'static 'vector4w :x #x80 :y #x80 :z #x80 :w #x80)
+                  :tex-id (new 'static 'texture-id :index #x120 :page #x9)
+                  )
+                (new 'static 'hud-item-sprite
+                  :alpha #xff
+                  :position-x 64
+                  :width 32
+                  :height 32
+                  :zval #xfff0
+                  :scale -512
+                  :flags (hud-item-flag right-of-prev)
+                  :effect #f
+                  :scale-y #x200
+                  :color (new 'static 'vector4w :x #x80 :y #x80 :z #x80 :w #x80)
+                  :tex-id (new 'static 'texture-id :index #x11f :page #x9)
+                  )
+                )
+              )
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :position-x 60
+              :width 70
+              :height 32
+              :zval #xfff0
+              :scale #x100
+              :flags (hud-item-flag right-of-prev)
+              :effect (new 'static 'hud-effect-group
+                :items (new 'static 'boxed-array :type hud-effect
+                  (new 'static 'hud-effect-font-effect :message 'enter :font-effect #x1)
+                  (new 'static 'hud-effect-font-effect :message 'succeed :font-effect #x3)
+                  (new 'static 'hud-effect-font-effect :message 'fail :font-effect #x5)
+                  )
+                )
+              :font-effect #x8
+              :color (font-color font-color-59)
+              :font-flags (hud-string-flag right)
+              :has-outline #t
+              )
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :width 32
+              :height 32
+              :zval #xfff0
+              :scale #xaa
+              :flags (hud-item-flag right-of-prev)
+              :effect (new 'static 'hud-effect-group
+                :items (new 'static 'boxed-array :type hud-effect
+                  (new 'static 'hud-effect-font-effect :message 'enter :font-effect #x1)
+                  (new 'static 'hud-effect-font-effect :message 'succeed :font-effect #x3)
+                  (new 'static 'hud-effect-font-effect :message 'fail :font-effect #x5)
+                  )
+                )
+              :font-effect #x8
+              :color (font-color font-color-59)
+              :has-outline #t
+              )
+            )
+          )
+        )
+      )
+    )
+  )
+
+;; definition for symbol *hud-football-stats-aux-view11-proc*, type object
+(define *hud-football-stats-aux-view11-proc* (the-as object #f))
+
+;; definition of type hud-football-stats-aux-view11
+(deftype hud-football-stats-aux-view11 (in-game-hud)
+  ()
+  )
+
+;; definition for method 3 of type hud-football-stats-aux-view11
+(defmethod inspect ((this hud-football-stats-aux-view11))
+  (when (not this)
+    (set! this this)
+    (goto cfg-4)
+    )
+  (let ((t9-0 (method-of-type in-game-hud inspect)))
+    (t9-0 this)
+    )
+  (label cfg-4)
+  this
+  )
+
+;; definition for method 7 of type hud-football-stats-aux-view11
+;; WARN: Return type mismatch in-game-hud vs hud-football-stats-aux-view11.
+(defmethod relocate ((this hud-football-stats-aux-view11) (offset int))
+  (set! *hud-football-stats-aux-view11-proc* this)
+  (if (nonzero? *hud-football-stats-aux-view11-proc*)
+      (set! *hud-football-stats-aux-view11-proc* (+ (the-as uint *hud-football-stats-aux-view11-proc*) offset))
+      )
+  (the-as hud-football-stats-aux-view11 ((method-of-type in-game-hud relocate) this offset))
+  )
+
+;; definition for method 26 of type hud-football-stats-aux-view11
+(defmethod init-callback ((this hud-football-stats-aux-view11))
+  (set! (-> this items) *hud-football-stats-aux-view11*)
+  (set! (-> this manager) (new 'static 'basic-manager))
+  (set! *hud-football-stats-aux-view11-proc* this)
+  ((method-of-type in-game-hud init-callback) this)
+  (none)
+  )
+
+;; definition for method 10 of type hud-football-stats-aux-view11
+(defmethod deactivate ((this hud-football-stats-aux-view11))
+  "Make a process dead, clean it up, remove it from the active pool, and return to dead pool."
+  (set! *hud-football-stats-aux-view11-proc* (the-as object #f))
+  ((method-of-type in-game-hud deactivate) this)
+  (none)
+  )
+
+;; definition for method 24 of type hud-football-stats-aux-view11
+(defmethod draw ((this hud-football-stats-aux-view11))
+  (when *debug-hud*
+    (set! (-> this real-items) *hud-football-stats-aux-view11*)
+    (init-callback this)
+    )
+  ((method-of-type in-game-hud draw) this)
+  (none)
+  )
+
+;; definition for function spawn-hud-football-stats-aux-view11
+;; WARN: Return type mismatch object vs hud-football-stats-aux-view11.
+(defun spawn-hud-football-stats-aux-view11 ()
+  (the-as
+    hud-football-stats-aux-view11
+    (cond
+      (*hud-football-stats-aux-view11-proc*
+        *hud-football-stats-aux-view11-proc*
+        )
+      (*net-game-mgr*
+        (let ((v0-0 (ppointer->process (process-spawn
+                                         hud-football-stats-aux-view11
+                                         :init hud-init-by-other
+                                         :name "hud-football-stats-aux-view11"
+                                         :to *net-game-mgr*
+                                         )
+                                       )
+                    )
+              )
+          (when (the-as process v0-0)
+            (set! (-> (the-as hud-football-stats-aux-view11 v0-0) inited-strings-count) 0)
+            0
+            )
+          v0-0
+          )
+        )
+      (else
+        #f
+        )
+      )
+    )
+  )
+
+;; definition for function spawn-unused-hud-football-stats-aux-view1
+(defun spawn-unused-hud-football-stats-aux-view1 ()
+  (cond
+    ((not *hud-football-stats-aux-view10-proc*)
+     (spawn-hud-football-stats-aux-view10)
+     )
+    ((not *hud-football-stats-aux-view11-proc*)
+     (spawn-hud-football-stats-aux-view11)
+     )
+    (else
+      (the-as in-game-hud #f)
+      )
+    )
+  )
+
+;; definition for symbol *hud-football-stats-view-view-0*, type (array hud-item)
+(define *hud-football-stats-view-view-0*
+  (new 'static 'boxed-array :type hud-item
+    (new 'static 'hud-score-single
+      :scale #x100
+      :flags (hud-item-flag align-right bit10 bit17)
+      :effect (new 'static 'hud-effect-group
+        :items (new 'static 'boxed-array :type hud-effect
+          (new 'static 'hud-effect-trigger-sound :message 'update-score-sound2 :soundname #x268)
+          (new 'static 'hud-effect-trigger-score-sound :message 'update-score-sound1 :soundname #x143)
+          (new 'static 'hud-effect-slide :message 'enter :slide-time 150.0 :message-is-enter #f)
+          )
+        )
+      :items (new 'static 'boxed-array :type hud-item
+        (new 'static 'hud-item-string
+          :alpha #xff
+          :width #xc8
+          :height 32
+          :zval #xfff0
+          :scale #x73
+          :flags (hud-item-flag align-right)
+          :effect #f
+          :text-id (text-id text-id-1726)
+          :font-effect #x8
+          :color (font-color yellow)
+          :font-flags (hud-string-flag right)
+          :has-outline #t
+          )
+        (new 'static 'hud-item-group
+          :position-y 5
+          :scale #x100
+          :flags (hud-item-flag below-prev align-right)
+          :effect #f
+          :items (new 'static 'boxed-array :type hud-item
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :width #x80
+              :height 32
+              :zval #xfff0
+              :scale #x14c
+              :effect (new 'static 'hud-effect-throb
+                :message 'update-score
+                :throb-time 37
+                :scale 0.6
+                :throb-alpha 1.0
+                :max-alpha 1.0
+                )
+              :font-effect #x8
+              :color (font-color orange)
+              :font-flags (hud-string-flag right)
+              :has-outline #t
+              )
+            )
+          )
+        )
+      :need-event-before-update #t
+      :other-human #f
+      )
+    (new 'static 'hud-item-football-lap
+      :scale #x100
+      :flags (hud-item-flag below-prev align-right bit17)
+      :effect (new 'static 'hud-effect-slide :message 'enter :slide-time 150.0 :message-is-enter #f)
+      :items (new 'static 'boxed-array :type hud-item
+        (new 'static 'hud-item-string
+          :alpha #xff
+          :width 80
+          :height 30
+          :zval #xfff0
+          :scale #x73
+          :flags (hud-item-flag align-right)
+          :effect #f
+          :text-id (text-id text-id-1731)
+          :font-effect #x8
+          :color (font-color yellow)
+          :font-flags (hud-string-flag right)
+          :has-outline #t
+          )
+        (new 'static 'hud-item-string
+          :alpha #xff
+          :width 25
+          :height 30
+          :zval #xfff0
+          :scale #xcc
+          :flags (hud-item-flag below-prev align-right)
+          :effect #f
+          :font-effect #x8
+          :color (font-color green)
+          :font-flags (hud-string-flag right)
+          :has-outline #t
+          )
+        )
+      )
+    (new 'static 'hud-clock
+      :position-y 10
+      :scale #xcc
+      :flags (hud-item-flag below-prev align-right)
+      :effect (new 'static 'hud-effect-slide :message 'enter :slide-time 150.0 :message-is-enter #f)
+      :items (new 'static 'boxed-array :type hud-item
+        (new 'static 'hud-item-string
+          :alpha #xff
+          :width #xc8
+          :height 30
+          :zval #xfff0
+          :scale #x80
+          :flags (hud-item-flag align-right)
+          :effect #f
+          :font-effect #x8
+          :color (font-color yellow)
+          :font-flags (hud-string-flag right)
+          :has-outline #t
+          )
+        (new 'static 'hud-item-group
+          :position-y 5
+          :scale #x100
+          :flags (hud-item-flag below-prev align-right)
+          :effect #f
+          :items (new 'static 'boxed-array :type hud-item
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :width 50
+              :height 30
+              :zval #xfff0
+              :scale #xd9
+              :effect #f
+              :font-effect #x8
+              :color (font-color white)
+              :font-flags (hud-string-flag right)
+              :has-outline #t
+              )
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :width 20
+              :height 30
+              :zval #xfff0
+              :scale #xa6
+              :flags (hud-item-flag right-of-prev)
+              :effect #f
+              :font-effect #x8
+              :color (font-color white)
+              :font-flags (hud-string-flag middle)
+              :has-outline #t
+              )
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :width 50
+              :height 30
+              :zval #xfff0
+              :scale #xa6
+              :flags (hud-item-flag right-of-prev)
+              :effect #f
+              :font-effect #x8
+              :color (font-color white)
+              :font-flags (hud-string-flag middle)
+              :has-outline #t
+              )
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :width 20
+              :height 30
+              :zval #xfff0
+              :scale #x73
+              :flags (hud-item-flag right-of-prev)
+              :effect #f
+              :font-effect #x8
+              :color (font-color white)
+              :font-flags (hud-string-flag middle)
+              :has-outline #t
+              )
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :width 50
+              :height 30
+              :zval #xfff0
+              :scale #x73
+              :flags (hud-item-flag right-of-prev)
+              :effect #f
+              :font-effect #x8
+              :color (font-color white)
+              :font-flags (hud-string-flag middle)
+              :has-outline #t
+              )
+            )
+          )
+        )
+      :count-up #f
+      :fixed-time? #f
+      :show-before-red #t
+      :red-time #x5dc
+      :text-id (text-id text-id-1614)
+      )
+    (new 'static 'hud-leader-score
+      :position-y 10
+      :scale #x100
+      :flags (hud-item-flag below-prev align-right bit17)
+      :effect (new 'static 'hud-effect-slide :message 'enter :slide-time 150.0 :message-is-enter #f)
+      :items (new 'static 'boxed-array :type hud-item
+        (new 'static 'hud-item-string
+          :alpha #xff
+          :width #xc8
+          :height 32
+          :zval #xfff0
+          :scale #x73
+          :effect #f
+          :font-effect #x8
+          :color (font-color yellow)
+          :font-flags (hud-string-flag right)
+          :has-outline #t
+          )
+        (new 'static 'hud-item-string
+          :alpha #xff
+          :position-y 5
+          :width 64
+          :height 32
+          :zval #xfff0
+          :scale #x14c
+          :flags (hud-item-flag below-prev align-right)
+          :effect #f
+          :font-effect #x8
+          :color (font-color yellow)
+          :font-flags (hud-string-flag right)
+          :has-outline #t
+          )
+        )
+      :force-visible #f
+      :only-humans #f
+      )
+    )
+  )
+
+;; definition for symbol *hud-football-stats-view-view-0-proc*, type hud-football-stats-view-view-0
+(define *hud-football-stats-view-view-0-proc* (the-as hud-football-stats-view-view-0 #f))
+
+;; definition of type hud-football-stats-view-view-0
+(deftype hud-football-stats-view-view-0 (in-game-hud)
+  ()
+  )
+
+;; definition for method 3 of type hud-football-stats-view-view-0
+(defmethod inspect ((this hud-football-stats-view-view-0))
+  (when (not this)
+    (set! this this)
+    (goto cfg-4)
+    )
+  (let ((t9-0 (method-of-type in-game-hud inspect)))
+    (t9-0 this)
+    )
+  (label cfg-4)
+  this
+  )
+
+;; definition for method 7 of type hud-football-stats-view-view-0
+;; WARN: Return type mismatch in-game-hud vs hud-football-stats-view-view-0.
+(defmethod relocate ((this hud-football-stats-view-view-0) (offset int))
+  (set! *hud-football-stats-view-view-0-proc* this)
+  (if (nonzero? *hud-football-stats-view-view-0-proc*)
+      (set! *hud-football-stats-view-view-0-proc* (&+ *hud-football-stats-view-view-0-proc* offset))
+      )
+  (the-as hud-football-stats-view-view-0 ((method-of-type in-game-hud relocate) this offset))
+  )
+
+;; definition for method 26 of type hud-football-stats-view-view-0
+(defmethod init-callback ((this hud-football-stats-view-view-0))
+  (set! (-> this items) *hud-football-stats-view-view-0*)
+  (set! (-> this manager) (new 'static 'basic-manager))
+  (set! *hud-football-stats-view-view-0-proc* this)
+  ((method-of-type in-game-hud init-callback) this)
+  (none)
+  )
+
+;; definition for method 10 of type hud-football-stats-view-view-0
+(defmethod deactivate ((this hud-football-stats-view-view-0))
+  "Make a process dead, clean it up, remove it from the active pool, and return to dead pool."
+  (set! *hud-football-stats-view-view-0-proc* #f)
+  ((method-of-type in-game-hud deactivate) this)
+  (none)
+  )
+
+;; definition for method 24 of type hud-football-stats-view-view-0
+(defmethod draw ((this hud-football-stats-view-view-0))
+  (when *debug-hud*
+    (set! (-> this real-items) *hud-football-stats-view-view-0*)
+    (init-callback this)
+    )
+  ((method-of-type in-game-hud draw) this)
+  (none)
+  )
+
+;; definition for function spawn-hud-football-stats-view-view-0
+;; WARN: Return type mismatch process vs hud-football-stats-view-view-0.
+(defun spawn-hud-football-stats-view-view-0 ()
+  (the-as
+    hud-football-stats-view-view-0
+    (cond
+      (*hud-football-stats-view-view-0-proc*
+        *hud-football-stats-view-view-0-proc*
+        )
+      (*net-game-mgr*
+        (let ((v0-0 (ppointer->process (process-spawn
+                                         hud-football-stats-view-view-0
+                                         :init hud-init-by-other
+                                         :name "hud-football-stats-view-view-0"
+                                         :to *net-game-mgr*
+                                         )
+                                       )
+                    )
+              )
+          (when v0-0
+            (set! (-> (the-as hud-football-stats-view-view-0 v0-0) inited-strings-count) 0)
+            0
+            )
+          v0-0
+          )
+        )
+      (else
+        (the-as process #f)
+        )
+      )
+    )
+  )
+
+;; definition for symbol *hud-football-stats-view-view-1*, type (array hud-item)
+(define *hud-football-stats-view-view-1*
+  (new 'static 'boxed-array :type hud-item
+    (new 'static 'hud-score-single
+      :scale #x100
+      :flags (hud-item-flag align-right bit10 bit17)
+      :effect (new 'static 'hud-effect-group
+        :items (new 'static 'boxed-array :type hud-effect
+          (new 'static 'hud-effect-trigger-sound :message 'update-score-sound2 :soundname #x268)
+          (new 'static 'hud-effect-trigger-score-sound :message 'update-score-sound1 :soundname #x143)
+          (new 'static 'hud-effect-slide :message 'enter :slide-time 150.0 :message-is-enter #f)
+          )
+        )
+      :items (new 'static 'boxed-array :type hud-item
+        (new 'static 'hud-item-string
+          :alpha #xff
+          :width #xc8
+          :height 32
+          :zval #xfff0
+          :scale #x73
+          :flags (hud-item-flag align-right)
+          :effect #f
+          :text-id (text-id text-id-1726)
+          :font-effect #x8
+          :color (font-color yellow)
+          :font-flags (hud-string-flag right)
+          :has-outline #t
+          )
+        (new 'static 'hud-item-group
+          :position-y 5
+          :scale #x100
+          :flags (hud-item-flag below-prev align-right)
+          :effect #f
+          :items (new 'static 'boxed-array :type hud-item
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :width #x80
+              :height 32
+              :zval #xfff0
+              :scale #x14c
+              :effect (new 'static 'hud-effect-throb
+                :message 'update-score
+                :throb-time 37
+                :scale 0.6
+                :throb-alpha 1.0
+                :max-alpha 1.0
+                )
+              :font-effect #x8
+              :color (font-color orange)
+              :font-flags (hud-string-flag right)
+              :has-outline #t
+              )
+            )
+          )
+        )
+      :need-event-before-update #t
+      :other-human #f
+      )
+    (new 'static 'hud-item-football-lap
+      :scale #x100
+      :flags (hud-item-flag below-prev align-right bit17)
+      :effect (new 'static 'hud-effect-slide :message 'enter :slide-time 150.0 :message-is-enter #f)
+      :items (new 'static 'boxed-array :type hud-item
+        (new 'static 'hud-item-string
+          :alpha #xff
+          :width 80
+          :height 30
+          :zval #xfff0
+          :scale #x73
+          :flags (hud-item-flag align-right)
+          :effect #f
+          :text-id (text-id text-id-1731)
+          :font-effect #x8
+          :color (font-color yellow)
+          :font-flags (hud-string-flag right)
+          :has-outline #t
+          )
+        (new 'static 'hud-item-string
+          :alpha #xff
+          :width 25
+          :height 30
+          :zval #xfff0
+          :scale #xcc
+          :flags (hud-item-flag below-prev align-right)
+          :effect #f
+          :font-effect #x8
+          :color (font-color green)
+          :font-flags (hud-string-flag right)
+          :has-outline #t
+          )
+        )
+      )
+    (new 'static 'hud-clock
+      :position-y 10
+      :scale #xcc
+      :flags (hud-item-flag below-prev align-right)
+      :effect (new 'static 'hud-effect-slide :message 'enter :slide-time 150.0 :message-is-enter #f)
+      :items (new 'static 'boxed-array :type hud-item
+        (new 'static 'hud-item-string
+          :alpha #xff
+          :width #xc8
+          :height 30
+          :zval #xfff0
+          :scale #x80
+          :flags (hud-item-flag align-right)
+          :effect #f
+          :font-effect #x8
+          :color (font-color yellow)
+          :font-flags (hud-string-flag right)
+          :has-outline #t
+          )
+        (new 'static 'hud-item-group
+          :position-y 5
+          :scale #x100
+          :flags (hud-item-flag below-prev align-right)
+          :effect #f
+          :items (new 'static 'boxed-array :type hud-item
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :width 50
+              :height 30
+              :zval #xfff0
+              :scale #xd9
+              :effect #f
+              :font-effect #x8
+              :color (font-color white)
+              :font-flags (hud-string-flag right)
+              :has-outline #t
+              )
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :width 20
+              :height 30
+              :zval #xfff0
+              :scale #xa6
+              :flags (hud-item-flag right-of-prev)
+              :effect #f
+              :font-effect #x8
+              :color (font-color white)
+              :font-flags (hud-string-flag middle)
+              :has-outline #t
+              )
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :width 50
+              :height 30
+              :zval #xfff0
+              :scale #xa6
+              :flags (hud-item-flag right-of-prev)
+              :effect #f
+              :font-effect #x8
+              :color (font-color white)
+              :font-flags (hud-string-flag middle)
+              :has-outline #t
+              )
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :width 20
+              :height 30
+              :zval #xfff0
+              :scale #x73
+              :flags (hud-item-flag right-of-prev)
+              :effect #f
+              :font-effect #x8
+              :color (font-color white)
+              :font-flags (hud-string-flag middle)
+              :has-outline #t
+              )
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :width 50
+              :height 30
+              :zval #xfff0
+              :scale #x73
+              :flags (hud-item-flag right-of-prev)
+              :effect #f
+              :font-effect #x8
+              :color (font-color white)
+              :font-flags (hud-string-flag middle)
+              :has-outline #t
+              )
+            )
+          )
+        )
+      :count-up #f
+      :fixed-time? #f
+      :show-before-red #t
+      :red-time #x5dc
+      :text-id (text-id text-id-1614)
+      )
+    (new 'static 'hud-leader-score
+      :position-y 10
+      :scale #x100
+      :flags (hud-item-flag below-prev align-right bit17)
+      :effect (new 'static 'hud-effect-slide :message 'enter :slide-time 150.0 :message-is-enter #f)
+      :items (new 'static 'boxed-array :type hud-item
+        (new 'static 'hud-item-string
+          :alpha #xff
+          :width #xc8
+          :height 32
+          :zval #xfff0
+          :scale #x73
+          :effect #f
+          :font-effect #x8
+          :color (font-color yellow)
+          :font-flags (hud-string-flag right)
+          :has-outline #t
+          )
+        (new 'static 'hud-item-string
+          :alpha #xff
+          :position-y 5
+          :width 64
+          :height 32
+          :zval #xfff0
+          :scale #x14c
+          :flags (hud-item-flag below-prev align-right)
+          :effect #f
+          :font-effect #x8
+          :color (font-color yellow)
+          :font-flags (hud-string-flag right)
+          :has-outline #t
+          )
+        )
+      :force-visible #f
+      :only-humans #f
+      )
+    )
+  )
+
+;; definition for symbol *hud-football-stats-view-view-1-proc*, type hud-football-stats-view-view-1
+(define *hud-football-stats-view-view-1-proc* (the-as hud-football-stats-view-view-1 #f))
+
+;; definition of type hud-football-stats-view-view-1
+(deftype hud-football-stats-view-view-1 (in-game-hud)
+  ()
+  )
+
+;; definition for method 3 of type hud-football-stats-view-view-1
+(defmethod inspect ((this hud-football-stats-view-view-1))
+  (when (not this)
+    (set! this this)
+    (goto cfg-4)
+    )
+  (let ((t9-0 (method-of-type in-game-hud inspect)))
+    (t9-0 this)
+    )
+  (label cfg-4)
+  this
+  )
+
+;; definition for method 7 of type hud-football-stats-view-view-1
+;; WARN: Return type mismatch in-game-hud vs hud-football-stats-view-view-1.
+(defmethod relocate ((this hud-football-stats-view-view-1) (offset int))
+  (set! *hud-football-stats-view-view-1-proc* this)
+  (if (nonzero? *hud-football-stats-view-view-1-proc*)
+      (set! *hud-football-stats-view-view-1-proc* (&+ *hud-football-stats-view-view-1-proc* offset))
+      )
+  (the-as hud-football-stats-view-view-1 ((method-of-type in-game-hud relocate) this offset))
+  )
+
+;; definition for method 26 of type hud-football-stats-view-view-1
+(defmethod init-callback ((this hud-football-stats-view-view-1))
+  (set! (-> this items) *hud-football-stats-view-view-1*)
+  (set! (-> this manager) (new 'static 'basic-manager))
+  (set! *hud-football-stats-view-view-1-proc* this)
+  ((method-of-type in-game-hud init-callback) this)
+  (none)
+  )
+
+;; definition for method 10 of type hud-football-stats-view-view-1
+(defmethod deactivate ((this hud-football-stats-view-view-1))
+  "Make a process dead, clean it up, remove it from the active pool, and return to dead pool."
+  (set! *hud-football-stats-view-view-1-proc* #f)
+  ((method-of-type in-game-hud deactivate) this)
+  (none)
+  )
+
+;; definition for method 24 of type hud-football-stats-view-view-1
+(defmethod draw ((this hud-football-stats-view-view-1))
+  (when *debug-hud*
+    (set! (-> this real-items) *hud-football-stats-view-view-1*)
+    (init-callback this)
+    )
+  ((method-of-type in-game-hud draw) this)
+  (none)
+  )
+
+;; definition for function spawn-hud-football-stats-view-view-1
+;; WARN: Return type mismatch process vs hud-football-stats-view-view-1.
+(defun spawn-hud-football-stats-view-view-1 ()
+  (the-as
+    hud-football-stats-view-view-1
+    (cond
+      (*hud-football-stats-view-view-1-proc*
+        *hud-football-stats-view-view-1-proc*
+        )
+      (*net-game-mgr*
+        (let ((v0-0 (ppointer->process (process-spawn
+                                         hud-football-stats-view-view-1
+                                         :init hud-init-by-other
+                                         :name "hud-football-stats-view-view-1"
+                                         :to *net-game-mgr*
+                                         )
+                                       )
+                    )
+              )
+          (when v0-0
+            (set! (-> (the-as hud-football-stats-view-view-1 v0-0) inited-strings-count) 0)
+            0
+            )
+          v0-0
+          )
+        )
+      (else
+        (the-as process #f)
+        )
+      )
+    )
+  )
+
+;; definition for function spawn-hud-football-stats-view
+(defun spawn-hud-football-stats-view ()
+  (if (zero? (view-get-active-index))
+      (spawn-hud-football-stats-view-view-0)
+      (spawn-hud-football-stats-view-view-1)
+      )
+  )
+
+;; definition for symbol *hud-football-stats-top-view-view-0*, type (array hud-item)
+(define *hud-football-stats-top-view-view-0*
+  (new 'static 'boxed-array :type hud-item
+    (new 'static 'hud-score-single
+      :scale #x100
+      :flags (hud-item-flag align-right bit10 bit17)
+      :effect (new 'static 'hud-effect-group
+        :items (new 'static 'boxed-array :type hud-effect
+          (new 'static 'hud-effect-trigger-sound :message 'update-score-sound2 :soundname #x268)
+          (new 'static 'hud-effect-trigger-score-sound :message 'update-score-sound1 :soundname #x143)
+          (new 'static 'hud-effect-slide :message 'enter :slide-time 150.0 :message-is-enter #f)
+          )
+        )
+      :items (new 'static 'boxed-array :type hud-item
+        (new 'static 'hud-item-string
+          :alpha #xff
+          :width #xc8
+          :height 32
+          :zval #xfff0
+          :scale #x73
+          :flags (hud-item-flag align-right)
+          :effect #f
+          :text-id (text-id text-id-1726)
+          :font-effect #x8
+          :color (font-color yellow)
+          :font-flags (hud-string-flag right)
+          :has-outline #t
+          )
+        (new 'static 'hud-item-group
+          :position-y 5
+          :scale #x100
+          :flags (hud-item-flag below-prev align-right)
+          :effect #f
+          :items (new 'static 'boxed-array :type hud-item
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :width #x80
+              :height 32
+              :zval #xfff0
+              :scale #x14c
+              :effect (new 'static 'hud-effect-throb
+                :message 'update-score
+                :throb-time 37
+                :scale 0.6
+                :throb-alpha 1.0
+                :max-alpha 1.0
+                )
+              :font-effect #x8
+              :color (font-color orange)
+              :font-flags (hud-string-flag right)
+              :has-outline #t
+              )
+            )
+          )
+        )
+      :need-event-before-update #t
+      :other-human #f
+      )
+    (new 'static 'hud-item-football-lap
+      :scale #x100
+      :flags (hud-item-flag below-prev align-right bit17)
+      :effect (new 'static 'hud-effect-slide :message 'enter :slide-time 150.0 :message-is-enter #f)
+      :items (new 'static 'boxed-array :type hud-item
+        (new 'static 'hud-item-string
+          :alpha #xff
+          :width 80
+          :height 30
+          :zval #xfff0
+          :scale #x73
+          :flags (hud-item-flag align-right)
+          :effect #f
+          :text-id (text-id text-id-1731)
+          :font-effect #x8
+          :color (font-color yellow)
+          :font-flags (hud-string-flag right)
+          :has-outline #t
+          )
+        (new 'static 'hud-item-string
+          :alpha #xff
+          :width 25
+          :height 30
+          :zval #xfff0
+          :scale #xcc
+          :flags (hud-item-flag below-prev align-right)
+          :effect #f
+          :font-effect #x8
+          :color (font-color green)
+          :font-flags (hud-string-flag right)
+          :has-outline #t
+          )
+        )
+      )
+    (new 'static 'hud-clock
+      :position-y 10
+      :scale #xcc
+      :flags (hud-item-flag below-prev align-right)
+      :effect (new 'static 'hud-effect-slide :message 'enter :slide-time 150.0 :message-is-enter #f)
+      :items (new 'static 'boxed-array :type hud-item
+        (new 'static 'hud-item-string
+          :alpha #xff
+          :width #xc8
+          :height 30
+          :zval #xfff0
+          :scale #x80
+          :flags (hud-item-flag align-right)
+          :effect #f
+          :font-effect #x8
+          :color (font-color yellow)
+          :font-flags (hud-string-flag right)
+          :has-outline #t
+          )
+        (new 'static 'hud-item-group
+          :position-y 5
+          :scale #x100
+          :flags (hud-item-flag below-prev align-right)
+          :effect #f
+          :items (new 'static 'boxed-array :type hud-item
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :width 50
+              :height 30
+              :zval #xfff0
+              :scale #xd9
+              :effect #f
+              :font-effect #x8
+              :color (font-color white)
+              :font-flags (hud-string-flag right)
+              :has-outline #t
+              )
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :width 20
+              :height 30
+              :zval #xfff0
+              :scale #xa6
+              :flags (hud-item-flag right-of-prev)
+              :effect #f
+              :font-effect #x8
+              :color (font-color white)
+              :font-flags (hud-string-flag middle)
+              :has-outline #t
+              )
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :width 50
+              :height 30
+              :zval #xfff0
+              :scale #xa6
+              :flags (hud-item-flag right-of-prev)
+              :effect #f
+              :font-effect #x8
+              :color (font-color white)
+              :font-flags (hud-string-flag middle)
+              :has-outline #t
+              )
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :width 20
+              :height 30
+              :zval #xfff0
+              :scale #x73
+              :flags (hud-item-flag right-of-prev)
+              :effect #f
+              :font-effect #x8
+              :color (font-color white)
+              :font-flags (hud-string-flag middle)
+              :has-outline #t
+              )
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :width 50
+              :height 30
+              :zval #xfff0
+              :scale #x73
+              :flags (hud-item-flag right-of-prev)
+              :effect #f
+              :font-effect #x8
+              :color (font-color white)
+              :font-flags (hud-string-flag middle)
+              :has-outline #t
+              )
+            )
+          )
+        )
+      :count-up #f
+      :fixed-time? #f
+      :show-before-red #t
+      :red-time #x5dc
+      :text-id (text-id text-id-1614)
+      )
+    (new 'static 'hud-leader-score
+      :position-y 10
+      :scale #x100
+      :flags (hud-item-flag bit8 bit10 bit17)
+      :effect (new 'static 'hud-effect-slide :message 'enter :slide-type #x1 :slide-time 150.0 :message-is-enter #f)
+      :items (new 'static 'boxed-array :type hud-item
+        (new 'static 'hud-item-string
+          :alpha #xff
+          :width #xc8
+          :height 32
+          :zval #xfff0
+          :scale #x73
+          :effect #f
+          :font-effect #x8
+          :color (font-color yellow)
+          :has-outline #t
+          )
+        (new 'static 'hud-item-string
+          :alpha #xff
+          :position-y 5
+          :width 64
+          :height 32
+          :zval #xfff0
+          :scale #x14c
+          :flags (hud-item-flag below-prev align-right)
+          :effect #f
+          :font-effect #x8
+          :color (font-color yellow)
+          :has-outline #t
+          )
+        )
+      :force-visible #f
+      :only-humans #f
+      )
+    )
+  )
+
+;; definition for symbol *hud-football-stats-top-view-view-0-proc*, type hud-football-stats-top-view-view-0
+(define *hud-football-stats-top-view-view-0-proc* (the-as hud-football-stats-top-view-view-0 #f))
+
+;; definition of type hud-football-stats-top-view-view-0
+(deftype hud-football-stats-top-view-view-0 (in-game-hud)
+  ()
+  )
+
+;; definition for method 3 of type hud-football-stats-top-view-view-0
+(defmethod inspect ((this hud-football-stats-top-view-view-0))
+  (when (not this)
+    (set! this this)
+    (goto cfg-4)
+    )
+  (let ((t9-0 (method-of-type in-game-hud inspect)))
+    (t9-0 this)
+    )
+  (label cfg-4)
+  this
+  )
+
+;; definition for method 7 of type hud-football-stats-top-view-view-0
+;; WARN: Return type mismatch in-game-hud vs hud-football-stats-top-view-view-0.
+(defmethod relocate ((this hud-football-stats-top-view-view-0) (offset int))
+  (set! *hud-football-stats-top-view-view-0-proc* this)
+  (if (nonzero? *hud-football-stats-top-view-view-0-proc*)
+      (set! *hud-football-stats-top-view-view-0-proc* (&+ *hud-football-stats-top-view-view-0-proc* offset))
+      )
+  (the-as hud-football-stats-top-view-view-0 ((method-of-type in-game-hud relocate) this offset))
+  )
+
+;; definition for method 26 of type hud-football-stats-top-view-view-0
+(defmethod init-callback ((this hud-football-stats-top-view-view-0))
+  (set! (-> this items) *hud-football-stats-top-view-view-0*)
+  (set! (-> this manager) (new 'static 'basic-manager))
+  (set! *hud-football-stats-top-view-view-0-proc* this)
+  ((method-of-type in-game-hud init-callback) this)
+  (none)
+  )
+
+;; definition for method 10 of type hud-football-stats-top-view-view-0
+(defmethod deactivate ((this hud-football-stats-top-view-view-0))
+  "Make a process dead, clean it up, remove it from the active pool, and return to dead pool."
+  (set! *hud-football-stats-top-view-view-0-proc* #f)
+  ((method-of-type in-game-hud deactivate) this)
+  (none)
+  )
+
+;; definition for method 24 of type hud-football-stats-top-view-view-0
+(defmethod draw ((this hud-football-stats-top-view-view-0))
+  (when *debug-hud*
+    (set! (-> this real-items) *hud-football-stats-top-view-view-0*)
+    (init-callback this)
+    )
+  ((method-of-type in-game-hud draw) this)
+  (none)
+  )
+
+;; definition for function spawn-hud-football-stats-top-view-view-0
+;; WARN: Return type mismatch process vs hud-football-stats-top-view-view-0.
+(defun spawn-hud-football-stats-top-view-view-0 ()
+  (the-as
+    hud-football-stats-top-view-view-0
+    (cond
+      (*hud-football-stats-top-view-view-0-proc*
+        *hud-football-stats-top-view-view-0-proc*
+        )
+      (*net-game-mgr*
+        (let ((v0-0 (ppointer->process (process-spawn
+                                         hud-football-stats-top-view-view-0
+                                         :init hud-init-by-other
+                                         :name "hud-football-stats-top-view-view-0"
+                                         :to *net-game-mgr*
+                                         )
+                                       )
+                    )
+              )
+          (when v0-0
+            (set! (-> (the-as hud-football-stats-top-view-view-0 v0-0) inited-strings-count) 0)
+            0
+            )
+          v0-0
+          )
+        )
+      (else
+        (the-as process #f)
+        )
+      )
+    )
+  )
+
+;; definition for symbol *hud-football-stats-top-view-view-1*, type (array hud-item)
+(define *hud-football-stats-top-view-view-1*
+  (new 'static 'boxed-array :type hud-item
+    (new 'static 'hud-score-single
+      :scale #x100
+      :flags (hud-item-flag align-right bit10 bit17)
+      :effect (new 'static 'hud-effect-group
+        :items (new 'static 'boxed-array :type hud-effect
+          (new 'static 'hud-effect-trigger-sound :message 'update-score-sound2 :soundname #x268)
+          (new 'static 'hud-effect-trigger-score-sound :message 'update-score-sound1 :soundname #x143)
+          (new 'static 'hud-effect-slide :message 'enter :slide-time 150.0 :message-is-enter #f)
+          )
+        )
+      :items (new 'static 'boxed-array :type hud-item
+        (new 'static 'hud-item-string
+          :alpha #xff
+          :width #xc8
+          :height 32
+          :zval #xfff0
+          :scale #x73
+          :flags (hud-item-flag align-right)
+          :effect #f
+          :text-id (text-id text-id-1726)
+          :font-effect #x8
+          :color (font-color yellow)
+          :font-flags (hud-string-flag right)
+          :has-outline #t
+          )
+        (new 'static 'hud-item-group
+          :position-y 5
+          :scale #x100
+          :flags (hud-item-flag below-prev align-right)
+          :effect #f
+          :items (new 'static 'boxed-array :type hud-item
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :width #x80
+              :height 32
+              :zval #xfff0
+              :scale #x14c
+              :effect (new 'static 'hud-effect-throb
+                :message 'update-score
+                :throb-time 37
+                :scale 0.6
+                :throb-alpha 1.0
+                :max-alpha 1.0
+                )
+              :font-effect #x8
+              :color (font-color orange)
+              :font-flags (hud-string-flag right)
+              :has-outline #t
+              )
+            )
+          )
+        )
+      :need-event-before-update #t
+      :other-human #f
+      )
+    (new 'static 'hud-item-football-lap
+      :scale #x100
+      :flags (hud-item-flag below-prev align-right bit17)
+      :effect (new 'static 'hud-effect-slide :message 'enter :slide-time 150.0 :message-is-enter #f)
+      :items (new 'static 'boxed-array :type hud-item
+        (new 'static 'hud-item-string
+          :alpha #xff
+          :width 80
+          :height 30
+          :zval #xfff0
+          :scale #x73
+          :flags (hud-item-flag align-right)
+          :effect #f
+          :text-id (text-id text-id-1731)
+          :font-effect #x8
+          :color (font-color yellow)
+          :font-flags (hud-string-flag right)
+          :has-outline #t
+          )
+        (new 'static 'hud-item-string
+          :alpha #xff
+          :width 25
+          :height 30
+          :zval #xfff0
+          :scale #xcc
+          :flags (hud-item-flag below-prev align-right)
+          :effect #f
+          :font-effect #x8
+          :color (font-color green)
+          :font-flags (hud-string-flag right)
+          :has-outline #t
+          )
+        )
+      )
+    (new 'static 'hud-clock
+      :position-y 10
+      :scale #xcc
+      :flags (hud-item-flag below-prev align-right)
+      :effect (new 'static 'hud-effect-slide :message 'enter :slide-time 150.0 :message-is-enter #f)
+      :items (new 'static 'boxed-array :type hud-item
+        (new 'static 'hud-item-string
+          :alpha #xff
+          :width #xc8
+          :height 30
+          :zval #xfff0
+          :scale #x80
+          :flags (hud-item-flag align-right)
+          :effect #f
+          :font-effect #x8
+          :color (font-color yellow)
+          :font-flags (hud-string-flag right)
+          :has-outline #t
+          )
+        (new 'static 'hud-item-group
+          :position-y 5
+          :scale #x100
+          :flags (hud-item-flag below-prev align-right)
+          :effect #f
+          :items (new 'static 'boxed-array :type hud-item
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :width 50
+              :height 30
+              :zval #xfff0
+              :scale #xd9
+              :effect #f
+              :font-effect #x8
+              :color (font-color white)
+              :font-flags (hud-string-flag right)
+              :has-outline #t
+              )
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :width 20
+              :height 30
+              :zval #xfff0
+              :scale #xa6
+              :flags (hud-item-flag right-of-prev)
+              :effect #f
+              :font-effect #x8
+              :color (font-color white)
+              :font-flags (hud-string-flag middle)
+              :has-outline #t
+              )
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :width 50
+              :height 30
+              :zval #xfff0
+              :scale #xa6
+              :flags (hud-item-flag right-of-prev)
+              :effect #f
+              :font-effect #x8
+              :color (font-color white)
+              :font-flags (hud-string-flag middle)
+              :has-outline #t
+              )
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :width 20
+              :height 30
+              :zval #xfff0
+              :scale #x73
+              :flags (hud-item-flag right-of-prev)
+              :effect #f
+              :font-effect #x8
+              :color (font-color white)
+              :font-flags (hud-string-flag middle)
+              :has-outline #t
+              )
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :width 50
+              :height 30
+              :zval #xfff0
+              :scale #x73
+              :flags (hud-item-flag right-of-prev)
+              :effect #f
+              :font-effect #x8
+              :color (font-color white)
+              :font-flags (hud-string-flag middle)
+              :has-outline #t
+              )
+            )
+          )
+        )
+      :count-up #f
+      :fixed-time? #f
+      :show-before-red #t
+      :red-time #x5dc
+      :text-id (text-id text-id-1614)
+      )
+    (new 'static 'hud-leader-score
+      :position-y 10
+      :scale #x100
+      :flags (hud-item-flag bit8 bit10 bit17)
+      :effect (new 'static 'hud-effect-slide :message 'enter :slide-type #x1 :slide-time 150.0 :message-is-enter #f)
+      :items (new 'static 'boxed-array :type hud-item
+        (new 'static 'hud-item-string
+          :alpha #xff
+          :width #xc8
+          :height 32
+          :zval #xfff0
+          :scale #x73
+          :effect #f
+          :font-effect #x8
+          :color (font-color yellow)
+          :has-outline #t
+          )
+        (new 'static 'hud-item-string
+          :alpha #xff
+          :position-y 5
+          :width 64
+          :height 32
+          :zval #xfff0
+          :scale #x14c
+          :flags (hud-item-flag below-prev align-right)
+          :effect #f
+          :font-effect #x8
+          :color (font-color yellow)
+          :has-outline #t
+          )
+        )
+      :force-visible #f
+      :only-humans #f
+      )
+    )
+  )
+
+;; definition for symbol *hud-football-stats-top-view-view-1-proc*, type hud-football-stats-top-view-view-1
+(define *hud-football-stats-top-view-view-1-proc* (the-as hud-football-stats-top-view-view-1 #f))
+
+;; definition of type hud-football-stats-top-view-view-1
+(deftype hud-football-stats-top-view-view-1 (in-game-hud)
+  ()
+  )
+
+;; definition for method 3 of type hud-football-stats-top-view-view-1
+(defmethod inspect ((this hud-football-stats-top-view-view-1))
+  (when (not this)
+    (set! this this)
+    (goto cfg-4)
+    )
+  (let ((t9-0 (method-of-type in-game-hud inspect)))
+    (t9-0 this)
+    )
+  (label cfg-4)
+  this
+  )
+
+;; definition for method 7 of type hud-football-stats-top-view-view-1
+;; WARN: Return type mismatch in-game-hud vs hud-football-stats-top-view-view-1.
+(defmethod relocate ((this hud-football-stats-top-view-view-1) (offset int))
+  (set! *hud-football-stats-top-view-view-1-proc* this)
+  (if (nonzero? *hud-football-stats-top-view-view-1-proc*)
+      (set! *hud-football-stats-top-view-view-1-proc* (&+ *hud-football-stats-top-view-view-1-proc* offset))
+      )
+  (the-as hud-football-stats-top-view-view-1 ((method-of-type in-game-hud relocate) this offset))
+  )
+
+;; definition for method 26 of type hud-football-stats-top-view-view-1
+(defmethod init-callback ((this hud-football-stats-top-view-view-1))
+  (set! (-> this items) *hud-football-stats-top-view-view-1*)
+  (set! (-> this manager) (new 'static 'basic-manager))
+  (set! *hud-football-stats-top-view-view-1-proc* this)
+  ((method-of-type in-game-hud init-callback) this)
+  (none)
+  )
+
+;; definition for method 10 of type hud-football-stats-top-view-view-1
+(defmethod deactivate ((this hud-football-stats-top-view-view-1))
+  "Make a process dead, clean it up, remove it from the active pool, and return to dead pool."
+  (set! *hud-football-stats-top-view-view-1-proc* #f)
+  ((method-of-type in-game-hud deactivate) this)
+  (none)
+  )
+
+;; definition for method 24 of type hud-football-stats-top-view-view-1
+(defmethod draw ((this hud-football-stats-top-view-view-1))
+  (when *debug-hud*
+    (set! (-> this real-items) *hud-football-stats-top-view-view-1*)
+    (init-callback this)
+    )
+  ((method-of-type in-game-hud draw) this)
+  (none)
+  )
+
+;; definition for function spawn-hud-football-stats-top-view-view-1
+;; WARN: Return type mismatch process vs hud-football-stats-top-view-view-1.
+(defun spawn-hud-football-stats-top-view-view-1 ()
+  (the-as
+    hud-football-stats-top-view-view-1
+    (cond
+      (*hud-football-stats-top-view-view-1-proc*
+        *hud-football-stats-top-view-view-1-proc*
+        )
+      (*net-game-mgr*
+        (let ((v0-0 (ppointer->process (process-spawn
+                                         hud-football-stats-top-view-view-1
+                                         :init hud-init-by-other
+                                         :name "hud-football-stats-top-view-view-1"
+                                         :to *net-game-mgr*
+                                         )
+                                       )
+                    )
+              )
+          (when v0-0
+            (set! (-> (the-as hud-football-stats-top-view-view-1 v0-0) inited-strings-count) 0)
+            0
+            )
+          v0-0
+          )
+        )
+      (else
+        (the-as process #f)
+        )
+      )
+    )
+  )
+
+;; definition for function spawn-hud-football-stats-top-view
+(defun spawn-hud-football-stats-top-view ()
+  (if (zero? (view-get-active-index))
+      (spawn-hud-football-stats-top-view-view-0)
+      (spawn-hud-football-stats-top-view-view-1)
+      )
+  )
+
+;; definition for function spawn-hud-football-stats
+(defun spawn-hud-football-stats ()
+  (case (-> *viewport-array* mode)
+    (((viewport-mode split-horizontal))
+     (spawn-hud-football-stats-top-view)
+     )
+    (else
+      (spawn-hud-football-stats-view)
+      )
+    )
+  )
+
+;; definition of type hud-manager-football-intro
+(deftype hud-manager-football-intro (basic-manager)
+  ((start-time  int32)
+   )
+  )
+
+;; definition for method 3 of type hud-manager-football-intro
+(defmethod inspect ((this hud-manager-football-intro))
+  (when (not this)
+    (set! this this)
+    (goto cfg-4)
+    )
+  (format #t "[~8x] ~A~%" this (-> this type))
+  (format #t "~1Texit-start-time: ~D~%" (-> this exit-start-time))
+  (format #t "~1Texit-time: ~D~%" (-> this exit-time))
+  (format #t "~1Tprevious-time: ~D~%" (-> this previous-time))
+  (format #t "~1Tstart-time: ~D~%" (-> this start-time))
+  (label cfg-4)
+  this
+  )
+
+;; definition for method 9 of type hud-manager-football-intro
+(defmethod init ((this hud-manager-football-intro))
+  (set! (-> this start-time) (- (- (if *net-mgr*
+                                       (-> *net-mgr* game-state time)
+                                       0
+                                       )
+                                   (if *net-world*
+                                       (-> *net-world* net-state game-start-time)
+                                       0
+                                       )
+                                   )
+                                (if *net-world*
+                                    (-> *net-world* net-state total-pause-time)
+                                    0
+                                    )
+                                )
+        )
+  (set! *hud-intro-turbo-meter* 0.0)
+  (call-parent-method this)
+  (none)
+  )
+
+;; definition for method 10 of type hud-manager-football-intro
+(defmethod update ((this hud-manager-football-intro))
+  (let ((s5-0 (- (- (- (if *net-mgr*
+                           (-> *net-mgr* game-state time)
+                           0
+                           )
+                       (if *net-world*
+                           (-> *net-world* net-state game-start-time)
+                           0
+                           )
+                       )
+                    (if *net-world*
+                        (-> *net-world* net-state total-pause-time)
+                        0
+                        )
+                    )
+                 (-> this start-time)
+                 )
+              )
+        )
+    (let ((f30-0 (* 0.0011111111 (the float s5-0))))
+      (set! *hud-intro-turbo-meter* (lerp-clamp 0.0 1.0 f30-0))
+      (let ((a1-1 (-> (the-as net-game-mgr-football *net-game-mgr*) intro-sfx 0)))
+        (when (and a1-1 (nonzero? a1-1))
+          (let ((v1-10 (make-sound-instance snd-cell-energy a1-1 (the-as handle #f))))
+            (cond
+              (v1-10
+                (set! (-> v1-10 volume) 2048)
+                (set! (-> v1-10 pitch-mod) (the int (* 1524.0 (+ 1.0 (* 0.5833333 (+ -0.5 f30-0))))))
+                (logior! (-> v1-10 flags) (sound-spec-flag needs-update non-positional))
+                (logior! (-> v1-10 mask) 1)
+                (-> v1-10 id)
+                )
+              (else
+                0
+                )
+              )
+            )
+          )
+        )
+      (let ((a1-2 (-> (the-as net-game-mgr-football *net-game-mgr*) intro-sfx 1)))
+        (when (and a1-2 (nonzero? a1-2))
+          (let ((v1-17 (make-sound-instance snd-cell-counter a1-2 (the-as handle #f))))
+            (cond
+              (v1-17
+                (set! (-> v1-17 volume) 2048)
+                (set! (-> v1-17 pitch-mod) (the int (* 1524.0 (+ 1.0 (* 0.5833333 (+ -0.5 f30-0))))))
+                (logior! (-> v1-17 flags) (sound-spec-flag needs-update non-positional))
+                (logior! (-> v1-17 mask) 1)
+                (-> v1-17 id)
+                )
+              (else
+                0
+                )
+              )
+            )
+          )
+        )
+      )
+    (if (< 1050 s5-0)
+        (go empty-state)
+        )
+    )
+  (call-parent-method this)
+  (none)
+  )
+
+;; definition for symbol *hud-football-managed-intro0*, type (array hud-item)
+(define *hud-football-managed-intro0*
+  (new 'static 'boxed-array :type hud-item
+    (new 'static 'hud-football-turbojuice-meter
+      :position-y 15
+      :scale #x100
+      :flags (hud-item-flag center-x bit10 bit17)
+      :effect #f
+      :items (new 'static 'boxed-array :type hud-item
+        (new 'static 'hud-item-string
+          :alpha #xff
+          :width #x168
+          :height 40
+          :zval #xfff0
+          :scale #x80
+          :flags (hud-item-flag center-x)
+          :effect (new 'static 'hud-effect-group
+            :items (new 'static 'boxed-array :type hud-effect
+              (new 'static 'hud-effect-font-effect :message 'enter :font-effect #x1)
+              (new 'static 'hud-effect-font-effect :message 'succeed :font-effect #x3)
+              (new 'static 'hud-effect-font-effect :message 'fail :font-effect #x5)
+              )
+            )
+          :text-id (text-id text-id-1989)
+          :font-effect #x8
+          :font-effect-color #x1
+          :color (font-color yellow)
+          :font-flags (hud-string-flag middle)
+          :has-outline #t
+          )
+        (new 'static 'hud-item-group
+          :position-x 30
+          :position-y 5
+          :scale #x100
+          :flags (hud-item-flag below-prev bit8)
+          :effect #f
+          :items (new 'static 'boxed-array :type hud-item
+            (new 'static 'hud-powerbar-slider
+              :width 80
+              :height 30
+              :scale #x80
+              :flags (hud-item-flag bit8)
+              :effect (new 'static 'hud-effect-group
+                :items (new 'static 'boxed-array :type hud-effect
+                  (new 'static 'hud-effect-fade :message 'enter :fade-time 75.0 :fade-out-on 'exit)
+                  (new 'static 'hud-effect-fade :message 'fail :fade-time 75.0 :fade-out-on 'fail)
+                  (new 'static 'hud-effect-scale :message 'succeed :scale-time 30.0 :target-scale 1.1 :dont-move-me #f)
+                  (new 'static 'hud-effect-scale :message 'succeed :delay 30 :scale-time 90.0 :dont-move-me #f)
+                  (new 'static 'hud-effect-emit-score-icon :message 'succeed :delay 90)
+                  (new 'static 'hud-effect-offscreen :message 'succeed :delay #x78 :offscreen-type #x1)
+                  )
+                )
+              :items (new 'static 'boxed-array :type hud-item
+                (new 'static 'hud-item-group
+                  :width 80
+                  :scale #x100
+                  :flags (hud-item-flag center-x)
+                  :effect #f
+                  :items (new 'static 'boxed-array :type hud-item
+                    (new 'static 'hud-item-sprite
+                      :alpha #xff
+                      :position-x 10
+                      :position-y 20
+                      :width 8
+                      :height 8
+                      :zval #xfff0
+                      :scale #x3000
+                      :flags (hud-item-flag at-prev)
+                      :effect #f
+                      :scale-y #x200
+                      :color (new 'static 'vector4w :z 63 :w #x7f)
+                      :tex-id (new 'static 'texture-id :index #x121 :page #x9)
+                      )
+                    (new 'static 'hud-item-sprite
+                      :alpha #xff
+                      :width 8
+                      :height 8
+                      :zval #xfff0
+                      :scale #x3000
+                      :flags (hud-item-flag at-prev)
+                      :effect #f
+                      :scale-y #x200
+                      :color (new 'static 'vector4w :x #x80 :y #xa0 :z #xff :w #x7f)
+                      :tex-id (new 'static 'texture-id :index #x121 :page #x9)
+                      )
+                    )
+                  )
+                (new 'static 'hud-item-sprite
+                  :alpha #xff
+                  :width 32
+                  :height 32
+                  :zval #xfff0
+                  :scale #x200
+                  :flags (hud-item-flag at-prev)
+                  :effect #f
+                  :scale-y #x200
+                  :color (new 'static 'vector4w :x #x80 :y #x80 :z #x80 :w #x80)
+                  :tex-id (new 'static 'texture-id :index #x11f :page #x9)
+                  )
+                (new 'static 'hud-item-sprite
+                  :alpha #xff
+                  :width 8
+                  :height 18
+                  :zval #xfff0
+                  :scale #xa00
+                  :flags (hud-item-flag right-of-prev)
+                  :effect #f
+                  :scale-y #x200
+                  :color (new 'static 'vector4w :x #x80 :y #x80 :z #x80 :w #x80)
+                  :tex-id (new 'static 'texture-id :index #x120 :page #x9)
+                  )
+                (new 'static 'hud-item-sprite
+                  :alpha #xff
+                  :position-x 64
+                  :width 32
+                  :height 32
+                  :zval #xfff0
+                  :scale -512
+                  :flags (hud-item-flag right-of-prev)
+                  :effect #f
+                  :scale-y #x200
+                  :color (new 'static 'vector4w :x #x80 :y #x80 :z #x80 :w #x80)
+                  :tex-id (new 'static 'texture-id :index #x11f :page #x9)
+                  )
+                )
+              )
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :position-x 60
+              :width 70
+              :height 32
+              :zval #xfff0
+              :scale #x100
+              :flags (hud-item-flag right-of-prev)
+              :effect (new 'static 'hud-effect-group
+                :items (new 'static 'boxed-array :type hud-effect
+                  (new 'static 'hud-effect-font-effect :message 'enter :font-effect #x1)
+                  (new 'static 'hud-effect-font-effect :message 'succeed :font-effect #x3)
+                  (new 'static 'hud-effect-font-effect :message 'fail :font-effect #x5)
+                  )
+                )
+              :font-effect #x8
+              :color (font-color font-color-59)
+              :font-flags (hud-string-flag right)
+              :has-outline #t
+              )
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :width 32
+              :height 32
+              :zval #xfff0
+              :scale #xaa
+              :flags (hud-item-flag right-of-prev)
+              :effect (new 'static 'hud-effect-group
+                :items (new 'static 'boxed-array :type hud-effect
+                  (new 'static 'hud-effect-font-effect :message 'enter :font-effect #x1)
+                  (new 'static 'hud-effect-font-effect :message 'succeed :font-effect #x3)
+                  (new 'static 'hud-effect-font-effect :message 'fail :font-effect #x5)
+                  )
+                )
+              :font-effect #x8
+              :color (font-color font-color-59)
+              :has-outline #t
+              )
+            )
+          )
+        )
+      )
+    )
+  )
+
+;; definition for symbol *hud-football-managed-intro0-proc*, type hud-football-managed-intro0
+(define *hud-football-managed-intro0-proc* (the-as hud-football-managed-intro0 #f))
+
+;; definition of type hud-football-managed-intro0
+(deftype hud-football-managed-intro0 (in-game-hud)
+  ()
+  )
+
+;; definition for method 3 of type hud-football-managed-intro0
+(defmethod inspect ((this hud-football-managed-intro0))
+  (when (not this)
+    (set! this this)
+    (goto cfg-4)
+    )
+  (let ((t9-0 (method-of-type in-game-hud inspect)))
+    (t9-0 this)
+    )
+  (label cfg-4)
+  this
+  )
+
+;; definition for method 7 of type hud-football-managed-intro0
+;; WARN: Return type mismatch in-game-hud vs hud-football-managed-intro0.
+(defmethod relocate ((this hud-football-managed-intro0) (offset int))
+  (set! *hud-football-managed-intro0-proc* this)
+  (if (nonzero? *hud-football-managed-intro0-proc*)
+      (set! *hud-football-managed-intro0-proc* (&+ *hud-football-managed-intro0-proc* offset))
+      )
+  (the-as hud-football-managed-intro0 ((method-of-type in-game-hud relocate) this offset))
+  )
+
+;; definition for method 26 of type hud-football-managed-intro0
+(defmethod init-callback ((this hud-football-managed-intro0))
+  (set! (-> this items) *hud-football-managed-intro0*)
+  (set! (-> this manager) (new 'static 'hud-manager-football-intro))
+  (set! *hud-football-managed-intro0-proc* this)
+  ((method-of-type in-game-hud init-callback) this)
+  (none)
+  )
+
+;; definition for method 10 of type hud-football-managed-intro0
+(defmethod deactivate ((this hud-football-managed-intro0))
+  "Make a process dead, clean it up, remove it from the active pool, and return to dead pool."
+  (set! *hud-football-managed-intro0-proc* #f)
+  ((method-of-type in-game-hud deactivate) this)
+  (none)
+  )
+
+;; definition for method 24 of type hud-football-managed-intro0
+(defmethod draw ((this hud-football-managed-intro0))
+  (when *debug-hud*
+    (set! (-> this real-items) *hud-football-managed-intro0*)
+    (init-callback this)
+    )
+  ((method-of-type in-game-hud draw) this)
+  (none)
+  )
+
+;; definition for function spawn-hud-football-managed-intro0
+;; WARN: Return type mismatch process vs hud-football-managed-intro0.
+(defun spawn-hud-football-managed-intro0 ()
+  (the-as
+    hud-football-managed-intro0
+    (cond
+      (*hud-football-managed-intro0-proc*
+        *hud-football-managed-intro0-proc*
+        )
+      (*net-game-mgr*
+        (let ((v0-0 (ppointer->process (process-spawn
+                                         hud-football-managed-intro0
+                                         :init hud-init-by-other
+                                         :name "hud-football-managed-intro0"
+                                         :to *net-game-mgr*
+                                         )
+                                       )
+                    )
+              )
+          (when v0-0
+            (set! (-> (the-as hud-football-managed-intro0 v0-0) inited-strings-count) 0)
+            0
+            )
+          v0-0
+          )
+        )
+      (else
+        (the-as process #f)
+        )
+      )
+    )
+  )
+
+;; definition for method 17 of type hud-football-managed-intro0
+(defmethod hide-during-letterbox? ((this hud-football-managed-intro0))
+  #f
+  )
+
+;; definition for symbol *hud-football-managed-intro1*, type (array hud-item)
+(define *hud-football-managed-intro1*
+  (new 'static 'boxed-array :type hud-item
+    (new 'static 'hud-football-turbojuice-meter
+      :position-y 15
+      :scale #x100
+      :flags (hud-item-flag center-x bit10 bit17)
+      :effect #f
+      :items (new 'static 'boxed-array :type hud-item
+        (new 'static 'hud-item-string
+          :alpha #xff
+          :width #x168
+          :height 40
+          :zval #xfff0
+          :scale #x80
+          :flags (hud-item-flag center-x)
+          :effect (new 'static 'hud-effect-group
+            :items (new 'static 'boxed-array :type hud-effect
+              (new 'static 'hud-effect-font-effect :message 'enter :font-effect #x1)
+              (new 'static 'hud-effect-font-effect :message 'succeed :font-effect #x3)
+              (new 'static 'hud-effect-font-effect :message 'fail :font-effect #x5)
+              )
+            )
+          :text-id (text-id text-id-1989)
+          :font-effect #x8
+          :font-effect-color #x1
+          :color (font-color yellow)
+          :font-flags (hud-string-flag middle)
+          :has-outline #t
+          )
+        (new 'static 'hud-item-group
+          :position-x 30
+          :position-y 5
+          :scale #x100
+          :flags (hud-item-flag below-prev bit8)
+          :effect #f
+          :items (new 'static 'boxed-array :type hud-item
+            (new 'static 'hud-powerbar-slider
+              :width 80
+              :height 30
+              :scale #x80
+              :flags (hud-item-flag bit8)
+              :effect (new 'static 'hud-effect-group
+                :items (new 'static 'boxed-array :type hud-effect
+                  (new 'static 'hud-effect-fade :message 'enter :fade-time 75.0 :fade-out-on 'exit)
+                  (new 'static 'hud-effect-fade :message 'fail :fade-time 75.0 :fade-out-on 'fail)
+                  (new 'static 'hud-effect-scale :message 'succeed :scale-time 30.0 :target-scale 1.1 :dont-move-me #f)
+                  (new 'static 'hud-effect-scale :message 'succeed :delay 30 :scale-time 90.0 :dont-move-me #f)
+                  (new 'static 'hud-effect-emit-score-icon :message 'succeed :delay 90)
+                  (new 'static 'hud-effect-offscreen :message 'succeed :delay #x78 :offscreen-type #x1)
+                  )
+                )
+              :items (new 'static 'boxed-array :type hud-item
+                (new 'static 'hud-item-group
+                  :width 80
+                  :scale #x100
+                  :flags (hud-item-flag center-x)
+                  :effect #f
+                  :items (new 'static 'boxed-array :type hud-item
+                    (new 'static 'hud-item-sprite
+                      :alpha #xff
+                      :position-x 10
+                      :position-y 20
+                      :width 8
+                      :height 8
+                      :zval #xfff0
+                      :scale #x3000
+                      :flags (hud-item-flag at-prev)
+                      :effect #f
+                      :scale-y #x200
+                      :color (new 'static 'vector4w :z 63 :w #x7f)
+                      :tex-id (new 'static 'texture-id :index #x121 :page #x9)
+                      )
+                    (new 'static 'hud-item-sprite
+                      :alpha #xff
+                      :width 8
+                      :height 8
+                      :zval #xfff0
+                      :scale #x3000
+                      :flags (hud-item-flag at-prev)
+                      :effect #f
+                      :scale-y #x200
+                      :color (new 'static 'vector4w :x #x80 :y #xa0 :z #xff :w #x7f)
+                      :tex-id (new 'static 'texture-id :index #x121 :page #x9)
+                      )
+                    )
+                  )
+                (new 'static 'hud-item-sprite
+                  :alpha #xff
+                  :width 32
+                  :height 32
+                  :zval #xfff0
+                  :scale #x200
+                  :flags (hud-item-flag at-prev)
+                  :effect #f
+                  :scale-y #x200
+                  :color (new 'static 'vector4w :x #x80 :y #x80 :z #x80 :w #x80)
+                  :tex-id (new 'static 'texture-id :index #x11f :page #x9)
+                  )
+                (new 'static 'hud-item-sprite
+                  :alpha #xff
+                  :width 8
+                  :height 18
+                  :zval #xfff0
+                  :scale #xa00
+                  :flags (hud-item-flag right-of-prev)
+                  :effect #f
+                  :scale-y #x200
+                  :color (new 'static 'vector4w :x #x80 :y #x80 :z #x80 :w #x80)
+                  :tex-id (new 'static 'texture-id :index #x120 :page #x9)
+                  )
+                (new 'static 'hud-item-sprite
+                  :alpha #xff
+                  :position-x 64
+                  :width 32
+                  :height 32
+                  :zval #xfff0
+                  :scale -512
+                  :flags (hud-item-flag right-of-prev)
+                  :effect #f
+                  :scale-y #x200
+                  :color (new 'static 'vector4w :x #x80 :y #x80 :z #x80 :w #x80)
+                  :tex-id (new 'static 'texture-id :index #x11f :page #x9)
+                  )
+                )
+              )
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :position-x 60
+              :width 70
+              :height 32
+              :zval #xfff0
+              :scale #x100
+              :flags (hud-item-flag right-of-prev)
+              :effect (new 'static 'hud-effect-group
+                :items (new 'static 'boxed-array :type hud-effect
+                  (new 'static 'hud-effect-font-effect :message 'enter :font-effect #x1)
+                  (new 'static 'hud-effect-font-effect :message 'succeed :font-effect #x3)
+                  (new 'static 'hud-effect-font-effect :message 'fail :font-effect #x5)
+                  )
+                )
+              :font-effect #x8
+              :color (font-color font-color-59)
+              :font-flags (hud-string-flag right)
+              :has-outline #t
+              )
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :width 32
+              :height 32
+              :zval #xfff0
+              :scale #xaa
+              :flags (hud-item-flag right-of-prev)
+              :effect (new 'static 'hud-effect-group
+                :items (new 'static 'boxed-array :type hud-effect
+                  (new 'static 'hud-effect-font-effect :message 'enter :font-effect #x1)
+                  (new 'static 'hud-effect-font-effect :message 'succeed :font-effect #x3)
+                  (new 'static 'hud-effect-font-effect :message 'fail :font-effect #x5)
+                  )
+                )
+              :font-effect #x8
+              :color (font-color font-color-59)
+              :has-outline #t
+              )
+            )
+          )
+        )
+      )
+    )
+  )
+
+;; definition for symbol *hud-football-managed-intro1-proc*, type hud-football-managed-intro1
+(define *hud-football-managed-intro1-proc* (the-as hud-football-managed-intro1 #f))
+
+;; definition of type hud-football-managed-intro1
+(deftype hud-football-managed-intro1 (in-game-hud)
+  ()
+  )
+
+;; definition for method 3 of type hud-football-managed-intro1
+(defmethod inspect ((this hud-football-managed-intro1))
+  (when (not this)
+    (set! this this)
+    (goto cfg-4)
+    )
+  (let ((t9-0 (method-of-type in-game-hud inspect)))
+    (t9-0 this)
+    )
+  (label cfg-4)
+  this
+  )
+
+;; definition for method 7 of type hud-football-managed-intro1
+;; WARN: Return type mismatch in-game-hud vs hud-football-managed-intro1.
+(defmethod relocate ((this hud-football-managed-intro1) (offset int))
+  (set! *hud-football-managed-intro1-proc* this)
+  (if (nonzero? *hud-football-managed-intro1-proc*)
+      (set! *hud-football-managed-intro1-proc* (&+ *hud-football-managed-intro1-proc* offset))
+      )
+  (the-as hud-football-managed-intro1 ((method-of-type in-game-hud relocate) this offset))
+  )
+
+;; definition for method 26 of type hud-football-managed-intro1
+(defmethod init-callback ((this hud-football-managed-intro1))
+  (set! (-> this items) *hud-football-managed-intro1*)
+  (set! (-> this manager) (new 'static 'hud-manager-football-intro))
+  (set! *hud-football-managed-intro1-proc* this)
+  ((method-of-type in-game-hud init-callback) this)
+  (none)
+  )
+
+;; definition for method 10 of type hud-football-managed-intro1
+(defmethod deactivate ((this hud-football-managed-intro1))
+  "Make a process dead, clean it up, remove it from the active pool, and return to dead pool."
+  (set! *hud-football-managed-intro1-proc* #f)
+  ((method-of-type in-game-hud deactivate) this)
+  (none)
+  )
+
+;; definition for method 24 of type hud-football-managed-intro1
+(defmethod draw ((this hud-football-managed-intro1))
+  (when *debug-hud*
+    (set! (-> this real-items) *hud-football-managed-intro1*)
+    (init-callback this)
+    )
+  ((method-of-type in-game-hud draw) this)
+  (none)
+  )
+
+;; definition for function spawn-hud-football-managed-intro1
+;; WARN: Return type mismatch process vs hud-football-managed-intro1.
+(defun spawn-hud-football-managed-intro1 ()
+  (the-as
+    hud-football-managed-intro1
+    (cond
+      (*hud-football-managed-intro1-proc*
+        *hud-football-managed-intro1-proc*
+        )
+      (*net-game-mgr*
+        (let ((v0-0 (ppointer->process (process-spawn
+                                         hud-football-managed-intro1
+                                         :init hud-init-by-other
+                                         :name "hud-football-managed-intro1"
+                                         :to *net-game-mgr*
+                                         )
+                                       )
+                    )
+              )
+          (when v0-0
+            (set! (-> (the-as hud-football-managed-intro1 v0-0) inited-strings-count) 0)
+            0
+            )
+          v0-0
+          )
+        )
+      (else
+        (the-as process #f)
+        )
+      )
+    )
+  )
+
+;; definition for method 17 of type hud-football-managed-intro1
+(defmethod hide-during-letterbox? ((this hud-football-managed-intro1))
+  #f
+  )
+
+;; definition for symbol *hud-football-managed-intro2*, type (array hud-item)
+(define *hud-football-managed-intro2*
+  (new 'static 'boxed-array :type hud-item
+    (new 'static 'hud-football-turbojuice-meter
+      :position-y 15
+      :scale #x100
+      :flags (hud-item-flag center-x bit10 bit17)
+      :effect #f
+      :items (new 'static 'boxed-array :type hud-item
+        (new 'static 'hud-item-string
+          :alpha #xff
+          :width #x168
+          :height 40
+          :zval #xfff0
+          :scale #x80
+          :flags (hud-item-flag center-x)
+          :effect (new 'static 'hud-effect-group
+            :items (new 'static 'boxed-array :type hud-effect
+              (new 'static 'hud-effect-font-effect :message 'enter :font-effect #x1)
+              (new 'static 'hud-effect-font-effect :message 'succeed :font-effect #x3)
+              (new 'static 'hud-effect-font-effect :message 'fail :font-effect #x5)
+              )
+            )
+          :text-id (text-id text-id-1989)
+          :font-effect #x8
+          :font-effect-color #x1
+          :color (font-color yellow)
+          :font-flags (hud-string-flag middle)
+          :has-outline #t
+          )
+        (new 'static 'hud-item-group
+          :position-x 30
+          :position-y 5
+          :scale #x100
+          :flags (hud-item-flag below-prev bit8)
+          :effect #f
+          :items (new 'static 'boxed-array :type hud-item
+            (new 'static 'hud-powerbar-slider
+              :width 80
+              :height 30
+              :scale #x80
+              :flags (hud-item-flag bit8)
+              :effect (new 'static 'hud-effect-group
+                :items (new 'static 'boxed-array :type hud-effect
+                  (new 'static 'hud-effect-fade :message 'enter :fade-time 75.0 :fade-out-on 'exit)
+                  (new 'static 'hud-effect-fade :message 'fail :fade-time 75.0 :fade-out-on 'fail)
+                  (new 'static 'hud-effect-scale :message 'succeed :scale-time 30.0 :target-scale 1.1 :dont-move-me #f)
+                  (new 'static 'hud-effect-scale :message 'succeed :delay 30 :scale-time 90.0 :dont-move-me #f)
+                  (new 'static 'hud-effect-emit-score-icon :message 'succeed :delay 90)
+                  (new 'static 'hud-effect-offscreen :message 'succeed :delay #x78 :offscreen-type #x1)
+                  )
+                )
+              :items (new 'static 'boxed-array :type hud-item
+                (new 'static 'hud-item-group
+                  :width 80
+                  :scale #x100
+                  :flags (hud-item-flag center-x)
+                  :effect #f
+                  :items (new 'static 'boxed-array :type hud-item
+                    (new 'static 'hud-item-sprite
+                      :alpha #xff
+                      :position-x 10
+                      :position-y 20
+                      :width 8
+                      :height 8
+                      :zval #xfff0
+                      :scale #x3000
+                      :flags (hud-item-flag at-prev)
+                      :effect #f
+                      :scale-y #x200
+                      :color (new 'static 'vector4w :z 63 :w #x7f)
+                      :tex-id (new 'static 'texture-id :index #x121 :page #x9)
+                      )
+                    (new 'static 'hud-item-sprite
+                      :alpha #xff
+                      :width 8
+                      :height 8
+                      :zval #xfff0
+                      :scale #x3000
+                      :flags (hud-item-flag at-prev)
+                      :effect #f
+                      :scale-y #x200
+                      :color (new 'static 'vector4w :x #x80 :y #xa0 :z #xff :w #x7f)
+                      :tex-id (new 'static 'texture-id :index #x121 :page #x9)
+                      )
+                    )
+                  )
+                (new 'static 'hud-item-sprite
+                  :alpha #xff
+                  :width 32
+                  :height 32
+                  :zval #xfff0
+                  :scale #x200
+                  :flags (hud-item-flag at-prev)
+                  :effect #f
+                  :scale-y #x200
+                  :color (new 'static 'vector4w :x #x80 :y #x80 :z #x80 :w #x80)
+                  :tex-id (new 'static 'texture-id :index #x11f :page #x9)
+                  )
+                (new 'static 'hud-item-sprite
+                  :alpha #xff
+                  :width 8
+                  :height 18
+                  :zval #xfff0
+                  :scale #xa00
+                  :flags (hud-item-flag right-of-prev)
+                  :effect #f
+                  :scale-y #x200
+                  :color (new 'static 'vector4w :x #x80 :y #x80 :z #x80 :w #x80)
+                  :tex-id (new 'static 'texture-id :index #x120 :page #x9)
+                  )
+                (new 'static 'hud-item-sprite
+                  :alpha #xff
+                  :position-x 64
+                  :width 32
+                  :height 32
+                  :zval #xfff0
+                  :scale -512
+                  :flags (hud-item-flag right-of-prev)
+                  :effect #f
+                  :scale-y #x200
+                  :color (new 'static 'vector4w :x #x80 :y #x80 :z #x80 :w #x80)
+                  :tex-id (new 'static 'texture-id :index #x11f :page #x9)
+                  )
+                )
+              )
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :position-x 60
+              :width 70
+              :height 32
+              :zval #xfff0
+              :scale #x100
+              :flags (hud-item-flag right-of-prev)
+              :effect (new 'static 'hud-effect-group
+                :items (new 'static 'boxed-array :type hud-effect
+                  (new 'static 'hud-effect-font-effect :message 'enter :font-effect #x1)
+                  (new 'static 'hud-effect-font-effect :message 'succeed :font-effect #x3)
+                  (new 'static 'hud-effect-font-effect :message 'fail :font-effect #x5)
+                  )
+                )
+              :font-effect #x8
+              :color (font-color font-color-59)
+              :font-flags (hud-string-flag right)
+              :has-outline #t
+              )
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :width 32
+              :height 32
+              :zval #xfff0
+              :scale #xaa
+              :flags (hud-item-flag right-of-prev)
+              :effect (new 'static 'hud-effect-group
+                :items (new 'static 'boxed-array :type hud-effect
+                  (new 'static 'hud-effect-font-effect :message 'enter :font-effect #x1)
+                  (new 'static 'hud-effect-font-effect :message 'succeed :font-effect #x3)
+                  (new 'static 'hud-effect-font-effect :message 'fail :font-effect #x5)
+                  )
+                )
+              :font-effect #x8
+              :color (font-color font-color-59)
+              :has-outline #t
+              )
+            )
+          )
+        )
+      )
+    )
+  )
+
+;; definition for symbol *hud-football-managed-intro2-proc*, type hud-football-managed-intro2
+(define *hud-football-managed-intro2-proc* (the-as hud-football-managed-intro2 #f))
+
+;; definition of type hud-football-managed-intro2
+(deftype hud-football-managed-intro2 (in-game-hud)
+  ()
+  )
+
+;; definition for method 3 of type hud-football-managed-intro2
+(defmethod inspect ((this hud-football-managed-intro2))
+  (when (not this)
+    (set! this this)
+    (goto cfg-4)
+    )
+  (let ((t9-0 (method-of-type in-game-hud inspect)))
+    (t9-0 this)
+    )
+  (label cfg-4)
+  this
+  )
+
+;; definition for method 7 of type hud-football-managed-intro2
+;; WARN: Return type mismatch in-game-hud vs hud-football-managed-intro2.
+(defmethod relocate ((this hud-football-managed-intro2) (offset int))
+  (set! *hud-football-managed-intro2-proc* this)
+  (if (nonzero? *hud-football-managed-intro2-proc*)
+      (set! *hud-football-managed-intro2-proc* (&+ *hud-football-managed-intro2-proc* offset))
+      )
+  (the-as hud-football-managed-intro2 ((method-of-type in-game-hud relocate) this offset))
+  )
+
+;; definition for method 26 of type hud-football-managed-intro2
+(defmethod init-callback ((this hud-football-managed-intro2))
+  (set! (-> this items) *hud-football-managed-intro2*)
+  (set! (-> this manager) (new 'static 'hud-manager-football-intro))
+  (set! *hud-football-managed-intro2-proc* this)
+  ((method-of-type in-game-hud init-callback) this)
+  (none)
+  )
+
+;; definition for method 10 of type hud-football-managed-intro2
+(defmethod deactivate ((this hud-football-managed-intro2))
+  "Make a process dead, clean it up, remove it from the active pool, and return to dead pool."
+  (set! *hud-football-managed-intro2-proc* #f)
+  ((method-of-type in-game-hud deactivate) this)
+  (none)
+  )
+
+;; definition for method 24 of type hud-football-managed-intro2
+(defmethod draw ((this hud-football-managed-intro2))
+  (when *debug-hud*
+    (set! (-> this real-items) *hud-football-managed-intro2*)
+    (init-callback this)
+    )
+  ((method-of-type in-game-hud draw) this)
+  (none)
+  )
+
+;; definition for function spawn-hud-football-managed-intro2
+;; WARN: Return type mismatch process vs hud-football-managed-intro2.
+(defun spawn-hud-football-managed-intro2 ()
+  (the-as
+    hud-football-managed-intro2
+    (cond
+      (*hud-football-managed-intro2-proc*
+        *hud-football-managed-intro2-proc*
+        )
+      (*net-game-mgr*
+        (let ((v0-0 (ppointer->process (process-spawn
+                                         hud-football-managed-intro2
+                                         :init hud-init-by-other
+                                         :name "hud-football-managed-intro2"
+                                         :to *net-game-mgr*
+                                         )
+                                       )
+                    )
+              )
+          (when v0-0
+            (set! (-> (the-as hud-football-managed-intro2 v0-0) inited-strings-count) 0)
+            0
+            )
+          v0-0
+          )
+        )
+      (else
+        (the-as process #f)
+        )
+      )
+    )
+  )
+
+;; definition for method 17 of type hud-football-managed-intro2
+(defmethod hide-during-letterbox? ((this hud-football-managed-intro2))
+  #f
+  )
+
+;; definition for symbol *hud-football-managed-intro3*, type (array hud-item)
+(define *hud-football-managed-intro3*
+  (new 'static 'boxed-array :type hud-item
+    (new 'static 'hud-football-turbojuice-meter
+      :position-y 15
+      :scale #x100
+      :flags (hud-item-flag center-x bit10 bit17)
+      :effect #f
+      :items (new 'static 'boxed-array :type hud-item
+        (new 'static 'hud-item-string
+          :alpha #xff
+          :width #x168
+          :height 40
+          :zval #xfff0
+          :scale #x80
+          :flags (hud-item-flag center-x)
+          :effect (new 'static 'hud-effect-group
+            :items (new 'static 'boxed-array :type hud-effect
+              (new 'static 'hud-effect-font-effect :message 'enter :font-effect #x1)
+              (new 'static 'hud-effect-font-effect :message 'succeed :font-effect #x3)
+              (new 'static 'hud-effect-font-effect :message 'fail :font-effect #x5)
+              )
+            )
+          :text-id (text-id text-id-1989)
+          :font-effect #x8
+          :font-effect-color #x1
+          :color (font-color yellow)
+          :font-flags (hud-string-flag middle)
+          :has-outline #t
+          )
+        (new 'static 'hud-item-group
+          :position-x 30
+          :position-y 5
+          :scale #x100
+          :flags (hud-item-flag below-prev bit8)
+          :effect #f
+          :items (new 'static 'boxed-array :type hud-item
+            (new 'static 'hud-powerbar-slider
+              :width 80
+              :height 30
+              :scale #x80
+              :flags (hud-item-flag bit8)
+              :effect (new 'static 'hud-effect-group
+                :items (new 'static 'boxed-array :type hud-effect
+                  (new 'static 'hud-effect-fade :message 'enter :fade-time 75.0 :fade-out-on 'exit)
+                  (new 'static 'hud-effect-fade :message 'fail :fade-time 75.0 :fade-out-on 'fail)
+                  (new 'static 'hud-effect-scale :message 'succeed :scale-time 30.0 :target-scale 1.1 :dont-move-me #f)
+                  (new 'static 'hud-effect-scale :message 'succeed :delay 30 :scale-time 90.0 :dont-move-me #f)
+                  (new 'static 'hud-effect-emit-score-icon :message 'succeed :delay 90)
+                  (new 'static 'hud-effect-offscreen :message 'succeed :delay #x78 :offscreen-type #x1)
+                  )
+                )
+              :items (new 'static 'boxed-array :type hud-item
+                (new 'static 'hud-item-group
+                  :width 80
+                  :scale #x100
+                  :flags (hud-item-flag center-x)
+                  :effect #f
+                  :items (new 'static 'boxed-array :type hud-item
+                    (new 'static 'hud-item-sprite
+                      :alpha #xff
+                      :position-x 10
+                      :position-y 20
+                      :width 8
+                      :height 8
+                      :zval #xfff0
+                      :scale #x3000
+                      :flags (hud-item-flag at-prev)
+                      :effect #f
+                      :scale-y #x200
+                      :color (new 'static 'vector4w :z 63 :w #x7f)
+                      :tex-id (new 'static 'texture-id :index #x121 :page #x9)
+                      )
+                    (new 'static 'hud-item-sprite
+                      :alpha #xff
+                      :width 8
+                      :height 8
+                      :zval #xfff0
+                      :scale #x3000
+                      :flags (hud-item-flag at-prev)
+                      :effect #f
+                      :scale-y #x200
+                      :color (new 'static 'vector4w :x #x80 :y #xa0 :z #xff :w #x7f)
+                      :tex-id (new 'static 'texture-id :index #x121 :page #x9)
+                      )
+                    )
+                  )
+                (new 'static 'hud-item-sprite
+                  :alpha #xff
+                  :width 32
+                  :height 32
+                  :zval #xfff0
+                  :scale #x200
+                  :flags (hud-item-flag at-prev)
+                  :effect #f
+                  :scale-y #x200
+                  :color (new 'static 'vector4w :x #x80 :y #x80 :z #x80 :w #x80)
+                  :tex-id (new 'static 'texture-id :index #x11f :page #x9)
+                  )
+                (new 'static 'hud-item-sprite
+                  :alpha #xff
+                  :width 8
+                  :height 18
+                  :zval #xfff0
+                  :scale #xa00
+                  :flags (hud-item-flag right-of-prev)
+                  :effect #f
+                  :scale-y #x200
+                  :color (new 'static 'vector4w :x #x80 :y #x80 :z #x80 :w #x80)
+                  :tex-id (new 'static 'texture-id :index #x120 :page #x9)
+                  )
+                (new 'static 'hud-item-sprite
+                  :alpha #xff
+                  :position-x 64
+                  :width 32
+                  :height 32
+                  :zval #xfff0
+                  :scale -512
+                  :flags (hud-item-flag right-of-prev)
+                  :effect #f
+                  :scale-y #x200
+                  :color (new 'static 'vector4w :x #x80 :y #x80 :z #x80 :w #x80)
+                  :tex-id (new 'static 'texture-id :index #x11f :page #x9)
+                  )
+                )
+              )
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :position-x 60
+              :width 70
+              :height 32
+              :zval #xfff0
+              :scale #x100
+              :flags (hud-item-flag right-of-prev)
+              :effect (new 'static 'hud-effect-group
+                :items (new 'static 'boxed-array :type hud-effect
+                  (new 'static 'hud-effect-font-effect :message 'enter :font-effect #x1)
+                  (new 'static 'hud-effect-font-effect :message 'succeed :font-effect #x3)
+                  (new 'static 'hud-effect-font-effect :message 'fail :font-effect #x5)
+                  )
+                )
+              :font-effect #x8
+              :color (font-color font-color-59)
+              :font-flags (hud-string-flag right)
+              :has-outline #t
+              )
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :width 32
+              :height 32
+              :zval #xfff0
+              :scale #xaa
+              :flags (hud-item-flag right-of-prev)
+              :effect (new 'static 'hud-effect-group
+                :items (new 'static 'boxed-array :type hud-effect
+                  (new 'static 'hud-effect-font-effect :message 'enter :font-effect #x1)
+                  (new 'static 'hud-effect-font-effect :message 'succeed :font-effect #x3)
+                  (new 'static 'hud-effect-font-effect :message 'fail :font-effect #x5)
+                  )
+                )
+              :font-effect #x8
+              :color (font-color font-color-59)
+              :has-outline #t
+              )
+            )
+          )
+        )
+      )
+    )
+  )
+
+;; definition for symbol *hud-football-managed-intro3-proc*, type hud-football-managed-intro3
+(define *hud-football-managed-intro3-proc* (the-as hud-football-managed-intro3 #f))
+
+;; definition of type hud-football-managed-intro3
+(deftype hud-football-managed-intro3 (in-game-hud)
+  ()
+  )
+
+;; definition for method 3 of type hud-football-managed-intro3
+(defmethod inspect ((this hud-football-managed-intro3))
+  (when (not this)
+    (set! this this)
+    (goto cfg-4)
+    )
+  (let ((t9-0 (method-of-type in-game-hud inspect)))
+    (t9-0 this)
+    )
+  (label cfg-4)
+  this
+  )
+
+;; definition for method 7 of type hud-football-managed-intro3
+;; WARN: Return type mismatch in-game-hud vs hud-football-managed-intro3.
+(defmethod relocate ((this hud-football-managed-intro3) (offset int))
+  (set! *hud-football-managed-intro3-proc* this)
+  (if (nonzero? *hud-football-managed-intro3-proc*)
+      (set! *hud-football-managed-intro3-proc* (&+ *hud-football-managed-intro3-proc* offset))
+      )
+  (the-as hud-football-managed-intro3 ((method-of-type in-game-hud relocate) this offset))
+  )
+
+;; definition for method 26 of type hud-football-managed-intro3
+(defmethod init-callback ((this hud-football-managed-intro3))
+  (set! (-> this items) *hud-football-managed-intro3*)
+  (set! (-> this manager) (new 'static 'hud-manager-football-intro))
+  (set! *hud-football-managed-intro3-proc* this)
+  ((method-of-type in-game-hud init-callback) this)
+  (none)
+  )
+
+;; definition for method 10 of type hud-football-managed-intro3
+(defmethod deactivate ((this hud-football-managed-intro3))
+  "Make a process dead, clean it up, remove it from the active pool, and return to dead pool."
+  (set! *hud-football-managed-intro3-proc* #f)
+  ((method-of-type in-game-hud deactivate) this)
+  (none)
+  )
+
+;; definition for method 24 of type hud-football-managed-intro3
+(defmethod draw ((this hud-football-managed-intro3))
+  (when *debug-hud*
+    (set! (-> this real-items) *hud-football-managed-intro3*)
+    (init-callback this)
+    )
+  ((method-of-type in-game-hud draw) this)
+  (none)
+  )
+
+;; definition for function spawn-hud-football-managed-intro3
+;; WARN: Return type mismatch process vs hud-football-managed-intro3.
+(defun spawn-hud-football-managed-intro3 ()
+  (the-as
+    hud-football-managed-intro3
+    (cond
+      (*hud-football-managed-intro3-proc*
+        *hud-football-managed-intro3-proc*
+        )
+      (*net-game-mgr*
+        (let ((v0-0 (ppointer->process (process-spawn
+                                         hud-football-managed-intro3
+                                         :init hud-init-by-other
+                                         :name "hud-football-managed-intro3"
+                                         :to *net-game-mgr*
+                                         )
+                                       )
+                    )
+              )
+          (when v0-0
+            (set! (-> (the-as hud-football-managed-intro3 v0-0) inited-strings-count) 0)
+            0
+            )
+          v0-0
+          )
+        )
+      (else
+        (the-as process #f)
+        )
+      )
+    )
+  )
+
+;; definition for method 17 of type hud-football-managed-intro3
+(defmethod hide-during-letterbox? ((this hud-football-managed-intro3))
+  #f
+  )
+
+;; definition for symbol *hud-football-managed-intro4*, type (array hud-item)
+(define *hud-football-managed-intro4*
+  (new 'static 'boxed-array :type hud-item
+    (new 'static 'hud-football-turbojuice-meter
+      :position-y 15
+      :scale #x100
+      :flags (hud-item-flag center-x bit10 bit17)
+      :effect #f
+      :items (new 'static 'boxed-array :type hud-item
+        (new 'static 'hud-item-string
+          :alpha #xff
+          :width #x168
+          :height 40
+          :zval #xfff0
+          :scale #x80
+          :flags (hud-item-flag center-x)
+          :effect (new 'static 'hud-effect-group
+            :items (new 'static 'boxed-array :type hud-effect
+              (new 'static 'hud-effect-font-effect :message 'enter :font-effect #x1)
+              (new 'static 'hud-effect-font-effect :message 'succeed :font-effect #x3)
+              (new 'static 'hud-effect-font-effect :message 'fail :font-effect #x5)
+              )
+            )
+          :text-id (text-id text-id-1989)
+          :font-effect #x8
+          :font-effect-color #x1
+          :color (font-color yellow)
+          :font-flags (hud-string-flag middle)
+          :has-outline #t
+          )
+        (new 'static 'hud-item-group
+          :position-x 30
+          :position-y 5
+          :scale #x100
+          :flags (hud-item-flag below-prev bit8)
+          :effect #f
+          :items (new 'static 'boxed-array :type hud-item
+            (new 'static 'hud-powerbar-slider
+              :width 80
+              :height 30
+              :scale #x80
+              :flags (hud-item-flag bit8)
+              :effect (new 'static 'hud-effect-group
+                :items (new 'static 'boxed-array :type hud-effect
+                  (new 'static 'hud-effect-fade :message 'enter :fade-time 75.0 :fade-out-on 'exit)
+                  (new 'static 'hud-effect-fade :message 'fail :fade-time 75.0 :fade-out-on 'fail)
+                  (new 'static 'hud-effect-scale :message 'succeed :scale-time 30.0 :target-scale 1.1 :dont-move-me #f)
+                  (new 'static 'hud-effect-scale :message 'succeed :delay 30 :scale-time 90.0 :dont-move-me #f)
+                  (new 'static 'hud-effect-emit-score-icon :message 'succeed :delay 90)
+                  (new 'static 'hud-effect-offscreen :message 'succeed :delay #x78 :offscreen-type #x1)
+                  )
+                )
+              :items (new 'static 'boxed-array :type hud-item
+                (new 'static 'hud-item-group
+                  :width 80
+                  :scale #x100
+                  :flags (hud-item-flag center-x)
+                  :effect #f
+                  :items (new 'static 'boxed-array :type hud-item
+                    (new 'static 'hud-item-sprite
+                      :alpha #xff
+                      :position-x 10
+                      :position-y 20
+                      :width 8
+                      :height 8
+                      :zval #xfff0
+                      :scale #x3000
+                      :flags (hud-item-flag at-prev)
+                      :effect #f
+                      :scale-y #x200
+                      :color (new 'static 'vector4w :z 63 :w #x7f)
+                      :tex-id (new 'static 'texture-id :index #x121 :page #x9)
+                      )
+                    (new 'static 'hud-item-sprite
+                      :alpha #xff
+                      :width 8
+                      :height 8
+                      :zval #xfff0
+                      :scale #x3000
+                      :flags (hud-item-flag at-prev)
+                      :effect #f
+                      :scale-y #x200
+                      :color (new 'static 'vector4w :x #x80 :y #xa0 :z #xff :w #x7f)
+                      :tex-id (new 'static 'texture-id :index #x121 :page #x9)
+                      )
+                    )
+                  )
+                (new 'static 'hud-item-sprite
+                  :alpha #xff
+                  :width 32
+                  :height 32
+                  :zval #xfff0
+                  :scale #x200
+                  :flags (hud-item-flag at-prev)
+                  :effect #f
+                  :scale-y #x200
+                  :color (new 'static 'vector4w :x #x80 :y #x80 :z #x80 :w #x80)
+                  :tex-id (new 'static 'texture-id :index #x11f :page #x9)
+                  )
+                (new 'static 'hud-item-sprite
+                  :alpha #xff
+                  :width 8
+                  :height 18
+                  :zval #xfff0
+                  :scale #xa00
+                  :flags (hud-item-flag right-of-prev)
+                  :effect #f
+                  :scale-y #x200
+                  :color (new 'static 'vector4w :x #x80 :y #x80 :z #x80 :w #x80)
+                  :tex-id (new 'static 'texture-id :index #x120 :page #x9)
+                  )
+                (new 'static 'hud-item-sprite
+                  :alpha #xff
+                  :position-x 64
+                  :width 32
+                  :height 32
+                  :zval #xfff0
+                  :scale -512
+                  :flags (hud-item-flag right-of-prev)
+                  :effect #f
+                  :scale-y #x200
+                  :color (new 'static 'vector4w :x #x80 :y #x80 :z #x80 :w #x80)
+                  :tex-id (new 'static 'texture-id :index #x11f :page #x9)
+                  )
+                )
+              )
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :position-x 60
+              :width 70
+              :height 32
+              :zval #xfff0
+              :scale #x100
+              :flags (hud-item-flag right-of-prev)
+              :effect (new 'static 'hud-effect-group
+                :items (new 'static 'boxed-array :type hud-effect
+                  (new 'static 'hud-effect-font-effect :message 'enter :font-effect #x1)
+                  (new 'static 'hud-effect-font-effect :message 'succeed :font-effect #x3)
+                  (new 'static 'hud-effect-font-effect :message 'fail :font-effect #x5)
+                  )
+                )
+              :font-effect #x8
+              :color (font-color font-color-59)
+              :font-flags (hud-string-flag right)
+              :has-outline #t
+              )
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :width 32
+              :height 32
+              :zval #xfff0
+              :scale #xaa
+              :flags (hud-item-flag right-of-prev)
+              :effect (new 'static 'hud-effect-group
+                :items (new 'static 'boxed-array :type hud-effect
+                  (new 'static 'hud-effect-font-effect :message 'enter :font-effect #x1)
+                  (new 'static 'hud-effect-font-effect :message 'succeed :font-effect #x3)
+                  (new 'static 'hud-effect-font-effect :message 'fail :font-effect #x5)
+                  )
+                )
+              :font-effect #x8
+              :color (font-color font-color-59)
+              :has-outline #t
+              )
+            )
+          )
+        )
+      )
+    )
+  )
+
+;; definition for symbol *hud-football-managed-intro4-proc*, type hud-football-managed-intro4
+(define *hud-football-managed-intro4-proc* (the-as hud-football-managed-intro4 #f))
+
+;; definition of type hud-football-managed-intro4
+(deftype hud-football-managed-intro4 (in-game-hud)
+  ()
+  )
+
+;; definition for method 3 of type hud-football-managed-intro4
+(defmethod inspect ((this hud-football-managed-intro4))
+  (when (not this)
+    (set! this this)
+    (goto cfg-4)
+    )
+  (let ((t9-0 (method-of-type in-game-hud inspect)))
+    (t9-0 this)
+    )
+  (label cfg-4)
+  this
+  )
+
+;; definition for method 7 of type hud-football-managed-intro4
+;; WARN: Return type mismatch in-game-hud vs hud-football-managed-intro4.
+(defmethod relocate ((this hud-football-managed-intro4) (offset int))
+  (set! *hud-football-managed-intro4-proc* this)
+  (if (nonzero? *hud-football-managed-intro4-proc*)
+      (set! *hud-football-managed-intro4-proc* (&+ *hud-football-managed-intro4-proc* offset))
+      )
+  (the-as hud-football-managed-intro4 ((method-of-type in-game-hud relocate) this offset))
+  )
+
+;; definition for method 26 of type hud-football-managed-intro4
+(defmethod init-callback ((this hud-football-managed-intro4))
+  (set! (-> this items) *hud-football-managed-intro4*)
+  (set! (-> this manager) (new 'static 'hud-manager-football-intro))
+  (set! *hud-football-managed-intro4-proc* this)
+  ((method-of-type in-game-hud init-callback) this)
+  (none)
+  )
+
+;; definition for method 10 of type hud-football-managed-intro4
+(defmethod deactivate ((this hud-football-managed-intro4))
+  "Make a process dead, clean it up, remove it from the active pool, and return to dead pool."
+  (set! *hud-football-managed-intro4-proc* #f)
+  ((method-of-type in-game-hud deactivate) this)
+  (none)
+  )
+
+;; definition for method 24 of type hud-football-managed-intro4
+(defmethod draw ((this hud-football-managed-intro4))
+  (when *debug-hud*
+    (set! (-> this real-items) *hud-football-managed-intro4*)
+    (init-callback this)
+    )
+  ((method-of-type in-game-hud draw) this)
+  (none)
+  )
+
+;; definition for function spawn-hud-football-managed-intro4
+;; WARN: Return type mismatch process vs hud-football-managed-intro4.
+(defun spawn-hud-football-managed-intro4 ()
+  (the-as
+    hud-football-managed-intro4
+    (cond
+      (*hud-football-managed-intro4-proc*
+        *hud-football-managed-intro4-proc*
+        )
+      (*net-game-mgr*
+        (let ((v0-0 (ppointer->process (process-spawn
+                                         hud-football-managed-intro4
+                                         :init hud-init-by-other
+                                         :name "hud-football-managed-intro4"
+                                         :to *net-game-mgr*
+                                         )
+                                       )
+                    )
+              )
+          (when v0-0
+            (set! (-> (the-as hud-football-managed-intro4 v0-0) inited-strings-count) 0)
+            0
+            )
+          v0-0
+          )
+        )
+      (else
+        (the-as process #f)
+        )
+      )
+    )
+  )
+
+;; definition for method 17 of type hud-football-managed-intro4
+(defmethod hide-during-letterbox? ((this hud-football-managed-intro4))
+  #f
+  )
+
+;; definition for function spawn-unused-hud-football-managed-intro
+(defun spawn-unused-hud-football-managed-intro ()
+  (cond
+    ((not *hud-football-managed-intro0-proc*)
+     (spawn-hud-football-managed-intro0)
+     )
+    ((not *hud-football-managed-intro1-proc*)
+     (spawn-hud-football-managed-intro1)
+     )
+    ((not *hud-football-managed-intro2-proc*)
+     (spawn-hud-football-managed-intro2)
+     )
+    ((not *hud-football-managed-intro3-proc*)
+     (spawn-hud-football-managed-intro3)
+     )
+    ((not *hud-football-managed-intro4-proc*)
+     (spawn-hud-football-managed-intro4)
+     )
+    (else
+      (the-as in-game-hud #f)
+      )
+    )
+  )
+
+;; definition for symbol *pcell-colors*, type (pointer rgba)
+(define *pcell-colors* (new 'static 'array rgba 8
+                         (new 'static 'rgba :r #x1e :g #x64 :b #xff)
+                         (new 'static 'rgba :r #x14 :g #x28 :b #xff)
+                         (new 'static 'rgba :r #xff :g #x1e :b #x14)
+                         (new 'static 'rgba :r #xff :g #x1e :b #xff)
+                         (new 'static 'rgba :r #xff :g #x14 :b #x46)
+                         (new 'static 'rgba :r #x32 :g #xff :b #x14)
+                         (new 'static 'rgba :r #x14 :g #x14 :b #xff)
+                         (new 'static 'rgba :r #xff :g #x50 :b #x14)
+                         )
+        )
+
+;; definition for symbol *pcell-vec*, type quaternion
+(define *pcell-vec* (new 'static 'quaternion))
+
+;; definition for symbol *pcell-origin?*, type symbol
+(define *pcell-origin?* #f)
+
+;; definition for function birth-func-pcell
+;; WARN: Return type mismatch int vs none.
+(defun birth-func-pcell ((arg0 sparticle-system) (arg1 sparticle-cpuinfo) (arg2 sparticle-launchinfo))
+  (let* ((v1-3 (abs (+ (-> *display* game-clock frame-counter) (the-as time-frame arg0))))
+         (v1-4 (logand v1-3 7))
+         )
+    (set! (-> arg2 rotate-x) (the float (-> *pcell-colors* v1-4 r)))
+    (set! (-> arg2 rotate-y) (the float (-> *pcell-colors* v1-4 g)))
+    (set! (-> arg2 rotate-z) (the float (-> *pcell-colors* v1-4 b)))
+    )
+  (cond
+    ((not *pcell-origin?*)
+     (quaternion-copy! *pcell-vec* (-> arg1 rotvel3d))
+     (set! *pcell-origin?* #t)
+     )
+    (else
+      (quaternion-copy! (-> arg1 rotvel3d) *pcell-vec*)
+      (set! *pcell-origin?* #f)
+      )
+    )
+  0
+  (none)
+  )
+
+;; failed to figure out what this is:
+(defskelgroup skel-fuel-cell-shield fuel-cell-shield fuel-cell-shield-lod0-jg fuel-cell-shield-idle-ja
+              ((fuel-cell-shield-lod0-mg (meters 999999)))
+              :bounds (static-spherem 0 0 0 5)
+              )
+
+;; definition for method 72 of type net-game-mgr-football
+;; INFO: Used lq/sq
+(defmethod net-game-mgr-method-72 ((this net-game-mgr-football) (arg0 vector) (arg1 int))
+  (let ((a0-2 (-> *net-players* (* (if *net-mgr*
+                                       (-> *net-mgr* game-state local-machine-idx)
+                                       0
+                                       )
+                                   2
+                                   )
+                  )
+              )
+        )
+    (when a0-2
+      (let ((s2-0 (get-vehicle a0-2)))
+        (when s2-0
+          (let ((s5-2 (new 'stack-no-clear 'vector))
+                (s4-0 (the-as net-powerup #f))
+                )
+            (cond
+              ((zero? arg1)
+               (case (-> (get-open-task-node-info) level)
+                 (('sewer)
+                  (vector+float*! s5-2 (-> s2-0 root trans) (-> s2-0 node-list data 0 bone transform fvec) 4096000.0)
+                  )
+                 (else
+                   (vector+float*! s5-2 (-> s2-0 root trans) (-> s2-0 node-list data 0 bone transform fvec) 409600.0)
+                   )
+                 )
+               (set! (-> this intro-hud-manager (view-get-active-index))
+                     (process->handle (spawn-unused-hud-football-managed-intro))
+                     )
+               (set! (-> this intro-sfx 0) (new-sound-id))
+               (set! (-> this intro-sfx 1) (new-sound-id))
+               )
+              ((= arg1 1)
+               (case (-> (get-open-task-node-info) level)
+                 (('dockkra)
+                  (vector+float*! s5-2 (-> s2-0 root trans) (-> s2-0 node-list data 0 bone transform fvec) 614400.0)
+                  )
+                 (else
+                   (vector+float*! s5-2 (-> s2-0 root trans) (-> s2-0 node-list data 0 bone transform fvec) 1228800.0)
+                   )
+                 )
+               (sound-stop (-> this intro-sfx 0) #t)
+               (set! (-> this intro-sfx 0) (new 'static 'sound-id))
+               (sound-stop (-> this intro-sfx 1) #t)
+               (set! (-> this intro-sfx 1) (new 'static 'sound-id))
+               (let ((v1-26 (make-sound-instance snd-cell-launch (new 'static 'sound-id) (the-as handle #f))))
+                 (cond
+                   (v1-26
+                     (set! (-> v1-26 volume) 2048)
+                     (logior! (-> v1-26 flags) (sound-spec-flag needs-update non-positional))
+                     (-> v1-26 id)
+                     )
+                   (else
+                     0
+                     )
+                   )
+                 )
+               )
+              )
+            (get-nearest-race-point s5-2)
+            (find-grid-ground-pos this s5-2 s5-2)
+            (+! (-> s5-2 y) 20480.0)
+            (when (zero? (view-get-active-index))
+              (let ((v1-33 (new 'stack-no-clear 'inline-array 'net-powerup-spawn-params 1)))
+                (set! (-> v1-33 0 pos quad) (-> s5-2 quad))
+                (set! (-> v1-33 0 tp) powercell-dispenser)
+                (set! (-> v1-33 0 motion-info) #f)
+                (set! (-> v1-33 0 lifetime) -1)
+                (set! (-> v1-33 0 initial-owner) 8)
+                (set! (-> v1-33 0 motion-info) #f)
+                (set! s4-0 (spawn-powerup (-> v1-33 0)))
+                )
+              )
+            (set! (-> arg0 quad) (-> s5-2 quad))
+            (+! (-> arg0 y) 10240.0)
+            (set! (-> *net-game-mgr* intro-handle (view-get-active-index)) (process->handle s4-0))
+            )
+          )
+        )
+      )
+    )
+  #t
+  )
+
+;; definition for method 55 of type net-game-mgr-football
+;; INFO: this function exists in multiple non-identical object files
+(defmethod get-intro-duration ((this net-game-mgr-football))
+  3600.0
+  )
+
+;; definition for method 74 of type net-game-mgr-football
+;; WARN: Return type mismatch object vs none.
+(defmethod show-intro-text ((this net-game-mgr-football) (arg0 int))
+  (let ((v1-0 arg0))
+    (cond
+      ((zero? v1-0)
+       (print-intro-text (text-id text-id-3347))
+       )
+      ((= v1-0 1)
+       (print-intro-text (text-id text-id-3348))
+       )
+      ((= v1-0 2)
+       (print-intro-text (text-id text-id-4245))
+       )
+      )
+    )
+  (none)
+  )
+
+;; definition for method 73 of type net-game-mgr-football
+;; WARN: Return type mismatch int vs none.
+(defmethod end-intro ((this net-game-mgr-football))
+  (send-event (handle->process (-> *net-game-mgr* intro-handle (view-get-active-index))) 'go-die)
+  (send-event (handle->process (-> this intro-hud-manager (view-get-active-index))) 'kill-hud-instant)
+  (when (and (nonzero? (-> this intro-sfx 0)) (-> this intro-sfx 0))
+    (sound-stop (-> this intro-sfx 0) #t)
+    (set! (-> this intro-sfx 0) (new 'static 'sound-id))
+    0
+    )
+  (when (and (nonzero? (-> this intro-sfx 1)) (-> this intro-sfx 1))
+    (sound-stop (-> this intro-sfx 1) #t)
+    (set! (-> this intro-sfx 1) (new 'static 'sound-id))
+    0
+    )
+  (none)
+  )
+
+;; definition for method 75 of type net-game-mgr-football
+(defmethod set-intro-camera ((this net-game-mgr-football))
+  (with-pp
+    (cam-reconnect *setting-control* (view-get-active-index) pp 'interp-time 'abs 0.0 0)
+    (cam-reconnect *setting-control* (view-get-active-index) pp 'mode-name 'cam-event-intro 0.0 0)
+    (none)
+    )
+  )
+
+;; definition for method 55 of type net-game-mgr-football
+;; INFO: this function exists in multiple non-identical object files
+(defmethod get-intro-duration ((this net-game-mgr-football))
+  3600.0
+  )
+
+;; definition for method 57 of type net-game-mgr-football
+;; WARN: Return type mismatch symbol vs none.
+(defmethod init-common ((this net-game-mgr-football))
+  (call-parent-method this)
+  (set! (-> this borrow-level) #f)
+  (set! (-> this intro-sfx 0) (new 'static 'sound-id))
+  (set! (-> this intro-sfx 1) (new 'static 'sound-id))
+  (set! (-> this intro-hud-manager 0) (the-as handle #f))
+  (set! (-> this intro-hud-manager 1) (the-as handle #f))
+  (none)
+  )
+
+;; definition for method 52 of type net-game-mgr-football
+;; WARN: Return type mismatch process vs net-player.
+(defmethod spawn-net-player ((this net-game-mgr-football) (arg0 int))
+  (the-as
+    net-player
+    (ppointer->process
+      (process-spawn net-player-football :init net-player-init-local arg0 :name "net-player-football")
+      )
+    )
+  )
+
+;; definition for method 58 of type net-game-mgr-football
+;; WARN: Return type mismatch symbol vs none.
+(defmethod spawn-huds ((this net-game-mgr-football))
+  (let ((t9-0 (method-of-type net-game-mgr spawn-huds)))
+    (t9-0 this)
+    )
+  (dotimes (s5-0 (if (= (-> *viewport-array* mode) (viewport-mode single))
+                     1
+                     2
+                     )
+                 )
+    (view-push-context s5-0)
+    (set! (-> this stats-hud s5-0) (process->handle (spawn-hud-football-stats)))
+    (view-pop-context)
+    )
+  (none)
+  )
+
+;; definition for method 61 of type net-player-football
+(defmethod player-score-higher? ((this net-player-football) (arg0 net-player))
+  ((method-of-type net-player player-score-higher?) this arg0)
+  )
+
+;; failed to figure out what this is:
+(defstate racing (net-game-mgr-football)
+  :virtual #t
+  :trans (behavior ()
+    (call-parent-state-handler trans)
+    )
+  :code (behavior ()
+    (spawn-huds self)
+    (call-parent-state-handler code)
+    )
+  )
+
+;; definition for method 91 of type net-player-football
+;; WARN: Return type mismatch symbol vs object.
+(defmethod use-target-cam? ((this net-player-football) (arg0 wvehicle))
+  #f
+  )
+
+;; definition for method 100 of type net-player-football
+;; WARN: Return type mismatch int vs none.
+(defmethod finish-race ((this net-player-football))
+  0
+  (none)
+  )
+
+;; definition for method 65 of type net-game-mgr-football
+(defmethod get-rules-string ((this net-game-mgr-football) (arg0 int))
+  (let ((v1-0 arg0))
+    (cond
+      ((= v1-0 3)
+       (cond
+         ((logtest? (-> *net-world* net-state flags) 4)
+          (format
+            (clear *temp-string*)
+            "~s:  ~s"
+            (lookup-text! *common-text* (text-id text-id-3778) #f)
+            (if (logtest? (-> *net-world* net-state options advanced-options flags)
+                          (game-task-advanced-options-flag friendly-fire)
+                          )
+                (lookup-text! *common-text* (text-id text-id-37) #f)
+                (lookup-text! *common-text* (text-id text-id-38) #f)
+                )
+            )
+          *temp-string*
+          )
+         (else
+           (format (clear *temp-string*) "")
+           *temp-string*
+           )
+         )
+       )
+      ((zero? v1-0)
+       (cond
+         ((logtest? (-> *net-world* net-state options advanced-options flags)
+                    (game-task-advanced-options-flag time-limit)
+                    )
+          (let ((s4-1 (-> *net-world* net-state options advanced-options param1)))
+            (format
+              (clear *temp-string*)
+              "~s:  ~d ~s"
+              (lookup-text! *common-text* (text-id text-id-2491) #f)
+              s4-1
+              (if (= s4-1 1)
+                  (lookup-text! *common-text* (text-id text-id-4915) #f)
+                  (lookup-text! *common-text* (text-id text-id-3889) #f)
+                  )
+              )
+            )
+          *temp-string*
+          )
+         (else
+           (format (clear *temp-string*) "")
+           *temp-string*
+           )
+         )
+       )
+      (else
+        (format (clear *temp-string*) "")
+        *temp-string*
+        )
+      )
+    )
+  )
+
+;; definition for method 103 of type net-player-football
+;; WARN: Return type mismatch int vs none.
+(defmethod play-lap-speech ((this net-player-football))
+  0
+  (none)
+  )
+
+;; definition for method 49 of type net-game-mgr-football
+;; WARN: Return type mismatch int vs none.
+;; WARN: Function (method 49 net-game-mgr-football) has a return type of none, but the expression builder found a return statement.
+(defmethod running-post ((this net-game-mgr-football))
+  (let ((v1-1 (-> *net-world* net-state options)))
+    (when (logtest? (-> v1-1 advanced-options flags) (game-task-advanced-options-flag time-limit))
+      (let* ((v1-2 (-> v1-1 advanced-options param1))
+             (v1-3 (* #x4650 (the-as int v1-2)))
+             )
+        (when (and (nonzero? (+ (-> *net-game-mgr* intro-end-time) v1-3 1))
+                   (>= (- (- (- (if *net-mgr*
+                                    (-> *net-mgr* game-state time)
+                                    0
+                                    )
+                                (if *net-world*
+                                    (-> *net-world* net-state game-start-time)
+                                    0
+                                    )
+                                )
+                             (if *net-world*
+                                 (-> *net-world* net-state total-pause-time)
+                                 0
+                                 )
+                             )
+                          (+ (-> *net-game-mgr* intro-end-time) v1-3)
+                          )
+                       0
+                       )
+                   )
+          (if (demo?)
+              (send-event *net-game-mgr* 'finish-game 3000)
+              (send-event *net-game-mgr* 'finish-game (get-finish-delay this))
+              )
+          (return #f)
+          )
+        )
+      )
+    )
+  0
+  (none)
+  )
+
+;; definition for function net-player-football-handle-pcells
+;; INFO: Used lq/sq
+;; WARN: Return type mismatch float vs object.
+(defbehavior net-player-football-handle-pcells net-player-football ()
+  (let ((sv-16 (handle->process (-> self my-potato)))
+        (sv-20 (get-vehicle self))
+        )
+    (cond
+      (sv-16
+        (cond
+          ((< (current-time) (-> self pt-multiplier-timeout))
+           )
+          (else
+            (set! (-> self multiplier) 1)
+            )
+          )
+        )
+      (else
+        (when (if (= (/ (-> self player-id) 2) (if *net-mgr*
+                                                   (-> *net-mgr* game-state local-machine-idx)
+                                                   0
+                                                   )
+                     )
+                  #t
+                  #f
+                  )
+          (sound-stop (-> self bing 0) #t)
+          (sound-stop (-> self bing 1) #t)
+          )
+        (when (and sv-20
+                   (logtest? (-> sv-20 v-flags) (vehicle-flag ai-driving))
+                   (not (logtest? (-> sv-20 rbody flags) (rigid-body-flag enable-physics)))
+                   (< (-> self cheat-award-time) (- (- (if *net-mgr*
+                                                           (-> *net-mgr* game-state time)
+                                                           0
+                                                           )
+                                                       (if *net-world*
+                                                           (-> *net-world* net-state game-start-time)
+                                                           0
+                                                           )
+                                                       )
+                                                    (if *net-world*
+                                                        (-> *net-world* net-state total-pause-time)
+                                                        0
+                                                        )
+                                                    )
+                      )
+                   )
+          (let ((gp-0 (football-find-borrow-level)))
+            (if gp-0
+                (process-spawn
+                  powercell-footie
+                  sv-20
+                  gp-0
+                  (-> sv-20 root trans)
+                  :name "powercell-footie"
+                  :to *rigid-body-queue-manager*
+                  )
+                )
+            )
+          (let* ((f30-0 (current-level-difficulty))
+                 (gp-2 (max 1 (the int (lerp 7500.0 3000.0 f30-0))))
+                 (s5-2 (max 1 (the int (lerp 10500.0 6000.0 f30-0))))
+                 )
+            (set! (-> self cheat-award-time)
+                  (the-as time-frame (+ (- (- (if *net-mgr*
+                                                  (-> *net-mgr* game-state time)
+                                                  0
+                                                  )
+                                              (if *net-world*
+                                                  (-> *net-world* net-state game-start-time)
+                                                  0
+                                                  )
+                                              )
+                                           (if *net-world*
+                                               (-> *net-world* net-state total-pause-time)
+                                               0
+                                               )
+                                           )
+                                        gp-2
+                                        (mod (the-as int (rand-uint31-gen *random-generator*)) (+ (- 1 gp-2) s5-2))
+                                        )
+                          )
+                  )
+            )
+          )
+        )
+      )
+    (cond
+      ((and sv-16 sv-20)
+       (cond
+         ((logtest? (-> sv-20 v-flags) (vehicle-flag turbo-boost))
+          (if (< (square 122880.0) (vector-length-squared (-> sv-20 root transv)))
+              (+! (-> self turbo-meter) (* (if (logtest? (-> sv-20 v-flags) (vehicle-flag ai-driving))
+                                               (/ (-> self cheat-turbo-fill) 5)
+                                               0.2
+                                               )
+                                           (seconds-per-frame)
+                                           )
+                  )
+              )
+          )
+         ((logtest? (-> sv-20 v-flags) (vehicle-flag ai-driving))
+          (+! (-> self turbo-meter) (* 0.1348 (seconds-per-frame) (-> self cheat-turbo-fill)))
+          )
+         (else
+           (set! (-> self turbo-meter) (- (-> self turbo-meter) (* 0.12 (seconds-per-frame))))
+           )
+         )
+       (when (and (if (= (/ (-> self player-id) 2) (if *net-mgr*
+                                                       (-> *net-mgr* game-state local-machine-idx)
+                                                       0
+                                                       )
+                         )
+                      #t
+                      #f
+                      )
+                  (and (not (logtest? (-> sv-20 v-flags) (vehicle-flag dead))) (< 0.0 (-> self turbo-meter)))
+                  )
+         (let ((v1-84 (make-sound-instance snd-cell-counter (-> self bing 0) (the-as handle #f))))
+           (cond
+             (v1-84
+               (set! (-> v1-84 volume) 1228)
+               (set! (-> v1-84 pitch-mod) (the int (* 1524.0 (+ 1.0 (* 0.5833333 (+ -0.5 (-> self turbo-meter)))))))
+               (logior! (-> v1-84 flags) (sound-spec-flag needs-update non-positional))
+               (logior! (-> v1-84 mask) 1)
+               (-> v1-84 id)
+               )
+             (else
+               0
+               )
+             )
+           )
+         (let ((v1-88 (make-sound-instance snd-cell-energy (-> self bing 1) (the-as handle #f))))
+           (cond
+             (v1-88
+               (set! (-> v1-88 volume) 1228)
+               (set! (-> v1-88 pitch-mod) (the int (* 1524.0 (+ 1.0 (* 0.5833333 (+ -0.5 (-> self turbo-meter)))))))
+               (logior! (-> v1-88 flags) (sound-spec-flag needs-update non-positional))
+               (logior! (-> v1-88 mask) 1)
+               (-> v1-88 id)
+               )
+             (else
+               0
+               )
+             )
+           )
+         )
+       )
+      (else
+        (when (if (= (/ (-> self player-id) 2) (if *net-mgr*
+                                                   (-> *net-mgr* game-state local-machine-idx)
+                                                   0
+                                                   )
+                     )
+                  #t
+                  #f
+                  )
+          (sound-stop (-> self bing 0) #t)
+          (sound-stop (-> self bing 1) #t)
+          )
+        )
+      )
+    (cond
+      ((and sv-16 (>= (-> self turbo-meter) 1.0))
+       (+! (-> self score) (* (+ (-> self current-lap) 1) (if (< 1 (-> self multiplier))
+                                                              (-> self multiplier)
+                                                              1
+                                                              )
+                              )
+           )
+       (write-score-change self)
+       (let ((v1-106 (get-racer-ahead self)))
+         (if (logtest? (-> sv-20 v-flags) (vehicle-flag ai-driving))
+             (-> sv-20 root trans)
+             (-> (the-as process-drawable sv-16) root trans)
+             )
+         (cond
+           (v1-106
+             (let ((a0-70 (vector+float*!
+                            (new 'stack-no-clear 'vector)
+                            (-> (the-as process-drawable sv-16) root trans)
+                            (-> sv-20 rbody lin-velocity)
+                            (seconds-per-frame)
+                            )
+                          )
+                   )
+               (turbodash-seeker-spawn a0-70 (-> sv-20 root rotation) (-> self player-id))
+               )
+             (equip-weapon-slot sv-20 0 (v-wpn-type red-mine-launcher) (the-as uint 1))
+             (send-event (handle->process (-> sv-20 hud-hand)) 'weapon-force 'left 8)
+             (send-event (handle->process (-> sv-20 hud-hand)) 'throb)
+             )
+           (else
+             (let ((a0-83 (vector+float*!
+                            (new 'stack-no-clear 'vector)
+                            (-> (the-as process-drawable sv-16) root trans)
+                            (-> sv-20 rbody lin-velocity)
+                            (seconds-per-frame)
+                            )
+                          )
+                   )
+               (turbodash-seeker-spawn a0-83 (-> sv-20 root rotation) (-> self player-id))
+               )
+             (equip-weapon-slot sv-20 0 (v-wpn-type red-mine-launcher) (the-as uint 1))
+             (send-event (handle->process (-> sv-20 hud-hand)) 'weapon-force 'left 8)
+             (send-event (handle->process (-> sv-20 hud-hand)) 'throb)
+             )
+           )
+         )
+       (set! (-> *launch-matrix* trans quad) (-> *null-vector* quad))
+       (set! (-> *part-tracker-params-default* group) (-> *part-group-id-table* 302))
+       (vector-reset! (-> *part-tracker-params-default* local-offset))
+       (set! (-> *part-tracker-params-default* duration) (the-as uint 0))
+       (set! (-> *part-tracker-params-default* callback) #f)
+       (set! (-> *part-tracker-params-default* userdata) (the-as uint #f))
+       (set! (-> *part-tracker-params-default* target) sv-20)
+       (set! (-> *part-tracker-params-default* mat-joint) (the-as object 0))
+       (set! (-> *part-tracker-params-default* local-space-param) 0)
+       (set! (-> *part-tracker-params-default* local-space-callback) #f)
+       (set! (-> *part-tracker-params-default* subsampler-num) 1.0)
+       *part-tracker-params-default*
+       (if (logtest? (-> *part-group-id-table* 302 flags) (sp-group-flag sp13))
+           (process-spawn
+             part-tracker-subsampler
+             :init part-tracker-subsampler-init
+             *part-tracker-params-default*
+             :name "part-tracker-subsampler"
+             :to sv-20
+             :unk 0
+             )
+           (process-spawn
+             part-tracker
+             :init part-tracker-init
+             *part-tracker-params-default*
+             :name "part-tracker"
+             :to sv-20
+             :unk 0
+             )
+           )
+       (when (if (= (/ (-> self player-id) 2) (if *net-mgr*
+                                                  (-> *net-mgr* game-state local-machine-idx)
+                                                  0
+                                                  )
+                    )
+                 #t
+                 #f
+                 )
+         (let ((v1-191 (make-sound-instance snd-cell-launch (new 'static 'sound-id) (the-as handle #f))))
+           (cond
+             (v1-191
+               (set! (-> v1-191 volume) 2048)
+               (logior! (-> v1-191 flags) (sound-spec-flag needs-update non-positional))
+               (-> v1-191 id)
+               )
+             (else
+               0
+               )
+             )
+           )
+         )
+       (send-event sv-16 'done #t)
+       (set! (-> self turbo-meter) 0.0)
+       )
+      ((< (-> self turbo-meter) 0.0)
+       (set! (-> self turbo-meter) 0.0)
+       )
+      )
+    )
+  )
+
+;; failed to figure out what this is:
+(defstate running (net-player-football)
+  :virtual #t
+  :exit (behavior ()
+    (sound-stop (-> self bing 0) #t)
+    (sound-stop (-> self bing 1) #t)
+    (let ((t9-3 (-> (find-parent-state) exit)))
+      (if t9-3
+          (t9-3)
+          )
+      )
+    )
+  :post (behavior ()
+    (call-parent-state-handler post)
+    (when (or (owner-is-local? self) (and (not (and (>= (-> self player-id) 0) (< (-> self player-id) 16)))
+                                          (= (if *net-mgr*
+                                                 (-> *net-mgr* game-state local-machine-idx)
+                                                 0
+                                                 )
+                                             (-> *net-mgr* game-state session-master-idx)
+                                             )
+                                          )
+              )
+      (cond
+        ((< (-> *net-game-mgr* scheduled-finish-time) 0)
+         (net-player-football-handle-pcells)
+         )
+        (else
+          (sound-stop (-> self bing 0) #t)
+          (sound-stop (-> self bing 1) #t)
+          (let ((gp-0 (-> self rstate)))
+            (when (not (logtest? (-> gp-0 flags) (racer-state-flag finished)))
+              (when (and (= (/ (-> self player-id) 2) (if *net-mgr*
+                                                          (-> *net-mgr* game-state local-machine-idx)
+                                                          0
+                                                          )
+                            )
+                         (and (>= (-> self player-id) 0) (< (-> self player-id) 16))
+                         )
+                (switch-vehicle-to-ai self)
+                (logior! (-> gp-0 flags) (racer-state-flag finished))
+                )
+              )
+            )
+          )
+        )
+      )
+    )
+  )
+
+;; definition for method 80 of type net-player-football
+(defmethod player-score-same? ((this net-player-football) (arg0 net-player))
+  (= (-> this score) (-> arg0 score))
+  )
+
+;; definition for method 70 of type net-player-football
+(defmethod finish-scheduled? ((this net-player-football))
+  ((method-of-type net-player finish-scheduled?) this)
+  )
+
+;; definition for method 51 of type net-player-football
+;; WARN: Return type mismatch float vs none.
+(defmethod init! ((this net-player-football) (arg0 int))
+  (call-parent-method this arg0)
+  (set! (-> this my-potato) (the-as handle #f))
+  (set! (-> this slow-warning) 0)
+  (set! (-> this multiplier) 1)
+  (set! (-> this pt-multiplier-timeout) 0)
+  (set! (-> this turbo-meter) 0.0)
+  (set! (-> this aux-hud) (the-as handle #f))
+  (set! (-> this turbo-part-tracker) (the-as handle #f))
+  (set! (-> this bing 0) (new-sound-id))
+  (set! (-> this bing 1) (new-sound-id))
+  (set! (-> this cheat-award-time)
+        (the-as
+          time-frame
+          (+ (mod (the-as int (rand-uint31-gen *random-generator*)) 4801) 4200 (-> *net-game-mgr* intro-end-time))
+          )
+        )
+  (set! (-> this cheat-turbo-fill) (lerp 0.7 1.0 (current-level-difficulty)))
+  (none)
+  )
+
+;; definition for method 48 of type net-player-football
+(defmethod handle-events ((this net-player-football) (arg0 process) (arg1 int) (arg2 symbol) (arg3 event-message-block))
+  (case arg2
+    (('game-finished)
+     (on-game-finished this (-> arg3 param 0))
+     )
+    (('potato)
+     (cond
+       ((-> arg3 param 0)
+        (set! (-> this my-potato) (process->handle arg0))
+        (set! (-> this slow-warning) 0)
+        (when (if (= (/ (-> this player-id) 2) (if *net-mgr*
+                                                   (-> *net-mgr* game-state local-machine-idx)
+                                                   0
+                                                   )
+                     )
+                  #t
+                  #f
+                  )
+          (let ((v1-11 (view-get-active-index)))
+            (cond
+              ((zero? v1-11)
+               (set! (-> this aux-hud) (process->handle (spawn-unused-hud-football-stats-aux-view0)))
+               )
+              ((= v1-11 1)
+               (set! (-> this aux-hud) (process->handle (spawn-unused-hud-football-stats-aux-view1)))
+               )
+              )
+            )
+          )
+        (set! (-> this turbo-meter) 0.0)
+        )
+       (else
+         (when (-> this my-potato)
+           (set! (-> this my-potato) (the-as handle #f))
+           (set! (-> this slow-warning) 0)
+           (if (and (< 1 arg1) (-> arg3 param 1))
+               (send-event
+                 (handle->process (-> this aux-hud))
+                 'succeed
+                 (* (+ (-> this current-lap) 1) (if (< 1 (-> this multiplier))
+                                                    (-> this multiplier)
+                                                    1
+                                                    )
+                    )
+                 )
+               (send-event (handle->process (-> this aux-hud)) 'fail)
+               )
+           (send-event (handle->process (-> this aux-hud)) 'kill-hud 3)
+           (set! (-> this aux-hud) (the-as handle #f))
+           (send-event (handle->process (-> this turbo-part-tracker)) 'die)
+           (set! (-> this turbo-part-tracker) (the-as handle #f))
+           #f
+           )
+         )
+       )
+     )
+    (('vehicle-damaged)
+     (let ((f0-1 (the-as float (-> arg3 param 0)))
+           (v1-53 (the-as object (-> arg3 param 1)))
+           )
+       (when (and (< 1.1 f0-1) (-> (the-as rigid-body-impact v1-53) process))
+         (format #t "potato dropped due to ~f by ~A~%" f0-1 (-> (the-as rigid-body-impact v1-53) process))
+         (send-event (handle->process (-> this my-potato)) 'done #f)
+         )
+       )
+     )
+    (('you-killed-vehicle)
+     (on-killed-vehicle this arg0 arg3)
+     )
+    (('vehicle-died)
+     (set! (-> this turbo-meter) 0.0)
+     ((method-of-type net-player-race handle-events) this arg0 arg1 arg2 arg3)
+     )
+    (('points)
+     (+! (-> this score) (-> arg3 param 0))
+     (write-score-change this)
+     )
+    (('bonus-multiplier)
+     (let ((a0-61 (-> arg3 param 0))
+           (v1-65 (-> arg3 param 1))
+           )
+       (set! (-> this multiplier) (the-as int a0-61))
+       (let ((v0-0 (the-as object (+ (current-time) (the-as time-frame v1-65)))))
+         (set! (-> this pt-multiplier-timeout) (the-as time-frame v0-0))
+         v0-0
+         )
+       )
+     )
+    (else
+      ((method-of-type net-player-race handle-events) this arg0 arg1 arg2 arg3)
+      )
+    )
+  )
+
+;; definition for function has-powercell?
+;; WARN: disable def twice: 15. This may happen when a cond (no else) is nested inside of another conditional, but it should be rare.
+(defun has-powercell? ((arg0 wvehicle))
+  (let ((v1-3 (as-type (-> *net-players* (-> arg0 player-id)) net-player-football)))
+    (cond
+      (v1-3
+        (handle->process (-> (the-as net-player-football v1-3) my-potato))
+        )
+      (else
+        (format #t "ERROR: has-powercell? called but net-player is not a net-player-football.~%")
+        (the-as process #f)
+        )
+      )
+    )
+  )
+
+;; definition of type powercell-dispenser-subdraw
+(deftype powercell-dispenser-subdraw (process-drawable)
+  ((parent      (pointer powercell-dispenser-draw) :override)
+   (fuel-cell   handle)
+   (luxo        vu-lights                           :inline)
+   (draw-part?  symbol)
+   )
+  (:state-methods
+    idle
+    poof
+    )
+  )
+
+;; definition for method 3 of type powercell-dispenser-subdraw
+(defmethod inspect ((this powercell-dispenser-subdraw))
+  (when (not this)
+    (set! this this)
+    (goto cfg-4)
+    )
+  (let ((t9-0 (method-of-type process-drawable inspect)))
+    (t9-0 this)
+    )
+  (format #t "~2Tfuel-cell: ~D~%" (-> this fuel-cell))
+  (format #t "~2Tluxo: #<vu-lights @ #x~X>~%" (-> this luxo))
+  (format #t "~2Tdraw-part?: ~A~%" (-> this draw-part?))
+  (label cfg-4)
+  this
+  )
+
+;; failed to figure out what this is:
+0

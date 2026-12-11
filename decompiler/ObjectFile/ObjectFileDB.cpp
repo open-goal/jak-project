@@ -768,7 +768,7 @@ std::string ObjectFileDB::process_tpages(TextureDB& tex_db,
       animated_slots = jak3_animated_texture_slots();
       break;
     case GameVersion::JakX:
-      // TODO jakx - Implement animation
+      animated_slots = jakx_animated_texture_slots();
       break;
     default:
       ASSERT_NOT_REACHED();
@@ -789,6 +789,12 @@ std::string ObjectFileDB::process_tpages(TextureDB& tex_db,
     } else if (data.name_in_dgo == "dir-tpages") {
       result = process_dir_tpages(data).to_source();
       tpage_dir_count++;
+    } else if (m_version == GameVersion::JakX && data.record.name.ends_with("-ag")) {
+      auto statistics = process_embedded_tpages(data, tex_db, output_path, cfg.animated_textures,
+                                                cfg.save_texture_pngs);
+      total += statistics.total_textures;
+      success += statistics.successful_textures;
+      total_px += statistics.num_px;
     }
   });
 
@@ -885,11 +891,13 @@ std::string ObjectFileDB::process_game_text_files(const Config& cfg, std::string
     int string_count = 0;
     int char_count = 0;
     std::unordered_map<int, std::unordered_map<int, std::string>> text_by_language_by_id;
+    std::string group_name = "common";
 
     for_each_obj([&](ObjectFileData& data) {
       if (data.name_in_dgo.ends_with(text_string)) {
         file_count++;
         auto statistics = process_game_text(data, cfg.text_version);
+        group_name = statistics.group_name;
         string_count += statistics.total_text;
         char_count += statistics.total_chars;
         if (text_by_language_by_id.find(statistics.language) != text_by_language_by_id.end()) {
@@ -905,7 +913,7 @@ std::string ObjectFileDB::process_game_text_files(const Config& cfg, std::string
     if (text_by_language_by_id.empty()) {
       return {};
     }
-    return write_game_text(cfg.text_version, text_by_language_by_id);
+    return write_game_text(cfg.text_version, text_by_language_by_id, group_name);
   } catch (std::runtime_error& e) {
     lg::warn("Error when extracting game text: {}", e.what());
     return {};
@@ -1171,6 +1179,30 @@ void ObjectFileDB::dump_part_group_table(
   file_util::write_text_file(ptable_dump_fpath, json.dump(-1));
 
   lg::info("Written part group table in {:.2f} ms", timer.getMs());
+}
+
+void ObjectFileDB::dump_sound_info(const fs::path& output_dir,
+                                   const std::vector<std::string>& sound_info_names) {
+  lg::info("Writing sound info...");
+  Timer timer;
+
+  auto import_fpath = output_dir / "import" / "sound-infos.gc";
+  std::string result;
+
+  for (size_t i = 0; i < sound_info_names.size(); i++) {
+    result += fmt::format("(defconstant {} (-> *sound-info* {}))", sound_info_names.at(i), i);
+    result += "\n";
+  }
+
+  file_util::create_dir_if_needed_for_file(import_fpath);
+  file_util::write_text_file(import_fpath, result);
+
+  auto dump_fpath = output_dir / "dump" / "sound-info.min.json";
+  nlohmann::json json = sound_info_names;
+  file_util::create_dir_if_needed_for_file(dump_fpath);
+  file_util::write_text_file(dump_fpath, json.dump(-1));
+
+  lg::info("Written sound info in {:.2f} ms", timer.getMs());
 }
 
 void ObjectFileDB::dump_raw_objects(const fs::path& output_dir) {

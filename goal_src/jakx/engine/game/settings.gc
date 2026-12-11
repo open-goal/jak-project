@@ -708,7 +708,7 @@
         (logclear! (-> this minimap) arg3)
         )
        (('abs)
-        (set! (-> this minimap) arg3)
+        (set! (-> this minimap) (the-as minimap-flag arg3))
         )
        )
      )
@@ -1137,7 +1137,7 @@
   )
 
 ;; WARN: Return type mismatch connection vs none.
-(defmethod cam-reconnect ((this setting-control) (arg0 int) (arg1 object) (arg2 time-frame) (arg3 object) (arg4 object) (arg5 float))
+(defmethod cam-reconnect ((this setting-control) (arg0 int) (arg1 process) (arg2 symbol) (arg3 object) (arg4 float) (arg5 int))
   (if (= arg2 'mode-name)
       (format 0 "mode-name -> ~A~%" arg4)
       )
@@ -1145,15 +1145,8 @@
       (format 0 "warning: camera id is -1 when setting ~A (cam-reconnect)~%" arg2)
       )
   (when (!= arg0 -1)
-    (cam-disconnect this arg0 (the-as process arg1) (the-as symbol arg2))
-    (add-connection
-      (-> (the-as engine-group (-> this cam-engines arg0)) engine)
-      (the-as process arg1)
-      arg2
-      arg3
-      arg4
-      arg5
-      )
+    (cam-disconnect this arg0 arg1 arg2)
+    (add-connection (-> (the-as engine-group (-> this cam-engines arg0)) engine) arg1 arg2 arg3 arg4 arg5)
     )
   (none)
   )
@@ -1660,11 +1653,9 @@
            )
           (else
             (let ((f0-48 0.0))
-              (let ((v1-69 (handle->process (-> *game-info* player-info 0 vehicle))))
+              (let ((v1-69 (the-as process-drawable (handle->process (-> *game-info* player-info 0 vehicle)))))
                 (if v1-69
-                    (set! f0-48
-                          (lerp-scale 0.0 2.0 (vector-length (-> (the-as process-drawable v1-69) root transv)) 0.0 409600.0)
-                          )
+                    (set! f0-48 (lerp-scale 0.0 2.0 (vector-length (-> v1-69 root transv)) 0.0 409600.0))
                     )
                 )
               (set! (-> s5-0 sound-reverb-seek-speed)
@@ -1858,8 +1849,7 @@
         (set! (-> s4-1 current entity-or-mode-changed) #f)
         (if (and (not (name= (-> s4-1 current entity-name) (-> s3-3 current entity-name)))
                  (or (not (view-get-active-target))
-                     (not (logtest? (-> (the-as process-focusable (view-get-active-target)) focus-status) (-> s3-3 current entity-mask))
-                          )
+                     (not (logtest? (-> (view-get-active-target) focus-status) (-> s3-3 current entity-mask)))
                      )
                  )
             (set! (-> s3-3 current entity-or-mode-changed) #t)
@@ -2017,7 +2007,7 @@
     (set! (-> user-def task) #f)
     (set! (-> user-def exclusive-task-count) (the-as uint 0))
     (set! (-> user-def exclusive-load) '())
-    (set! (-> user-def minimap) (the-as uint 18))
+    (set! (-> user-def minimap) (minimap-flag minimap task-graph))
     (set! (-> user-def race-minimap) 0)
     (set! (-> user-def language) (scf-get-language))
     (set! (-> user-def subtitle-language) (-> user-def language))

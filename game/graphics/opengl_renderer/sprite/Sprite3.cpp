@@ -141,14 +141,23 @@ void Sprite3::handle_sprite_frame_setup(DmaFollower& dma,
                                         ScopedProfilerNode& /*prof*/) {
   // first is some direct data
   auto direct_data = dma.read_and_advance();
-  ASSERT(direct_data.size_bytes == 3 * 16);
-  memcpy(m_sprite_direct_setup, direct_data.data, 3 * 16);
-  ASSERT(m_sprite_direct_setup[0] == 0x2000000000008001);
-  ASSERT(m_sprite_direct_setup[1] == 0xEEEEEEEEEEEEEEEE);
-  ASSERT(m_sprite_direct_setup[2] == 0x000000000005126B);
-  ASSERT(m_sprite_direct_setup[3] == 0x0000000000000047);
-  ASSERT(m_sprite_direct_setup[4] == 0x0000000000000005);
-  ASSERT(m_sprite_direct_setup[5] == 0x0000000000000008);
+  if (version == GameVersion::JakX) {
+    ASSERT(direct_data.size_bytes == 2 * 16);
+    memcpy(m_sprite_direct_setup, direct_data.data, 2 * 16);
+    ASSERT(m_sprite_direct_setup[0] == 0x1000000000008001);
+    ASSERT(m_sprite_direct_setup[1] == 0xEEEEEEEEEEEEEEEE);
+    ASSERT(m_sprite_direct_setup[2] == 0x0000000000000005);
+    ASSERT(m_sprite_direct_setup[3] == 0x0000000000000008);
+  } else {
+    ASSERT(direct_data.size_bytes == 3 * 16);
+    memcpy(m_sprite_direct_setup, direct_data.data, 3 * 16);
+    ASSERT(m_sprite_direct_setup[0] == 0x2000000000008001);
+    ASSERT(m_sprite_direct_setup[1] == 0xEEEEEEEEEEEEEEEE);
+    ASSERT(m_sprite_direct_setup[2] == 0x000000000005126B);
+    ASSERT(m_sprite_direct_setup[3] == 0x0000000000000047);
+    ASSERT(m_sprite_direct_setup[4] == 0x0000000000000005);
+    ASSERT(m_sprite_direct_setup[5] == 0x0000000000000008);
+  }
 
   // next would be the program, but it's 0 size on the PC and isn't sent.
 
@@ -418,6 +427,12 @@ void Sprite3::render_jak2(DmaFollower& dma,
 
   if (dma.current_tag_offset() == render_state->next_bucket) {
     return;
+  }
+
+  if (render_state->version == GameVersion::JakX) {
+    auto viewport_setup = dma.read_and_advance();
+    ASSERT(viewport_setup.vifcode1().kind == VifCode::Kind::DIRECT);
+    ASSERT(viewport_setup.size_bytes == 4 * 16);
   }
 
   // Before anything else, some directrenderer DMA might have been sent
@@ -709,6 +724,16 @@ void Sprite3::handle_zbuf(u64 val,
   m_current_mode.set_depth_write_enable(!x.zmsk());
 }
 
+void Sprite3::handle_test(u64 val,
+                          SharedRenderState* /*render_state*/,
+                          ScopedProfilerNode& /*prof*/) {
+  GsTest reg(val);
+  ASSERT(reg.zte());
+  m_current_mode.set_depth_test(reg.ztest());
+  m_current_mode.set_depth_write_enable(
+      !(reg.alpha_test_enable() && reg.alpha_test() == GsTest::AlphaTest::NEVER));
+}
+
 void Sprite3::handle_clamp(u64 val,
                            SharedRenderState* /*render_state*/,
                            ScopedProfilerNode& /*prof*/) {
@@ -810,6 +835,8 @@ void Sprite3::do_block_common(SpriteMode mode,
     handle_tex1(adgif.tex1_data, render_state, prof);
     if (GsRegisterAddress(adgif.clamp_addr) == GsRegisterAddress::ZBUF_1) {
       handle_zbuf(adgif.clamp_data, render_state, prof);
+    } else if (GsRegisterAddress(adgif.clamp_addr) == GsRegisterAddress::TEST_1) {
+      handle_test(adgif.clamp_data, render_state, prof);
     } else {
       handle_clamp(adgif.clamp_data, render_state, prof);
     }

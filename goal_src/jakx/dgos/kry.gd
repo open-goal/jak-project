@@ -1,6 +1,6 @@
 ("KRY.DGO"
- ("tpage-728.o"
+ ("tpage-728.go"
   "tpage-729.go"
   "kras-fireworks-ship-a-ag.go"
-  "krasy-vis.o"
+  "krasy-vis.go"
  ))

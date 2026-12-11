@@ -1,0 +1,844 @@
+;;-*-Lisp-*-
+(in-package goal)
+
+;; definition of type v-wpn-red-turbo-preventor
+(deftype v-wpn-red-turbo-preventor (vehicle-weapon-slot)
+  ((sound-id   sound-id)
+   (player-id  int8)
+   (snd-loop   sound-id)
+   )
+  (:state-methods
+    firing
+    )
+  )
+
+;; definition for method 3 of type v-wpn-red-turbo-preventor
+(defmethod inspect ((this v-wpn-red-turbo-preventor))
+  (when (not this)
+    (set! this this)
+    (goto cfg-4)
+    )
+  (let ((t9-0 (method-of-type vehicle-weapon-slot inspect)))
+    (t9-0 this)
+    )
+  (format #t "~2Tsound-id: ~D~%" (-> this sound-id))
+  (format #t "~2Tplayer-id: ~D~%" (-> this player-id))
+  (format #t "~2Tsnd-loop: ~D~%" (-> this snd-loop))
+  (label cfg-4)
+  this
+  )
+
+;; definition for method 55 of type v-wpn-red-turbo-preventor
+;; WARN: Return type mismatch int vs none.
+(defmethod reset-weapon ((this v-wpn-red-turbo-preventor))
+  (set! (-> this ammunition) (get-max-ammo this))
+  (set! (-> this player-id) (-> (the-as wvehicle (handle->process (-> this owning-vehicle))) player-id))
+  (none)
+  )
+
+;; definition for method 54 of type v-wpn-red-turbo-preventor
+(defmethod get-max-ammo ((this v-wpn-red-turbo-preventor))
+  -1
+  )
+
+;; definition for method 10 of type v-wpn-red-turbo-preventor
+(defmethod deactivate ((this v-wpn-red-turbo-preventor))
+  "Make a process dead, clean it up, remove it from the active pool, and return to dead pool."
+  (call-parent-method this)
+  (none)
+  )
+
+;; definition for method 51 of type v-wpn-red-turbo-preventor
+;; WARN: Return type mismatch vector vs none.
+(defmethod get-launch-offset ((this v-wpn-red-turbo-preventor) (arg0 vector))
+  (set-vector! arg0 0.0 0.0 0.0 1.0)
+  (none)
+  )
+
+;; failed to figure out what this is:
+(defstate idle (v-wpn-red-turbo-preventor)
+  :virtual #t
+  :event (behavior ((proc process) (argc int) (message symbol) (block event-message-block))
+    (case message
+      (('fire)
+       (let ((gp-0 (the-as wvehicle (handle->process (-> self owning-vehicle)))))
+         (when gp-0
+           (if (and (= (-> *game-info* turbo-disabled) -1) (owner-is-local? gp-0) (<= (-> gp-0 wpn-spin-done-left) 0))
+               (go-virtual firing)
+               )
+           )
+         )
+       )
+      (else
+        (v-wpn-event-base proc argc message block)
+        )
+      )
+    )
+  :trans (behavior ()
+    (v-wpn-base-common-trans)
+    (let ((v1-0 (-> self powerup-level)))
+      (set! (-> self ammunition) (/ (if (= v1-0 2)
+                                        1800
+                                        1200
+                                        )
+                                    30
+                                    )
+            )
+      )
+    )
+  :code sleep-code
+  )
+
+;; failed to figure out what this is:
+(defstate firing (v-wpn-red-turbo-preventor)
+  :virtual #t
+  :event (behavior ((proc process) (argc int) (message symbol) (block event-message-block))
+    (case message
+      (('undisable-turbo)
+       #t
+       )
+      (else
+        (v-wpn-event-base proc argc message block)
+        )
+      )
+    )
+  :exit (behavior ()
+    (sound-stop (-> self sound-id) #t)
+    (when (and *net-game-mgr* (registered? *net-game-mgr*))
+      (let ((gp-0 (alloc-msg *net-game-mgr* 'disable-turbos)))
+        (write-int8 gp-0 -1)
+        (send-msg *net-game-mgr* gp-0 -1 64)
+        (free-msg *net-game-mgr* gp-0)
+        )
+      )
+    )
+  :trans v-wpn-base-common-trans
+  :code (behavior ()
+    (send-countermeasure self (the-as process #f))
+    (set! (-> self sound-id) (new 'static 'sound-id))
+    (set! (-> self snd-loop) (new 'static 'sound-id))
+    (let ((gp-0 (alloc-msg *net-game-mgr* 'disable-turbos)))
+      (write-int8 gp-0 (-> self player-id))
+      (send-msg *net-game-mgr* gp-0 -1 64)
+      (free-msg *net-game-mgr* gp-0)
+      )
+    (send-event
+      (the-as wvehicle (handle->process (-> self owning-vehicle)))
+      'weapon
+      'fire-discrete
+      (-> self in-slot)
+      )
+    (let* ((v1-18 (-> self powerup-level))
+           (gp-1 (if (= v1-18 2)
+                     1800
+                     1200
+                     )
+                 )
+           )
+      (let ((s5-0 (the-as wvehicle (handle->process (-> self owning-vehicle)))))
+        (when s5-0
+          (send-event s5-0 'pickup 'super gp-1)
+          (let ((s4-0 (-> s5-0 info particles)))
+            (dotimes (s3-0 (-> s4-0 thruster-count))
+              (set! (-> *launch-matrix* trans quad) (-> *null-vector* quad))
+              (set! (-> *part-tracker-params-default* group) (-> *part-group-id-table* 208))
+              (set! (-> *part-tracker-params-default* local-offset quad) (-> s4-0 thruster-local-pos s3-0 quad))
+              (set! (-> *part-tracker-params-default* duration) (the-as uint gp-1))
+              (set! (-> *part-tracker-params-default* callback) #f)
+              (set! (-> *part-tracker-params-default* userdata) (the-as uint #f))
+              (set! (-> *part-tracker-params-default* target) s5-0)
+              (set! (-> *part-tracker-params-default* mat-joint) (the-as object 0))
+              (set! (-> *part-tracker-params-default* local-space-param) s3-0)
+              (set! (-> *part-tracker-params-default* local-space-callback) local-space-proc-vehicle-turbo)
+              (set! (-> *part-tracker-params-default* subsampler-num) 1.0)
+              *part-tracker-params-default*
+              (if (logtest? (-> *part-group-id-table* 208 flags) (sp-group-flag sp13))
+                  (process-spawn
+                    part-tracker-subsampler
+                    :init part-tracker-subsampler-init
+                    *part-tracker-params-default*
+                    :name "part-tracker-subsampler"
+                    :to (ppointer->process (-> self parent))
+                    :unk 0
+                    )
+                  (process-spawn
+                    part-tracker
+                    :init part-tracker-init
+                    *part-tracker-params-default*
+                    :name "part-tracker"
+                    :to (ppointer->process (-> self parent))
+                    :unk 0
+                    )
+                  )
+              )
+            )
+          )
+        )
+      (suspend-for gp-1
+        (when (the-as wvehicle (as-type (the-as wvehicle (handle->process (-> self owning-vehicle))) process-focusable))
+          (let ((v1-71 (make-sound-instance snd-turbo-counter (-> self sound-id) (the-as handle #f))))
+            (set! (-> self sound-id)
+                  (the-as sound-id (cond
+                                     (v1-71
+                                       (logior! (-> v1-71 flags) (sound-spec-flag needs-update non-positional))
+                                       (the-as int (-> v1-71 id))
+                                       )
+                                     (else
+                                       0
+                                       )
+                                     )
+                          )
+                  )
+            )
+          )
+        (let ((a1-18 (new 'stack-no-clear 'event-message-block)))
+          (let ((v1-73 (process->ppointer self)))
+            (set! (-> a1-18 from) v1-73)
+            )
+          (set! (-> a1-18 num-params) 2)
+          (set! (-> a1-18 message) 'weapon)
+          (set! (-> a1-18 param 0) (the-as uint 'fire-continuous))
+          (set! (-> a1-18 param 1) (the-as uint (-> self in-slot)))
+          (send-event-function (the-as wvehicle (handle->process (-> self owning-vehicle))) a1-18)
+          )
+        (set! (-> self ammunition) (/ (- (the-as time-frame gp-1) (- (current-time) time)) 30))
+        )
+      )
+    (let ((gp-2
+            (the-as wvehicle (as-type (the-as wvehicle (handle->process (-> self owning-vehicle))) process-focusable))
+            )
+          )
+      (when gp-2
+        (let ((v1-95 (make-sound-instance snd-turbo-end (new 'static 'sound-id) (the-as handle #f))))
+          (cond
+            (v1-95
+              (set! (-> v1-95 trans quad) (-> gp-2 root trans quad))
+              (logior! (-> v1-95 flags) (sound-spec-flag no-track needs-update))
+              (-> v1-95 id)
+              )
+            (else
+              0
+              )
+            )
+          )
+        )
+      )
+    )
+  :post (behavior ()
+    (let ((v1-1 (make-sound-instance snd-super-turbo (-> self snd-loop) (the-as handle #f))))
+      (cond
+        (v1-1
+          (set! (-> v1-1 trans quad) (-> self root trans quad))
+          (logior! (-> v1-1 flags) (sound-spec-flag no-track needs-update))
+          (-> v1-1 id)
+          )
+        (else
+          0
+          )
+        )
+      )
+    (let ((v1-5 (the-as wvehicle (handle->process (-> self owning-vehicle)))))
+      (vector-matrix*!
+        (new 'stack-no-clear 'vector)
+        (-> v1-5 info particles thruster-local-pos 0)
+        (-> v1-5 node-list data 0 bone transform)
+        )
+      )
+    )
+  )
+
+;; definition of type v-wpn-red-mine-launcher
+(deftype v-wpn-red-mine-launcher (vehicle-weapon-slot)
+  ((salvo-count  uint8)
+   (last-fired   time-frame)
+   )
+  (:state-methods
+    firing
+    )
+  )
+
+;; definition for method 3 of type v-wpn-red-mine-launcher
+(defmethod inspect ((this v-wpn-red-mine-launcher))
+  (when (not this)
+    (set! this this)
+    (goto cfg-4)
+    )
+  (let ((t9-0 (method-of-type vehicle-weapon-slot inspect)))
+    (t9-0 this)
+    )
+  (format #t "~2Tsalvo-count: ~D~%" (-> this salvo-count))
+  (format #t "~2Tlast-fired: ~D~%" (-> this last-fired))
+  (label cfg-4)
+  this
+  )
+
+;; definition for function mine-compute-landing-point!
+;; INFO: Used lq/sq
+(defun mine-compute-landing-point! ((arg0 vector) (arg1 vector) (arg2 vector) (arg3 vector) (arg4 vector) (arg5 float))
+  (set! (-> arg0 quad) (-> arg2 quad))
+  (vector+! arg0 arg0 arg4)
+  (let ((s4-0 (new 'stack-no-clear 'collide-query)))
+    (set! (-> s4-0 start-pos quad) (-> arg2 quad))
+    (vector-! (-> s4-0 move-dist) arg0 arg2)
+    (let ((v1-4 s4-0))
+      (set! (-> v1-4 radius) arg5)
+      (set! (-> v1-4 collide-with) (collide-spec backgnd obstacle))
+      (set! (-> v1-4 ignore-process0) #f)
+      (set! (-> v1-4 ignore-process1) #f)
+      (set! (-> v1-4 ignore-pat)
+            (new 'static 'pat-surface :noentity #x1 :nojak #x1 :probe #x1 :noendlessfall #x1 :board #x1)
+            )
+      (set! (-> v1-4 action-mask) (collide-action solid))
+      (set! (-> v1-4 best-other-prim) #f)
+      )
+    (when (!= (fill-and-probe-using-line-sphere *collide-cache* s4-0) -100000000.0)
+      (let ((v1-9 (-> s4-0 best-other-tri)))
+        (set! (-> arg1 quad) (-> v1-9 normal quad))
+        (set! (-> arg0 quad) (-> v1-9 intersect quad))
+        )
+      (return #t)
+      )
+    (vector+float*! (-> s4-0 start-pos) arg0 *up-vector* 38603.89)
+    (vector-float*! (-> s4-0 move-dist) *up-vector* -409600.0)
+    (let ((v1-18 s4-0))
+      (set! (-> v1-18 radius) arg5)
+      (set! (-> v1-18 collide-with) (collide-spec backgnd obstacle))
+      (set! (-> v1-18 ignore-process0) #f)
+      (set! (-> v1-18 ignore-process1) #f)
+      (set! (-> v1-18 ignore-pat)
+            (new 'static 'pat-surface :noentity #x1 :nojak #x1 :probe #x1 :noendlessfall #x1 :board #x1)
+            )
+      (set! (-> v1-18 action-mask) (collide-action solid))
+      (set! (-> v1-18 best-other-prim) #f)
+      )
+    (cond
+      ((!= (fill-and-probe-using-line-sphere *collide-cache* s4-0) -100000000.0)
+       (let ((a0-21 (-> s4-0 best-other-tri)))
+         (set! (-> arg1 quad) (-> a0-21 normal quad))
+         (vector+float*! arg0 (-> a0-21 intersect) arg1 204.8)
+         )
+       #t
+       )
+      (else
+        #f
+        )
+      )
+    )
+  )
+
+;; definition for method 55 of type v-wpn-red-mine-launcher
+;; WARN: Return type mismatch int vs none.
+(defmethod reset-weapon ((this v-wpn-red-mine-launcher))
+  (set! (-> this ammunition) (get-max-ammo this))
+  (set! (-> this last-fired) 0)
+  0
+  (none)
+  )
+
+;; definition for method 54 of type v-wpn-red-mine-launcher
+(defmethod get-max-ammo ((this v-wpn-red-mine-launcher))
+  1
+  )
+
+;; definition for function spawn-mine
+;; INFO: Used lq/sq
+;; WARN: Return type mismatch int vs handle.
+(defun spawn-mine ((arg0 wvehicle) (arg1 int) (arg2 int))
+  (let ((s5-0 (new 'stack-no-clear 'inline-array 'vector 6)))
+    (get-hardpoint-pos arg0 (-> s5-0 3) 2)
+    (vector-z-quaternion! (-> s5-0 5) (-> arg0 root rotation))
+    (vector-normalize! (-> s5-0 5) 1.0)
+    (vector-float*! (-> s5-0 4) (-> s5-0 5) -20480.0)
+    (case (if *net-world*
+              (the-as int (-> *net-world* task-node-info net-play-mode))
+              18
+              )
+      ((15)
+       (vector+float*! (-> s5-0 0) (-> s5-0 3) (-> s5-0 5) -30720.0)
+       (let ((s2-0 (new 'stack-no-clear 'collide-query)))
+         (set! (-> s2-0 start-pos quad) (-> s5-0 0 quad))
+         (+! (-> s2-0 start-pos y) 122880.0)
+         (set-vector! (-> s2-0 move-dist) 0.0 -286720.0 0.0 1.0)
+         (let ((v1-14 s2-0))
+           (set! (-> v1-14 radius) 40.96)
+           (set! (-> v1-14 collide-with) (collide-spec backgnd))
+           (set! (-> v1-14 ignore-process0) #f)
+           (set! (-> v1-14 ignore-process1) #f)
+           (set! (-> v1-14 ignore-pat)
+                 (new 'static 'pat-surface :noentity #x1 :nojak #x1 :probe #x1 :noendlessfall #x1 :board #x1)
+                 )
+           (set! (-> v1-14 action-mask) (collide-action solid))
+           (set! (-> v1-14 best-other-prim) #f)
+           )
+         (let ((f0-9 (fill-and-probe-using-line-sphere *collide-cache* s2-0)))
+           (when (< 0.0 f0-9)
+             (let ((v1-17 (-> s2-0 best-other-tri)))
+               (vector+float*! (-> s5-0 0) (-> s2-0 start-pos) (-> s2-0 move-dist) f0-9)
+               (set! (-> s5-0 1 quad) (-> v1-17 normal quad))
+               )
+             )
+           )
+         )
+       )
+      (else
+        (mine-compute-landing-point!
+          (-> s5-0 0)
+          (-> s5-0 1)
+          (-> s5-0 3)
+          (-> arg0 rbody lin-velocity)
+          (-> s5-0 4)
+          6144.0
+          )
+        )
+      )
+    (forward-up->quaternion (the-as quaternion (-> s5-0 2)) (-> s5-0 5) (-> s5-0 1))
+    (let ((s5-1
+            (process->handle
+              (ppointer->process
+                (cond
+                  ((= arg1 2)
+                   (process-spawn mine-a (-> s5-0 0) (-> s5-0 2) arg0 :name "mine-a")
+                   )
+                  ((= arg1 1)
+                   (cond
+                     ((= arg2 2)
+                      (let ((s1-0 (vector-x-quaternion! (new 'stack-no-clear 'vector) (-> arg0 root rotation)))
+                            (s4-2 (new 'stack-no-clear 'vector))
+                            )
+                        (let ((s3-1 s4-2)
+                              (s2-1 (-> s5-0 4))
+                              (f30-0 4096.0)
+                              (f28-0 4.0)
+                              (f26-0 20.0)
+                              )
+                          (vector+float*! s3-1 s2-1 s1-0 (* f30-0 (+ f28-0 (* f26-0 (rand-float-gen)))))
+                          )
+                        (mine-compute-landing-point! (-> s5-0 0) (-> s5-0 1) (-> s5-0 3) (-> arg0 rbody lin-velocity) s4-2 6144.0)
+                        )
+                      (process-spawn mine-b (-> s5-0 0) (-> s5-0 2) arg0 :name "mine-b" :to *rigid-body-queue-manager*)
+                      )
+                     ((= arg2 3)
+                      (let ((s1-1 (vector-x-quaternion! (new 'stack-no-clear 'vector) (-> arg0 root rotation)))
+                            (s4-4 (new 'stack-no-clear 'vector))
+                            )
+                        (let ((s3-3 s4-4)
+                              (s2-2 (-> s5-0 4))
+                              (f30-1 4096.0)
+                              (f28-1 4.0)
+                              (f26-1 20.0)
+                              )
+                          (vector+float*! s3-3 s2-2 s1-1 (- (* f30-1 (+ f28-1 (* f26-1 (rand-float-gen))))))
+                          )
+                        (mine-compute-landing-point! (-> s5-0 0) (-> s5-0 1) (-> s5-0 3) (-> arg0 rbody lin-velocity) s4-4 6144.0)
+                        )
+                      (process-spawn mine-b (-> s5-0 0) (-> s5-0 2) arg0 :name "mine-b" :to *rigid-body-queue-manager*)
+                      )
+                     (else
+                       (process-spawn mine-b (-> s5-0 0) (-> s5-0 2) arg0 :name "mine-b" :to *rigid-body-queue-manager*)
+                       )
+                     )
+                   )
+                  ((= arg1 3)
+                   (case arg2
+                     ((2)
+                      (let ((s1-2 (vector-x-quaternion! (new 'stack-no-clear 'vector) (-> arg0 root rotation)))
+                            (s4-7 (new 'stack-no-clear 'vector))
+                            )
+                        (let ((s3-5 s4-7)
+                              (s2-3 (-> s5-0 4))
+                              (f30-2 4096.0)
+                              (f28-2 4.0)
+                              (f26-2 20.0)
+                              )
+                          (vector+float*! s3-5 s2-3 s1-2 (* f30-2 (+ f28-2 (* f26-2 (rand-float-gen)))))
+                          )
+                        (mine-compute-landing-point! (-> s5-0 0) (-> s5-0 1) (-> s5-0 3) (-> arg0 rbody lin-velocity) s4-7 6144.0)
+                        )
+                      (process-spawn mine-a (-> s5-0 0) (-> s5-0 2) arg0 :name "mine-a" :to *rigid-body-queue-manager*)
+                      )
+                     ((3)
+                      (let ((s1-3 (vector-x-quaternion! (new 'stack-no-clear 'vector) (-> arg0 root rotation)))
+                            (s4-9 (new 'stack-no-clear 'vector))
+                            )
+                        (let ((s3-7 s4-9)
+                              (s2-4 (-> s5-0 4))
+                              (f30-3 4096.0)
+                              (f28-3 4.0)
+                              (f26-3 20.0)
+                              )
+                          (vector+float*! s3-7 s2-4 s1-3 (- (* f30-3 (+ f28-3 (* f26-3 (rand-float-gen))))))
+                          )
+                        (mine-compute-landing-point! (-> s5-0 0) (-> s5-0 1) (-> s5-0 3) (-> arg0 rbody lin-velocity) s4-9 6144.0)
+                        )
+                      (process-spawn mine-a (-> s5-0 0) (-> s5-0 2) arg0 :name "mine-a" :to *rigid-body-queue-manager*)
+                      )
+                     (else
+                       (process-spawn mine-a (-> s5-0 0) (-> s5-0 2) arg0 :name "mine-a" :to *rigid-body-queue-manager*)
+                       )
+                     )
+                   )
+                  (else
+                    (process-spawn mine-a (-> s5-0 0) (-> s5-0 2) arg0 :name "mine-a" :to *rigid-body-queue-manager*)
+                    )
+                  )
+                )
+              )
+            )
+          )
+      (set! (-> *launch-matrix* trans quad) (-> *null-vector* quad))
+      (set! (-> *part-tracker-params-default* group) (-> *part-group-id-table* 252))
+      (set! (-> *part-tracker-params-default* local-offset quad) (-> arg0 info hardpoint local-pos-array 2 quad))
+      (set! (-> *part-tracker-params-default* duration) (the-as uint 0))
+      (set! (-> *part-tracker-params-default* callback) #f)
+      (set! (-> *part-tracker-params-default* userdata) (the-as uint #f))
+      (set! (-> *part-tracker-params-default* target) arg0)
+      (set! (-> *part-tracker-params-default* mat-joint) 3)
+      (set! (-> *part-tracker-params-default* local-space-param) 0)
+      (set! (-> *part-tracker-params-default* local-space-callback) #f)
+      (set! (-> *part-tracker-params-default* subsampler-num) 1.0)
+      *part-tracker-params-default*
+      (if (logtest? (-> *part-group-id-table* 252 flags) (sp-group-flag sp13))
+          (process-spawn
+            part-tracker-subsampler
+            :init part-tracker-subsampler-init
+            *part-tracker-params-default*
+            :name "part-tracker-subsampler"
+            :to *entity-pool*
+            :unk 0
+            )
+          (process-spawn
+            part-tracker
+            :init part-tracker-init
+            *part-tracker-params-default*
+            :name "part-tracker"
+            :to *entity-pool*
+            :unk 0
+            )
+          )
+      (the-as handle s5-1)
+      )
+    )
+  )
+
+;; definition for method 56 of type v-wpn-red-mine-launcher
+(defmethod fire-projectile ((this v-wpn-red-mine-launcher))
+  (let ((v1-1 (the-as wvehicle (handle->process (-> this owning-vehicle)))))
+    (if v1-1
+        (spawn-mine v1-1 (the-as int (-> this powerup-level)) (the-as int (-> this salvo-count)))
+        )
+    )
+  )
+
+;; failed to figure out what this is:
+(defstate idle (v-wpn-red-mine-launcher)
+  :virtual #t
+  :event (behavior ((proc process) (argc int) (message symbol) (block event-message-block))
+    (case message
+      (('fire)
+       (when (and (> (-> self ammunition) 0)
+                  (and (owner-is-local? (the-as wvehicle (handle->process (-> self owning-vehicle))))
+                       (time-elapsed? (-> self last-fired) (seconds 1))
+                       )
+                  )
+         (let ((v1-11 (-> self powerup-level)))
+           (set! (-> self salvo-count) (the-as uint (cond
+                                                      ((= v1-11 1)
+                                                       3
+                                                       )
+                                                      ((= v1-11 2)
+                                                       1
+                                                       )
+                                                      (else
+                                                        1
+                                                        )
+                                                      )
+                                               )
+                 )
+           )
+         (+! (-> self ammunition) -1)
+         (set-time! (-> self last-fired))
+         (go-virtual firing)
+         )
+       )
+      (else
+        (v-wpn-event-base proc argc message block)
+        )
+      )
+    )
+  :trans v-wpn-base-common-trans
+  :code sleep-code
+  :post (behavior ()
+    (if (zero? (-> self ammunition))
+        (go empty-state)
+        )
+    )
+  )
+
+;; failed to figure out what this is:
+(defstate firing (v-wpn-red-mine-launcher)
+  :virtual #t
+  :event v-wpn-event-base
+  :trans v-wpn-base-common-trans
+  :code (behavior ()
+    (while (> (-> self salvo-count) 0)
+      (send-event
+        (the-as wvehicle (handle->process (-> self owning-vehicle)))
+        'weapon
+        'fire-discrete
+        (-> self in-slot)
+        )
+      (let ((v1-10 (fire-projectile self)))
+        (when (= (-> self salvo-count) 1)
+          (let ((a1-4 (as-type (handle->process v1-10) process-drawable)))
+            (send-countermeasure self a1-4)
+            )
+          )
+        )
+      (+! (-> self salvo-count) -1)
+      (suspend-for (seconds 0.06)
+        )
+      )
+    (if (> (-> self ammunition) 0)
+        (go-virtual idle)
+        (go empty-state)
+        )
+    )
+  )
+
+;; definition of type v-wpn-red-sentry-gun
+(deftype v-wpn-red-sentry-gun (vehicle-weapon-slot)
+  ()
+  )
+
+;; definition for method 3 of type v-wpn-red-sentry-gun
+(defmethod inspect ((this v-wpn-red-sentry-gun))
+  (when (not this)
+    (set! this this)
+    (goto cfg-4)
+    )
+  (let ((t9-0 (method-of-type vehicle-weapon-slot inspect)))
+    (t9-0 this)
+    )
+  (label cfg-4)
+  this
+  )
+
+;; failed to figure out what this is:
+(defstate idle (v-wpn-red-sentry-gun)
+  :virtual #t
+  :event (behavior ((proc process) (argc int) (message symbol) (block event-message-block))
+    (case message
+      (('fire)
+       (when (owner-is-local? (the-as wvehicle (handle->process (-> self owning-vehicle))))
+         (send-event
+           (the-as wvehicle (handle->process (-> self owning-vehicle)))
+           'weapon
+           'fire-discrete
+           (-> self in-slot)
+           )
+         (fire-projectile self)
+         (send-countermeasure self (the-as process #f))
+         (go empty-state)
+         )
+       )
+      (else
+        (v-wpn-event-base proc argc message block)
+        )
+      )
+    )
+  :trans v-wpn-base-common-trans
+  :code sleep-code
+  )
+
+;; definition for method 55 of type v-wpn-red-sentry-gun
+;; WARN: Return type mismatch int vs none.
+(defmethod reset-weapon ((this v-wpn-red-sentry-gun))
+  (set! (-> this ammunition) (get-max-ammo this))
+  (none)
+  )
+
+;; definition for method 10 of type v-wpn-red-sentry-gun
+(defmethod deactivate ((this v-wpn-red-sentry-gun))
+  "Make a process dead, clean it up, remove it from the active pool, and return to dead pool."
+  (if (registered? this)
+      (unregister this #t (the-as mem-buffer #f))
+      )
+  (call-parent-method this)
+  (none)
+  )
+
+;; definition for method 56 of type v-wpn-red-sentry-gun
+;; INFO: Used lq/sq
+;; WARN: Return type mismatch (pointer process) vs handle.
+(defmethod fire-projectile ((this v-wpn-red-sentry-gun))
+  (let ((gp-0 (as-type (the-as wvehicle (handle->process (-> this owning-vehicle))) wvehicle)))
+    (the-as
+      handle
+      (when gp-0
+        (let ((s4-1 (new 'stack-no-clear 'inline-array 'vector 6)))
+          (get-hardpoint-pos gp-0 (-> s4-1 3) 2)
+          (vector-z-quaternion! (-> s4-1 5) (-> gp-0 root rotation))
+          (vector-float*! (-> s4-1 4) (-> s4-1 5) -24576.0)
+          (mine-compute-landing-point!
+            (-> s4-1 0)
+            (-> s4-1 1)
+            (-> s4-1 3)
+            (new 'static 'vector :w 1.0)
+            (-> s4-1 4)
+            6144.0
+            )
+          (forward-up->quaternion (the-as quaternion (-> s4-1 2)) (-> s4-1 5) (-> s4-1 1))
+          (process-spawn red-sentry-bot (-> s4-1 0) (-> s4-1 2) gp-0 (-> this powerup-level) :name "red-sentry-bot")
+          )
+        (set! (-> *launch-matrix* trans quad) (-> *null-vector* quad))
+        (set! (-> *part-tracker-params-default* group) (-> *part-group-id-table* 252))
+        (vector-reset! (-> *part-tracker-params-default* local-offset))
+        (set! (-> *part-tracker-params-default* duration) (the-as uint 0))
+        (set! (-> *part-tracker-params-default* callback) #f)
+        (set! (-> *part-tracker-params-default* userdata) (the-as uint #f))
+        (set! (-> *part-tracker-params-default* target) gp-0)
+        (set! (-> *part-tracker-params-default* mat-joint) (-> gp-0 info hardpoint mine-launcher))
+        (set! (-> *part-tracker-params-default* local-space-param) 0)
+        (set! (-> *part-tracker-params-default* local-space-callback) #f)
+        (set! (-> *part-tracker-params-default* subsampler-num) 1.0)
+        *part-tracker-params-default*
+        (if (logtest? (-> *part-group-id-table* 252 flags) (sp-group-flag sp13))
+            (process-spawn
+              part-tracker-subsampler
+              :init part-tracker-subsampler-init
+              *part-tracker-params-default*
+              :name "part-tracker-subsampler"
+              :to *entity-pool*
+              :unk 0
+              )
+            (process-spawn
+              part-tracker
+              :init part-tracker-init
+              *part-tracker-params-default*
+              :name "part-tracker"
+              :to *entity-pool*
+              :unk 0
+              )
+            )
+        )
+      )
+    )
+  )
+
+;; definition of type v-wpn-red-drone-gun
+(deftype v-wpn-red-drone-gun (vehicle-weapon-slot)
+  ()
+  (:state-methods
+    firing
+    )
+  )
+
+;; definition for method 3 of type v-wpn-red-drone-gun
+(defmethod inspect ((this v-wpn-red-drone-gun))
+  (when (not this)
+    (set! this this)
+    (goto cfg-4)
+    )
+  (let ((t9-0 (method-of-type vehicle-weapon-slot inspect)))
+    (t9-0 this)
+    )
+  (label cfg-4)
+  this
+  )
+
+;; definition for method 55 of type v-wpn-red-drone-gun
+;; WARN: Return type mismatch int vs none.
+(defmethod reset-weapon ((this v-wpn-red-drone-gun))
+  (set! (-> this ammunition) (get-max-ammo this))
+  (none)
+  )
+
+;; definition for method 54 of type v-wpn-red-drone-gun
+(defmethod get-max-ammo ((this v-wpn-red-drone-gun))
+  -1
+  )
+
+;; definition for method 51 of type v-wpn-red-drone-gun
+;; WARN: Return type mismatch vector vs none.
+(defmethod get-launch-offset ((this v-wpn-red-drone-gun) (arg0 vector))
+  (set-vector! arg0 0.0 0.0 0.0 1.0)
+  (none)
+  )
+
+;; definition for method 10 of type v-wpn-red-drone-gun
+(defmethod deactivate ((this v-wpn-red-drone-gun))
+  "Make a process dead, clean it up, remove it from the active pool, and return to dead pool."
+  (send-event (the-as wvehicle (handle->process (-> this owning-vehicle))) 'weapon :from this 'removed)
+  (send-event (the-as wvehicle (handle->process (-> this owning-vehicle))) 'weapon 'kill-weapon-drone)
+  (call-parent-method this)
+  (none)
+  )
+
+;; failed to figure out what this is:
+(defstate idle (v-wpn-red-drone-gun)
+  :virtual #t
+  :event (behavior ((proc process) (argc int) (message symbol) (block event-message-block))
+    (case message
+      (('fire)
+       (when (owner-is-local? self)
+         (send-event
+           (the-as wvehicle (handle->process (-> self owning-vehicle)))
+           'weapon
+           'fire-discrete
+           (-> self in-slot)
+           )
+         (go-virtual firing)
+         )
+       )
+      (('remote-fire)
+       (send-event
+         (the-as wvehicle (handle->process (-> self owning-vehicle)))
+         'weapon
+         'fire-discrete
+         (-> self in-slot)
+         )
+       (format #t "drone gun remote fire~%")
+       (go-virtual firing)
+       )
+      (else
+        (v-wpn-event-base proc argc message block)
+        )
+      )
+    )
+  :trans v-wpn-base-common-trans
+  :code sleep-code
+  )
+
+;; failed to figure out what this is:
+(defstate firing (v-wpn-red-drone-gun)
+  :virtual #t
+  :event v-wpn-event-base
+  :trans v-wpn-base-common-trans
+  :code (behavior ()
+    (when (owner-is-local? self)
+      (let ((gp-0 (the-as
+                    handle
+                    (send-event (the-as wvehicle (handle->process (-> self owning-vehicle))) 'weapon 'make-weapon-drone)
+                    )
+                  )
+            )
+        (let ((v1-11 (make-sound-instance snd-drone-launch (new 'static 'sound-id) (-> self owning-vehicle))))
+          (if v1-11
+              (-> v1-11 id)
+              0
+              )
+          )
+        (suspend)
+        (send-countermeasure self (handle->process gp-0))
+        )
+      )
+    (let ((gp-1 (the-as wvehicle (handle->process (-> self owning-vehicle)))))
+      (when gp-1
+        (send-event (handle->process (-> gp-1 wpn-drone)) 'bulldog-fire)
+        (send-event gp-1 'weapon 'moved 6)
+        (set! (-> self in-slot) (v-wpn-slot bulldog-gun))
+        )
+      )
+    (sleep-code)
+    )
+  )

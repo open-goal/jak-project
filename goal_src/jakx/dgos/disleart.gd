@@ -5,5 +5,5 @@
   "pre-artifact-d-ag.go"
   "pre-artifact-b-ag.go"
   "pre-artifact-c-ag.go"
-  "disleart.o"
+  "disleart.go"
  ))

@@ -1,5 +1,5 @@
 ("POSSL.DGO"
- ("possum-chassis-ag.o"
+ ("possum-chassis-ag.go"
   "possum-door-a-ag.go"
   "possum-door-b-ag.go"
   "possum-door-c-ag.go"
@@ -42,5 +42,5 @@
   "wheel-t-ag.go"
   "wheel-u-ag.go"
   "wheel-v-ag.go"
-  "possl.o"
+  "possl.go"
  ))

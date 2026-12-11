@@ -478,14 +478,12 @@
     )
   (set! (-> self root event-self) 'touched)
   (let ((s4-8 (new 'stack-no-clear 'vector)))
-    (let* ((s3-4 sincos!)
-           (s2-0 s4-8)
-           (f30-0 -16384.0)
-           (f28-0 32768.0)
-           (v1-61 (/ (the-as int (rand-uint31-gen *random-generator*)) 256))
-           (v1-62 (the-as number (logior #x3f800000 v1-61)))
-           )
-      (s3-4 s2-0 (+ f30-0 (* f28-0 (+ -1.0 (the-as float v1-62)))))
+    (let ((s3-4 sincos!)
+          (s2-0 s4-8)
+          (f30-0 -16384.0)
+          (f28-0 32768.0)
+          )
+      (s3-4 s2-0 (+ f30-0 (* f28-0 (rand-float-gen))))
       )
     (quaternion-set! (-> self root quat) 0.0 (-> s4-8 x) 0.0 (-> s4-8 y))
     )
@@ -687,13 +685,13 @@
                     (the-as uint (= (-> s5-1 appearance lie-mode) (lie-mode use-two-strips)))
                     )
                   )
-           (s4-2 (get-process *default-dead-pool* weapon-trail-tracker (+ v1-43 8192) 1))
-           (s5-2 (-> (when s4-2
-                       (let ((t9-8 (method-of-type process activate)))
-                         (t9-8 s4-2 (ppointer->process (-> self parent)) "light-trail" (the-as pointer #x70004000))
-                         )
-                       (run-now-in-process s4-2 weapon-trail-tracker-init-by-other s5-1)
-                       (-> s4-2 ppointer)
+           (s5-2 (-> (process-spawn
+                       weapon-trail-tracker
+                       s5-1
+                       :name "light-trail"
+                       :to (ppointer->process (-> self parent))
+                       :stack-size (+ v1-43 8192)
+                       :runtime #t
                        )
                      0
                      )

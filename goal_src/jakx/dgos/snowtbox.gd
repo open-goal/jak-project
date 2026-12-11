@@ -5,5 +5,5 @@
   "tpage-2747.go"
   "time-freeze-ag.go"
   "time-freeze-debris-ag.go"
-  "snowtbox.o"
+  "snowtbox.go"
  ))

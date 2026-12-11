@@ -1,10 +1,10 @@
 ("THAVL3.DGO"
- ("gila-chassis-ag.o"
+ ("gila-chassis-ag.go"
   "gila-f-bumper-d-ag.go"
   "gila-f-fender-c-ag.go"
   "gila-r-fender-b-ag.go"
   "gila-roof-e-ag.go"
   "gila-trunk-a-ag.go"
   "wheel-o-ag.go"
-  "thavl3.o"
+  "thavl3.go"
  ))

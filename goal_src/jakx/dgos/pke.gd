@@ -1,6 +1,6 @@
 ("PKE.DGO"
- ("tpage-2738.o"
+ ("tpage-2738.go"
   "tpage-3581.go"
   "tpage-3979.go"
-  "peake-vis.o"
+  "peake-vis.go"
  ))

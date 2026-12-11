@@ -9,5 +9,5 @@
   "tpage-3036.go"
   "atoll-dish-ag.go"
   "atoll-rotor-ag.go"
-  "atollx-vis.o"
+  "atollx-vis.go"
  ))

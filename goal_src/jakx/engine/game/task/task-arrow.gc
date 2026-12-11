@@ -74,7 +74,7 @@
             (new 'static 'pat-surface :noentity #x1 :nojak #x1 :probe #x1 :noendlessfall #x1 :board #x1)
             )
       (set! (-> v1-4 action-mask) (collide-action solid))
-      (set! (-> v1-4 nav-mesh) #f)
+      (set! (-> v1-4 best-other-prim) #f)
       )
     (let ((f0-7 (fill-and-probe-using-line-sphere *collide-cache* (-> s5-0 cquery))))
       (if (>= f0-7 0.0)
@@ -119,15 +119,11 @@
              ((< (square 81920.0) (vector-vector-xz-distance-squared (-> this pos) (-> this root trans)))
               (kill-callback (-> *minimap* engine) (-> this minimap))
               (set! (-> this root trans quad) (-> this pos quad))
-              (when (not (logtest? (-> this flags) (task-arrow-flags taf5)))
-                *minimap*
-                (let ((t9-7 (method-of-type minimap minimap-method-9)))
-                  (-> this map-icon)
-                  #t
-                  0
-                  (set! (-> this minimap) (the-as connection-minimap (t9-7)))
+              (if (not (logtest? (-> this flags) (task-arrow-flags taf5)))
+                  (set! (-> this minimap)
+                        (add-icon! *minimap* this (the-as minimap-class (-> this map-icon)) #f (the-as vector #t) 0)
+                        )
                   )
-                )
               )
              (else
                (set! (-> this root trans quad) (-> this pos quad))
@@ -177,7 +173,7 @@
          (set! (-> *part-id-table* 639 init-specs 3 initial-valuef) (* (/ f0-39 4) f1-10))
          (set! (-> *part-id-table* 639 init-specs 5 initial-valuef) (* 18432.0 f0-39))
          (if (or (not (logtest? (-> this flags) (task-arrow-flags taf4))) (< 0.0 f0-39))
-             (sparticle-launch-control-method-16 (-> this part) (-> this root trans))
+             (spawn (-> this part) (-> this root trans))
              )
          )
        )
@@ -197,9 +193,9 @@
         )
     (set! (-> a1-15 quad) (-> this root trans quad))
     (+! (-> a1-15 y) (/ f0-53 2))
-    (camera-facing-quad-method-13 (-> this rod-quad) a1-15 40960.0 f0-53 (-> this color))
+    (set-quad! (-> this rod-quad) a1-15 40960.0 f0-53 (-> this color))
     )
-  (camera-facing-quad-method-11 (-> this rod-quad))
+  (add-to-prim-engine (-> this rod-quad))
   (transform-post)
   0
   (none)
@@ -255,14 +251,7 @@
       (('show)
        (logclear! (-> self flags) (task-arrow-flags taf4))
        (when (and (not (-> self minimap)) (not (logtest? (-> self flags) (task-arrow-flags taf5))))
-         *minimap*
-         (let ((t9-5 (method-of-type minimap minimap-method-9)))
-           self
-           (-> self map-icon)
-           #t
-           0
-           (set! v0-2 (t9-5))
-           )
+         (set! v0-2 (add-icon! *minimap* self (the-as minimap-class (-> self map-icon)) #f (the-as vector #t) 0))
          (set! (-> self minimap) (the-as connection-minimap v0-2))
          v0-2
          )
@@ -278,13 +267,9 @@
        )
       (('map-icon)
        (kill-callback (-> *minimap* engine) (-> self minimap))
-       (set! (-> self map-icon) (-> block param 0))
-       *minimap*
-       (let ((t9-7 (method-of-type minimap minimap-method-9)))
-         self
-         #t
-         0
-         (set! v0-2 (t9-7))
+       (let ((a2-2 (-> block param 0)))
+         (set! (-> self map-icon) a2-2)
+         (set! v0-2 (add-icon! *minimap* self (the-as minimap-class a2-2) #f (the-as vector #t) 0))
          )
        (set! (-> self minimap) (the-as connection-minimap v0-2))
        v0-2
@@ -323,7 +308,7 @@
     (while (-> self moving)
       (suspend)
       )
-    (process-drawable-method-44 self)
+    (cleanup-for-death self)
     )
   :post (behavior ()
     (task-arrow-method-54 self)
@@ -339,7 +324,7 @@
       )
     )
   :code (behavior ()
-    (process-drawable-method-44 self)
+    (cleanup-for-death self)
     )
   )
 
@@ -377,16 +362,11 @@
   (set! (-> self theta) 0.0)
   (set! (-> self phi) 0.0)
   (set! (-> self minimap) #f)
-  (when (not (logtest? (-> self flags) (task-arrow-flags taf5)))
-    *minimap*
-    (let ((t9-5 (method-of-type minimap minimap-method-9)))
-      self
-      (-> arg0 map-icon)
-      #t
-      0
-      (set! (-> self minimap) (the-as connection-minimap (t9-5)))
+  (if (not (logtest? (-> self flags) (task-arrow-flags taf5)))
+      (set! (-> self minimap)
+            (add-icon! *minimap* self (the-as minimap-class (-> arg0 map-icon)) #f (the-as vector #t) 0)
+            )
       )
-    )
   (set! (-> self part) (create-launch-control (-> *part-group-id-table* 184) self))
   (when (not (logtest? (-> self flags) (task-arrow-flags taf7)))
     (set! (-> self choir-sound) (new 'process 'ambient-sound "god-rod" (-> self root trans) 0.0))
@@ -400,7 +380,7 @@
   (process-entity-status! self (entity-perm-status no-kill) #t)
   (set! (-> self event-hook) (-> (method-of-object self idle) event))
   (set! (-> self rod-quad) (new 'process 'camera-facing-quad))
-  (camera-facing-quad-method-10 (-> self rod-quad) (new 'static 'texture-id :index #x3 :page #x1))
+  (init-strip! (-> self rod-quad) (new 'static 'texture-id :index #x3 :page #x1))
   (go-virtual idle)
   )
 

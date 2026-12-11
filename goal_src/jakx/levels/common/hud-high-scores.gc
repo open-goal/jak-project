@@ -7,3 +7,1479 @@
 
 ;; DECOMP BEGINS
 
+(deftype hud-high-score (hud-item-group)
+  ((position  int32)
+   )
+  )
+
+
+(defmethod update ((this hud-high-score))
+  (let ((a0-1 (get-open-task-node-info))
+        (v1-1 (-> *net-players* 0))
+        )
+    (when v1-1
+      (when a0-1
+        (when (nonzero? (-> a0-1 high-scores))
+          (let ((s5-0 (-> this items 1))
+                (a1-8 (if *net-world*
+                          (the-as int (-> *net-world* task-node-info net-play-mode))
+                          18
+                          )
+                      )
+                )
+            (cond
+              ((or (zero? a1-8) (or (= a1-8 3) (= a1-8 2)))
+               (let ((s4-0 (-> a0-1 high-scores)))
+                 (if (or (and (and (!= (if *net-world*
+                                           (the-as int (-> *net-world* task-node-info net-play-mode))
+                                           18
+                                           )
+                                       3
+                                       )
+                                   (!= (if *net-world*
+                                           (the-as int (-> *net-world* task-node-info net-play-mode))
+                                           18
+                                           )
+                                       2
+                                       )
+                                   )
+                              (= (-> s4-0 (-> this position)) (the float (-> v1-1 score)))
+                              )
+                         (and (or (= (if *net-world*
+                                         (the-as int (-> *net-world* task-node-info net-play-mode))
+                                         18
+                                         )
+                                     3
+                                     )
+                                  (= (if *net-world*
+                                         (the-as int (-> *net-world* task-node-info net-play-mode))
+                                         18
+                                         )
+                                     2
+                                     )
+                                  )
+                              (let* ((f0-2 (* 100.0 (fabs (-> s4-0 (-> this position)))))
+                                     (f0-6 (the float (the int (+ 0.5 f0-2))))
+                                     (f1-5 0.33333334)
+                                     (v1-3 (abs (-> (the-as net-player-race v1-1) finish-time)))
+                                     (f1-6 (* f1-5 (the float v1-3)))
+                                     )
+                                (= f0-6 (the float (the int (+ 0.5 f1-6))))
+                                )
+                              )
+                         )
+                     (set-color! (the-as hud-item-string (-> this items 1)) (font-color font-color-56))
+                     (set-color! (the-as hud-item-string (-> this items 1)) (font-color yellow))
+                     )
+                 (let ((s3-0 print-time)
+                       (a0-37 (clear *temp-string*))
+                       (f0-7 3.0)
+                       (f1-12 (* 100.0 (fabs (-> s4-0 (-> this position)))))
+                       )
+                   (s3-0 a0-37 (the-as time-frame (the int (* f0-7 (the float (the int (+ 0.5 f1-12)))))))
+                   )
+                 )
+               (set-string! (the-as hud-item-string s5-0) *temp-string*)
+               )
+              (else
+                (let ((s4-1 (-> a0-1 high-scores)))
+                  (if (= (fabs (-> s4-1 (-> this position))) (the float (-> v1-1 score)))
+                      (set-color! (the-as hud-item-string (-> this items 1)) (font-color font-color-56))
+                      (set-color! (the-as hud-item-string (-> this items 1)) (font-color yellow))
+                      )
+                  (set-int! (the-as hud-item-string s5-0) (the int (fabs (-> s4-1 (-> this position)))))
+                  )
+                )
+              )
+            )
+          )
+        )
+      )
+    )
+  (let ((t9-9 (method-of-type hud-item-group update)))
+    (t9-9 this)
+    )
+  (mark-position-dirty this)
+  (mark-size-dirty this)
+  (mark-draw-dirty this)
+  (none)
+  )
+
+(deftype hud-high-scores (hud-results-base)
+  ()
+  )
+
+
+(defmethod update ((this hud-high-scores))
+  (let ((t9-0 (method-of-type hud-item-group update)))
+    (t9-0 this)
+    )
+  (when (cpad-pressed? (view-get-active-index) x)
+    (logclear! (-> *cpad-list* cpads (view-get-active-index) button0-abs 0) (pad-buttons x))
+    (logclear! (-> *cpad-list* cpads (view-get-active-index) button0-rel 0) (pad-buttons x))
+    (case (if *net-world*
+              (the-as int (-> *net-world* task-node-info net-play-mode))
+              18
+              )
+      ((3)
+       (when (spawn-hud-game-end)
+         (let ((v1-27 (make-sound-instance snd-choice1 (new 'static 'sound-id) (the-as handle #f))))
+           (cond
+             (v1-27
+               (logior! (-> v1-27 flags) (sound-spec-flag needs-update non-positional))
+               (-> v1-27 id)
+               )
+             (else
+               0
+               )
+             )
+           )
+         )
+       )
+      (else
+        (when (spawn-hud-cash-stats)
+          (let ((v1-32 (make-sound-instance snd-choice1 (new 'static 'sound-id) (the-as handle #f))))
+            (cond
+              (v1-32
+                (logior! (-> v1-32 flags) (sound-spec-flag needs-update non-positional))
+                (-> v1-32 id)
+                )
+              (else
+                0
+                )
+              )
+            )
+          )
+        )
+      )
+    )
+  (when (cpad-pressed? (view-get-active-index) triangle)
+    (logclear! (-> *cpad-list* cpads (view-get-active-index) button0-abs 0) (pad-buttons triangle))
+    (logclear! (-> *cpad-list* cpads (view-get-active-index) button0-rel 0) (pad-buttons triangle))
+    (let ((v1-56 (make-sound-instance snd-choice1 (new 'static 'sound-id) (the-as handle #f))))
+      (cond
+        (v1-56
+          (logior! (-> v1-56 flags) (sound-spec-flag needs-update non-positional))
+          (-> v1-56 id)
+          )
+        (else
+          0
+          )
+        )
+      )
+    (send-event *current-hud* 'kill-hud-instant)
+    )
+  (set! (-> (the-as hud-name-score (-> this items 1)) player-id) 0)
+  0
+  (none)
+  )
+
+(define *high-scores-list*
+  (new 'static 'boxed-array :type hud-item
+    (new 'static 'hud-high-scores
+      :width #x1e2
+      :height #x182
+      :scale #x100
+      :flags (hud-item-flag fullscreen bit17)
+      :effect #f
+      :items (new 'static 'boxed-array :type hud-item
+        (new 'static 'hud-item-string
+          :alpha #xff
+          :position-y 45
+          :width #xc8
+          :height 30
+          :zval #xfff0
+          :scale #x133
+          :flags (hud-item-flag center-x)
+          :effect (new 'static 'hud-effect-group
+            :items (new 'static 'boxed-array :type hud-effect
+              (new 'static 'hud-effect-font-effect :message 'enter :font-effect #x6)
+              (new 'static 'hud-effect-offscreen :message 'enter)
+              (new 'static 'hud-text-effect-sound :message 'enter :soundname #x147 :force-length -1 :player-rank -1)
+              )
+            )
+          :text-id (text-id text-id-55)
+          :font-effect #x8
+          :color (font-color font-color-56)
+          :font-flags (hud-string-flag middle italic)
+          :has-outline #t
+          )
+        (new 'static 'hud-name-score
+          :position-y 20
+          :scale #x133
+          :flags (hud-item-flag below-prev)
+          :effect #f
+          :items (new 'static 'boxed-array :type hud-item
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :width #x190
+              :height 30
+              :zval #xfff0
+              :scale #xa6
+              :flags (hud-item-flag bit8)
+              :effect (new 'static 'hud-effect-font-effect :message 'enter :font-effect #x8)
+              :font-effect #x8
+              :color (font-color flat-yellow)
+              :font-flags (hud-string-flag middle)
+              :has-outline #t
+              )
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :width #x78
+              :height 30
+              :zval #xfff0
+              :scale #xa6
+              :flags (hud-item-flag right-of-prev)
+              :effect (new 'static 'hud-effect-font-effect :message 'enter :font-effect #x8)
+              :font-effect #x8
+              :color (font-color white)
+              :font-flags (hud-string-flag middle)
+              :has-outline #t
+              )
+            )
+          :player-id -1
+          )
+        (new 'static 'hud-high-score
+          :position-y 20
+          :scale #x100
+          :flags (hud-item-flag below-prev center-x bit17)
+          :effect #f
+          :items (new 'static 'boxed-array :type hud-item
+            (new 'static 'hud-position
+              :width 50
+              :height 70
+              :scale 89
+              :flags (hud-item-flag bit8 bit17)
+              :effect #f
+              :items (new 'static 'boxed-array :type hud-item
+                (new 'static 'hud-item-group
+                  :scale #x100
+                  :flags (hud-item-flag align-right)
+                  :effect #f
+                  :items (new 'static 'boxed-array :type hud-item
+                    (new 'static 'hud-item-string
+                      :alpha #xff
+                      :width 30
+                      :height 32
+                      :zval #xfff0
+                      :scale #x200
+                      :effect #f
+                      :font-effect #x8
+                      :color (font-color font-color-63)
+                      :font-flags (hud-string-flag right italic)
+                      :has-outline #t
+                      )
+                    (new 'static 'hud-item-string
+                      :alpha #xff
+                      :width 40
+                      :height 32
+                      :zval #xfff0
+                      :scale #x100
+                      :flags (hud-item-flag right-of-prev)
+                      :effect #f
+                      :font-effect #x8
+                      :color (font-color font-color-63)
+                      :font-flags (hud-string-flag italic)
+                      :has-outline #t
+                      )
+                    )
+                  )
+                )
+              )
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :width #xb4
+              :height 30
+              :zval #xfff0
+              :scale #xa6
+              :flags (hud-item-flag right-of-prev)
+              :effect #f
+              :font-effect #x8
+              :color (font-color white)
+              :font-flags (hud-string-flag middle)
+              :has-outline #t
+              )
+            )
+          )
+        (new 'static 'hud-high-score
+          :position-y 10
+          :scale #x100
+          :flags (hud-item-flag below-prev center-x bit17)
+          :effect #f
+          :items (new 'static 'boxed-array :type hud-item
+            (new 'static 'hud-position
+              :width 50
+              :height 70
+              :scale 89
+              :flags (hud-item-flag bit8 bit17)
+              :effect #f
+              :items (new 'static 'boxed-array :type hud-item
+                (new 'static 'hud-item-group
+                  :scale #x100
+                  :flags (hud-item-flag align-right)
+                  :effect #f
+                  :items (new 'static 'boxed-array :type hud-item
+                    (new 'static 'hud-item-string
+                      :alpha #xff
+                      :width 30
+                      :height 32
+                      :zval #xfff0
+                      :scale #x200
+                      :effect #f
+                      :font-effect #x8
+                      :color (font-color font-color-63)
+                      :font-flags (hud-string-flag right italic)
+                      :has-outline #t
+                      )
+                    (new 'static 'hud-item-string
+                      :alpha #xff
+                      :width 40
+                      :height 32
+                      :zval #xfff0
+                      :scale #x100
+                      :flags (hud-item-flag right-of-prev)
+                      :effect #f
+                      :font-effect #x8
+                      :color (font-color font-color-63)
+                      :font-flags (hud-string-flag italic)
+                      :has-outline #t
+                      )
+                    )
+                  )
+                )
+              :race-position 1
+              )
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :width #xb4
+              :height 30
+              :zval #xfff0
+              :scale #xa6
+              :flags (hud-item-flag right-of-prev)
+              :effect #f
+              :font-effect #x8
+              :color (font-color white)
+              :font-flags (hud-string-flag middle)
+              :has-outline #t
+              )
+            )
+          :position 1
+          )
+        (new 'static 'hud-high-score
+          :position-y 10
+          :scale #x100
+          :flags (hud-item-flag below-prev center-x bit17)
+          :effect #f
+          :items (new 'static 'boxed-array :type hud-item
+            (new 'static 'hud-position
+              :width 50
+              :height 70
+              :scale 89
+              :flags (hud-item-flag bit8 bit17)
+              :effect #f
+              :items (new 'static 'boxed-array :type hud-item
+                (new 'static 'hud-item-group
+                  :scale #x100
+                  :flags (hud-item-flag align-right)
+                  :effect #f
+                  :items (new 'static 'boxed-array :type hud-item
+                    (new 'static 'hud-item-string
+                      :alpha #xff
+                      :width 30
+                      :height 32
+                      :zval #xfff0
+                      :scale #x200
+                      :effect #f
+                      :font-effect #x8
+                      :color (font-color font-color-63)
+                      :font-flags (hud-string-flag right italic)
+                      :has-outline #t
+                      )
+                    (new 'static 'hud-item-string
+                      :alpha #xff
+                      :width 40
+                      :height 32
+                      :zval #xfff0
+                      :scale #x100
+                      :flags (hud-item-flag right-of-prev)
+                      :effect #f
+                      :font-effect #x8
+                      :color (font-color font-color-63)
+                      :font-flags (hud-string-flag italic)
+                      :has-outline #t
+                      )
+                    )
+                  )
+                )
+              :race-position 2
+              )
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :width #xb4
+              :height 30
+              :zval #xfff0
+              :scale #xa6
+              :flags (hud-item-flag right-of-prev)
+              :effect #f
+              :font-effect #x8
+              :color (font-color white)
+              :font-flags (hud-string-flag middle)
+              :has-outline #t
+              )
+            )
+          :position 2
+          )
+        (new 'static 'hud-high-score
+          :position-y 10
+          :scale #x100
+          :flags (hud-item-flag below-prev center-x bit17)
+          :effect #f
+          :items (new 'static 'boxed-array :type hud-item
+            (new 'static 'hud-position
+              :width 50
+              :height 70
+              :scale 89
+              :flags (hud-item-flag bit8 bit17)
+              :effect #f
+              :items (new 'static 'boxed-array :type hud-item
+                (new 'static 'hud-item-group
+                  :scale #x100
+                  :flags (hud-item-flag align-right)
+                  :effect #f
+                  :items (new 'static 'boxed-array :type hud-item
+                    (new 'static 'hud-item-string
+                      :alpha #xff
+                      :width 30
+                      :height 32
+                      :zval #xfff0
+                      :scale #x200
+                      :effect #f
+                      :font-effect #x8
+                      :color (font-color font-color-63)
+                      :font-flags (hud-string-flag right italic)
+                      :has-outline #t
+                      )
+                    (new 'static 'hud-item-string
+                      :alpha #xff
+                      :width 40
+                      :height 32
+                      :zval #xfff0
+                      :scale #x100
+                      :flags (hud-item-flag right-of-prev)
+                      :effect #f
+                      :font-effect #x8
+                      :color (font-color font-color-63)
+                      :font-flags (hud-string-flag italic)
+                      :has-outline #t
+                      )
+                    )
+                  )
+                )
+              :race-position 3
+              )
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :width #xb4
+              :height 30
+              :zval #xfff0
+              :scale #xa6
+              :flags (hud-item-flag right-of-prev)
+              :effect #f
+              :font-effect #x8
+              :color (font-color white)
+              :font-flags (hud-string-flag middle)
+              :has-outline #t
+              )
+            )
+          :position 3
+          )
+        (new 'static 'hud-high-score
+          :position-y 10
+          :scale #x100
+          :flags (hud-item-flag below-prev center-x bit17)
+          :effect #f
+          :items (new 'static 'boxed-array :type hud-item
+            (new 'static 'hud-position
+              :width 50
+              :height 70
+              :scale 89
+              :flags (hud-item-flag bit8 bit17)
+              :effect #f
+              :items (new 'static 'boxed-array :type hud-item
+                (new 'static 'hud-item-group
+                  :scale #x100
+                  :flags (hud-item-flag align-right)
+                  :effect #f
+                  :items (new 'static 'boxed-array :type hud-item
+                    (new 'static 'hud-item-string
+                      :alpha #xff
+                      :width 30
+                      :height 32
+                      :zval #xfff0
+                      :scale #x200
+                      :effect #f
+                      :font-effect #x8
+                      :color (font-color font-color-63)
+                      :font-flags (hud-string-flag right italic)
+                      :has-outline #t
+                      )
+                    (new 'static 'hud-item-string
+                      :alpha #xff
+                      :width 40
+                      :height 32
+                      :zval #xfff0
+                      :scale #x100
+                      :flags (hud-item-flag right-of-prev)
+                      :effect #f
+                      :font-effect #x8
+                      :color (font-color font-color-63)
+                      :font-flags (hud-string-flag italic)
+                      :has-outline #t
+                      )
+                    )
+                  )
+                )
+              :race-position 4
+              )
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :width #xb4
+              :height 30
+              :zval #xfff0
+              :scale #xa6
+              :flags (hud-item-flag right-of-prev)
+              :effect #f
+              :font-effect #x8
+              :color (font-color white)
+              :font-flags (hud-string-flag middle)
+              :has-outline #t
+              )
+            )
+          :position 4
+          )
+        (new 'static 'hud-item-group
+          :position-y -50
+          :scale #x100
+          :flags (hud-item-flag center-x align-bottom)
+          :effect #f
+          :items (new 'static 'boxed-array :type hud-item
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :width #xc8
+              :height 32
+              :zval #xfff0
+              :scale #x73
+              :effect #f
+              :text-id (text-id text-id-3283)
+              :color (font-color font-color-56)
+              :font-flags (hud-string-flag middle)
+              :has-outline #t
+              )
+            (new 'static 'hud-item-string
+              :alpha #xff
+              :width #xc8
+              :height 32
+              :zval #xfff0
+              :scale #x73
+              :flags (hud-item-flag right-of-prev)
+              :effect #f
+              :text-id (text-id text-id-3287)
+              :color (font-color font-color-56)
+              :font-flags (hud-string-flag middle)
+              :has-outline #t
+              )
+            )
+          )
+        )
+      )
+    )
+  )
+
+(define *high-scores-list-proc* (the-as high-scores-list #f))
+
+(deftype high-scores-list (in-game-hud)
+  ()
+  )
+
+
+;; WARN: Return type mismatch in-game-hud vs high-scores-list.
+(defmethod relocate ((this high-scores-list) (offset int))
+  (set! *high-scores-list-proc* this)
+  (if (nonzero? *high-scores-list-proc*)
+      (set! *high-scores-list-proc* (&+ *high-scores-list-proc* offset))
+      )
+  (the-as high-scores-list ((method-of-type in-game-hud relocate) this offset))
+  )
+
+(defmethod init-callback ((this high-scores-list))
+  (set! (-> this items) *high-scores-list*)
+  (set! (-> this manager) (new 'static 'basic-manager))
+  (set! *high-scores-list-proc* this)
+  ((method-of-type in-game-hud init-callback) this)
+  (none)
+  )
+
+(defmethod deactivate ((this high-scores-list))
+  "Make a process dead, clean it up, remove it from the active pool, and return to dead pool."
+  (set! *high-scores-list-proc* #f)
+  ((method-of-type in-game-hud deactivate) this)
+  (none)
+  )
+
+(defmethod draw ((this high-scores-list))
+  (when *debug-hud*
+    (set! (-> this real-items) *high-scores-list*)
+    (init-callback this)
+    )
+  ((method-of-type in-game-hud draw) this)
+  (none)
+  )
+
+;; WARN: Return type mismatch process vs high-scores-list.
+(defun spawn-high-scores-list ()
+  (the-as
+    high-scores-list
+    (cond
+      (*high-scores-list-proc*
+        *high-scores-list-proc*
+        )
+      (*net-game-mgr*
+        (let ((v0-0 (ppointer->process
+                      (process-spawn high-scores-list :init hud-init-by-other :name "high-scores-list" :to *net-game-mgr*)
+                      )
+                    )
+              )
+          (when v0-0
+            (set! (-> (the-as high-scores-list v0-0) inited-strings-count) 0)
+            0
+            )
+          v0-0
+          )
+        )
+      (else
+        (the-as process #f)
+        )
+      )
+    )
+  )
+
+(defmethod hide-during-finish-mode? ((this high-scores-list))
+  #f
+  )
+
+(defmethod hide-during-high-scores? ((this high-scores-list))
+  #f
+  )
+
+(defun spawn-high-score-hud ()
+  (when (not (or (!= (-> *net-mgr* game-type) 4)
+                 (= *game-mode* 'adventure)
+                 (or (and (!= (if *net-world*
+                                  (the-as int (-> *net-world* task-node-info net-play-mode))
+                                  18
+                                  )
+                              3
+                              )
+                          (is-nonstandard-mode?)
+                          )
+                     (nonzero? (-> *viewport-array* mode))
+                     )
+                 )
+             )
+    (let ((v1-16 (if *net-world*
+                     (the-as int (-> *net-world* task-node-info net-play-mode))
+                     18
+                     )
+                 )
+          )
+      (cond
+        ((or (= v1-16 3) (or (= v1-16 13) (= v1-16 2)))
+         (return (spawn-high-scores-list))
+         )
+        ((= v1-16 1)
+         (if (= (-> *net-game-mgr* human-ct) 1)
+             (return (spawn-high-scores-list))
+             )
+         )
+        )
+      )
+    )
+  (spawn-hud-cash-stats)
+  )
+
+;; WARN: Return type mismatch object vs symbol.
+(defun high-scores-on? ()
+  (the-as symbol (and *high-scores-list-proc* (not (cash-stats-on?)) (not (end-game-menu-on?))))
+  )
+
+(define *hud-background*
+  (new 'static 'boxed-array :type hud-item
+    (new 'static 'hud-item-group
+      :scale #x100
+      :flags (hud-item-flag center-x center-y)
+      :effect #f
+      :items (new 'static 'boxed-array :type hud-item (new 'static 'hud-results-background-item
+                                                 :scale #x100
+                                                 :effect #f
+                                                 :items (new 'static 'boxed-array :type hud-item
+                                                   (new 'static 'hud-item-sprite
+                                                     :alpha #xff
+                                                     :width 8
+                                                     :height 8
+                                                     :scale #x6000
+                                                     :effect #f
+                                                     :scale-y #x100
+                                                     :color (new 'static 'vector4w :x 33 :y 26 :z 15 :w 64)
+                                                     :tex-id (new 'static 'texture-id :index #x3 :page #x1)
+                                                     )
+                                                   (new 'static 'hud-item-sprite
+                                                     :alpha #x80
+                                                     :width 8
+                                                     :height 8
+                                                     :scale #x6000
+                                                     :flags (hud-item-flag below-prev)
+                                                     :effect #f
+                                                     :scale-y #x2780
+                                                     :color (new 'static 'vector4w :x 32 :y 32 :z 32 :w 64)
+                                                     :tex-id (new 'static 'texture-id :index #x3 :page #x1)
+                                                     :sprite-flags (hud-sprite-flags hsf10)
+                                                     )
+                                                   (new 'static 'hud-item-sprite
+                                                     :alpha #xff
+                                                     :width 8
+                                                     :height 8
+                                                     :scale #x6000
+                                                     :flags (hud-item-flag below-prev)
+                                                     :effect #f
+                                                     :scale-y #x100
+                                                     :color (new 'static 'vector4w :x 33 :y 26 :z 15 :w 64)
+                                                     :tex-id (new 'static 'texture-id :index #x3 :page #x1)
+                                                     )
+                                                   )
+                                                 )
+                                               )
+      )
+    )
+  )
+
+(define *hud-background-proc* (the-as hud-background #f))
+
+(deftype hud-background (in-game-hud)
+  ()
+  )
+
+
+;; WARN: Return type mismatch in-game-hud vs hud-background.
+(defmethod relocate ((this hud-background) (offset int))
+  (set! *hud-background-proc* this)
+  (if (nonzero? *hud-background-proc*)
+      (set! *hud-background-proc* (&+ *hud-background-proc* offset))
+      )
+  (the-as hud-background ((method-of-type in-game-hud relocate) this offset))
+  )
+
+(defmethod init-callback ((this hud-background))
+  (set! (-> this items) *hud-background*)
+  (set! (-> this manager) (new 'static 'basic-manager))
+  (set! *hud-background-proc* this)
+  ((method-of-type in-game-hud init-callback) this)
+  (none)
+  )
+
+(defmethod deactivate ((this hud-background))
+  "Make a process dead, clean it up, remove it from the active pool, and return to dead pool."
+  (set! *hud-background-proc* #f)
+  ((method-of-type in-game-hud deactivate) this)
+  (none)
+  )
+
+(defmethod draw ((this hud-background))
+  (when *debug-hud*
+    (set! (-> this real-items) *hud-background*)
+    (init-callback this)
+    )
+  ((method-of-type in-game-hud draw) this)
+  (none)
+  )
+
+;; WARN: Return type mismatch process vs hud-background.
+(defun spawn-hud-background ()
+  (the-as
+    hud-background
+    (cond
+      (*hud-background-proc*
+        *hud-background-proc*
+        )
+      (*net-game-mgr*
+        (let ((v0-0 (ppointer->process
+                      (process-spawn hud-background :init hud-init-by-other :name "hud-background" :to *net-game-mgr*)
+                      )
+                    )
+              )
+          (when v0-0
+            (set! (-> (the-as hud-background v0-0) inited-strings-count) 0)
+            0
+            )
+          v0-0
+          )
+        )
+      (else
+        (the-as process #f)
+        )
+      )
+    )
+  )
+
+(defmethod hide-during-grand-prix-totals? ((this hud-background))
+  #f
+  )
+
+(defmethod hide-during-high-scores? ((this hud-background))
+  #f
+  )
+
+(defmethod hide-during-in-game-menu? ((this hud-background))
+  #f
+  )
+
+(defmethod hide-during-letterbox? ((this hud-background))
+  #f
+  )
+
+(defmethod hide-during-cash-stats? ((this hud-background))
+  #f
+  )
+
+(defmethod hide-during-end-game-menu? ((this hud-background))
+  #f
+  )
+
+(defmethod hide-during-finish-mode? ((this hud-background))
+  #f
+  )
+
+(define *hud-background-top-view-0*
+  (new 'static 'boxed-array :type hud-item
+    (new 'static 'hud-item-group
+      :scale #x180
+      :flags (hud-item-flag center-x center-y)
+      :effect #f
+      :items (new 'static 'boxed-array :type hud-item (new 'static 'hud-results-background-item
+                                                 :position-y -30
+                                                 :scale #x100
+                                                 :effect #f
+                                                 :items (new 'static 'boxed-array :type hud-item
+                                                   (new 'static 'hud-item-sprite
+                                                     :alpha #xff
+                                                     :width 8
+                                                     :height 8
+                                                     :scale #x6000
+                                                     :effect #f
+                                                     :scale-y #xb3
+                                                     :color (new 'static 'vector4w :x 33 :y 26 :z 15 :w 64)
+                                                     :tex-id (new 'static 'texture-id :index #x3 :page #x1)
+                                                     )
+                                                   (new 'static 'hud-item-sprite
+                                                     :alpha #x80
+                                                     :width 8
+                                                     :height 8
+                                                     :scale #x6000
+                                                     :flags (hud-item-flag below-prev)
+                                                     :effect #f
+                                                     :scale-y #x1ba6
+                                                     :color (new 'static 'vector4w :x 32 :y 32 :z 32 :w 64)
+                                                     :tex-id (new 'static 'texture-id :index #x3 :page #x1)
+                                                     :sprite-flags (hud-sprite-flags hsf10)
+                                                     )
+                                                   (new 'static 'hud-item-sprite
+                                                     :alpha #xff
+                                                     :width 8
+                                                     :height 8
+                                                     :scale #x6000
+                                                     :flags (hud-item-flag below-prev)
+                                                     :effect #f
+                                                     :scale-y #xb3
+                                                     :color (new 'static 'vector4w :x 33 :y 26 :z 15 :w 64)
+                                                     :tex-id (new 'static 'texture-id :index #x3 :page #x1)
+                                                     )
+                                                   )
+                                                 )
+                                               )
+      )
+    )
+  )
+
+(define *hud-background-top-view-0-proc* (the-as hud-background-top-view-0 #f))
+
+(deftype hud-background-top-view-0 (in-game-hud)
+  ()
+  )
+
+
+;; WARN: Return type mismatch in-game-hud vs hud-background-top-view-0.
+(defmethod relocate ((this hud-background-top-view-0) (offset int))
+  (set! *hud-background-top-view-0-proc* this)
+  (if (nonzero? *hud-background-top-view-0-proc*)
+      (set! *hud-background-top-view-0-proc* (&+ *hud-background-top-view-0-proc* offset))
+      )
+  (the-as hud-background-top-view-0 ((method-of-type in-game-hud relocate) this offset))
+  )
+
+(defmethod init-callback ((this hud-background-top-view-0))
+  (set! (-> this items) *hud-background-top-view-0*)
+  (set! (-> this manager) (new 'static 'basic-manager))
+  (set! *hud-background-top-view-0-proc* this)
+  ((method-of-type in-game-hud init-callback) this)
+  (none)
+  )
+
+(defmethod deactivate ((this hud-background-top-view-0))
+  "Make a process dead, clean it up, remove it from the active pool, and return to dead pool."
+  (set! *hud-background-top-view-0-proc* #f)
+  ((method-of-type in-game-hud deactivate) this)
+  (none)
+  )
+
+(defmethod draw ((this hud-background-top-view-0))
+  (when *debug-hud*
+    (set! (-> this real-items) *hud-background-top-view-0*)
+    (init-callback this)
+    )
+  ((method-of-type in-game-hud draw) this)
+  (none)
+  )
+
+;; WARN: Return type mismatch process vs hud-background-top-view-0.
+(defun spawn-hud-background-top-view-0 ()
+  (the-as
+    hud-background-top-view-0
+    (cond
+      (*hud-background-top-view-0-proc*
+        *hud-background-top-view-0-proc*
+        )
+      (*net-game-mgr*
+        (let ((v0-0 (ppointer->process (process-spawn
+                                         hud-background-top-view-0
+                                         :init hud-init-by-other
+                                         :name "hud-background-top-view-0"
+                                         :to *net-game-mgr*
+                                         )
+                                       )
+                    )
+              )
+          (when v0-0
+            (set! (-> (the-as hud-background-top-view-0 v0-0) inited-strings-count) 0)
+            0
+            )
+          v0-0
+          )
+        )
+      (else
+        (the-as process #f)
+        )
+      )
+    )
+  )
+
+(defmethod hide-during-grand-prix-totals? ((this hud-background-top-view-0))
+  #f
+  )
+
+(defmethod hide-during-high-scores? ((this hud-background-top-view-0))
+  #f
+  )
+
+(defmethod hide-during-in-game-menu? ((this hud-background-top-view-0))
+  #f
+  )
+
+(defmethod hide-during-letterbox? ((this hud-background-top-view-0))
+  #f
+  )
+
+(defmethod hide-during-cash-stats? ((this hud-background-top-view-0))
+  #f
+  )
+
+(defmethod hide-during-end-game-menu? ((this hud-background-top-view-0))
+  #f
+  )
+
+(defmethod hide-during-finish-mode? ((this hud-background-top-view-0))
+  #f
+  )
+
+(define *hud-background-top-view-1*
+  (new 'static 'boxed-array :type hud-item
+    (new 'static 'hud-item-group
+      :scale #x180
+      :flags (hud-item-flag center-x center-y)
+      :effect #f
+      :items (new 'static 'boxed-array :type hud-item (new 'static 'hud-results-background-item
+                                                 :position-y -30
+                                                 :scale #x100
+                                                 :effect #f
+                                                 :items (new 'static 'boxed-array :type hud-item
+                                                   (new 'static 'hud-item-sprite
+                                                     :alpha #xff
+                                                     :width 8
+                                                     :height 8
+                                                     :scale #x6000
+                                                     :effect #f
+                                                     :scale-y #xb3
+                                                     :color (new 'static 'vector4w :x 33 :y 26 :z 15 :w 64)
+                                                     :tex-id (new 'static 'texture-id :index #x3 :page #x1)
+                                                     )
+                                                   (new 'static 'hud-item-sprite
+                                                     :alpha #x80
+                                                     :width 8
+                                                     :height 8
+                                                     :scale #x6000
+                                                     :flags (hud-item-flag below-prev)
+                                                     :effect #f
+                                                     :scale-y #x1ba6
+                                                     :color (new 'static 'vector4w :x 32 :y 32 :z 32 :w 64)
+                                                     :tex-id (new 'static 'texture-id :index #x3 :page #x1)
+                                                     :sprite-flags (hud-sprite-flags hsf10)
+                                                     )
+                                                   (new 'static 'hud-item-sprite
+                                                     :alpha #xff
+                                                     :width 8
+                                                     :height 8
+                                                     :scale #x6000
+                                                     :flags (hud-item-flag below-prev)
+                                                     :effect #f
+                                                     :scale-y #xb3
+                                                     :color (new 'static 'vector4w :x 33 :y 26 :z 15 :w 64)
+                                                     :tex-id (new 'static 'texture-id :index #x3 :page #x1)
+                                                     )
+                                                   )
+                                                 )
+                                               )
+      )
+    )
+  )
+
+(define *hud-background-top-view-1-proc* (the-as hud-background-top-view-1 #f))
+
+(deftype hud-background-top-view-1 (in-game-hud)
+  ()
+  )
+
+
+;; WARN: Return type mismatch in-game-hud vs hud-background-top-view-1.
+(defmethod relocate ((this hud-background-top-view-1) (offset int))
+  (set! *hud-background-top-view-1-proc* this)
+  (if (nonzero? *hud-background-top-view-1-proc*)
+      (set! *hud-background-top-view-1-proc* (&+ *hud-background-top-view-1-proc* offset))
+      )
+  (the-as hud-background-top-view-1 ((method-of-type in-game-hud relocate) this offset))
+  )
+
+(defmethod init-callback ((this hud-background-top-view-1))
+  (set! (-> this items) *hud-background-top-view-1*)
+  (set! (-> this manager) (new 'static 'basic-manager))
+  (set! *hud-background-top-view-1-proc* this)
+  ((method-of-type in-game-hud init-callback) this)
+  (none)
+  )
+
+(defmethod deactivate ((this hud-background-top-view-1))
+  "Make a process dead, clean it up, remove it from the active pool, and return to dead pool."
+  (set! *hud-background-top-view-1-proc* #f)
+  ((method-of-type in-game-hud deactivate) this)
+  (none)
+  )
+
+(defmethod draw ((this hud-background-top-view-1))
+  (when *debug-hud*
+    (set! (-> this real-items) *hud-background-top-view-1*)
+    (init-callback this)
+    )
+  ((method-of-type in-game-hud draw) this)
+  (none)
+  )
+
+;; WARN: Return type mismatch process vs hud-background-top-view-1.
+(defun spawn-hud-background-top-view-1 ()
+  (the-as
+    hud-background-top-view-1
+    (cond
+      (*hud-background-top-view-1-proc*
+        *hud-background-top-view-1-proc*
+        )
+      (*net-game-mgr*
+        (let ((v0-0 (ppointer->process (process-spawn
+                                         hud-background-top-view-1
+                                         :init hud-init-by-other
+                                         :name "hud-background-top-view-1"
+                                         :to *net-game-mgr*
+                                         )
+                                       )
+                    )
+              )
+          (when v0-0
+            (set! (-> (the-as hud-background-top-view-1 v0-0) inited-strings-count) 0)
+            0
+            )
+          v0-0
+          )
+        )
+      (else
+        (the-as process #f)
+        )
+      )
+    )
+  )
+
+(defmethod hide-during-grand-prix-totals? ((this hud-background-top-view-1))
+  #f
+  )
+
+(defmethod hide-during-high-scores? ((this hud-background-top-view-1))
+  #f
+  )
+
+(defmethod hide-during-in-game-menu? ((this hud-background-top-view-1))
+  #f
+  )
+
+(defmethod hide-during-letterbox? ((this hud-background-top-view-1))
+  #f
+  )
+
+(defmethod hide-during-cash-stats? ((this hud-background-top-view-1))
+  #f
+  )
+
+(defmethod hide-during-end-game-menu? ((this hud-background-top-view-1))
+  #f
+  )
+
+(defmethod hide-during-finish-mode? ((this hud-background-top-view-1))
+  #f
+  )
+
+(define *hud-background-side-view-0*
+  (new 'static 'boxed-array :type hud-item
+    (new 'static 'hud-item-group
+      :scale #x100
+      :flags (hud-item-flag center-x center-y)
+      :effect #f
+      :items (new 'static 'boxed-array :type hud-item (new 'static 'hud-results-background-item
+                                                 :position-x -15
+                                                 :position-y -7
+                                                 :scale #x100
+                                                 :effect #f
+                                                 :items (new 'static 'boxed-array :type hud-item
+                                                   (new 'static 'hud-item-sprite
+                                                     :alpha #xff
+                                                     :width 8
+                                                     :height 8
+                                                     :scale #x3333
+                                                     :effect #f
+                                                     :scale-y #x100
+                                                     :color (new 'static 'vector4w :x 33 :y 26 :z 15 :w 64)
+                                                     :tex-id (new 'static 'texture-id :index #x3 :page #x1)
+                                                     )
+                                                   (new 'static 'hud-item-sprite
+                                                     :alpha #x80
+                                                     :width 8
+                                                     :height 8
+                                                     :scale #x3333
+                                                     :flags (hud-item-flag below-prev)
+                                                     :effect #f
+                                                     :scale-y #x2780
+                                                     :color (new 'static 'vector4w :x 32 :y 32 :z 32 :w 64)
+                                                     :tex-id (new 'static 'texture-id :index #x3 :page #x1)
+                                                     :sprite-flags (hud-sprite-flags hsf10)
+                                                     )
+                                                   (new 'static 'hud-item-sprite
+                                                     :alpha #xff
+                                                     :width 8
+                                                     :height 8
+                                                     :scale #x3333
+                                                     :flags (hud-item-flag below-prev)
+                                                     :effect #f
+                                                     :scale-y #x100
+                                                     :color (new 'static 'vector4w :x 33 :y 26 :z 15 :w 64)
+                                                     :tex-id (new 'static 'texture-id :index #x3 :page #x1)
+                                                     )
+                                                   )
+                                                 )
+                                               )
+      )
+    )
+  )
+
+(define *hud-background-side-view-0-proc* (the-as hud-background-side-view-0 #f))
+
+(deftype hud-background-side-view-0 (in-game-hud)
+  ()
+  )
+
+
+;; WARN: Return type mismatch in-game-hud vs hud-background-side-view-0.
+(defmethod relocate ((this hud-background-side-view-0) (offset int))
+  (set! *hud-background-side-view-0-proc* this)
+  (if (nonzero? *hud-background-side-view-0-proc*)
+      (set! *hud-background-side-view-0-proc* (&+ *hud-background-side-view-0-proc* offset))
+      )
+  (the-as hud-background-side-view-0 ((method-of-type in-game-hud relocate) this offset))
+  )
+
+(defmethod init-callback ((this hud-background-side-view-0))
+  (set! (-> this items) *hud-background-side-view-0*)
+  (set! (-> this manager) (new 'static 'basic-manager))
+  (set! *hud-background-side-view-0-proc* this)
+  ((method-of-type in-game-hud init-callback) this)
+  (none)
+  )
+
+(defmethod deactivate ((this hud-background-side-view-0))
+  "Make a process dead, clean it up, remove it from the active pool, and return to dead pool."
+  (set! *hud-background-side-view-0-proc* #f)
+  ((method-of-type in-game-hud deactivate) this)
+  (none)
+  )
+
+(defmethod draw ((this hud-background-side-view-0))
+  (when *debug-hud*
+    (set! (-> this real-items) *hud-background-side-view-0*)
+    (init-callback this)
+    )
+  ((method-of-type in-game-hud draw) this)
+  (none)
+  )
+
+;; WARN: Return type mismatch process vs hud-background-side-view-0.
+(defun spawn-hud-background-side-view-0 ()
+  (the-as
+    hud-background-side-view-0
+    (cond
+      (*hud-background-side-view-0-proc*
+        *hud-background-side-view-0-proc*
+        )
+      (*net-game-mgr*
+        (let ((v0-0 (ppointer->process (process-spawn
+                                         hud-background-side-view-0
+                                         :init hud-init-by-other
+                                         :name "hud-background-side-view-0"
+                                         :to *net-game-mgr*
+                                         )
+                                       )
+                    )
+              )
+          (when v0-0
+            (set! (-> (the-as hud-background-side-view-0 v0-0) inited-strings-count) 0)
+            0
+            )
+          v0-0
+          )
+        )
+      (else
+        (the-as process #f)
+        )
+      )
+    )
+  )
+
+(defmethod hide-during-grand-prix-totals? ((this hud-background-side-view-0))
+  #f
+  )
+
+(defmethod hide-during-high-scores? ((this hud-background-side-view-0))
+  #f
+  )
+
+(defmethod hide-during-in-game-menu? ((this hud-background-side-view-0))
+  #f
+  )
+
+(defmethod hide-during-letterbox? ((this hud-background-side-view-0))
+  #f
+  )
+
+(defmethod hide-during-cash-stats? ((this hud-background-side-view-0))
+  #f
+  )
+
+(defmethod hide-during-end-game-menu? ((this hud-background-side-view-0))
+  #f
+  )
+
+(defmethod hide-during-finish-mode? ((this hud-background-side-view-0))
+  #f
+  )
+
+(define *hud-background-side-view-1*
+  (new 'static 'boxed-array :type hud-item
+    (new 'static 'hud-item-group
+      :scale #x100
+      :flags (hud-item-flag center-x center-y)
+      :effect #f
+      :items (new 'static 'boxed-array :type hud-item (new 'static 'hud-results-background-item
+                                                 :position-x -15
+                                                 :position-y -7
+                                                 :scale #x100
+                                                 :effect #f
+                                                 :items (new 'static 'boxed-array :type hud-item
+                                                   (new 'static 'hud-item-sprite
+                                                     :alpha #xff
+                                                     :width 8
+                                                     :height 8
+                                                     :scale #x3333
+                                                     :effect #f
+                                                     :scale-y #x100
+                                                     :color (new 'static 'vector4w :x 33 :y 26 :z 15 :w 64)
+                                                     :tex-id (new 'static 'texture-id :index #x3 :page #x1)
+                                                     )
+                                                   (new 'static 'hud-item-sprite
+                                                     :alpha #x80
+                                                     :width 8
+                                                     :height 8
+                                                     :scale #x3333
+                                                     :flags (hud-item-flag below-prev)
+                                                     :effect #f
+                                                     :scale-y #x2780
+                                                     :color (new 'static 'vector4w :x 32 :y 32 :z 32 :w 64)
+                                                     :tex-id (new 'static 'texture-id :index #x3 :page #x1)
+                                                     :sprite-flags (hud-sprite-flags hsf10)
+                                                     )
+                                                   (new 'static 'hud-item-sprite
+                                                     :alpha #xff
+                                                     :width 8
+                                                     :height 8
+                                                     :scale #x3333
+                                                     :flags (hud-item-flag below-prev)
+                                                     :effect #f
+                                                     :scale-y #x100
+                                                     :color (new 'static 'vector4w :x 33 :y 26 :z 15 :w 64)
+                                                     :tex-id (new 'static 'texture-id :index #x3 :page #x1)
+                                                     )
+                                                   )
+                                                 )
+                                               )
+      )
+    )
+  )
+
+(define *hud-background-side-view-1-proc* (the-as hud-background-side-view-1 #f))
+
+(deftype hud-background-side-view-1 (in-game-hud)
+  ()
+  )
+
+
+;; WARN: Return type mismatch in-game-hud vs hud-background-side-view-1.
+(defmethod relocate ((this hud-background-side-view-1) (offset int))
+  (set! *hud-background-side-view-1-proc* this)
+  (if (nonzero? *hud-background-side-view-1-proc*)
+      (set! *hud-background-side-view-1-proc* (&+ *hud-background-side-view-1-proc* offset))
+      )
+  (the-as hud-background-side-view-1 ((method-of-type in-game-hud relocate) this offset))
+  )
+
+(defmethod init-callback ((this hud-background-side-view-1))
+  (set! (-> this items) *hud-background-side-view-1*)
+  (set! (-> this manager) (new 'static 'basic-manager))
+  (set! *hud-background-side-view-1-proc* this)
+  ((method-of-type in-game-hud init-callback) this)
+  (none)
+  )
+
+(defmethod deactivate ((this hud-background-side-view-1))
+  "Make a process dead, clean it up, remove it from the active pool, and return to dead pool."
+  (set! *hud-background-side-view-1-proc* #f)
+  ((method-of-type in-game-hud deactivate) this)
+  (none)
+  )
+
+(defmethod draw ((this hud-background-side-view-1))
+  (when *debug-hud*
+    (set! (-> this real-items) *hud-background-side-view-1*)
+    (init-callback this)
+    )
+  ((method-of-type in-game-hud draw) this)
+  (none)
+  )
+
+;; WARN: Return type mismatch process vs hud-background-side-view-1.
+(defun spawn-hud-background-side-view-1 ()
+  (the-as
+    hud-background-side-view-1
+    (cond
+      (*hud-background-side-view-1-proc*
+        *hud-background-side-view-1-proc*
+        )
+      (*net-game-mgr*
+        (let ((v0-0 (ppointer->process (process-spawn
+                                         hud-background-side-view-1
+                                         :init hud-init-by-other
+                                         :name "hud-background-side-view-1"
+                                         :to *net-game-mgr*
+                                         )
+                                       )
+                    )
+              )
+          (when v0-0
+            (set! (-> (the-as hud-background-side-view-1 v0-0) inited-strings-count) 0)
+            0
+            )
+          v0-0
+          )
+        )
+      (else
+        (the-as process #f)
+        )
+      )
+    )
+  )
+
+(defmethod hide-during-grand-prix-totals? ((this hud-background-side-view-1))
+  #f
+  )
+
+(defmethod hide-during-high-scores? ((this hud-background-side-view-1))
+  #f
+  )
+
+(defmethod hide-during-in-game-menu? ((this hud-background-side-view-1))
+  #f
+  )
+
+(defmethod hide-during-letterbox? ((this hud-background-side-view-1))
+  #f
+  )
+
+(defmethod hide-during-cash-stats? ((this hud-background-side-view-1))
+  #f
+  )
+
+(defmethod hide-during-end-game-menu? ((this hud-background-side-view-1))
+  #f
+  )
+
+(defmethod hide-during-finish-mode? ((this hud-background-side-view-1))
+  #f
+  )
+
+(defun spawn-hud-results-background ()
+  (case (-> *viewport-array* mode)
+    (((viewport-mode single))
+     (spawn-hud-background)
+     )
+    (((viewport-mode split-horizontal))
+     (if (zero? (view-get-active-index))
+         (spawn-hud-background-top-view-0)
+         (spawn-hud-background-top-view-1)
+         )
+     )
+    (((viewport-mode split-vertical))
+     (if (zero? (view-get-active-index))
+         (spawn-hud-background-side-view-0)
+         (spawn-hud-background-side-view-1)
+         )
+     )
+    )
+  )

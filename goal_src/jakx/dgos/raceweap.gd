@@ -4,5 +4,5 @@
   "tpage-3673.go"
   "tpage-3930.go"
   "saucer-ag.go"
-  "raceweap.o"
+  "raceweap.go"
  ))
