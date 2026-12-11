@@ -2,13 +2,9 @@
 // SPDX-License-Identifier: ISC
 #include "vagvoice.h"
 
-#include <stdexcept>
-
 #include "util.h"
 
 #include "common/log/log.h"
-
-#include "../common/voice.h"
 
 namespace snd {
 VoiceManager::VoiceManager(Synth& synth) : mSynth(synth) {
@@ -23,6 +19,8 @@ void VoiceManager::StartTone(std::shared_ptr<VagVoice> voice) {
 
   voice->SetVolume(left >> 1, right >> 1);
 
+  // Reverb is only used in unused menu sound effects so this could be fixed at some point but it's
+  // not really worth the trouble.
   if ((voice->tone.Flags & 0x10) != 0x0) {
     lg::warn("[989snd] reverb tone not handled");
   }
