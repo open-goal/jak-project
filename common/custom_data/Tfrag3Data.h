@@ -18,7 +18,7 @@ namespace tfrag3 {
 // - if changing any large things (vertices, vis, bvh, colors, textures) update get_memory_usage
 // - if adding a new category to the memory usage, update extract_level to print it.
 
-constexpr int TFRAG3_VERSION = 43;
+constexpr int TFRAG3_VERSION = 44;
 
 enum MemoryUsageCategory {
   TEXTURE,
@@ -473,6 +473,8 @@ struct HfragmentVertex {
 
 struct HfragmentCorner {
   math::Vector<float, 4> bsphere;
+  std::array<u32, 17> BucketLengths;
+  std::array<u32, 17> BucketIndexStarts;
   u32 vis_id = 0;
   u32 index_start = 0;
   u32 index_length = 0;
@@ -480,7 +482,6 @@ struct HfragmentCorner {
 };
 
 struct HfragmentBucket {
-  std::vector<u32> corners;
   std::array<u16, 16> montage_table;
   void serialize(Serializer& ser);
 };

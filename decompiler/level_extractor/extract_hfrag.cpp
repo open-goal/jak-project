@@ -37,10 +37,6 @@ void extract_hfrag(const level_tools::BspHeader& bsp, const TextureDB& tex_db, t
         corner_out.bsphere[i] = corner.data[i];
       }
       corner_out.vis_id = hfrag.vis_ids.at(ci);
-      const u32 v_data = hfrag.verts.at(vi);
-      const u16 v_packed = v_data >> 16;
-      const u16 bucket = v_packed >> 11;
-      hfrag_out.buckets.at(bucket).corners.push_back(ci);
     }
   }
 
@@ -54,6 +50,9 @@ void extract_hfrag(const level_tools::BspHeader& bsp, const TextureDB& tex_db, t
       auto& corner = hfrag_out.corners.at(ci);
       corner.index_start = hfrag_out.indices.size();
 
+      const u32 bucketCount = hfrag_out.buckets.size();
+      std::vector<std::vector<u32>> bucketIndices(bucketCount);
+
       // loop over quad rows which have lower vertex in vz
       for (int vz_offset = 0; vz_offset < kVertsPerCorner; vz_offset++) {
         const int vz = vz_corner_base + vz_offset;
@@ -64,9 +63,16 @@ void extract_hfrag(const level_tools::BspHeader& bsp, const TextureDB& tex_db, t
           // skip out of bound quads
           if (vx + 1 < kVertsPerEdge && vz + 1 < kVertsPerEdge) {
             corner.num_tris += 2;
+            const u32 tileData = hfrag.verts.at(vertex_xz_to_index(vx, vz));
+            const u16 packed = tileData >> 16;
+            const u32 bucket = packed >> 11;
+
+            for (int v = 0; v < 4; v++)
+              bucketIndices[bucket].push_back(hfrag_out.vertices.size() + v);
+            bucketIndices[bucket].push_back(UINT32_MAX);
+
             for (int qx = 0; qx < 2; qx++) {
               for (int qz = 0; qz < 2; qz++) {
-                hfrag_out.indices.push_back(hfrag_out.vertices.size());
                 int vi = vertex_xz_to_index(vx + qx, vz + qz);
                 const u32 data = hfrag.verts.at(vi);
                 auto& vert = hfrag_out.vertices.emplace_back();
@@ -81,6 +87,13 @@ void extract_hfrag(const level_tools::BspHeader& bsp, const TextureDB& tex_db, t
           }
         }
       }
+
+      for (int bucket = 0; bucket < hfrag_out.buckets.size(); bucket++) {
+        corner.BucketIndexStarts[bucket] = hfrag_out.indices.size();
+        corner.BucketLengths[bucket] = bucketIndices[bucket].size();
+        hfrag_out.indices.insert(hfrag_out.indices.end(), bucketIndices[bucket].begin(), bucketIndices[bucket].end());
+      }
+
       corner.index_length = hfrag_out.indices.size() - corner.index_start;
     }
   }

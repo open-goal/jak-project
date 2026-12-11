@@ -435,7 +435,6 @@ void ShrubTree::serialize(Serializer& ser) {
 }
 
 void HfragmentBucket::serialize(Serializer& ser) {
-  ser.from_pod_vector(&corners);
   ser.from_ptr(&montage_table);
 }
 
