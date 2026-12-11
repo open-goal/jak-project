@@ -37,15 +37,6 @@ struct RpcCallEndFunctionArg_W {
 };
 RpcCallEndFunctionArg_W RpcCallEndFunctionArgs_W[NUMBER_OF_RPC_CHANNELS];
 
-
-const s32 NUMBER_OF_RPC_CHANNEL_PAIRS = 6;
-struct RpcChannelIdPair_W {
-  int channel;
-  int id;
-};
-RpcChannelIdPair_W RpcChannels_W[NUMBER_OF_RPC_CHANNEL_PAIRS] = {
-    {1, 0xfab0}, {2, 0xfab1}, {3, 0xfab2}, {4, 0xfab3}, {5, 0xfab4}, {6, 0xfab5}};
-
 void kdgo_init_globals() {
   memset(x, 0, sizeof(x));
   memset(cd, 0, sizeof(cd));
@@ -240,21 +231,15 @@ s32 InitRPC() {
       //    return -1;
       //  }
       //}
-      for (int i = 0; i < NUMBER_OF_RPC_CHANNEL_PAIRS; i++) {
-        if (RpcBind(RpcChannels_W[i].channel, RpcChannels_W[i].id)) {
-          return -1;
-        }
-      }
-      RPC_Initialized_G = true;
-      return 0;
     }
   }
-  RpcBind(PLAYER_RPC_CHANNEL, PLAYER_RPC_ID[g_game_version]);
-  RpcBind(LOADER_RPC_CHANNEL, LOADER_RPC_ID[g_game_version]);
-  RpcBind(RAMDISK_RPC_CHANNEL, RAMDISK_RPC_ID[g_game_version]);
+  RpcBind(PLAYER_RPC_CHANNEL[g_game_version], PLAYER_RPC_ID[g_game_version]);
+  RpcBind(LOADER_RPC_CHANNEL[g_game_version], LOADER_RPC_ID[g_game_version]);
+  RpcBind(RAMDISK_RPC_CHANNEL[g_game_version], RAMDISK_RPC_ID[g_game_version]);
   RpcBind(DGO_RPC_CHANNEL[g_game_version], DGO_RPC_ID[g_game_version]);
-  RpcBind(STR_RPC_CHANNEL, STR_RPC_ID[g_game_version]);
-  RpcBind(PLAY_RPC_CHANNEL, PLAY_RPC_ID[g_game_version]);
+  RpcBind(STR_RPC_CHANNEL[g_game_version], STR_RPC_ID[g_game_version]);
+  RpcBind(PLAY_RPC_CHANNEL[g_game_version], PLAY_RPC_ID[g_game_version]);
+  RPC_Initialized_G = true;
   return 0;
 }
 
