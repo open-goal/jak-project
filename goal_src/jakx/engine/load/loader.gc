@@ -2646,6 +2646,10 @@
   0
   )
 
+;; og:preserve-this added for debugging
+(#when PC_PORT
+(define *gui-kick-str* #f))
+
 (defmethod update-connection ((this gui-control) (arg0 gui-connection) (arg1 process) (arg2 symbol))
   (local-vars (v1-77 symbol))
   (when (and (>= (the-as uint (-> arg0 channel)) (the-as uint 16))
@@ -2687,7 +2691,9 @@
             ((= s3-0 (gui-status ready))
              (case (shr (the-as int (-> arg0 channel)) 4)
                ((1 2)
-                (if (not (paused?))
+                ;; og:preserve-this added condition
+                (if (#if PC_PORT (or *gui-kick-str* (not (paused?)))
+                                 (not (paused?)))
                     (str-play-async
                       (-> arg0 name)
                       (-> arg0 id)

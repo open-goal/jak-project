@@ -400,27 +400,30 @@
        )
      )
     (('menu)
-     (set-master-mode (cond
-                        ((and *debug-segment* (cpad-hold? 0 l3) (cpad-pressed? 0 select start))
-                         'menu
-                         )
-                        ((cpad-hold? 0 select r2)
-                         (if *debug-segment*
-                             'pause
-                             *master-mode*
-                             )
-                         )
-                        ((cpad-hold? 0 r3 r2 triangle circle)
-                         'game
-                         )
-                        ((cpad-hold? 0 start)
-                         'game
-                         )
-                        (else
-                          *master-mode*
+     ;; og:preserve-this Let the popup menu code handle inputs instead of the code written for the original debug menu
+     (when (not *popup-menu-open*)
+       (set-master-mode (cond
+                          ((and *debug-segment* (cpad-hold? 0 l3) (cpad-pressed? 0 select start))
+                           'menu
+                           )
+                          ((cpad-hold? 0 select r2)
+                           (if *debug-segment*
+                               'pause
+                               *master-mode*
+                               )
+                           )
+                          ((cpad-hold? 0 r3 r2 triangle circle)
+                           'game
+                           )
+                          ((cpad-hold? 0 start)
+                           'game
+                           )
+                          (else
+                            *master-mode*
+                            )
                           )
                         )
-                      )
+       )
      (set! *pause-lock* #f)
      )
     (('pause)
@@ -2390,7 +2393,9 @@
       (if *display-color-bars*
           (draw-color-bars *blit-displays-work*)
           )
-      (*menu-hook*)
+      ;; og:preserve-this Let the popup menu code handle inputs instead of the code written for the original debug menu
+      (when (not *popup-menu-open*)
+        (*menu-hook*))
       (load-level-text-files -1)
       (dotimes (s5-15 3)
         (when (-> *screen-filter-array* s5-15 draw?)
@@ -2467,6 +2472,9 @@
         0
         )
       (end-display arg0)
+      ;; og:preserve-this push text below the imgui bar if it's currently open
+      (when (pc-is-imgui-visible?)
+        (format *stdcon* "~%~%"))
       (display-frame-finish arg0)
       )
     (display-sync arg0)
@@ -2645,6 +2653,11 @@
           )
         0
         )
+      ;; og:preserve-this run the pc port hooks and code
+      (#when PC_PORT
+        (update *pc-settings*)
+        (if (and *display-sha* *debug-segment*)
+            (draw-build-revision)))
       )
     )
   (set! *dproc* #f)
