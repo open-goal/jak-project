@@ -28,6 +28,15 @@
 
 (define-extern *keybd-ungetc* uint)
 
+;; +++layout-select
+(defenum layout-select
+  :type int32
+  (lower    0)
+  (upper    1)
+  (symbols  2)
+  )
+;; ---layout-select
+
 ;; DECOMP BEGINS
 
 (defun cpad-or-kbd-pressed-var? ((arg0 uint) (arg1 pad-buttons))
@@ -370,7 +379,7 @@
    (down-count     int32)
    (left-count     int32)
    (right-count    int32)
-   (layout-select  int32)
+   (layout-select  layout-select)
    (pad            uint32)
    (screen-pos-x   int32)
    (screen-pos-y   int32)
@@ -385,13 +394,13 @@
     cancel
     )
   (:methods
-    (keyboard-control-method-53 (_type_) int)
+    (try-add-space-char (_type_) int)
     (keyboard-control-method-54 (_type_) int)
     )
   )
 
 
-(defmethod keyboard-control-method-53 ((this keyboard-control))
+(defmethod try-add-space-char ((this keyboard-control))
   (when (and (logtest? (-> this flags) (keyboard-control-flag allow-space))
              (< (length (-> this name)) (-> this max-chars))
              )
@@ -415,8 +424,8 @@
         )
       )
     )
-  (when (and (= (length (-> this name)) 1) (= (-> this layout-select) 1))
-    (set! (-> this layout-select) 0)
+  (when (and (= (length (-> this name)) 1) (= (-> this layout-select) (layout-select upper)))
+    (set! (-> this layout-select) (layout-select lower))
     0
     )
   )
@@ -531,99 +540,95 @@
 
 (defmethod keyboard-control-method-54 ((this keyboard-control))
   (when (cpad-pressed? 0 l2)
-    (let ((v1-5 (-> this layout-select)))
-      (cond
-        ((zero? v1-5)
-         (set! (-> this layout-select) 1)
-         (let ((v1-8 (make-sound-instance snd-case-toggle (new 'static 'sound-id) (the-as handle #f))))
-           (cond
-             (v1-8
-               (logior! (-> v1-8 flags) (sound-spec-flag needs-update non-positional))
-               (-> v1-8 id)
-               )
-             (else
-               0
-               )
+    (case (-> this layout-select)
+      (((layout-select lower))
+       (set! (-> this layout-select) (layout-select upper))
+       (let ((v1-8 (make-sound-instance snd-case-toggle (new 'static 'sound-id) (the-as handle #f))))
+         (cond
+           (v1-8
+             (logior! (-> v1-8 flags) (sound-spec-flag needs-update non-positional))
+             (-> v1-8 id)
+             )
+           (else
+             0
              )
            )
          )
-        ((= v1-5 1)
-         (set! (-> this layout-select) 0)
-         (let ((v1-12 (make-sound-instance snd-case-toggle (new 'static 'sound-id) (the-as handle #f))))
-           (cond
-             (v1-12
-               (logior! (-> v1-12 flags) (sound-spec-flag needs-update non-positional))
-               (-> v1-12 id)
-               )
-             (else
-               0
-               )
+       )
+      (((layout-select upper))
+       (set! (-> this layout-select) (layout-select lower))
+       (let ((v1-12 (make-sound-instance snd-case-toggle (new 'static 'sound-id) (the-as handle #f))))
+         (cond
+           (v1-12
+             (logior! (-> v1-12 flags) (sound-spec-flag needs-update non-positional))
+             (-> v1-12 id)
+             )
+           (else
+             0
              )
            )
          )
-        ((= v1-5 2)
-         (set! (-> this layout-select) 1)
-         (let ((v1-18 (make-sound-instance snd-case-toggle (new 'static 'sound-id) (the-as handle #f))))
-           (cond
-             (v1-18
-               (logior! (-> v1-18 flags) (sound-spec-flag needs-update non-positional))
-               (-> v1-18 id)
-               )
-             (else
-               0
-               )
+       )
+      (((layout-select symbols))
+       (set! (-> this layout-select) (layout-select upper))
+       (let ((v1-18 (make-sound-instance snd-case-toggle (new 'static 'sound-id) (the-as handle #f))))
+         (cond
+           (v1-18
+             (logior! (-> v1-18 flags) (sound-spec-flag needs-update non-positional))
+             (-> v1-18 id)
+             )
+           (else
+             0
              )
            )
          )
-        )
+       )
       )
     )
   (when (cpad-pressed? 0 r2)
-    (let ((v1-26 (-> this layout-select)))
-      (cond
-        ((zero? v1-26)
-         (set! (-> this layout-select) 2)
-         (let ((v1-29 (make-sound-instance snd-case-toggle (new 'static 'sound-id) (the-as handle #f))))
-           (cond
-             (v1-29
-               (logior! (-> v1-29 flags) (sound-spec-flag needs-update non-positional))
-               (-> v1-29 id)
-               )
-             (else
-               0
-               )
+    (case (-> this layout-select)
+      (((layout-select lower))
+       (set! (-> this layout-select) (layout-select symbols))
+       (let ((v1-29 (make-sound-instance snd-case-toggle (new 'static 'sound-id) (the-as handle #f))))
+         (cond
+           (v1-29
+             (logior! (-> v1-29 flags) (sound-spec-flag needs-update non-positional))
+             (-> v1-29 id)
+             )
+           (else
+             0
              )
            )
          )
-        ((= v1-26 1)
-         (set! (-> this layout-select) 2)
-         (let ((v1-34 (make-sound-instance snd-case-toggle (new 'static 'sound-id) (the-as handle #f))))
-           (cond
-             (v1-34
-               (logior! (-> v1-34 flags) (sound-spec-flag needs-update non-positional))
-               (-> v1-34 id)
-               )
-             (else
-               0
-               )
+       )
+      (((layout-select upper))
+       (set! (-> this layout-select) (layout-select symbols))
+       (let ((v1-34 (make-sound-instance snd-case-toggle (new 'static 'sound-id) (the-as handle #f))))
+         (cond
+           (v1-34
+             (logior! (-> v1-34 flags) (sound-spec-flag needs-update non-positional))
+             (-> v1-34 id)
+             )
+           (else
+             0
              )
            )
          )
-        ((= v1-26 2)
-         (set! (-> this layout-select) 0)
-         (let ((v1-39 (make-sound-instance snd-case-toggle (new 'static 'sound-id) (the-as handle #f))))
-           (cond
-             (v1-39
-               (logior! (-> v1-39 flags) (sound-spec-flag needs-update non-positional))
-               (-> v1-39 id)
-               )
-             (else
-               0
-               )
+       )
+      (((layout-select symbols))
+       (set! (-> this layout-select) (layout-select lower))
+       (let ((v1-39 (make-sound-instance snd-case-toggle (new 'static 'sound-id) (the-as handle #f))))
+         (cond
+           (v1-39
+             (logior! (-> v1-39 flags) (sound-spec-flag needs-update non-positional))
+             (-> v1-39 id)
+             )
+           (else
+             0
              )
            )
          )
-        )
+       )
       )
     )
   (cond
@@ -855,7 +860,7 @@
     (set! (-> self right-count) 0)
     (logclear! (-> *cpad-list* cpads 0 button0-abs 0) (pad-buttons x))
     (logclear! (-> *cpad-list* cpads 0 button0-rel 0) (pad-buttons x))
-    (set! (-> self layout-select) 1)
+    (set! (-> self layout-select) (layout-select upper))
     )
   :trans (behavior ()
     (let ((s5-0 (keybd-read-ascii)))
@@ -1037,7 +1042,7 @@
             )
           )
         (if (cpad-pressed? 0 r1)
-            (keyboard-control-method-53 self)
+            (try-add-space-char self)
             )
         (when (cpad-pressed? 0 x)
           (let ((s4-1 (-> *keyboard-layout-default* (-> self selected))))
@@ -1076,103 +1081,99 @@
                  )
                )
               ((= (-> s4-1 tid) 1631)
-               (let ((v1-161 (-> self layout-select)))
-                 (cond
-                   ((zero? v1-161)
-                    (set! (-> self layout-select) 1)
-                    (let ((v1-164 (make-sound-instance snd-case-toggle (new 'static 'sound-id) (the-as handle #f))))
-                      (cond
-                        (v1-164
-                          (logior! (-> v1-164 flags) (sound-spec-flag needs-update non-positional))
-                          (-> v1-164 id)
-                          )
-                        (else
-                          0
-                          )
+               (case (-> self layout-select)
+                 (((layout-select lower))
+                  (set! (-> self layout-select) (layout-select upper))
+                  (let ((v1-164 (make-sound-instance snd-case-toggle (new 'static 'sound-id) (the-as handle #f))))
+                    (cond
+                      (v1-164
+                        (logior! (-> v1-164 flags) (sound-spec-flag needs-update non-positional))
+                        (-> v1-164 id)
+                        )
+                      (else
+                        0
                         )
                       )
                     )
-                   ((= v1-161 1)
-                    (set! (-> self layout-select) 0)
-                    (let ((v1-168 (make-sound-instance snd-case-toggle (new 'static 'sound-id) (the-as handle #f))))
-                      (cond
-                        (v1-168
-                          (logior! (-> v1-168 flags) (sound-spec-flag needs-update non-positional))
-                          (-> v1-168 id)
-                          )
-                        (else
-                          0
-                          )
+                  )
+                 (((layout-select upper))
+                  (set! (-> self layout-select) (layout-select lower))
+                  (let ((v1-168 (make-sound-instance snd-case-toggle (new 'static 'sound-id) (the-as handle #f))))
+                    (cond
+                      (v1-168
+                        (logior! (-> v1-168 flags) (sound-spec-flag needs-update non-positional))
+                        (-> v1-168 id)
+                        )
+                      (else
+                        0
                         )
                       )
                     )
-                   ((= v1-161 2)
-                    (set! (-> self layout-select) 1)
-                    (let ((v1-174 (make-sound-instance snd-case-toggle (new 'static 'sound-id) (the-as handle #f))))
-                      (cond
-                        (v1-174
-                          (logior! (-> v1-174 flags) (sound-spec-flag needs-update non-positional))
-                          (-> v1-174 id)
-                          )
-                        (else
-                          0
-                          )
+                  )
+                 (((layout-select symbols))
+                  (set! (-> self layout-select) (layout-select upper))
+                  (let ((v1-174 (make-sound-instance snd-case-toggle (new 'static 'sound-id) (the-as handle #f))))
+                    (cond
+                      (v1-174
+                        (logior! (-> v1-174 flags) (sound-spec-flag needs-update non-positional))
+                        (-> v1-174 id)
+                        )
+                      (else
+                        0
                         )
                       )
                     )
-                   )
+                  )
                  )
                )
               ((= (-> s4-1 tid) 3646)
-               (let ((v1-179 (-> self layout-select)))
-                 (cond
-                   ((zero? v1-179)
-                    (set! (-> self layout-select) 2)
-                    (let ((v1-182 (make-sound-instance snd-case-toggle (new 'static 'sound-id) (the-as handle #f))))
-                      (cond
-                        (v1-182
-                          (logior! (-> v1-182 flags) (sound-spec-flag needs-update non-positional))
-                          (-> v1-182 id)
-                          )
-                        (else
-                          0
-                          )
+               (case (-> self layout-select)
+                 (((layout-select lower))
+                  (set! (-> self layout-select) (layout-select symbols))
+                  (let ((v1-182 (make-sound-instance snd-case-toggle (new 'static 'sound-id) (the-as handle #f))))
+                    (cond
+                      (v1-182
+                        (logior! (-> v1-182 flags) (sound-spec-flag needs-update non-positional))
+                        (-> v1-182 id)
+                        )
+                      (else
+                        0
                         )
                       )
                     )
-                   ((= v1-179 1)
-                    (set! (-> self layout-select) 2)
-                    (let ((v1-187 (make-sound-instance snd-case-toggle (new 'static 'sound-id) (the-as handle #f))))
-                      (cond
-                        (v1-187
-                          (logior! (-> v1-187 flags) (sound-spec-flag needs-update non-positional))
-                          (-> v1-187 id)
-                          )
-                        (else
-                          0
-                          )
+                  )
+                 (((layout-select upper))
+                  (set! (-> self layout-select) (layout-select symbols))
+                  (let ((v1-187 (make-sound-instance snd-case-toggle (new 'static 'sound-id) (the-as handle #f))))
+                    (cond
+                      (v1-187
+                        (logior! (-> v1-187 flags) (sound-spec-flag needs-update non-positional))
+                        (-> v1-187 id)
+                        )
+                      (else
+                        0
                         )
                       )
                     )
-                   ((= v1-179 2)
-                    (set! (-> self layout-select) 0)
-                    (let ((v1-192 (make-sound-instance snd-case-toggle (new 'static 'sound-id) (the-as handle #f))))
-                      (cond
-                        (v1-192
-                          (logior! (-> v1-192 flags) (sound-spec-flag needs-update non-positional))
-                          (-> v1-192 id)
-                          )
-                        (else
-                          0
-                          )
+                  )
+                 (((layout-select symbols))
+                  (set! (-> self layout-select) (layout-select lower))
+                  (let ((v1-192 (make-sound-instance snd-case-toggle (new 'static 'sound-id) (the-as handle #f))))
+                    (cond
+                      (v1-192
+                        (logior! (-> v1-192 flags) (sound-spec-flag needs-update non-positional))
+                        (-> v1-192 id)
+                        )
+                      (else
+                        0
                         )
                       )
                     )
-                   )
+                  )
                  )
                )
               ((= (-> s4-1 tid) 1629)
-               (keyboard-control-method-53 self)
+               (try-add-space-char self)
                )
               ((nonzero? (-> s4-1 data (-> self layout-select)))
                (when (< (length (-> self name)) (-> self max-chars))
@@ -1242,8 +1243,8 @@
              (format (-> self name) "~C" s5-0)
              )
             )
-          (when (and (= (length (-> self name)) 1) (= (-> self layout-select) 1))
-            (set! (-> self layout-select) 0)
+          (when (and (= (length (-> self name)) 1) (= (-> self layout-select) (layout-select upper)))
+            (set! (-> self layout-select) (layout-select lower))
             0
             )
           )
