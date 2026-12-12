@@ -143,6 +143,7 @@
 
 (defmacro build-actor (name &key (gen-mesh #f) &key (force-run #f) &key (texture-bucket 0) &key (framerate 60.0) &key (master-art-group #f) &key (master-ag-map ()) &key (joint-channel 6))
   (let* ((path (string-append "custom_assets/jak2/models/custom_levels/" name ".glb")))
+    (hash-table-set! *file-entry-map* (string-append name "-ag.go") #f) ;; Update the map so this file isn't processed again
     `(defstep :in '(,path ,gen-mesh ,force-run ,texture-bucket ,framerate ,master-art-group ,master-ag-map ,joint-channel)
               :tool 'build-actor2
               :out '(,(string-append "$OUT/obj/" name "-ag.go")))))
@@ -200,8 +201,7 @@
     (let ((dgo-name (car dgo-data))
           (files (cadr dgo-data))
           (gsrc-seq-args '())
-          (textures '())
-          (gos '()))
+          (textures '()))
       ;; create the dgo step
       (cgo dgo-name dgo-file-name)
       ;; Now we iterate through the list of files, skipping ones we've already processed
@@ -232,28 +232,48 @@
                         (set! gsrc-seq-args (cons gsrc-path gsrc-seq-args)))
                       )
                     ))
+               ;; Update the map so this file isn't processed again
+               (hash-table-set! *file-entry-map* file-name #f)
                )
               ((string-starts-with? file-name "tpage-")
                ;; copy textures
                (let ((tpage-id (second (string-split (symbol->string (first (string-split file-name "."))) "-"))))
-                (set! textures (cons tpage-id textures))))
+                (set! textures (cons tpage-id textures))
+               ;; Update the map so this file isn't processed again
+               (hash-table-set! *file-entry-map* file-name #f)))
               ((string-ends-with? file-name ".go")
-               ;; copy art files
-               (set! gos (cons (stem file-name) gos))))
-            ;; Update the map so this file isn't processed again
-            (hash-table-set! *file-entry-map* file-name #f)))
+               ;; add art files to be copied (dont update *file-entry-map* yet)
+               (set! *cgo-objs-to-copy* (cons (stem file-name) *cgo-objs-to-copy*))))
+            ))
         (set! files (cdr files)))
       ;; TODO - need an `append`!, reverse lists by re-cons'ing them for now
       (set! gsrc-seq-args (reverse-list gsrc-seq-args))
       (set! textures (reverse-list textures))
-      (set! gos (reverse-list gos))
       `(begin
         ;; macros can't return nothing, so these macros assume they will be given a non-empty list
         (when (not (null? '(,@gsrc-seq-args)))
           (goal-src-sequence "" :deps ,(eval deps) ,@gsrc-seq-args))
         (when (not (null? '(,@textures)))
-          (copy-textures ,@textures))
-        (when (not (null? '(,@gos)))
-          (copy-gos ,@gos)))
+          (copy-textures ,@textures)))
       )
     ))
+
+(defmacro copy-all-cgo-objs ()
+  (let ((gos '()))
+    (while (not (null? *cgo-objs-to-copy*))
+      (let ((file-name (car *cgo-objs-to-copy*)))
+        ;; Check to see if we've already handled this file (e.g. common build-actor)
+        (when (not (car (hash-table-try-ref *file-entry-map* file-name)))
+          ;; Update the map so this file isn't processed again
+          (hash-table-set! *file-entry-map* file-name #f)
+          (set! gos (cons file-name gos))
+          )
+        )
+      (set! *cgo-objs-to-copy* (cdr *cgo-objs-to-copy*))
+      )
+    (set! gos (reverse-list gos))
+    `(begin
+      (when (not (null? '(,@gos)))
+        (copy-gos ,@gos)))
+    )
+  )

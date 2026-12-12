@@ -60,6 +60,7 @@
 (define *all-vag* '())
 (define *all-screens* '())
 (define *all-gc* '())
+(define *cgo-objs-to-copy* '())
 
 (define *file-entry-map* (make-string-hash-table))
 
@@ -484,6 +485,14 @@
 ;; ;; requires a .glb model file in custom_assets/jakx/models/custom_levels
 ;; ;; to also generate a collide-mesh, add :gen-mesh #t
 ;; (build-actor "test-actor" :gen-mesh #t)
+
+;;;;;;;;;;;;;;;;;;;;;
+;; ART OBJS
+;;;;;;;;;;;;;;;;;;;;;
+
+;; copy art objects from all the cgo files (populated in cgo-file)
+;; this should run after any build-actor for common custom actors (ones added to custom_assets/jakx/models/common and game.gd)
+(copy-all-cgo-objs)
 
 ;;;;;;;;;;;;;;;;;;;;;
 ;; ANIMATIONS
