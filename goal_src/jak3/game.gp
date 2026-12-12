@@ -59,6 +59,7 @@
 (define *all-vag* '())
 (define *all-screens* '())
 (define *all-gc* '())
+(define *cgo-objs-to-copy* '())
 
 (define *file-entry-map* (make-string-hash-table))
 
@@ -426,6 +427,14 @@
 ;; - joint-channel: how many joint channels the actor should have. defaults to 6.
 ;; more complicated actors like jak that make a lot of use of animation blending can have 24+ channels.
 (build-actor "test-actor" :gen-mesh #t)
+
+;;;;;;;;;;;;;;;;;;;;;
+;; ART OBJS
+;;;;;;;;;;;;;;;;;;;;;
+
+;; copy art objects from all the cgo files (populated in cgo-file)
+;; this should run after any build-actor for common custom actors (ones added to custom_assets/jak3/models/common and game.gd)
+(copy-all-cgo-objs)
 
 ;;;;;;;;;;;;;;;;;;;;;
 ;; ANIMATIONS
