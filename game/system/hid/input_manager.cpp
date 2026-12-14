@@ -109,10 +109,12 @@ void InputManager::refresh_device_list() {
         // For example, if you previous set your PS5 controller to be port 0, then even
         // if another controller is detected first, the PS5 controller should be assigned as
         // expected.
-        if (m_settings->controller_port_mapping.find(controller->get_guid()) !=
-            m_settings->controller_port_mapping.end()) {
+        auto settings_controller_port_mapping =
+            m_settings->controller_port_mapping.find(controller->get_guid());
+        if (settings_controller_port_mapping != m_settings->controller_port_mapping.end() &&
+            !m_controller_port_mapping.contains(settings_controller_port_mapping->second)) {
           // Though it's possible for a user to assign multiple controllers to the same port, so the
-          // last one wins
+          // *first* one wins
           m_controller_port_mapping[m_settings->controller_port_mapping.at(
               controller->get_guid())] = i;
         } else {
