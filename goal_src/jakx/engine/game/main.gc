@@ -2479,7 +2479,10 @@
       )
     (display-sync arg0)
     ;; og:preserve-this
-    (when #t ; (not (-> *setting-control* user-current mpeg-mode?))
+    (when (and (-> *setting-control* user-current mpeg-mode?) *debug-segment*)
+      (start-frame! (-> arg0 frames (-> arg0 on-screen) profile-array data 0))
+      )
+    (when (not (-> *setting-control* user-current mpeg-mode?))
       (when *debug-segment*
         (start-frame! (-> arg0 frames (-> arg0 on-screen) profile-array data 0))
         (-> *perf-stats* data)
@@ -2656,8 +2659,9 @@
       ;; og:preserve-this run the pc port hooks and code
       (#when PC_PORT
         (update *pc-settings*)
-        (if (and *display-sha* *debug-segment*)
-            (draw-build-revision)))
+        (if (and *display-sha* *debug-segment* (not (-> *setting-control* user-current mpeg-mode?)))
+            (draw-build-revision))
+            )
       )
     )
   (set! *dproc* #f)
