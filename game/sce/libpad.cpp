@@ -65,17 +65,17 @@ int scePadRead(int port, int /*slot*/, u8* rdata) {
   cpad->valid = 0;  // success
 
   cpad->status = 0x70 /* (dualshock2) */ | (20 / 2); /* (dualshock2 data size) */
-
+  auto input_manager = Display::GetMainDisplay()->get_input_manager();
   std::optional<std::shared_ptr<PadData>> pad_data = std::nullopt;
   if (Display::GetMainDisplay()) {
     if (Gfx::g_debug_settings.treat_pad0_as_pad1) {
       if (port == 0) {
-        pad_data = Display::GetMainDisplay()->get_input_manager()->get_current_data(1);
+        pad_data = input_manager->get_current_data(1);
       } else {
-        pad_data = Display::GetMainDisplay()->get_input_manager()->get_current_data(0);
+        pad_data = input_manager->get_current_data(0);
       }
     } else {
-      pad_data = Display::GetMainDisplay()->get_input_manager()->get_current_data(port);
+      pad_data = input_manager->get_current_data(port);
     }
   }
 

@@ -109,6 +109,7 @@ class InputManager {
   // Also these are generally waiting for a response and...OpenGOAL does not have an async/await
   // pattern!
   int get_num_controllers() const { return m_available_controllers.size(); }
+  int get_num_ports() const { return m_controller_port_mapping.empty() ? 1 : m_controller_port_mapping.size(); }
   std::string get_controller_name(const int controller_id);
   std::string get_current_bind(const int port,
                                const InputDeviceType device_type,
@@ -116,6 +117,7 @@ class InputManager {
                                const int input_idx,
                                const bool analog_for_minimum);
   int get_controller_index(const int port);
+  std::shared_ptr<GameController> get_controller_for_port(int port);
   void set_controller_for_port(const int controller_id, const int port);
   bool controller_has_led(const int port);
   bool controller_has_rumble(const int port);

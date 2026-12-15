@@ -158,30 +158,33 @@ void OpenGlDebugGui::draw(const DmaStats& dma_stats) {
       ImGui::Separator();
       ImGui::Checkbox("Treat Controller Port 0 as Port 1",
                       &Gfx::g_debug_settings.treat_pad0_as_pad1);
-      auto is_keyboard_enabled =
-          Display::GetMainDisplay()->get_input_manager()->is_keyboard_enabled();
+      auto input_manager = Display::GetMainDisplay()->get_input_manager();
+      auto is_keyboard_enabled = input_manager->is_keyboard_enabled();
       if (ImGui::Checkbox("Enable Keyboard (forced on if no controllers detected)",
                           &is_keyboard_enabled)) {
-        Display::GetMainDisplay()->get_input_manager()->enable_keyboard(is_keyboard_enabled);
+        input_manager->enable_keyboard(is_keyboard_enabled);
       }
-      for (int port = 0; port < 1; port++) {
+      auto num_ports = input_manager->get_num_ports();
+      for (int port = 0; port < num_ports; port++) {
         const auto label = fmt::format("Selected Controller (Port {})", port);
         if (ImGui::TreeNode(label.c_str())) {
-          const auto num_controllers =
-              Display::GetMainDisplay()->get_input_manager()->get_num_controllers();
+          bool noController = input_manager->get_controller_index(port) == -1;
+          if (ImGui::RadioButton("None", noController)){
+            input_manager->set_controller_for_port(-1, port);
+          }
+          //if (ImGui::RadioButton("Keyboard"))
           std::unordered_map<std::string, int> controller_name_counts;
+          const auto num_controllers = input_manager->get_num_controllers();
           for (int i = 0; i < num_controllers; i++) {
-            const auto controller_name =
-                Display::GetMainDisplay()->get_input_manager()->get_controller_name(i);
+            const auto controller_name = input_manager->get_controller_name(i);
             int count = controller_name_counts[controller_name]++;
             std::string display_name = controller_name;
             if (count > 0) {
               display_name = fmt::format("{} ({})", display_name, count);
             }
-            auto is_controller_active =
-                Display::GetMainDisplay()->get_input_manager()->get_controller_index(port) == i;
+            auto is_controller_active = input_manager->get_controller_index(port) == i;
             if (ImGui::RadioButton(display_name.c_str(), is_controller_active)) {
-              Display::GetMainDisplay()->get_input_manager()->set_controller_for_port(i, port);
+              input_manager->set_controller_for_port(i, port);
             }
           }
           ImGui::TreePop();
