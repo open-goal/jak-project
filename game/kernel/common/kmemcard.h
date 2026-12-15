@@ -13,6 +13,7 @@ void kmemcard_init_globals();
 
 constexpr PerGameVersion<s32> SAVE_SIZE(692, 1204, 1060, 984);  // 691 for jak 1 v1
 constexpr PerGameVersion<s32> BANK_SIZE(0x10000, 0x20000, 0x1e000, 0x6400);
+constexpr PerGameVersion<u32> MEM_CARD_MAGIC(0x12345678, 0x12345678, 0x12345678, 0xC0DFACED);
 constexpr PerGameVersion<s32> SUMMARY_SIZE(64, 64, 64, 96);
 constexpr s32 MAX_SUMMARY_SIZE = 96;
 
