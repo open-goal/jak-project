@@ -11,8 +11,9 @@ bool looks_like_distort_frame_data(const DmaFollower& dma) {
          dma.current_tag_vifcode1().kind == VifCode::Kind::UNPACK_V4_32;
 }
 
-constexpr int SPRITE_RENDERER_MAX_DISTORT_SPRITES =
-    256 * 12;  // size of sprite-aux-list in GOAL code * SPRITE_MAX_AMOUNT_MULT
+// size of largest sprite-aux-list in GOAL code * SPRITE_MAX_AMOUNT_MULT
+// jak x has 384 slots vs 256 in jak 2/3
+constexpr int SPRITE_RENDERER_MAX_DISTORT_SPRITES = 384 * 12;
 }  // namespace
 
 void Sprite3::opengl_setup_distort() {

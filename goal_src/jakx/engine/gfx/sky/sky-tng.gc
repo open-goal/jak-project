@@ -25,6 +25,26 @@
 ;; WARN: Return type mismatch pointer vs none.
 ;; ERROR: Function may read a register that is not set: ra
 ;; ERROR: Unsupported inline assembly instruction kind - [jr ra]
+;; og:preserve-this
+(defun update-pc-sky-scaling ()
+  "Update values in sky-work so the moon/sun don't look stretched."
+  (let ((scale-factor (if (-> *pc-settings* use-vis?)
+                          1.0
+                          (-> *video-params* relative-x-scale))))
+    (set! (-> *sky-work* sun-coords 0 x) (* scale-factor -267.0))
+    (set! (-> *sky-work* sun-coords 1 x) (* scale-factor 267.0))
+    (set! (-> *sky-work* green-coords 0 x) (* scale-factor -126.0))
+    (set! (-> *sky-work* green-coords 1 x) (* scale-factor 126.0))
+    (set! (-> *sky-work* moon0-coords 0 x) (* scale-factor -357.0))
+    (set! (-> *sky-work* moon0-coords 1 x) (* scale-factor 357.0))
+    (set! (-> *sky-work* moon1-coords 0 x) (* scale-factor -1207.0))
+    (set! (-> *sky-work* moon1-coords 1 x) (* scale-factor 1207.0))
+    (set! (-> *sky-work* moon2-coords 0 x) (* scale-factor -232.0))
+    (set! (-> *sky-work* moon2-coords 1 x) (* scale-factor 232.0))
+    )
+  (none)
+  )
+
 (defun close-sky-buffer ((arg0 dma-buffer))
   "Close DMA buffer for large polygon drawing."
   (local-vars (ra-0 none))
@@ -618,6 +638,8 @@
 
 (defmethod draw-erase ((this sky-work))
   (local-vars (v0-23 pointer))
+  ;; og:preserve-this
+  (update-pc-sky-scaling)
   (rlet ((vf27 :class vf))
     (let ((s0-0 #f))
       (dotimes (v1-0 (-> *level* length))

@@ -739,6 +739,8 @@ void OpenGLRenderer::init_bucket_renderers_jakx() {
         init_bucket_renderer<TextureUploadHandler>("tex-warp", BucketCategory::TEX,
                                                    BucketId::TEX_WARP, m_texture_animator);
       }
+      init_bucket_renderer<Warp>(fmt::format("generic-warp-vp{}", vp), BucketCategory::GENERIC,
+                                 VP_BUCKET(GENERIC_WARP), m_generic2);
     }
 #undef VP_BUCKET
     m_init_viewport = -1;

@@ -279,6 +279,10 @@
        (!= (-> this text a3-1 id) arg0)
        )
      (cond
+       ;; og:preserve-this added fallback to english if the string is not found
+       ((and (with-pc *fallback-text-lookup?*) *fallback-text* (!= this *fallback-text*))
+        (lookup-text! *fallback-text* arg0 arg1)
+        )
        (arg1
          (the-as string #f)
          )
@@ -401,7 +405,11 @@
                      )
                    (!= (-> this text v1-2 id) arg0)
                    )
-                 0
+                 ;; og:preserve-this added fallback to english if the string is not found
+                 (if (and (with-pc *fallback-text-lookup?*) *fallback-text* (!= this *fallback-text*))
+                     (lookup-text-length *fallback-text* arg0 arg1)
+                     0
+                     )
                  )
                 ((= (-> this language-id) 7)
                  (cond
@@ -450,7 +458,9 @@
 (defmethod lookup-text ((this level) (arg0 text-id) (arg1 symbol))
   (let ((v1-0 *common-text*))
     (dotimes (a3-0 (-> this loaded-text-info-count))
-      (if (= (-> this loaded-text-info a3-0 language-id) (-> *setting-control* user-current language))
+      ;; og:preserve-this added
+      (if (= (-> this loaded-text-info a3-0 language-id) (#if PC_PORT (the language-enum (-> *pc-settings* text-language))
+                                                                      (-> *setting-control* user-current language)))
           (set! v1-0 (-> this loaded-text-info a3-0))
           )
       )
@@ -464,7 +474,9 @@
 (defun load-game-text-info ((arg0 string) (arg1 (pointer object)) (arg2 kheap))
   (local-vars (v0-5 int))
   (let ((sv-16 (-> arg1 0))
-        (sv-20 (the-as int (-> *setting-control* user-current language)))
+        ;; og:preserve-this added
+        (sv-20 (#if PC_PORT (the int (-> *pc-settings* text-language))
+                            (the-as int (-> *setting-control* user-current language))))
         (sv-24 0)
         (sv-32 (&- (-> arg2 top) (the-as uint (-> arg2 base))))
         )
@@ -543,9 +555,14 @@
   )
 
 (defun load-level-text-files ((arg0 int))
-  (if (or *level-text-file-load-flag* (>= arg0 0))
-      (load-game-text-info "common" (&-> '*common-text* value) *common-text-heap*)
-      )
+  ;; og:preserve-this load in the english file to use as a fallback
+  (when (or *level-text-file-load-flag* (>= arg0 0))
+    (load-game-text-info "common" (&-> '*common-text* value) *common-text-heap*)
+    (#when PC_PORT
+      (protect ((-> *pc-settings* text-language))
+        (set! (-> *pc-settings* text-language) (pc-language english))
+        (load-game-text-info "common" (&-> '*fallback-text* value) *fallback-text-heap*)))
+    )
   0
   (none)
   )
@@ -829,6 +846,10 @@
         )
       (set! (-> arg5 data (-> gp-0 dest-count)) (the-as uint 0))
       0
+      ;; og:preserve-this
+      (#when PC_PORT
+        (if (and *debug-segment* *display-text-box* (not (-> gp-0 dry-run)))
+            (draw-debug-text-box arg1)))
       (cond
         ((-> gp-0 dry-run)
          (set! (-> gp-0 ret) (* (-> gp-0 line-count) (-> gp-0 context y-spacing) (-> gp-0 context scale)))
