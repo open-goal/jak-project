@@ -198,7 +198,7 @@ void InputManager::process_sdl_event(const SDL_Event& event) {
   // This goes last so it takes precedence
   for (const auto& [port, controller_idx] : m_controller_port_mapping) {
     if (m_data.find(port) != m_data.end() && (int)m_available_controllers.size() > controller_idx &&
-      controller_idx >= 0) {
+        controller_idx >= 0) {
       m_available_controllers.at(controller_idx)
           ->process_event(event, m_command_binds, m_data.at(port), m_waiting_for_bind);
     }
@@ -366,14 +366,11 @@ std::string InputManager::get_current_bind(const int port,
   std::vector<InputBindingInfo> binding_info;
   switch (device_type) {
     case InputDeviceType::CONTROLLER:
-      if(auto controller = get_controller_for_port(port); controller &&
-          m_settings->controller_binds.find(
-              controller->get_guid()) !=
-              m_settings->controller_binds.end()) {
-        binding_info =
-            m_settings->controller_binds
-                .at(controller->get_guid())
-                .lookup_button_binds((PadData::ButtonIndex)input_idx);
+      if (auto controller = get_controller_for_port(port);
+          controller && m_settings->controller_binds.find(controller->get_guid()) !=
+                            m_settings->controller_binds.end()) {
+        binding_info = m_settings->controller_binds.at(controller->get_guid())
+                           .lookup_button_binds((PadData::ButtonIndex)input_idx);
       }
       break;
     case InputDeviceType::KEYBOARD:
@@ -397,7 +394,7 @@ std::string InputManager::get_current_bind(const int port,
 
 int InputManager::get_controller_index(const int port) {
   if (m_controller_port_mapping.find(port) == m_controller_port_mapping.end()) {
-    return 0;
+    return -1;
   }
   return m_controller_port_mapping.at(port);
 }
@@ -407,7 +404,7 @@ void InputManager::set_controller_for_port(const int controller_id, const int po
     // Reset inputs as this device won't be able to be read from again!
     clear_inputs();
     m_controller_port_mapping[port] = controller_id;
-    if(controller_id < 0)
+    if (controller_id < 0)
       return;
     auto& controller = m_available_controllers.at(controller_id);
     m_settings->controller_port_mapping[controller->get_guid()] = port;
@@ -585,7 +582,7 @@ void InputManager::set_wait_for_bind(const InputDeviceType device_type,
         m_waiting_for_bind->keyboard_confirmation_binds.end(), keyboard_circle_binds.begin(),
         keyboard_circle_binds.end());
     if (controller && (controller_bind_iter = m_settings->controller_binds.find(
-                         controller->get_guid())) != m_settings->controller_binds.end()) {
+                           controller->get_guid())) != m_settings->controller_binds.end()) {
       auto controller_circle_binds =
           controller_bind_iter->second.lookup_button_binds(PadData::CIRCLE);
       m_waiting_for_bind->controller_confirmation_binds.insert(

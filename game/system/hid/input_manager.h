@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -109,7 +110,7 @@ class InputManager {
   // Also these are generally waiting for a response and...OpenGOAL does not have an async/await
   // pattern!
   int get_num_controllers() const { return m_available_controllers.size(); }
-  int get_num_ports() const { return m_controller_port_mapping.empty() ? 2 : m_controller_port_mapping.size(); }
+  int get_num_ports() const { return std::max<int>(2, m_controller_port_mapping.size()); }
   std::string get_controller_name(const int controller_id);
   std::string get_current_bind(const int port,
                                const InputDeviceType device_type,

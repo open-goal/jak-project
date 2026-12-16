@@ -158,6 +158,27 @@ void OpenGlDebugGui::draw(const DmaStats& dma_stats) {
       ImGui::Separator();
       ImGui::Checkbox("Treat Controller Port 0 as Port 1",
                       &Gfx::g_debug_settings.treat_pad0_as_pad1);
+      if (ImGui::TreeNode("View Keyboard Controls")) {
+        ImGui::Text("(Controller Buttons: Keyboard Keys)\n");
+        const auto leftAnalog =
+            fmt::format("Left Analog Up/Left/Down/Right: {}/{}/{}/{}", 'W', 'A', 'S', 'D');
+        ImGui::Text(leftAnalog.c_str());
+        const auto rightAnalog =
+            fmt::format("Right Analog Up/Left/Down/Right: {}/{}/{}/{}", 'I', 'J', 'K', 'L');
+        ImGui::Text(rightAnalog.c_str());
+        const auto dpad = fmt::format("Directional Pad: {}/{}/{}/{}", "Up Arrow", "Left Arrow",
+                                      "Down Arrow", "Right Arrow");
+        ImGui::Text(dpad.c_str());
+        const auto rightButtons =
+            fmt::format("Cross/Square/Triangle/Circle: {}/{}/{}/{}", "Space", "F", "R", "E");
+        ImGui::Text(rightButtons.c_str());
+        const auto l1_l2_r1_r2 = fmt::format("L1/L2/R1/R2: {}/{}/{}/{}", "Q", "1", 'O', 'P');
+        ImGui::Text(l1_l2_r1_r2.c_str());
+        const auto select_start_l3_r3 =
+            fmt::format("Select/Start/L3/R3: {}/{}/{}/{}", "\"", "Enter", ",", ".");
+        ImGui::Text(select_start_l3_r3.c_str());
+        ImGui::TreePop();
+      }
       auto input_manager = Display::GetMainDisplay()->get_input_manager();
       auto is_keyboard_enabled = input_manager->is_keyboard_enabled();
       if (ImGui::Checkbox("Enable Keyboard (forced on if no controllers detected)",
@@ -169,10 +190,9 @@ void OpenGlDebugGui::draw(const DmaStats& dma_stats) {
         const auto label = fmt::format("Selected Controller (Port {})", port);
         if (ImGui::TreeNode(label.c_str())) {
           bool noController = input_manager->get_controller_index(port) == -1;
-          if (ImGui::RadioButton("None", noController)){
+          if (ImGui::RadioButton("None", noController)) {
             input_manager->set_controller_for_port(-1, port);
           }
-          //if (ImGui::RadioButton("Keyboard"))
           std::unordered_map<std::string, int> controller_name_counts;
           const auto num_controllers = input_manager->get_num_controllers();
           for (int i = 0; i < num_controllers; i++) {
