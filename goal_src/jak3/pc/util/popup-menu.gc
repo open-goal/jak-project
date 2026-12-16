@@ -79,7 +79,7 @@
     (set! (-> font-ctx color) old-color)))
 
 (defmethod draw-menu ((this popup-menu))
-  (let ((font-ctx (new 'debug 'font-context *font-default-matrix* 0 0 0.0 (font-color default) (font-flags shadow kerning large)))
+  (let ((font-ctx (new 'stack 'font-context *font-default-matrix* 0 0 0.0 (font-color default) (font-flags shadow kerning large)))
         (page-title (-> this menu-states (-> this curr-state-index) title))
         (dynamic-menu? (-> this menu-states (-> this curr-state-index) dynamic-menu?))
         (can-reset? (and (nonzero? (-> this menu-states (-> this curr-state-index) on-dynamic-menu-reset))
@@ -155,9 +155,17 @@
             (pc-encode-utf8-string "<PAD_CIRCLE> Exit" *pc-encoded-temp-string*)
             )
           ((and dynamic-menu? can-reset?)
-            (pc-encode-utf8-string "<PAD_SQUARE> Reset / <PAD_CIRCLE> Back" *pc-encoded-temp-string*))
+            (pc-encode-utf8-string (if (= (-> this curr-state-index) 1)
+                                       "<PAD_SQUARE> Reset / <PAD_CIRCLE> Back"
+                                       "<PAD_SQUARE> Reset / <PAD_CIRCLE> Back / <PAD_TRIANGLE> Home"
+                                       )
+              *pc-encoded-temp-string*))
           (else
-            (pc-encode-utf8-string "<PAD_CIRCLE> Back" *pc-encoded-temp-string*))
+            (pc-encode-utf8-string (if (= (-> this curr-state-index) 1)
+                                       "<PAD_CIRCLE> Back"
+                                       "<PAD_CIRCLE> Back / <PAD_TRIANGLE> Home"
+                                       )
+              *pc-encoded-temp-string*))
           )
         (set! (-> font-ctx origin x) (- 25.0 (-> font-ctx origin x)))
         (set! (-> font-ctx origin y) (+ 10.0 (-> font-ctx origin y)))
@@ -169,7 +177,12 @@
 
 (defmethod move-up! ((this popup-menu) (amount int))
   (let* ((curr-state (-> this menu-states (-> this curr-state-index)))
-         (new-index (max 0 (-! (-> curr-state entry-index) amount))))
+         (max-entries (if (-> curr-state dynamic-menu?)
+                         ((-> curr-state get-dynamic-menu-length))
+                         (-> curr-state entries length)))
+         (new-index (if (zero? (-> curr-state entry-index))
+          (dec max-entries) ;; wrap around to bottom
+          (max 0 (- (-> curr-state entry-index) amount))))) ;; move up or stop at top
     ;; dynamic menus don't have options that are disabled (just dont include them)
     (when (not (-> curr-state dynamic-menu?))
       (let ((entry (-> curr-state entries new-index)))
@@ -182,7 +195,9 @@
          (max-entries (if (-> curr-state dynamic-menu?)
                          ((-> curr-state get-dynamic-menu-length))
                          (-> curr-state entries length)))
-         (new-index (min (dec max-entries) (+! (-> curr-state entry-index) amount))))
+         (new-index (if (= (-> curr-state entry-index) (dec max-entries))
+          0 ;; wrap around to top
+          (min (dec max-entries) (+ (-> curr-state entry-index) amount))))) ;; move down or stop at bottom
     ;; dynamic menus don't have options that are disabled (just dont include them)
     (when (not (-> curr-state dynamic-menu?))
       (let ((entry (-> curr-state entries new-index)))
@@ -276,9 +291,13 @@
        (confirm! this))
       ((cpad-pressed? 0 square)
        (reset! this))
-      ((cpad-pressed? 0 triangle circle)
+      ((cpad-pressed? 0 circle)
+       ;; go back one level, possibly closing menu
        (when (back! this)
-         (send-event this 'close-menu))))
+         (send-event this 'close-menu)))
+      ((cpad-pressed? 0 triangle)
+       ;; go back to top level menu
+       (until (back! this))))
     (draw-menu this)))
 
 (defstatehandler popup-menu :event popup-menu-event-handler)
