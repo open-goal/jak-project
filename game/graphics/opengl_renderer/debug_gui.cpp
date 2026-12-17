@@ -99,6 +99,30 @@ void OpenGlDebugGui::finish_frame() {
   m_frame_timer.finish_frame();
 }
 
+void OpenGlDebugGui::keyboard_control_treenode(){
+  if (ImGui::TreeNode("View Keyboard Controls")) {
+    ImGui::Text("(Controller Buttons: Keyboard Keys)\n");
+    const auto leftAnalog =
+        fmt::format("Left Analog Up/Left/Down/Right: {}/{}/{}/{}", 'W', 'A', 'S', 'D');
+    ImGui::Text(leftAnalog.c_str());
+    const auto rightAnalog =
+        fmt::format("Right Analog Up/Left/Down/Right: {}/{}/{}/{}", 'I', 'J', 'K', 'L');
+    ImGui::Text(rightAnalog.c_str());
+    const auto dpad = fmt::format("Directional Pad: {}/{}/{}/{}", "Up Arrow", "Left Arrow",
+                                  "Down Arrow", "Right Arrow");
+    ImGui::Text(dpad.c_str());
+    const auto rightButtons =
+        fmt::format("Cross/Square/Triangle/Circle: {}/{}/{}/{}", "Space", "F", "R", "E");
+    ImGui::Text(rightButtons.c_str());
+    const auto l1_l2_r1_r2 = fmt::format("L1/L2/R1/R2: {}/{}/{}/{}", "Q", "1", 'O', 'P');
+    ImGui::Text(l1_l2_r1_r2.c_str());
+    const auto select_start_l3_r3 =
+        fmt::format("Select/Start/L3/R3: {}/{}/{}/{}", "\"", "Enter", ",", ".");
+    ImGui::Text(select_start_l3_r3.c_str());
+    ImGui::TreePop();
+  }
+}
+
 void OpenGlDebugGui::draw(const DmaStats& dma_stats) {
   if (ImGui::BeginMainMenuBar()) {
     if (ImGui::BeginMenu("Debugging")) {
@@ -158,27 +182,7 @@ void OpenGlDebugGui::draw(const DmaStats& dma_stats) {
       ImGui::Separator();
       ImGui::Checkbox("Treat Controller Port 0 as Port 1",
                       &Gfx::g_debug_settings.treat_pad0_as_pad1);
-      if (ImGui::TreeNode("View Keyboard Controls")) {
-        ImGui::Text("(Controller Buttons: Keyboard Keys)\n");
-        const auto leftAnalog =
-            fmt::format("Left Analog Up/Left/Down/Right: {}/{}/{}/{}", 'W', 'A', 'S', 'D');
-        ImGui::Text(leftAnalog.c_str());
-        const auto rightAnalog =
-            fmt::format("Right Analog Up/Left/Down/Right: {}/{}/{}/{}", 'I', 'J', 'K', 'L');
-        ImGui::Text(rightAnalog.c_str());
-        const auto dpad = fmt::format("Directional Pad: {}/{}/{}/{}", "Up Arrow", "Left Arrow",
-                                      "Down Arrow", "Right Arrow");
-        ImGui::Text(dpad.c_str());
-        const auto rightButtons =
-            fmt::format("Cross/Square/Triangle/Circle: {}/{}/{}/{}", "Space", "F", "R", "E");
-        ImGui::Text(rightButtons.c_str());
-        const auto l1_l2_r1_r2 = fmt::format("L1/L2/R1/R2: {}/{}/{}/{}", "Q", "1", 'O', 'P');
-        ImGui::Text(l1_l2_r1_r2.c_str());
-        const auto select_start_l3_r3 =
-            fmt::format("Select/Start/L3/R3: {}/{}/{}/{}", "\"", "Enter", ",", ".");
-        ImGui::Text(select_start_l3_r3.c_str());
-        ImGui::TreePop();
-      }
+      keyboard_control_treenode();
       auto input_manager = Display::GetMainDisplay()->get_input_manager();
       auto is_keyboard_enabled = input_manager->is_keyboard_enabled();
       if (ImGui::Checkbox("Enable Keyboard (forced on if no controllers detected)",
@@ -191,7 +195,7 @@ void OpenGlDebugGui::draw(const DmaStats& dma_stats) {
         if (ImGui::TreeNode(label.c_str())) {
           bool keyboardOnForPort = input_manager->get_keyboard_on_for_port(port);
           bool port0AndNoController =
-              port == 0 && input_manager->get_controller_for_port(0) == nullptr;
+              port == 0 && input_manager->get_num_controllers() == 0;
           bool noController = input_manager->get_controller_index(port) == -1 &&
                               !port0AndNoController && !keyboardOnForPort;
           if (ImGui::RadioButton("None", noController)) {
@@ -217,7 +221,10 @@ void OpenGlDebugGui::draw(const DmaStats& dma_stats) {
             }
             auto is_controller_active = input_manager->get_controller_index(port) == i;
             if (ImGui::RadioButton(display_name.c_str(), is_controller_active)) {
-              input_manager->set_controller_for_port(i, port);
+              if(is_controller_active)
+                input_manager->set_controller_for_port(-1, port);
+              else
+                input_manager->set_controller_for_port(i, port);
             }
           }
           ImGui::TreePop();
