@@ -39,6 +39,30 @@
         (set! (-> arg0 y-ratio) (* 0.75 (-> arg0 x-ratio)))
         (set! (-> arg0 y-ratio) (* 0.5625 (-> arg0 x-ratio)))
         )
+    ;; og:preserve-this
+    (with-pc
+      (cond
+        ((-> *pc-settings* use-vis?)
+         ;; using game vis, cannot allow seeing more of the view
+         )
+        ((real-movie?)
+         ;; force the original 16x9 cropping during cutscenes
+         (if (<= (-> *pc-settings* aspect-ratio) ASPECT_16X9)
+             (set! (-> arg0 y-ratio) (* (1/ (-> *pc-settings* aspect-ratio)) (-> arg0 x-ratio)))
+             (begin
+               (set! (-> arg0 y-ratio) (* (1/ ASPECT_16X9) (-> arg0 x-ratio)))
+               (*! (-> arg0 x-ratio) (/ (-> *pc-settings* aspect-ratio) ASPECT_16X9))
+               )
+             )
+         )
+        (else
+         ;; not using game vis, allow extended aspect ratios
+         ;; same vertical cropping as 4x3, shows more on the sides
+         (set! (-> arg0 y-ratio) (* (1/ ASPECT_4X3) (-> arg0 x-ratio)))
+         (*! (-> arg0 x-ratio) (/ (-> *pc-settings* aspect-ratio) ASPECT_4X3))
+         )
+        )
+      )
     (let ((f1-5 (-> arg0 x-ratio))
           (f0-13 (-> arg0 y-ratio))
           (v1-13 (-> arg0 cull-info))
