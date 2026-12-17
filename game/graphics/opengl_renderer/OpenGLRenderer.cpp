@@ -11,6 +11,7 @@
 #include "game/graphics/opengl_renderer/ProgressRenderer.h"
 #include "game/graphics/opengl_renderer/ShadowRenderer.h"
 #include "game/graphics/opengl_renderer/SkyRenderer.h"
+#include "game/graphics/opengl_renderer/SkyViewportRenderer.h"
 #include "game/graphics/opengl_renderer/TextureUploadHandler.h"
 #include "game/graphics/opengl_renderer/VisDataHandler.h"
 #include "game/graphics/opengl_renderer/Warp.h"
@@ -463,7 +464,8 @@ void OpenGLRenderer::init_bucket_renderers_jakx() {
 
     init_bucket_renderer<TextureUploadHandler>("tex-lcom-sky-pre", BucketCategory::TEX,
                                                BucketId::TEX_LCOM_SKY_PRE, m_texture_animator);
-    init_bucket_renderer<DirectRenderer>("sky", BucketCategory::OTHER, BucketId::SKY, 1024 * 8);
+    init_bucket_renderer<SkyViewportRenderer>("sky", BucketCategory::OTHER, BucketId::SKY,
+                                              1024 * 8);
     init_bucket_renderer<OceanMidAndFar>("ocean-mid-far", BucketCategory::OCEAN,
                                          BucketId::OCEAN_MID_FAR);
     m_init_viewport = 0;
