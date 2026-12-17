@@ -189,9 +189,22 @@ void OpenGlDebugGui::draw(const DmaStats& dma_stats) {
       for (int port = 0; port < num_ports; port++) {
         const auto label = fmt::format("Selected Controller (Port {})", port);
         if (ImGui::TreeNode(label.c_str())) {
-          bool noController = input_manager->get_controller_index(port) == -1;
+          bool keyboardOnForPort = input_manager->get_keyboard_on_for_port(port);
+          bool port0AndNoController =
+              port == 0 && input_manager->get_controller_for_port(0) == nullptr;
+          bool noController = input_manager->get_controller_index(port) == -1 &&
+                              !port0AndNoController && !keyboardOnForPort;
           if (ImGui::RadioButton("None", noController)) {
             input_manager->set_controller_for_port(-1, port);
+            if(!port0AndNoController)
+              input_manager->set_keyboard_on_for_port(port, false);
+          }
+          bool keyboardEnabledForPort = port0AndNoController || keyboardOnForPort;
+          auto keyboardButtonText = fmt::format(
+              "Keyboard{}",
+              (port0AndNoController ? " (forced on since no controllers detected!)" : ""));
+          if (ImGui::RadioButton(keyboardButtonText.c_str(), keyboardEnabledForPort)) {
+            input_manager->set_keyboard_on_for_port(port, !keyboardOnForPort);
           }
           std::unordered_map<std::string, int> controller_name_counts;
           const auto num_controllers = input_manager->get_num_controllers();

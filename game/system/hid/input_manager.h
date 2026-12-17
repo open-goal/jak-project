@@ -6,6 +6,7 @@
 #include <optional>
 #include <queue>
 #include <string>
+#include <unordered_set>
 #include <unordered_map>
 #include <variant>
 
@@ -127,6 +128,8 @@ class InputManager {
   int controller_send_rumble(const int port, const u8 low_intensity, const u8 high_intensity);
 
   void enable_keyboard(const bool enabled);
+  bool get_keyboard_on_for_port(const int port) const;
+  void set_keyboard_on_for_port(const int port, const bool on);
   bool get_waiting_for_bind() const { return m_waiting_for_bind.has_value(); }
   void set_wait_for_bind(const InputDeviceType device_type,
                          const bool for_analog,
@@ -172,7 +175,7 @@ class InputManager {
   /// you want.
   std::unordered_map<int, int> m_controller_port_mapping;
   /// The port that the keyboard and mouse will be used for PadData
-  int m_keyboard_and_mouse_port = 0;
+  std::unordered_set<int> m_keyboard_and_mouse_ports = {0};
   /// Collection of arbitrary commands to run on user actions
   CommandBindingGroups m_command_binds;
 
