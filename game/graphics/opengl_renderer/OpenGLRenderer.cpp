@@ -1395,7 +1395,21 @@ void OpenGLRenderer::render(DmaFollower dma,
       glBindFramebuffer(GL_FRAMEBUFFER, m_render_state.render_fb);
       glClearColor(0.0, 0.0, 0.0, 0.0);
       glClear(GL_COLOR_BUFFER_BIT);
+      // letterboxing
+      constexpr float MOVIE_ASPECT = 16.f / 9.f;
+      const float display_aspect =
+          (float)m_render_state.draw_region_w / (float)m_render_state.draw_region_h;
+      int movie_w = m_render_state.render_fb_w;
+      int movie_h = m_render_state.render_fb_h;
+      if (display_aspect > MOVIE_ASPECT) {
+        movie_w = (int)(movie_w * MOVIE_ASPECT / display_aspect);
+      } else {
+        movie_h = (int)(movie_h * display_aspect / MOVIE_ASPECT);
+      }
+      glViewport((m_render_state.render_fb_w - movie_w) / 2,
+                 (m_render_state.render_fb_h - movie_h) / 2, movie_w, movie_h);
       m_movie_renderer.draw(movie_frame, false, false, 1.f, &m_render_state, prof);
+      glViewport(0, 0, m_render_state.render_fb_w, m_render_state.render_fb_h);
       if (movie_caption_chain) {
         draw_movie_captions(movie_caption_chain, prof);
       }
