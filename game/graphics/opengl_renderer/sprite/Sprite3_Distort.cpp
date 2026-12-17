@@ -500,6 +500,7 @@ void Sprite3::distort_draw(SharedRenderState* render_state, ScopedProfilerNode& 
                              m_sprite_distorter_sine_tables.color.z() / 255.0f,
                              m_sprite_distorter_sine_tables.color.w() / 255.0f);
   glUniform4fv(glGetUniformLocation(shader->id(), "u_color"), 1, colorf.data());
+  distort_set_tex_uniforms(render_state, shader->id());
 
   // Bind vertex array
   glBindVertexArray(m_distort_ogl.vao);
@@ -554,6 +555,7 @@ void Sprite3::distort_draw_instanced(SharedRenderState* render_state, ScopedProf
                              m_sprite_distorter_sine_tables.color.z() / 255.0f,
                              m_sprite_distorter_sine_tables.color.w() / 255.0f);
   glUniform4fv(glGetUniformLocation(shader->id(), "u_color"), 1, colorf.data());
+  distort_set_tex_uniforms(render_state, shader->id());
 
   // Bind vertex array
   glBindVertexArray(m_distort_instanced_ogl.vao);
@@ -596,23 +598,59 @@ void Sprite3::distort_draw_instanced(SharedRenderState* render_state, ScopedProf
   glBindVertexArray(0);
 }
 
+/*!
+ * Adjust texture uniforms for Jak X splitscreen's screen height of 384.
+ */
+void Sprite3::distort_set_tex_uniforms(SharedRenderState* render_state, GLuint shader_id) {
+  float scale = 1.f;
+  float offset = 0.f;
+  if (render_state->current_viewport >= 0 && render_state->viewport_height > 0 &&
+      render_state->game_screen_height > 0) {
+    constexpr float FULL_HEIGHT = 416.f;
+    constexpr float TOP_MARGIN = (512.f - FULL_HEIGHT) / 2 * (FULL_HEIGHT / 512.f);
+    constexpr float FULL_OFFSET = 1.f - (1.f - FULL_HEIGHT / 512.f) / 2;
+    scale = FULL_HEIGHT / render_state->game_screen_height;
+    offset = 1.f - TOP_MARGIN / render_state->viewport_height - scale * FULL_OFFSET;
+  }
+  glUniform2f(glGetUniformLocation(shader_id, "u_tex_y"), scale, offset);
+
+  float scale_x = 1.f;
+  float scale_y = 1.f;
+  if (glIsEnabled(GL_SCISSOR_TEST)) {
+    GLint box[4];
+    glGetIntegerv(GL_SCISSOR_BOX, box);
+    scale_x = (float)box[2] / m_distort_ogl.fbo_width;
+    scale_y = (float)box[3] / m_distort_ogl.fbo_height;
+  }
+  glUniform2f(glGetUniformLocation(shader_id, "u_tex_scale"), scale_x, scale_y);
+}
+
 void Sprite3::distort_draw_common(SharedRenderState* render_state, ScopedProfilerNode& /*prof*/) {
   // The distort effect needs to read the current framebuffer, so copy what's been rendered so far
   // to a texture that we can then pass to the shader
   glBindFramebuffer(GL_READ_FRAMEBUFFER, render_state->render_fb);
   glBindFramebuffer(GL_DRAW_FRAMEBUFFER, m_distort_ogl.fbo);
 
-  glBlitFramebuffer(0,                          // srcX0
-                    0,                          // srcY0
-                    render_state->render_fb_w,  // srcX1
-                    render_state->render_fb_h,  // srcY1
-                    0,                          // dstX0
-                    0,                          // dstY0
-                    m_distort_ogl.fbo_width,    // dstX1
-                    m_distort_ogl.fbo_height,   // dstY1
-                    GL_COLOR_BUFFER_BIT,        // mask
-                    GL_NEAREST                  // filter
-  );
+  if (glIsEnabled(GL_SCISSOR_TEST)) {
+    GLint box[4];
+    glGetIntegerv(GL_SCISSOR_BOX, box);
+    glDisable(GL_SCISSOR_TEST);
+    glBlitFramebuffer(box[0], box[1], box[0] + box[2], box[1] + box[3], 0, 0, box[2], box[3],
+                      GL_COLOR_BUFFER_BIT, GL_NEAREST);
+    glEnable(GL_SCISSOR_TEST);
+  } else {
+    glBlitFramebuffer(0,                          // srcX0
+                      0,                          // srcY0
+                      render_state->render_fb_w,  // srcX1
+                      render_state->render_fb_h,  // srcY1
+                      0,                          // dstX0
+                      0,                          // dstY0
+                      m_distort_ogl.fbo_width,    // dstX1
+                      m_distort_ogl.fbo_height,   // dstY1
+                      GL_COLOR_BUFFER_BIT,        // mask
+                      GL_NEAREST                  // filter
+    );
+  }
 
   glBindFramebuffer(GL_FRAMEBUFFER, render_state->render_fb);
 

@@ -528,7 +528,7 @@ void GlowRenderer::add_sprite_pass_3(const SpriteGlowOutput& data, int sprite_id
 /*!
  * Blit the depth buffer from the default rendering buffer to the depth buffer of the probe fbo.
  */
-void GlowRenderer::blit_depth(SharedRenderState* render_state) {
+void GlowRenderer::blit_depth(SharedRenderState* render_state, bool split_viewport) {
   if (m_ogl.probe_fbo_w != render_state->render_fb_w ||
       m_ogl.probe_fbo_h != render_state->render_fb_h) {
     m_ogl.probe_fbo_w = render_state->render_fb_w;
@@ -547,6 +547,23 @@ void GlowRenderer::blit_depth(SharedRenderState* render_state) {
 
   glBindFramebuffer(GL_READ_FRAMEBUFFER, render_state->render_fb);
   glBindFramebuffer(GL_DRAW_FRAMEBUFFER, m_ogl.probe_fbo);
+
+  if (split_viewport) {
+    GLint viewport[4];
+    glGetIntegerv(GL_VIEWPORT, viewport);
+    glDepthMask(GL_TRUE);
+    glClearDepth(1.0);
+    glClear(GL_DEPTH_BUFFER_BIT);
+    const int x0 = std::max(viewport[0], 0);
+    const int y0 = std::max(viewport[1], 0);
+    const int x1 = std::min(viewport[0] + viewport[2], render_state->render_fb_w);
+    const int y1 = std::min(viewport[1] + viewport[3], render_state->render_fb_h);
+    if (x1 > x0 && y1 > y0) {
+      glBlitFramebuffer(x0, y0, x1, y1, x0 - viewport[0], y0 - viewport[1], x1 - viewport[0],
+                        y1 - viewport[1], GL_DEPTH_BUFFER_BIT, GL_NEAREST);
+    }
+    return;
+  }
 
   glBlitFramebuffer(0,                          // srcX0
                     0,                          // srcY0
@@ -787,7 +804,9 @@ void GlowRenderer::flush(SharedRenderState* render_state, ScopedProfilerNode& pr
 
   // copy depth from framebuffer to a temporary buffer
   // (this is a bit wasteful)
-  blit_depth(render_state);
+  const bool split_viewport = glIsEnabled(GL_SCISSOR_TEST);
+  glDisable(GL_SCISSOR_TEST);
+  blit_depth(render_state, split_viewport);
 
   if (new_mode) {
     probe_and_copy_new(render_state, prof);
@@ -798,6 +817,9 @@ void GlowRenderer::flush(SharedRenderState* render_state, ScopedProfilerNode& pr
   // downsample probes.
   downsample_chain(render_state, prof, m_next_sprite);
 
+  if (split_viewport) {
+    glEnable(GL_SCISSOR_TEST);
+  }
   draw_sprites(render_state, prof);
 
   m_next_vertex = 0;
