@@ -59,7 +59,7 @@ InputManager::InputManager(SDL_Window* window)
     m_keyboard = KeyboardDevice(m_settings);
     m_mouse = MouseDevice(m_window, m_settings);
 
-    // Initialize ports that the user has turned keyboard on for.
+    // Initialize port that the user has turned keyboard on for.
     if (m_data.find(m_keyboard_and_mouse_port) == m_data.end() && m_keyboard_and_mouse_port >= 0) {
       m_data[m_keyboard_and_mouse_port] = std::make_shared<PadData>();
     }
