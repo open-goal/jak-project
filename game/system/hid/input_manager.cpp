@@ -188,9 +188,10 @@ void InputManager::process_sdl_event(const SDL_Event& event) {
     refresh_device_list();
   }
 
-  if (auto port_pad_data_iter = m_data.find(m_keyboard_and_mouse_port); port_pad_data_iter != m_data.end()) {
+  if (auto port_pad_data_iter = m_data.find(m_keyboard_and_mouse_port);
+      port_pad_data_iter != m_data.end()) {
     m_keyboard.process_event(event, m_command_binds, port_pad_data_iter->second,
-                              m_waiting_for_bind);
+                             m_waiting_for_bind);
     m_mouse.process_event(event, m_command_binds, port_pad_data_iter->second, m_waiting_for_bind);
   }
 
@@ -225,7 +226,8 @@ void InputManager::process_sdl_event(const SDL_Event& event) {
 
 void InputManager::poll_keyboard_data() {
   if (is_keyboard_enabled() && m_skip_polling_for_n_frames <= 0 && !m_waiting_for_bind) {
-    if (auto port_pad_data_iter = m_data.find(m_keyboard_and_mouse_port); port_pad_data_iter != m_data.end()) {
+    if (auto port_pad_data_iter = m_data.find(m_keyboard_and_mouse_port);
+        port_pad_data_iter != m_data.end()) {
       m_keyboard.poll_state(port_pad_data_iter->second);
     }
   }
@@ -233,7 +235,8 @@ void InputManager::poll_keyboard_data() {
 
 void InputManager::clear_keyboard_actions() {
   if (is_keyboard_enabled()) {
-    if (auto port_pad_data_iter = m_data.find(m_keyboard_and_mouse_port); port_pad_data_iter != m_data.end()) {
+    if (auto port_pad_data_iter = m_data.find(m_keyboard_and_mouse_port);
+        port_pad_data_iter != m_data.end()) {
       m_keyboard.clear_actions(port_pad_data_iter->second);
     }
   }
@@ -241,7 +244,8 @@ void InputManager::clear_keyboard_actions() {
 
 void InputManager::poll_mouse_data() {
   if (m_mouse_enabled && m_skip_polling_for_n_frames <= 0 && !m_waiting_for_bind) {
-    if (auto port_pad_data_iter = m_data.find(m_keyboard_and_mouse_port); port_pad_data_iter != m_data.end()) {
+    if (auto port_pad_data_iter = m_data.find(m_keyboard_and_mouse_port);
+        port_pad_data_iter != m_data.end()) {
       m_mouse.poll_state(port_pad_data_iter->second);
     }
   }
@@ -249,7 +253,8 @@ void InputManager::poll_mouse_data() {
 
 void InputManager::clear_mouse_actions() {
   if (m_mouse_enabled && !m_waiting_for_bind) {
-    if (auto port_pad_data_iter = m_data.find(m_keyboard_and_mouse_port); port_pad_data_iter != m_data.end()) {
+    if (auto port_pad_data_iter = m_data.find(m_keyboard_and_mouse_port);
+        port_pad_data_iter != m_data.end()) {
       m_mouse.clear_actions(port_pad_data_iter->second);
     }
   }

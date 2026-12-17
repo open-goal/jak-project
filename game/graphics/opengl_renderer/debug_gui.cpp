@@ -99,7 +99,7 @@ void OpenGlDebugGui::finish_frame() {
   m_frame_timer.finish_frame();
 }
 
-void OpenGlDebugGui::keyboard_control_treenode(){
+void OpenGlDebugGui::keyboard_control_treenode() {
   if (ImGui::TreeNode("View Keyboard Controls")) {
     ImGui::Text("(Controller Buttons: Keyboard Keys)\n");
     const auto leftAnalog =
@@ -213,7 +213,7 @@ void OpenGlDebugGui::draw(const DmaStats& dma_stats) {
             }
             auto is_controller_active = input_manager->get_controller_index(port) == i;
             if (ImGui::RadioButton(display_name.c_str(), is_controller_active)) {
-              if(is_controller_active)
+              if (is_controller_active)
                 input_manager->set_controller_for_port(-1, port);
               else
                 input_manager->set_controller_for_port(i, port);
