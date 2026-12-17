@@ -175,7 +175,7 @@ class InputManager {
   /// you want.
   std::unordered_map<int, int> m_controller_port_mapping;
   /// The port that the keyboard and mouse will be used for PadData
-  std::unordered_set<int> m_keyboard_and_mouse_ports = {0};
+  int m_keyboard_and_mouse_port = 0;
   /// Collection of arbitrary commands to run on user actions
   CommandBindingGroups m_command_binds;
 
