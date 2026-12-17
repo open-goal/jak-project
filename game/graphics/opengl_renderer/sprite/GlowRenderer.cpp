@@ -529,10 +529,13 @@ void GlowRenderer::add_sprite_pass_3(const SpriteGlowOutput& data, int sprite_id
  * Blit the depth buffer from the default rendering buffer to the depth buffer of the probe fbo.
  */
 void GlowRenderer::blit_depth(SharedRenderState* render_state, bool split_viewport) {
-  if (m_ogl.probe_fbo_w != render_state->render_fb_w ||
-      m_ogl.probe_fbo_h != render_state->render_fb_h) {
-    m_ogl.probe_fbo_w = render_state->render_fb_w;
-    m_ogl.probe_fbo_h = render_state->render_fb_h;
+  GLint viewport[4];
+  glGetIntegerv(GL_VIEWPORT, viewport);
+  const int fbo_w = split_viewport ? viewport[2] : render_state->render_fb_w;
+  const int fbo_h = split_viewport ? viewport[3] : render_state->render_fb_h;
+  if (m_ogl.probe_fbo_w != fbo_w || m_ogl.probe_fbo_h != fbo_h) {
+    m_ogl.probe_fbo_w = fbo_w;
+    m_ogl.probe_fbo_h = fbo_h;
 
     glBindTexture(GL_TEXTURE_2D, m_ogl.probe_fbo_rgba_tex);
     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, m_ogl.probe_fbo_w, m_ogl.probe_fbo_h, 0, GL_RGBA,
@@ -549,8 +552,6 @@ void GlowRenderer::blit_depth(SharedRenderState* render_state, bool split_viewpo
   glBindFramebuffer(GL_DRAW_FRAMEBUFFER, m_ogl.probe_fbo);
 
   if (split_viewport) {
-    GLint viewport[4];
-    glGetIntegerv(GL_VIEWPORT, viewport);
     glDepthMask(GL_TRUE);
     glClearDepth(1.0);
     glClear(GL_DEPTH_BUFFER_BIT);
