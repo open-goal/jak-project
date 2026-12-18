@@ -161,6 +161,34 @@ extractor_iso_database() {
               "pal",                  // decompiler config
               "jak3",
               {}}}}},
+          // Jak X NTSC-U v1 and v2 (aka SCUS-97574)
+          {"SCUS-97429",               // serial from ELF name
+           {{7058562534202126745,      // hash of ELF
+             {"Jak X: Combat Racing",  // canonical name
+              GAME_TERRITORY_SCEA,
+              730,                    // number of files
+              {7489660190733350011},  // iso hash
+              "ntsc_v1",              // decompiler config
+              "jakx",
+              {}}},
+            {2618321982626674141,      // hash of ELF
+             {"Jak X: Combat Racing",  // canonical name
+              GAME_TERRITORY_SCEA,
+              731,                     // number of files
+              {13077283428201662885},  // iso hash
+              "ntsc_v2",               // decompiler config
+              "jakx",
+              {}}}}},
+          // Jak X PAL
+          {"SCES-53286",            // serial from ELF name
+           {{18410059054792633568,  // hash of ELF
+             {"Jak X",              // canonical name
+              GAME_TERRITORY_SCEE,
+              731,                     // number of files
+              {16783851994715140932},  // iso hash
+              "pal",                   // decompiler config
+              "jakx",
+              {}}}}},
       };
   return database;
 }
