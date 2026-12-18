@@ -1,0 +1,42 @@
+;;-*-Lisp-*-
+(in-package goal)
+(define *autosplit-info-jakx* (new 'static 'autosplit-info))
+
+(pc-init-autosplitter-struct)
+
+;; Setup Version
+(set! (-> *autosplit-info-jakx* version-major) 0)
+
+(set! (-> *autosplit-info-jakx* version-minor) 1)
+
+;; Setup markers
+(charp<-string (-> *autosplit-info-jakx* end-marker) "end")
+
+;; Setup Padding
+(charp<-string (-> *autosplit-info-jakx* padding-stats) "padding-stats!")
+
+(charp<-string (-> *autosplit-info-jakx* padding-controls) "padding-controls!")
+
+(defconstant AUTOSPLITTER_DEBUG #f)
+
+(defmethod update! ((this autosplit-info))
+  ;; loading/cutscene related flags
+  (set! (-> this in-cutscene?) (if (-> *setting-control* user-current mpeg-mode?) 1 0))
+  ;; debug only, draw stuff to the screen so i don't have to stare at a memory editor
+  (if (and AUTOSPLITTER_DEBUG (not (-> *setting-control* user-current mpeg-mode?))) (debug-draw this)))
+
+(defmethod reset! ((this autosplit-info))
+  (set! (-> this game-hash) (pc-get-unix-timestamp)))
+
+(defmethod debug-draw ((this autosplit-info))
+  (format (clear *temp-string*) "game-hash: ~D~%" (-> this game-hash))
+  (format *temp-string* "in-cutscene?: ~D~%" (-> this in-cutscene?))
+  (with-dma-buffer-add-bucket ((buf (-> (current-frame) global-buf)) (bucket-id debug-no-zbuf1))
+    ;; reset bucket settings prior to drawing - font won't do this for us, and
+    ;; draw-raw-image can sometimes mess them up. (intro sequence)
+    (dma-buffer-add-gs-set-flusha buf
+                                  (alpha-1 (new 'static 'gs-alpha :b #x1 :d #x1))
+                                  (tex1-1 (new 'static 'gs-tex1 :mmag #x1 :mmin #x1)))
+    (let ((font-ctx (new 'stack 'font-context *font-default-matrix* 10 50 0.0 (font-color default) (font-flags shadow kerning large))))
+      (set! (-> font-ctx scale) 0.325)
+      (draw-string-adv *temp-string* buf font-ctx))))

@@ -1,0 +1,152 @@
+;;-*-Lisp-*-
+(in-package goal)
+
+#|
+
+  PC version of lobby-menu-manager.
+
+|#
+
+;; fix up the method table.
+;; the parent methods are only properly defined after the child deftype, so the method table is missing them.
+(dotimes (i (-> lobby-menu-manager allocated-length))
+  (set! (-> lobby-menu-manager-pc method-table i) (-> lobby-menu-manager method-table i))
+  )
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;;;; spawning
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defbehavior lobby-menu-manager-pc-init-by-other lobby-menu-manager-pc ()
+  (lobby-menu-manager-init-by-other)
+  )
+
+(defun lobby-start ()
+  (lobby-level-set! 0 'menu2 'display)
+  (if (not *lobby-menu-manager*)
+      (process-spawn lobby-menu-manager-pc :name "lobby-menu-manager" :to *display-pool*)
+      )
+  (none)
+  )
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;;;; pc pages
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defbehavior pc-menu-open lobby-menu-manager-pc ((targ base-menu-info) (from base-menu-info))
+  (when (and targ (< (-> self page-stack-size) 8) (kill-menu self #f #f))
+    (let ((entry (-> self page-stack (-> self page-stack-size)))
+          (in-pc-state? (= (-> self state name) 'pc-options-menu))
+          )
+      (set! (-> entry info) from)
+      (set! (-> entry return-state) (the (state lobby-menu-manager-pc) (if in-pc-state? #f (-> self state))))
+      (set! (-> entry selection) (-> self current-selection))
+      (1+! (-> self page-stack-size))
+      (set! (-> self current-page) targ)
+      (false! (-> self current-selection))
+      (create-menu self targ 0)
+      (if (not in-pc-state?)
+          (go-virtual pc-options-menu)
+          )
+      )
+    #t
+    )
+  )
+
+(defbehavior pc-menu-close lobby-menu-manager-pc ()
+  (when (and (> (-> self page-stack-size) 0) (kill-menu self #f #f))
+    (pc-settings-save)
+    (1-! (-> self page-stack-size))
+    (let ((entry (-> self page-stack (-> self page-stack-size))))
+      (set! (-> self current-page) (-> entry info))
+      (set! (-> self current-selection) (-> entry selection))
+      (create-menu self (-> entry info) 0)
+      (cond
+        ((-> entry return-state)
+         (go (-> entry return-state))
+         )
+        (else
+          (let ((manager (the selection-menu-manager (find-menu self 'manager))))
+            (if (and manager (-> entry selection))
+                (select-by-sym manager (-> entry selection))
+                )
+            )
+          )
+        )
+      )
+    #t
+    )
+  )
+
+(defstate pc-options-menu (lobby-menu-manager-pc)
+  :virtual #t
+  :event (behavior ((proc process) (argc int) (message symbol) (block event-message-block))
+    (case message
+      (('pc-menu-open)
+       (pc-menu-open (the base-menu-info (-> block param 0)) (-> self current-page))
+       )
+      (('menu-selection-event)
+       (case (-> block param 0)
+         (('cancel)
+          (pc-menu-close)
+          )
+         (('changed)
+          (set! (-> self current-selection) (the symbol (-> block param 1)))
+          #t
+          )
+         )
+       )
+      (else
+        (lobby-menu-manager-default-handler proc argc message block)
+        )
+      )
+    )
+  :code sleep-code
+  :post lobby-default-post
+  )
+
+(defstate options-menu (lobby-menu-manager-pc)
+  :virtual #t
+  :event (behavior ((proc process) (argc int) (message symbol) (block event-message-block))
+    (cond
+      ((and (= message 'menu-selection-event)
+            (= (-> block param 0) 'accept)
+            (or (= (-> block param 1) 'graphic) (= (-> block param 1) 'game))
+            )
+       (set! (-> self page-stack-size) 0)
+       (set! (-> self current-selection) (the symbol (-> block param 1)))
+       (pc-menu-open (if (= (-> block param 1) 'graphic) *graphic-options-menu-info-pc* *game-options-menu-info-pc*)
+                     *options-menu-info*
+                     )
+       )
+      (else
+       (call-parent-state-event-handler)
+       )
+      )
+    )
+  )
+
+(defstate sound-options-menu (lobby-menu-manager-pc)
+  :virtual #t
+  :event (behavior ((proc process) (argc int) (message symbol) (block event-message-block))
+    (if (and (= message 'menu-selection-event) (= (-> block param 0) 'cancel))
+        (pc-settings-save)
+        )
+    (let ((ret (call-parent-state-event-handler)))
+      (when (= message 'menu-selection-event)
+        (case (-> block param 0)
+          (('sfx)
+           (set! (-> *pc-settings* memcard-volume-sfx) (fmax 0.0 (fmin 1.0 (-> *setting-control* user-default sfx-volume))))
+           )
+          (('music)
+           (set! (-> *pc-settings* memcard-volume-music) (fmax 0.0 (fmin 1.0 (-> *setting-control* user-default music-volume))))
+           )
+          (('speech)
+           (set! (-> *pc-settings* memcard-volume-dialog) (fmax 0.0 (fmin 1.0 (-> *setting-control* user-default dialog-volume))))
+           )
+          )
+        )
+      ret
+      )
+    )
+  )

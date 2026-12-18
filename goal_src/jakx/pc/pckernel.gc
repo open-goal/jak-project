@@ -1,0 +1,539 @@
+;;-*-Lisp-*-
+(in-package goal)
+
+#|
+
+  This file runs the game-specific version of the pckernel.
+  See pckernel-common.gc for the bulk of the pckernel.
+
+ |#
+
+(define-extern task-node-closed? (function game-task-node symbol))
+(define-extern discord-fill-event-info! (function discord-info symbol))
+(define-extern discord-driver-name (function string))
+(define-extern discord-customizing-vehicle? (function discord-info symbol))
+(define-extern discord-race-vehicle (function int))
+
+
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;;;; pc cheats list
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+
+
+(deftype pc-cheat-info (basic)
+  ((name    text-id)
+   (unlock  text-id)
+   (unlock-func   symbol) ;; function symbol
+   (flag    pc-cheats)
+   (can-toggle  symbol) ;; how it can be toggled
+
+   ;; only show after this point in the story
+   (avail-after       game-task-node)
+   )
+  )
+
+(defmacro static-pc-cheat-info (name flag can-toggle avail-after &key (unlock (null true-func)))
+  "helper for making a new static pc-cheat-info
+   unlock is a pair in format (unlock-text-id unlock-func) where unlock-func returns #t if the unlock requirement is met and #f otherwise"
+  `(new 'static 'pc-cheat-info  :name (text-id ,name)
+                                :unlock (text-id ,(car unlock))
+                                :unlock-func (quote ,(cadr unlock))
+                                :flag (pc-cheats ,flag)
+                                :avail-after (game-task-node ,avail-after)
+                                :can-toggle (quote ,can-toggle))
+  )
+
+(defmacro def-pc-cheat-list (name &rest items)
+  "helper for making a list of pc cheats. see static-pc-cheat-info for parameters"
+  `(define ,name (new 'static 'boxed-array :type pc-cheat-info ,@(apply (lambda (x) `(static-pc-cheat-info ,@x)) items)))
+  )
+
+;; the list of cheats
+(def-pc-cheat-list *pc-cheats-list*
+;;   name                                  cheat flag            can-toggle   avail-after
+    )
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;;;; music player list
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+
+(deftype music-player-track-info (basic)
+  ((text    text-id)
+   (name    symbol)
+   (mode    int8)
+   (icon    int16)
+   (avail-after   game-task-node)
+   )
+  )
+
+(defmacro static-music-track-info (name &key text &key avail-after &key (mode 0) &key icon)
+  `(new 'static 'music-player-track-info :text (text-id ,text) :name ,name :icon ,icon :avail-after (game-task-node ,avail-after) :mode ,mode)
+  )
+
+(define *music-player-tracks* (new 'static 'boxed-array :type music-player-track-info
+    ))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;;;; methods
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+
+(defmethod initialize ((obj pc-settings-jakx))
+  "initial initialize method to be run after allocating"
+
+  (set! (-> obj music-unlocked) (new 'global 'bit-array (-> *music-player-tracks* length)))
+  ((method-of-type pc-settings initialize) obj)
+  (set! (-> *setting-control* user-default sfx-volume) (-> obj memcard-volume-sfx))
+  (set! (-> *setting-control* user-default music-volume) (-> obj memcard-volume-music))
+  (set! (-> *setting-control* user-default dialog-volume) (-> obj memcard-volume-dialog))
+  (set! (-> *setting-control* user-default vibration) (-> obj memcard-vibration?))
+  (set! (-> *setting-control* user-default subtitle) (-> obj memcard-subtitles?))
+  obj)
+
+(defmethod set-game-setting! ((obj pc-settings-jakx) (setting symbol) (value symbol))
+  (case setting
+    (('video-mode)
+      (set! (-> *setting-control* user-current video-mode) #f)
+      (set! (-> *setting-control* user-default video-mode) value)
+      )
+    (('aspect-ratio)
+      (set! (-> *setting-control* user-default aspect-ratio) value)
+      )
+    (else
+      (format #t "unknown setting  ~A (~A) to set-game-setting!" setting value))
+    )
+  )
+
+(defmethod get-game-setting ((obj pc-settings-jakx) (setting symbol))
+  (case setting
+    (('video-mode)
+      (-> *setting-control* user-default video-mode)
+      )
+    (('aspect-ratio)
+      (-> *setting-control* user-default aspect-ratio)
+      )
+    (else
+      (format #t "unknown setting  ~A to get-game-setting" setting)
+      #f)
+    )
+  )
+
+(defun pc-language->vanilla ((lang pc-language))
+  (if (<= (the int lang) (the int (pc-language uk-english)))
+      (the language-enum lang)
+      (language-enum english)
+      )
+  )
+
+(defun pc-set-text-language! ((lang pc-language))
+  (set! (-> *pc-settings* text-language) lang)
+  (set! (-> *setting-control* user-default language) (pc-language->vanilla lang))
+  (none)
+  )
+
+(defun pc-set-subtitle-language! ((lang pc-language))
+  (set! (-> *pc-settings* subtitle-language) lang)
+  (set! (-> *setting-control* user-default subtitle-language) (pc-language->vanilla lang))
+  (none)
+  )
+
+(defmethod set-game-language! ((obj pc-settings-jakx) (lang language-enum))
+  (set! (-> *setting-control* user-default audio-language) lang)
+  )
+
+(defmethod get-game-language ((obj pc-settings-jakx))
+  ;; if the language is unintialized, return the default
+  (let ((lang (-> *setting-control* user-current audio-language)))
+    (if (= lang 255)
+        (scf-get-language)
+        lang
+        )
+    )
+  )
+
+
+(defmethod update ((obj pc-settings-jakx))
+  "Set the default misc settings"
+
+  ((method-of-type pc-settings update) obj)
+
+  (set! *hires-sky* (-> obj hires-clouds?))
+
+  (none))
+
+
+(defun real-movie? ()
+  "are we in an actual cutscene and should letterbox the view?"
+  ; (and (!= #f *scene-player*) (nonzero? movie?) (movie?))
+  (-> *setting-control* user-current mpeg-mode?)
+  )
+
+(defun discord-vis-level-name ()
+  (dotimes (i (-> *level* length))
+    (let ((lev (-> *level* level i)))
+      (if (and (= (-> lev status) 'active)
+               (-> lev display?)
+               (not (logtest? (-> lev info level-flags) (level-flags not-physical))))
+          (return (symbol->string (-> lev name))))
+      )
+    )
+  "unknown")
+
+(defun print-rpc-info ((this discord-info) (buf object))
+  (format buf "[~8x] discord-info~%" this)
+  (format buf "~Tstatus: ~S~%" (-> this status))
+  (format buf "~Tlevel: ~S~%" (-> this level))
+  (format buf "~Tcutscene?: ~A~%" (-> this cutscene?))
+  (format buf "~Tpercent-complete: ~f~%" (-> this percent-complete))
+  (format buf "~Tvehicle: ~S~%" (enum->string vehicle-type (-> this current-vehicle)))
+  (format buf "~Tdriver: ~S #x~X~%" (-> this driver) (-> this driver))
+  (format buf "~Tin-event?: ~A~%" (-> this in-event?))
+  (when (-> this in-event?)
+    (format buf "~Tmode: ~S~%" (-> this mode))
+    (format buf "~Ttrack: ~S #x~X~%" (-> this track) (-> this track))
+    (format buf "~Tdisplay: ~S~%" (enum->string discord-event-display (-> this display)))
+    (format buf "~Tphase: ~S~%" (enum->string discord-event-phase (-> this phase)))
+    (format buf "~Tlap: ~D/~D~%" (-> this lap) (-> this lap-count))
+    (format buf "~Trank: ~D/~D~%" (-> this rank) (-> this player-count))
+    (format buf "~Tscore: ~D~%" (-> this score))
+    (format buf "~Tkills: ~D~%" (-> this kills))
+    (format buf "~Tdeaths: ~D~%" (-> this deaths))
+    (format buf "~Tlocal-players: ~D~%" (-> this local-players))
+    )
+  this
+  )
+
+(defmacro new-stack-string (len &key (copy-str (the string #f)))
+  `((method-of-type string new)
+    (the symbol (new 'stack-no-clear 'array 'uint8 ,(* 16 (/ (+ len 9 15) 16))))
+    string
+    ,len
+    ,copy-str
+    )
+  )
+
+(defmethod update-discord-rpc ((obj pc-settings-jakx))
+  "update discord rpc module"
+  (let ((info (new 'stack 'discord-info))
+        (driver (new-stack-string 32))
+        (track (new-stack-string 128))
+        (mode (new-stack-string 128))
+        )
+    (set! (-> info level) (discord-vis-level-name))
+    (set! (-> info status) "In the Garage")
+    (set! (-> info cutscene?) (real-movie?))
+    (set! (-> info percent-complete) (calculate-percentage *game-info*))
+    (set! (-> info mode) mode)
+    (set! (-> info track) track)
+    (set! (-> info in-event?) (discord-fill-event-info! info))
+    (set! (-> info driver) (if (-> info in-event?) (copy-string<-string driver (discord-driver-name)) (the string #f)))
+    (set! (-> info customizing?) (discord-customizing-vehicle? info))
+    (if (-> info in-event?)
+      (set! (-> info current-vehicle) (discord-race-vehicle))
+      )
+    ; (when *debug-segment* (print-rpc-info info *stdcon*))
+    (pc-discord-rpc-update info)
+    )
+  (none))
+
+(defmethod update-speedrun ((obj pc-settings-jakx))
+  "update speedrun module"
+  (update! *speedrun-info*)
+  (none))
+
+;; hack to request hud redraw when the game window changes size
+(define *pc-hud-layout-dirty* 0)
+
+(defmethod update-video-hacks ((obj pc-settings-jakx))
+  "update the graphics hacks used for the progress menu. ugh."
+
+  (if (!= (-> (get-video-params) relative-x-scale) (-> obj aspect-ratio-reciprocal))
+      (set! *pc-hud-layout-dirty* 2)
+      (set! *pc-hud-layout-dirty* (max 0 (1- *pc-hud-layout-dirty*)))
+      )
+  (set! (-> (get-video-params) relative-x-scale) (-> obj aspect-ratio-reciprocal))
+  (set! (-> (get-video-params) relative-x-scale-reciprical) (-> obj aspect-ratio-scale))
+  )
+
+
+(defmethod led-enabled? ((obj pc-settings-jakx))
+  "should the controller led be set?"
+  (or (-> obj controller-led-hp?)
+      (-> obj controller-led-status?)
+      ))
+
+(defmethod update-led ((obj pc-settings-jakx))
+  "set the controller led color by modifying the controller-led-color vector"
+  (set-vector-xyz! (-> obj controller-led-color) 0.0 0.0 1.0)
+  #t)
+
+(defmethod update-cheats ((obj pc-settings-jakx))
+  "run cheats."
+
+  ;; run cheats here.
+  ;;;;;;;;;;;;;;;;;;;
+
+  (when (pc-cheats? (-> obj cheats) real-time-of-day)
+      (let ((date (new 'stack-no-clear 'scf-time)))
+          (scf-get-time date)
+          (when (zero? (-> date stat))
+            (let* ((cur-time (-> *display* bg-clock frame-counter))
+                  (day-len (seconds 1440)) ;; a full in-game day
+                  (want-hour (bcd->dec (-> date hour)))
+                  (want-minute (bcd->dec (-> date minute)))
+                  (target-hour-frame (/ (the int (* (fsec 3600) want-hour)) 60))
+                  (target-minute-frame (/ (the int (* (fsec 60) want-minute)) 60))
+                  )
+              (set! (-> *display* bg-clock frame-counter) (+ (- cur-time (mod cur-time day-len)) day-len (+ target-hour-frame target-minute-frame)))
+              ))
+          ))
+
+  (pc-set-gfx-hack (pc-gfx-hack no-tex) (pc-cheats? (-> obj cheats) no-textures))
+
+  ;; run cheats end!!!
+  ;;;;;;;;;;;;;;;;;;;;
+
+  ;; check unlocked cheats
+  ;;;;;;;;;;;;;;;;;;;;;;;;
+  (let ((old (-> *pc-settings* cheats))
+        (old-unlocked (-> *pc-settings* cheats-unlocked))
+        (old-purchased (-> *pc-settings* cheats-purchased))
+        (old-revealed (-> *pc-settings* cheats-revealed)))
+
+  (dotimes (i (-> *pc-cheats-list* length))
+
+    ;; reveals cheats if they have been purchased, purchases cheats if they have been unlocked, unlocks cheats if they have been enabled.
+    ;; the cheat process requires the steps to be filled in this order, see sequential checking below
+    (logior! (-> *pc-settings* cheats-revealed) (logior! (-> *pc-settings* cheats-purchased) (logior! (-> *pc-settings* cheats-unlocked) (-> *pc-settings* cheats))))
+
+    (let* ((cheat (-> *pc-cheats-list* i))
+           (unlock-func (the (function symbol) (-> cheat unlock-func value))))
+
+        (when (task-node-closed? (-> cheat avail-after))
+            (logior! (-> obj cheats-revealed) (-> cheat flag))
+            (logior! (-> obj cheats-purchased) (-> cheat flag))
+
+            (when (or (zero? unlock-func)
+                      (not unlock-func)
+                      (unlock-func))
+                (logior! (-> obj cheats-unlocked) (-> cheat flag))))
+
+        (case (-> cheat can-toggle)
+          ((#f)
+            (when (logtest? (-> obj cheats-unlocked) (-> cheat flag))
+              (logior! (-> obj cheats) (-> cheat flag)))
+            )
+          )))
+
+  ;; when speedrunning...the cheats are manually modified to facilitate the chosen category
+  ;; don't persist these and don't spam the pc-settings saving routine every frame.
+  (when (and (not (-> *pc-settings* speedrunner-mode?))
+             (or (!= old (-> *pc-settings* cheats))
+                 (!= old-unlocked (-> *pc-settings* cheats-unlocked))
+                 (!= old-purchased (-> *pc-settings* cheats-purchased))
+                 (!= old-revealed (-> *pc-settings* cheats-revealed))))
+    ;; save pc-settings if we made new progress
+    (pc-settings-save)))
+
+  0)
+
+
+(defmethod update-music-log ((obj pc-settings-jakx))
+  "update the music log"
+
+  (dotimes (i (-> *music-player-tracks* length))
+    (when (task-node-closed? (-> *music-player-tracks* i avail-after))
+      (set-bit (-> obj music-unlocked) i)
+      )
+    )
+
+  0)
+
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;;;; file I/O
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+
+(defun bit-array<-int64 ((arr bit-array) (start-offset int) (val int))
+  "starting from start-offset at arr, fill the next 64 bits of the array from an int64"
+  (let ((i start-offset)
+        (end-offset (min (+ start-offset 64) (-> arr length))))
+    (while (< i end-offset)
+      (if (nonzero? (logand val (ash 1 (- i start-offset))))
+          (set-bit arr i))
+      (1+! i)
+      )
+    val)
+  )
+
+(defun int64<-bit-array ((arr bit-array) (start-offset int))
+  "starting from start-offset at arr, pack the next 64 bits into a single value and return it"
+  (let ((val 0)
+        (i start-offset)
+        (end-offset (min (+ start-offset 64) (-> arr length))))
+    (while (< i end-offset)
+      (if (get-bit arr i)
+          (logior! val (ash 1 (- i start-offset))))
+      (1+! i)
+      )
+    val)
+  )
+
+(defmethod handle-input-settings ((obj pc-settings-jakx) (file file-stream))
+  "handle the text parsing input for the 'settings' group"
+
+  ((method-of-type pc-settings handle-input-settings) obj file)
+  (case-str *pc-temp-string*
+    (("fast-progress?") (set! (-> obj fast-progress?) (file-stream-read-symbol file)))
+    (("minimap-force-north") (set! (-> obj minimap-force-north) (file-stream-read-symbol file)))
+    (("hires-clouds?") (set! (-> obj hires-clouds?) (file-stream-read-symbol file)))
+    (("text-language")
+     (set! (-> obj text-language) (the-as pc-language (file-stream-read-int file)))
+     (set! (-> *setting-control* user-default language) (pc-language->vanilla (-> obj text-language)))
+     )
+    (("subtitle-language")
+     (set! (-> obj subtitle-language) (the-as pc-language (file-stream-read-int file)))
+     (set! (-> *setting-control* user-default subtitle-language) (pc-language->vanilla (-> obj subtitle-language)))
+     )
+    (("controller-led-status?") (set! (-> obj controller-led-status?) (file-stream-read-symbol file)))
+    (("controller-swap-r1-r2?") (set! (-> obj controller-swap-r1-r2?) (file-stream-read-symbol file)))
+    (("speedrunner-mode-custom-bind") (set! (-> obj speedrunner-mode-custom-bind) (file-stream-read-int file)))
+    (("cheats") (set! (-> obj cheats) (the-as pc-cheats (file-stream-read-int file))))
+    (("cheats-revealed") (set! (-> obj cheats-revealed) (the-as pc-cheats (file-stream-read-int file))))
+    (("cheats-purchased") (set! (-> obj cheats-purchased) (the-as pc-cheats (file-stream-read-int file))))
+    (("cheats-unlocked") (set! (-> obj cheats-unlocked) (the-as pc-cheats (file-stream-read-int file))))
+    (("cheats-backup") (file-stream-read-int file)) ;; TODO - Don't remove this, parsing code can't handle unexpected keys
+    (("memcard-subtitles?") (set! (-> obj memcard-subtitles?) (file-stream-read-symbol file)))
+    (("subtitle-speaker") (set! (-> obj subtitle-speaker?) (file-stream-read-symbol file)))
+    (("music-unlocked")
+      (dotimes (i (/ (align64 (-> obj music-unlocked length)) 64))
+        (bit-array<-int64 (-> obj music-unlocked) (* i 64) (file-stream-read-int file))
+        )
+      )
+    )
+  0)
+
+(defmethod handle-output-settings ((obj pc-settings-jakx) (file file-stream))
+  "handle the text writing output for the 'settings' group"
+
+  ((method-of-type pc-settings handle-output-settings) obj file)
+  (format file "  (fast-progress? ~A)~%" (-> obj fast-progress?))
+  (format file "  (minimap-force-north ~A)~%" (-> obj minimap-force-north))
+  (format file "  (hires-clouds? ~A)~%" (-> obj hires-clouds?))
+  (format file "  (text-language ~D)~%" (-> obj text-language))
+  (format file "  (subtitle-language ~D)~%" (-> obj subtitle-language))
+  (format file "  (controller-led-status? ~A)~%" (-> obj controller-led-status?))
+  (format file "  (controller-swap-r1-r2? ~A)~%" (-> obj controller-swap-r1-r2?))
+  (format file "  (speedrunner-mode-custom-bind ~D)~%" (-> obj speedrunner-mode-custom-bind))
+  (format file "  (cheats #x~x)~%" (-> obj cheats))
+  (format file "  (cheats-revealed #x~x)~%" (-> obj cheats-revealed))
+  (format file "  (cheats-purchased #x~x)~%" (-> obj cheats-purchased))
+  (format file "  (cheats-unlocked #x~x)~%" (-> obj cheats-unlocked))
+  (format file "  (memcard-subtitles? ~A)~%" (-> obj memcard-subtitles?))
+  (format file "  (subtitle-speaker ~A)~%" (-> obj subtitle-speaker?))
+
+  (format file "  (music-unlocked")
+  (dotimes (i (/ (align64 (-> obj music-unlocked length)) 64))
+    (format file " #x~x" (int64<-bit-array (-> obj music-unlocked) (* i 64)))
+    )
+  (format file ")~%")
+
+
+  0)
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;;;; PC settings
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+
+(define-once *pc-settings* (new 'global 'pc-settings-jakx))
+
+
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;;;; other
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+
+
+(defun draw-build-revision ()
+  (with-dma-buffer-add-bucket ((buf (-> (current-frame) global-buf))
+                               (bucket-id debug-no-zbuf2))
+    ;; reset bucket settings prior to drawing - font won't do this for us, and
+    ;; draw-raw-image can sometimes mess them up.
+    (dma-buffer-add-gs-set-flusha buf
+                                  (alpha-1 (new 'static 'gs-alpha :b #x1 :d #x1))
+                                  (tex1-1 (new 'static 'gs-tex1 :mmag #x1 :mmin #x1)))
+    (clear *pc-encoded-temp-string*)
+    (clear *temp-string*)
+    (format *temp-string* "<COLOR_WHITE>~S" *pc-settings-built-sha*)
+    (pc-encode-utf8-string *temp-string* *pc-encoded-temp-string*)
+    (let ((font-ctx (new 'stack 'font-context *font-default-matrix* 2 406 0.0 (font-color default) (font-flags shadow kerning large))))
+        (set! (-> font-ctx scale) 0.25)
+        (draw-string-adv *pc-encoded-temp-string* buf font-ctx))))
+
+
+
+(defun print-level-types ((lev level))
+  "print the level-type linked list for a level"
+  (format #t "print-level-types for ~A~%" (-> lev nickname))
+  (let ((cur-type (-> lev level-type)))
+    (while (and cur-type (nonzero? cur-type) (= type (-> cur-type type)))
+      (format #t "~A~%" cur-type)
+      (set! cur-type (the type (-> cur-type method-table 8))))
+    (format #t "~%"))
+  )
+
+
+(defun-debug pc-cheat->string ((cheat pc-cheats))
+  (doenum (name val pc-cheats)
+    (if (= cheat val)
+        (return name))
+    )
+  "*unknown*")
+
+(defun-debug print-cheat-status (out)
+  (dotimes (i (-> *pc-cheats-list* length))
+  (let ((flag (-> *pc-cheats-list* i flag)))
+    (cond
+      ((logtest? (-> *pc-settings* cheats) flag)            (format out "  ~20S(#x~6x): enabled~%" (pc-cheat->string flag) flag))
+      ((logtest? (-> *pc-settings* cheats-unlocked) flag)   (format out "  ~20S(#x~6x): unlocked~%" (pc-cheat->string flag) flag))
+      ((logtest? (-> *pc-settings* cheats-purchased) flag)  (format out "  ~20S(#x~6x): purchased~%" (pc-cheat->string flag) flag))
+      ((logtest? (-> *pc-settings* cheats-revealed) flag)   (format out "  ~20S(#x~6x): revealed~%" (pc-cheat->string flag) flag))
+      (else                                                 (format out "  ~20S(#x~6x): locked~%" (pc-cheat->string flag) flag))
+      )
+    ))
+  out)
+
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;;;; process pools
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+
+;; the actor pool for PC processes! it has space for 4 processes, with 16K of space.
+(define *pc-dead-pool* (new 'global 'dead-pool 4 (* 128 1024) "*pc-dead-pool*"))
+(set! (-> *pc-pool* clock) (-> *display* base-clock))
+(+! (-> *display* base-clock ref-count) 1)
+
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;;;; progress adjustments
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defconstant CENTER_X (/ 512 2))
+
+(defun adjust-game-x-centered ((origin int) (x float))
+  "given an x position ranging from [0, 512) adjust for aspect ratio towards the origin point specified
+   such that it does not get stretched away with the framebuffer"
+  (+ origin (* (- x origin) (-> *pc-settings* aspect-ratio-reciprocal))))
+
+(defmacro adjust-game-x (x)
+  `(adjust-game-x-centered CENTER_X ,x))
+
+(defmacro adjust-game-x-int (x-float)
+  `(the int (adjust-game-x-centered CENTER_X (the float ,x-float))))

@@ -1,0 +1,247 @@
+;;-*-Lisp-*-
+(in-package goal)
+
+;; TODO later - customize menu open keybind
+
+(define-extern *pc-dead-pool* dead-pool)
+
+(define *speedrun-info* (new 'static 'speedrun-info))
+
+(defmethod draw-timer ((this speedrun-timer))
+  (clear *temp-string*)
+  (clear *pc-encoded-temp-string*)
+  (cond
+    ((-> this started?)
+     (format *temp-string* "~,,2fs~%" (* (the float (- (current-time) (-> this start-time))) 0.0033333334)))
+    ((and (!= 0 (-> this end-time)))
+     (format *temp-string* "~,,2fs~%" (* (the float (- (-> this end-time) (-> this start-time))) 0.0033333334)))
+    (else (format *temp-string* "0.0s~%")))
+  (pc-encode-utf8-string *temp-string* *pc-encoded-temp-string*)
+  (with-dma-buffer-add-bucket ((buf (-> (current-frame) global-buf)) (bucket-id debug-no-zbuf1))
+    ;; reset bucket settings prior to drawing - font won't do this for us, and
+    ;; draw-raw-image can sometimes mess them up. (intro sequence)
+    (dma-buffer-add-gs-set-flusha buf
+                                  (alpha-1 (new 'static 'gs-alpha :b #x1 :d #x1))
+                                  (tex1-1 (new 'static 'gs-tex1 :mmag #x1 :mmin #x1)))
+    (let ((font-ctx (new 'stack 'font-context *font-default-matrix* 0 350 0.0 (font-color default) (font-flags middle shadow kerning large))))
+      (set! (-> font-ctx scale) 0.325)
+      (draw-string-adv *pc-encoded-temp-string* buf font-ctx))))
+
+(defmethod start! ((this speedrun-timer))
+  (true! (-> this started?))
+  (false! (-> this stopped?))
+  (set-time! (-> this start-time))
+  (set! (-> this end-time) 0))
+
+(defmethod reset! ((this speedrun-timer))
+  (false! (-> this started?))
+  (false! (-> this stopped?))
+  (set! (-> this start-time) 0)
+  (set! (-> this end-time) 0))
+
+(defmethod stop! ((this speedrun-timer))
+  (when (not (-> this stopped?))
+    (false! (-> this started?))
+    (true! (-> this stopped?))
+    (set-time! (-> this end-time))
+    (set! (-> this recorded-time) (* (the float (- (-> this end-time) (-> this start-time))) 0.0033333334)))
+  (-> this recorded-time))
+
+(defmethod set-category! ((this speedrun-info) (category speedrun-category))
+  (set! (-> this category) category))
+
+(defmethod start-run! ((this speedrun-info))
+  ;; turn on speedrun verification display
+  (true! (-> this display-run-info?))
+  ;; reset has-started? flag so we can flip it back to #t once we're out of blackout
+  (false! (-> *speedrun-info* has-started?))
+  (send-event (ppointer->process *speedrun-manager*) 'start-run)
+  ;; ensure any required settings are enabled
+  (enforce-settings! this)
+  ;; TODO - start a new game for the selected category
+  )
+
+(defmethod enforce-settings! ((this speedrun-info))
+  (true! (-> *pc-settings* ps2-actor-vis?)) ;; force PS2 actor visibility
+  (set-frame-rate! *pc-settings* 60 #t) ;; force FPS to `60`
+  (case (-> this category)
+    (((speedrun-category newgame-normal))
+     ;; disable any active PC cheats
+     (set! (-> *pc-settings* cheats) (pc-cheats)))))
+
+(define *speedrun-popup-menu-entries*
+  (new 'static
+       'boxed-array
+       :type
+       popup-menu-entry
+       (new 'static
+            'popup-menu-button
+            :label "Reset"
+            :on-confirm
+            (lambda ()
+              (send-event (ppointer->process *speedrun-manager*) 'invoke (speedrun-menu-command reset))
+              (send-event (-> *speedrun-manager* 0 popup-menu 0) 'close-menu)))
+       (new 'static
+            'popup-menu-submenu
+            :label "Built-in Category Select"
+            :entries
+            (new 'static
+                 'boxed-array
+                 :type
+                 popup-menu-entry
+                 (new 'static
+                      'popup-menu-flag
+                      :label "Normal"
+                      :on-confirm
+                      (lambda ()
+                        (set-category! *speedrun-info* (speedrun-category newgame-normal)))
+                      :is-toggled?
+                      (lambda ()
+                        (= (-> *speedrun-info* category) (speedrun-category newgame-normal))))
+                 (new 'static
+                      'popup-menu-flag
+                      :label "All Cheats Allowed"
+                      :on-confirm
+                      (lambda ()
+                        (set-category! *speedrun-info* (speedrun-category all-cheats-allowed)))
+                      :is-toggled?
+                      (lambda ()
+                        (= (-> *speedrun-info* category) (speedrun-category all-cheats-allowed))))))
+       (new 'static
+            'popup-menu-button
+            :label "Exit"
+            :on-confirm
+            (lambda ()
+              (send-event (ppointer->process *speedrun-manager*) 'invoke (speedrun-menu-command exit))))))
+
+(define *speedrun-manager* (the (pointer speedrun-manager) #f))
+
+(defbehavior speedrun-manager-init-by-other speedrun-manager ()
+  (process-mask-clear! (-> self mask) menu pause)
+  (set! *speedrun-manager* (the (pointer speedrun-manager) (process->ppointer self)))
+  (set! (-> self popup-menu) (process-spawn popup-menu "Speedrun Menu" *speedrun-popup-menu-entries* :to self))
+  (set! (-> self timer) (process-spawn speedrun-timer :to self))
+  (set! (-> self ignore-menu-toggle?) #f)
+  (set! (-> self opened-with-start?) #f)
+  (go-virtual idle))
+
+(defun mark-speedrun-started ()
+  (true! (-> *speedrun-info* has-started?))
+  (none))
+
+(defmethod update! ((this speedrun-info))
+  "A per frame update for speedrunning related stuff"
+  ;; Ensure the speedrunner menu process is enabled or destroyed
+  (when (and (-> *pc-settings* speedrunner-mode?) (not *speedrun-manager*))
+    (process-spawn speedrun-manager :from *pc-dead-pool* :to *pc-pool*))
+  (when (and (not (-> *pc-settings* speedrunner-mode?)) *speedrun-manager*)
+    (deactivate (-> *speedrun-manager* 0)))
+  ;; do speedrunner mode things
+  (when (-> *pc-settings* speedrunner-mode?)
+    ;; Check if run/autosplitter should be started (out of blackout)
+    (when (and (not (-> *speedrun-info* has-started?))
+               (>= (-> *display* base-clock frame-counter) (-> *game-info* blackout-time))
+               (!= (-> *setting-control* user-current bg-a-force) 1.0))
+      (mark-speedrun-started)
+      ;; spawn a process that resets autosplitter after suspending for 1 frame
+      (process-spawn-function process
+        (lambda ()
+          (suspend)
+          (reset! *autosplit-info-jakx*))))
+    ;; Update auto-splitter struct
+    (update! *autosplit-info-jakx*)
+    ;; stop drawing the run info once at least 10s have passed
+    (when (time-elapsed? (-> this run-started-at) (seconds 10))
+      (false! (-> this display-run-info?)))
+    ;; Draw info to the screen
+    (when (and (-> this display-run-info?) (not (-> *setting-control* user-current mpeg-mode?)))
+      (draw-run-info this))
+    ;; enforce settings even if they've changed them
+    (enforce-settings! this)))
+
+(defmethod draw-run-info ((this speedrun-info))
+  "Draw speedrun related settings in the bottom left corner"
+  (when (and (-> *pc-settings* speedrunner-mode?) (-> this display-run-info?))
+    (clear *temp-string*)
+    (clear *pc-encoded-temp-string*)
+    (clear *pc-cpp-temp-string*)
+    (format *temp-string*
+            "<COLOR_WHITE>Category: <COLOR_GREEN>~S~%<COLOR_WHITE>PC Cheats: <COLOR_GREEN>~S~%<COLOR_WHITE>Frame Rate: <COLOR_GREEN>~D~%<COLOR_WHITE>PS2 Actor Vis?: <COLOR_GREEN>~S~%<COLOR_WHITE>Version: <COLOR_GREEN>~S~%"
+            (enum->string speedrun-category (-> this category))
+            (if (= (-> *pc-settings* cheats) (pc-cheats)) "None" (pc-cheats->string (-> *pc-settings* cheats) *pc-cpp-temp-string*))
+            (-> *pc-settings* target-fps)
+            (if (-> *pc-settings* ps2-actor-vis?) "true" "false")
+            *pc-settings-built-sha*)
+    (pc-encode-utf8-string *temp-string* *pc-encoded-temp-string*)
+    (with-dma-buffer-add-bucket ((buf (-> (current-frame) global-buf)) (bucket-id debug-no-zbuf2))
+      ;; reset bucket settings prior to drawing - font won't do this for us, and
+      ;; draw-raw-image can sometimes mess them up. (intro sequence)
+      (dma-buffer-add-gs-set-flusha buf
+                                    (alpha-1 (new 'static 'gs-alpha :b #x1 :d #x1))
+                                    (tex1-1 (new 'static 'gs-tex1 :mmag #x1 :mmin #x1)))
+      (let ((font-ctx (new 'stack
+                           'font-context
+                           *font-default-matrix*
+                           510
+                           365
+                           0.0
+                           (font-color default)
+                           (font-flags right shadow kerning large))))
+        (set! (-> font-ctx scale) 0.325)
+        (draw-string-adv *pc-encoded-temp-string* buf font-ctx)))))
+
+;; Speedrun Menu
+
+(defmethod deactivate ((this speedrun-manager))
+  (set! *speedrun-manager* (the (pointer speedrun-manager) #f))
+  (call-parent-method this))
+
+(defmethod draw-menu ((this speedrun-manager))
+  ;; don't allow the menu to open during blackouts, apparently causes bugs
+  (if (< (-> *game-info* blackout-time) (current-time))
+    ;; handle opening and closing the menu
+    (cond
+      ((!= (-> *pc-settings* speedrunner-mode-custom-bind) 0)
+       ;; the user has let go of the keybind completely or partially, allow the bind to trigger again
+       (when (and (-> this ignore-menu-toggle?)
+                  (!= (cpad-hold 0) (logior (cpad-hold 0) (-> *pc-settings* speedrunner-mode-custom-bind))))
+         (false! (-> this ignore-menu-toggle?)))
+       ;; bind handler
+       (when (and (not (-> this ignore-menu-toggle?))
+                  (= (cpad-hold 0) (logior (cpad-hold 0) (-> *pc-settings* speedrunner-mode-custom-bind))))
+         (send-event (ppointer->process (-> this popup-menu)) 'open-menu)
+         (logclear! (cpad-hold 0) (-> *pc-settings* speedrunner-mode-custom-bind))
+         (logclear! (cpad-pressed 0) (-> *pc-settings* speedrunner-mode-custom-bind))
+         (true! (-> this ignore-menu-toggle?))))
+      (else
+       (when (and (-> this ignore-menu-toggle?)
+                  (or (not (cpad-hold? 0 l1)) (not (cpad-hold? 0 r1)))
+                  (or (and (-> this opened-with-start?) (not (cpad-hold? 0 start)))
+                      (and (not (-> this opened-with-start?)) (not (cpad-hold? 0 select)))))
+         (set! (-> this ignore-menu-toggle?) #f))
+       (when (and (cpad-hold? 0 l1)
+                  (cpad-hold? 0 r1)
+                  (or (cpad-hold? 0 select) (cpad-hold? 0 start))
+                  (not (-> this ignore-menu-toggle?)))
+         (send-event (ppointer->process (-> this popup-menu)) 'open-menu)
+         (cpad-clear! 0 l1 r1)
+         (cond
+           ((cpad-hold? 0 select) (cpad-clear! 0 select) (false! (-> this opened-with-start?)))
+           ((cpad-hold? 0 start) (cpad-clear! 0 start) (true! (-> this opened-with-start?))))
+         (true! (-> this ignore-menu-toggle?)))))))
+
+(defstate idle (speedrun-manager)
+  :virtual #t
+  :event
+    (behavior ((proc process) (argc int) (message symbol) (block event-message-block))
+      (case message
+        (('start-run) (set-time! (-> *speedrun-info* run-started-at)))
+        (('invoke)
+         (case (-> block param 0)
+           (((speedrun-menu-command reset)) (start-run! *speedrun-info*))
+           (((speedrun-menu-command exit)) (set-master-mode 'game) (send-event (ppointer->process (-> self popup-menu)) 'close-menu))
+           (else (format 0 "nyi: invoke ~D~%" (-> block param 0)))))))
+  :trans
+    (behavior ()
+      (draw-menu self))
+  :code sleep-code)

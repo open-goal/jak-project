@@ -1,0 +1,331 @@
+;;-*-Lisp-*-
+(in-package goal)
+
+#|
+
+  Code for subtitles for the PC port. A PC actor pool is provided, and the subtitlex process lives there.
+  The subtitle process automatically looks for currently-playing audio in the gui control.
+  It looks for specific channels there, NOT including the movie or subtitle channel.
+  FMV cutscenes are ignored. Only voice lines outside of cutscenes are handled.
+
+  This updated subtitle system has a few different features than the Jak 1 subtitle system:
+  - you can have multiple playing subtitles at once. Additional subtitles are rendered above the older ones,
+    just like real subtitles. This goes for both multiple subtitles within the same scene, and also multiple scenes
+    playing at once.
+  - you supply the start AND end times as opposed to just the start time.
+  - the speaker names are color-coded.
+  Note that subtitle images are NOT supported with this!
+
+  Similarly to the generic text file, only one subtitles text file is loaded at once, stored in a specific
+  heap.
+
+ |#
+
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;;;; constants
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+
+(defconstant PC_SUBTITLE_FILE_SIZE (* 600 1024)) ;; 600K heap for subtitles. adjust later if necessary.
+(defconstant PC_SUBTITLE_FILE_NAME "subtix")
+(defconstant PC_SUBTITLE_QUEUE_SIZE 5) ;; up to 5 things that display subtitles can be detected at once
+(defconstant PC_SUBTITLE_QUEUE_MAX_LINES 2) ;; up to 2 lines can be queued per queueable thing
+(defconstant PC_SUBTITLE_MAX_LINES 10) ;; max subtitles that can be displayed at once: queue-size * queue-lines
+
+
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;;;; types and enums
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+
+;;;------------------------
+;;  data
+;;;------------------------
+
+
+(defenum pc-subtitlex-flags
+  :bitfield #t
+  :type uint16
+  (offscreen) ;; speaker is offscreen.
+  (merge) ;; line of text comes from cutscene subtitles (unused, cutscenes are fmvs with their own captions)
+  )
+
+;; the list of available speakers for subtitles
+(defenum pc-subtitlex-speaker
+  :type uint16
+  (none) ;; won't display a speaker - use this for tutorial messages etc.
+
+  (jak)
+  (daxter)
+  (ashelin)
+  (razer)
+  (kleiver)
+  (keira)
+  (shiv)
+  (edje)
+  (cutter)
+  (taryn)
+  (torn)
+  (sig)
+  (ur86)
+  (kaeden)
+  (rayn)
+  (ratchet)
+  (mizo)
+  (gtb)
+  (pecker)
+  (ximon)
+  (osmo)
+  (samos)
+
+  ;; naughty dog developer commentary
+  (scherr)
+  (arey)
+  (baldwin)
+  (phillips)
+  (kurosaki)
+  (rafei)
+  (animator)
+  (developer)
+
+  (max))
+
+;; information about a single line of subtitles
+(deftype subtitlex-line (structure)
+  (
+   (start-frame  float)  ;; the first frame to show the line on
+   (end-frame    float)  ;; the last frame to show the line on
+   (text     string)     ;; the text for the subtitlex line
+   (speaker  pc-subtitlex-speaker) ;; who the line speaker is
+   (flags    pc-subtitlex-flags)   ;; flags
+   )
+  :pack-me
+  )
+
+;; an individual entry to a subtitlex text making up a "scene" (audio file, spool), comprised of a series of lines
+(deftype subtitlex-scene (structure)
+  (
+   ;; the name of the spool-anim or audio file
+   (name  string)
+   ;; the amount of lines
+   (length int32)
+   ;; line data
+   (lines (inline-array subtitlex-line))
+   )
+  :pack-me
+  :size-assert #xc  ;; compact!
+
+  (:methods
+    (get-line-at-pos (_type_ float int) subtitlex-line)
+    )
+  )
+
+;; the global subtitlex text info bank
+(deftype subtitlex-text-info (basic)
+  ((length  int16)
+   (version int16)
+   (lang    pc-language)
+   (speaker-length  int16)
+   (speaker-names   (pointer string))
+   (data    subtitlex-scene :inline :dynamic)
+   )
+
+  (:methods
+    (get-speaker (_type_ pc-subtitlex-speaker) string)
+    (get-scene-by-name (_type_ string) subtitlex-scene)
+    )
+  )
+
+
+(defmacro subtitlex-flags? (sub &rest flags)
+  `(logtest? (-> ,sub flags) (pc-subtitlex-flags ,@flags)))
+
+
+(defmethod inspect ((obj subtitlex-text-info))
+  (if (not obj)
+      (return (the subtitlex-text-info #f)))
+  (format #t "[~8x] ~A~%" obj (-> obj type))
+  (format #t "~1Tlength: ~D~%" (-> obj length))
+  (format #t "~1Tversion: ~D~%" (-> obj version))
+  (format #t "~1Tlang: ~D~%" (-> obj lang))
+  (format #t "~1Tspeaker-names[~D] @ #x~x~%" (-> obj speaker-length) (-> obj speaker-names))
+  (dotimes (i (-> obj speaker-length))
+    (format #t "~2T[~D]: ~A~%" i (-> obj speaker-names i)))
+  (format #t "~1Tdata[0] @ #x~x~%" (-> obj data))
+  (dotimes (i (-> obj length))
+    (format #t "~2T--------~%")
+    (format #t "~2Tname: ~A~%" (-> obj data i name))
+    (format #t "~2Tlines[~D] @ #x~x~%" (-> obj data i length) (-> obj data i lines))
+    (dotimes (ii (-> obj data i length))
+      (format #t "~3T[~f to ~f] (#x~x)(~S) ~A~%" (-> obj data i lines ii start-frame) (-> obj data i lines ii end-frame)
+                                                 (-> obj data i lines ii flags)
+                                                 (enum->string pc-subtitlex-speaker (-> obj data i lines ii speaker))
+                                                 (-> obj data i lines ii text)))
+    )
+  obj)
+
+
+;;;----------------------------------
+;;  process type
+;;;----------------------------------
+
+
+;; graphic parameters for subtitles
+(deftype subtitlex-bank (structure)
+  ((scale float)
+   (width float)
+   (lines float)
+   )
+  )
+
+(define *SUBTITLEX-bank*
+    (new 'static 'subtitlex-bank
+                  :scale 0.9
+                  :width 0.65
+                  :lines 2.0
+                  ))
+
+
+(deftype subtitlex-queue-element (structure)
+  ((id    sound-id)
+   (gui   gui-connection)
+   )
+  :pack-me
+
+  (:methods
+    (clear-line (_type_) int))
+  )
+
+(deftype subtitlex-line-queue-element (structure)
+  ((line  subtitlex-line)
+   (y     float)
+   )
+  :pack-me
+
+  (:methods
+    (set-params! (_type_ subtitlex-line float) int))
+  )
+
+(deftype subtitlex-line-queue (structure)
+  ((elts subtitlex-line-queue-element PC_SUBTITLE_MAX_LINES :inline)
+   )
+  :pack-me
+  )
+
+;; the subtitlex process! it lives on the PC actor pool
+(deftype subtitlex (process)
+  (
+   (font font-context) ;; the font to use for the subtitles.
+
+   (have-message?   symbol) ;; if there is a message displaying at the bottom, move subtitles up
+   (have-minimap?   symbol) ;; if there is a minimap displaying at the bottom, shrink subtitles
+   (have-subtitles? symbol) ;; #t if we rendered any subtitles on the last frame.
+
+   (gui-id sound-id)
+   ;; store the gui id of channels with subtitles that we find.
+   ;; that way if subtitle B appears above A, it wont move back down
+   ;; if A ends before B
+   (queue    subtitlex-queue-element    PC_SUBTITLE_QUEUE_SIZE :inline)
+   (lines    subtitlex-line-queue       2 :inline)
+   (line-queue-idx int8)
+
+   ;; debug
+   (cheat-backup    symbol)
+   (checking-lines? symbol)
+   (current-debug-subtitle  subtitlex-line)
+   (current-debug-scene     int32)
+   (current-debug-line      int32)
+   )
+
+  (:methods
+    (clear-queue (_type_) int)
+    (update-gui-connections (_type_) int)
+    (get-empty-queue (_type_) int)
+    (gui-queued? (_type_ gui-connection) symbol)
+    (add-to-queue (_type_ gui-connection) gui-connection)
+    (get-active-subtitles (_type_) int)
+    (subtitle-format (_type_ subtitlex-line) string)
+    (draw-subtitles (_type_) int)
+    (debug-print-queue (_type_) int)
+    (debug-print-speakers (_type_) int)
+    (start-gui (_type_) sound-id)
+    (stop-gui (_type_) sound-id)
+    )
+  (:states
+    subtitlex-debug
+    subtitlex-debug-checking-lines)
+  )
+
+
+
+
+;;;----------------------------------------------
+;;  globals
+;;;----------------------------------------------
+
+
+;; the subtitlex process.
+(define *subtitlex* (the (pointer subtitlex) #f))
+
+;; subtitlex text data
+(define *subtitlex-text* (the subtitlex-text-info #f))
+(kheap-alloc (define *subtitlex-text-heap* (new 'global 'kheap)) PC_SUBTITLE_FILE_SIZE)
+
+;; temp strings for name look-up
+(define *vag-temp-string* (new 'global 'string 128 (the string #f)))
+(define *vag-temp-string-2* (new 'global 'string 128 (the string #f)))
+
+;; speaker color table
+(define *subtitlex-speaker-color-table* (the (pointer rgba) (malloc 'global (* (size-of rgba) (pc-subtitlex-speaker max)))))
+
+;; debug option
+(define *display-subtitle-speakers* #f)
+
+
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;;;; helper functions
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+
+(defmethod length ((obj subtitlex-text-info))
+  "Get the length (number of subtitlex scenes) in a subtitlex-text-info."
+  (-> obj length)
+  )
+
+(defmethod length ((obj subtitlex-scene))
+  "Get the length (number of subtitlex lines) in a subtitlex-scene."
+  (-> obj length)
+  )
+
+
+(defmacro set-subtitle-speaker-color! (speaker color)
+  "macro for setting a color in *subtitlex-speaker-color-table*"
+  `(set! (-> *subtitlex-speaker-color-table* (pc-subtitlex-speaker ,speaker)) ,color))
+(defmacro set-subtitle-speaker-color<-speaker! (speaker speaker-from)
+  "macro for setting a color in *subtitlex-speaker-color-table* the same as a different speaker"
+  `(set-subtitle-speaker-color! ,speaker (-> *subtitlex-speaker-color-table* (pc-subtitlex-speaker ,speaker-from))))
+
+(defun set-subtitle-speaker-colors ()
+  "fill the subtitle speaker color table"
+
+  (dotimes (i (pc-subtitlex-speaker max))
+    (set! (-> *subtitlex-speaker-color-table* i) (-> *font-work* color-table (font-color red) color 0))
+    )
+
+  (set-subtitle-speaker-color! jak        (static-rgba #x70 #x80 #x00 #x80))
+  (set-subtitle-speaker-color! daxter     (static-rgba #x80 #x35 #x00 #x80))
+  (set-subtitle-speaker-color! samos      (static-rgba #x30 #x80 #x08 #x80))
+  (set-subtitle-speaker-color! pecker     (static-rgba #x80 #x80 #x00 #x80))
+  (set-subtitle-speaker-color! kleiver    (static-rgba #x40 #x30 #x15 #x80))
+  (set-subtitle-speaker-color! ashelin    (static-rgba #x80 #x18 #x18 #x80))
+  (set-subtitle-speaker-color! torn       (static-rgba #x40 #x40 #x50 #x80))
+  (set-subtitle-speaker-color! sig        (static-rgba #x70 #x70 #x80 #x80))
+  (set-subtitle-speaker-color! keira      (static-rgba #x00 #x40 #x28 #x80))
+
+  )
+
+
+

@@ -33,6 +33,10 @@
   "dma-buffer.o"
   "dma-bucket.o"
   "dma-disasm.o"
+  "pc-cheats.o" ;; added
+  "pckernel-h.o" ;; added
+  "pckernel-impl.o" ;; added
+  "pc-debug-common.o" ;; added
   "view-h.o"
   "pad.o"
   "gs.o"
@@ -252,6 +256,10 @@
   "game-task.o"
   "lobby-dma.o"
   "settings.o"
+  "autosplit-h.o" ;; added
+  "autosplit.o" ;; added
+  "popup-menu-h.o" ;; added
+  "speedruns-h.o" ;; added
   "mood-tables.o"
   "mood-tables2.o"
   "mood.o"
@@ -263,6 +271,7 @@
   "sky-data.o"
   "sky-tng.o"
   "load-state.o"
+  "pc-debug-methods.o" ;; added
   "level-info.o"
   "level.o"
   "text.o"
@@ -314,6 +323,8 @@
   "target-death.o"
   "gun-util.o"
   "menu.o"
+  "popup-menu.o" ;; added
+  "speedruns.o" ;; added
   "drawable.o"
   "drawable-group.o"
   "drawable-inline-array.o"
@@ -321,6 +332,10 @@
   "prototype.o"
   "main-collide.o"
   "video.o"
+  "pckernel-common.o" ;; added
+  "pckernel.o" ;; added
+  "subtitlex-h.o" ;; added
+  "subtitlex.o" ;; added
   "main.o"
   "collide-cache.o"
   "collide-debug.o"
@@ -389,9 +404,11 @@
   "net-time-trial-h.o"
   "net-eco-h.o"
   "menu2-h.o"
+  "menu2-h-pc.o" ;; added
   "menu2-lists.o"
   "keyboard.o"
   "lobby-menu-manager-h.o"
+  "lmm-h-pc.o" ;; added
   "hostnames.o"
   "net-mgr-async.o"
   "net-mgr-chat.o"
@@ -417,6 +434,7 @@
   "net-process-mgr.o"
   "net-http.o"
   "capture.o"
+  "capture-pc.o" ;; added
   "fmv-player.o"
   "game-save.o"
   "title-obs.o"
@@ -504,6 +522,9 @@
   "default-menu.o"
   "visvol-edit.o"
   "collision-editor.o"
+  "anim-tester-x.o" ;; added
+  "vag-player.o" ;; added
+  "default-menu-pc.o" ;; added
   "construction-obs-h.o"
   "daxter.o"
   "wvehicle-weapons-debug.o"
@@ -561,6 +582,7 @@
   "helmet-f-ag.go"
   "menu2-part.o"
   "menu2.o"
+  "menu2-pc.o" ;; added
   "intro-part.o"
   "intro-scenes2.o"
   "intro-scenes.o"
@@ -604,6 +626,7 @@
   "hud-oneoff.o"
   "net-deathmatch.o"
   "net-assassin.o"
+  "discord-rpc.o" ;; added
   "wvehicle-hud-h.o"
   "wvehicle-hud.o"
   "hud-widgets-powerhang.o"
@@ -654,5 +677,6 @@
   "race-line.o"
   "race-ai-tuning.o"
   "minimap.o"
+  "entity-debug.o" ;; added
   "jakx-init.o"
  ))

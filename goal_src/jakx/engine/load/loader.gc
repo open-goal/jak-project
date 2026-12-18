@@ -2301,7 +2301,8 @@
                )
               (else
                 (set! (-> (the-as gui-connection s1-0) action) sv-16)
-                (if (and (= sv-16 'play)
+                ;; og:preserve-this fixed naughty dog bug here. was 'play instead of (gui-action play)
+                (if (and (= sv-16 (gui-action play))
                          (handle-command-list this (-> (the-as gui-connection s1-0) channel) (the-as gui-connection s1-0))
                          )
                     (channel-id-set! this (the-as gui-connection s1-0) (-> (the-as gui-connection s1-0) id))
@@ -2646,6 +2647,10 @@
   0
   )
 
+;; og:preserve-this added for debugging
+(#when PC_PORT
+(define *gui-kick-str* #f))
+
 (defmethod update-connection ((this gui-control) (arg0 gui-connection) (arg1 process) (arg2 symbol))
   (local-vars (v1-77 symbol))
   (when (and (>= (the-as uint (-> arg0 channel)) (the-as uint 16))
@@ -2687,7 +2692,9 @@
             ((= s3-0 (gui-status ready))
              (case (shr (the-as int (-> arg0 channel)) 4)
                ((1 2)
-                (if (not (paused?))
+                ;; og:preserve-this added condition
+                (if (#if PC_PORT (or *gui-kick-str* (not (paused?)))
+                                 (not (paused?)))
                     (str-play-async
                       (-> arg0 name)
                       (-> arg0 id)
@@ -3070,6 +3077,8 @@
           )
     (set! (-> gp-0 cmd 69) '((65 . wait) (71 . wait) (67 . wait) (66 . wait)))
     (set! (-> gp-0 cmd 70) '((65 . wait) (90 . hide) (91 . hide) (81 . hide) (80 . hide) (94 . wait)))
+    ;; og:preserve-this added
+    (set! (-> gp-0 cmd (gui-channel subtitle-pc)) '(((the binteger (gui-channel blackout)) . wait)))
     (set! (-> gp-0 cmd 80) '((64 . wait) (65 . wait) (80 . wait) (70 . wait)))
     (set! (-> gp-0 cmd 81) '((64 . wait) (65 . wait) (81 . wait) (70 . wait)))
     (set! (-> gp-0 cmd 82) '((64 . wait) (65 . wait) (67 . wait) (71 . wait) (69 . wait) (82 . wait)))
