@@ -16,12 +16,11 @@
 #include "common/util/FileUtil.h"
 #include "common/util/Timer.h"
 
+#include "game/kernel/common/kscheme.h"
 #include "game/sce/sif_ee.h"
 #include "game/sce/sif_ee_memcard.h"
 
 #include "fmt/format.h"
-
-#include "game/kernel/common/kscheme.h"
 
 static constexpr bool memcard_debug = false;
 
@@ -94,7 +93,7 @@ const char* filename_jak3[12] = {
 const char* filename_jakx[12] = {
     "BASCUS-97429JakXSave",           "BASCUS-97429JakXSave/icon.sys",
     "BASCUS-97429JakXSave/icon.ico",  "BASCUS-97429JakXSave/BASCUS-97429JakXSave",
-    "BASCUS-97429JakXSave/bank0.bin", "BASCUS-97429JakXSave/bank1.bin", //TODO, wrong for Jak X
+    "BASCUS-97429JakXSave/bank0.bin", "BASCUS-97429JakXSave/bank1.bin",  // TODO, wrong for Jak X
     "BASCUS-97429JakXSave/bank2.bin", "BASCUS-97429JakXSave/bank3.bin",
     "BASCUS-97429JakXSave/bank4.bin", "BASCUS-97429JakXSave/bank5.bin",
     "BASCUS-97429JakXSave/bank6.bin", "BASCUS-97429JakXSave/bank7.bin"};
@@ -369,7 +368,8 @@ void pc_game_load_open_file(FILE* fd) {
                 footers[idx]->save_count == expected_save_count &&
                 footers[idx]->save_count2 == expected_save_count) {
               // save count is okay!
-              if (headers[idx]->magic == MEM_CARD_MAGIC[g_game_version] && footers[idx]->magic == MEM_CARD_MAGIC[g_game_version]) {
+              if (headers[idx]->magic == MEM_CARD_MAGIC[g_game_version] &&
+                  footers[idx]->magic == MEM_CARD_MAGIC[g_game_version]) {
                 // magic numbers okay!
                 if (headers[idx]->checksum == footers[idx]->checksum) {
                   // checksum
@@ -378,13 +378,15 @@ void pc_game_load_open_file(FILE* fd) {
                     case GameVersion::Jak1:
                     case GameVersion::Jak2:
                     case GameVersion::Jak3:
-                      if (mc_checksum(make_u8_ptr(headers[idx] + 1), BANK_SIZE[g_game_version]) != expected_checksum) {
+                      if (mc_checksum(make_u8_ptr(headers[idx] + 1), BANK_SIZE[g_game_version]) !=
+                          expected_checksum) {
                         mc_print("failed checksum");
                         ok[idx] = false;
                       }
                       break;
                     case GameVersion::JakX:
-                      if (crc32(make_u8_ptr(headers[idx] + 1).c(), BANK_SIZE[g_game_version]) != expected_checksum) {
+                      if (crc32(make_u8_ptr(headers[idx] + 1).c(), BANK_SIZE[g_game_version]) !=
+                          expected_checksum) {
                         mc_print("failed crc");
                         ok[idx] = false;
                       }
