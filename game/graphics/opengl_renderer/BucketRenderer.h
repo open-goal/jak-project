@@ -57,6 +57,7 @@ struct SharedRenderState {
   // switches the vis, camera and draw region to a viewport, -1 for the whole screen
   std::function<void(int)> select_viewport;
   int current_viewport = -1;
+  int num_viewports = 1;
   int viewport_height = 0;
   int game_screen_height = 0;
 

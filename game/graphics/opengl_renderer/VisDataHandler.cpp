@@ -43,6 +43,7 @@ void VisDataHandler::render(DmaFollower& dma,
   }
   render_state->game_screen_height = 0;
   render_state->current_viewport = -1;
+  render_state->num_viewports = 1;
   if (dma.current_tag_offset() == render_state->next_bucket) {
     return;
   }
@@ -95,6 +96,7 @@ void VisDataHandler::render(DmaFollower& dma,
         render_state->game_screen_height = m_viewport_rect[vp][5];
       }
       m_num_viewports = vp + 1;
+      render_state->num_viewports = m_num_viewports;
 
       auto next = dma.read_and_advance();
       ASSERT(next.size_bytes == 0);
