@@ -1,0 +1,571 @@
+;;-*-Lisp-*-
+(in-package goal)
+
+#|
+
+  PC version of menu2-h.
+  for any new custom menu types and menu macros.
+
+|#
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;;;; types
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(declare-type pc-option item-list-selection)
+
+(deftype pc-option-info (item-list-selection-info)
+  ((should-disable?  (function symbol))
+   (get-text         (function pc-option string))
+   (on-change        (function pc-option int none))
+   (on-confirm       (function pc-option none))
+   (target           symbol)
+   (repeat?          symbol)
+   (confirm?         symbol)
+   (description      text-id)
+   (get-fraction     (function float))
+   (get-count        (function int))
+   (get-index        (function int))
+   (get-label        (function int string))
+   (get-default      (function string))
+   )
+  )
+
+(deftype pc-option (item-list-selection)
+  ((info-ptr       pc-option-info :override)
+   (enabled-state  symbol)
+   (hold-time      time-frame)
+   (confirm-time   time-frame)
+   (sound-id       sound-id)
+   )
+  (:methods
+    (update-enabled (_type_) none)
+    (confirming? (_type_) symbol)
+    (confirm-time-left (_type_) time-frame)
+    )
+  )
+
+(deftype pc-option-panel-desc (string-menu)
+  ()
+  )
+
+(deftype pc-option-panel-default (string-menu)
+  ()
+  )
+
+(deftype pc-option-panel-bar (options-bar-indicator)
+  ()
+  )
+
+(deftype pc-option-panel-list (string-menu)
+  ()
+  )
+
+(defconstant MENU_PC_CONFIRM_TIME (seconds 5))
+
+(defmacro menu-pc-fn? (fn)
+  `(and ,fn (nonzero? ,fn))
+  )
+
+(defun menu-pc-round-to-step ((val float) (step float) (for-print symbol))
+  (let ((steps (the int (+ (/ val step) (if (< val 0.0) -0.5 0.5)))))
+    (+ (* step (the float steps))
+       (cond
+         ((not for-print) 0.0)
+         ((< steps 0) (* -0.01 step))
+         (else (* 0.01 step))
+         )
+       )
+    )
+  )
+
+(defmacro menu-pc-text (id)
+  `(lookup-text! *common-text* (text-id ,id) #f)
+  )
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;;;; static data
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defmacro static-menu-pc-string (id &key (scale 0.5) &key (flags (kerning middle middle-vert large draw-3d ff12)) &key (color font-color-52) &key (color-2 font-color-51))
+  `(new 'static 'string-info
+     :offset (new 'static 'vector :z -1.0 :w 1.0)
+     :pos-z #xffff010
+     :id (text-id ,id)
+     :font-scale ,scale
+     :width -1.0
+     :height -1.0
+     :string-ptr #f
+     :string-ptr-needs-format #t
+     :font-flags (hud-string-flag ,@flags)
+     :font-color (font-color ,color)
+     :font-color-2 (font-color ,color-2)
+     :font-color-3 (font-color green)
+     :offset-dir #x2
+     :offset-from-index -1
+     :is-player-string #f
+     :extra-arg #f
+     )
+  )
+
+(defmacro static-menu-pc-trans (&key (anim #t) &key (dropdown #f) &key (delay 0) &key (y 0.0))
+  `(new 'static ',(if dropdown 'dropdown-trans-info 'transition-info)
+     :enter-anim ,(if anim 3 -1)
+     :exit-anim ,(if anim 5 -1)
+     :running-anim -1
+     :anim-speed 5.0
+     :enter-delay ,delay
+     :3d-offset (new 'static 'vector :y ,y :w 1.0)
+     :enter-alpha 1.0
+     :running-alpha 1.0
+     :exit-alpha 1.0
+     :move-rate 100.0
+     ,@(if dropdown '(:selected-offset #f) '())
+     )
+  )
+
+(defmacro static-menu-pc-banner (id)
+  `(new 'static 'string-menu-info
+     :menu-type 'string-menu
+     :children #f
+     :name-symbol 'menu-banner
+     :3d-menu-type "skel-top-bar"
+     :trans-info (static-menu-pc-trans)
+     :joint-index -1
+     :joint-index-2 -1
+     :joints (new 'static 'boxed-array :type int8 7 8)
+     :width -1
+     :height -1
+     :scale-y 1.0
+     :scale-x 1.0
+     :sprites-info #f
+     :strings-info (new 'static 'boxed-array :type string-info
+       (static-menu-pc-string ,id :scale 0.6 :flags (shadow kerning middle-vert right large draw-3d ff12) :color font-color-53 :color-2 red)
+       )
+     :text-ids #f
+     )
+  )
+
+(defmacro static-menu-pc-bottom-bar ()
+  `(new 'static 'string-menu-info
+     :menu-type 'string-menu
+     :children (new 'static 'boxed-array :type base-menu-info
+       (new 'static 'string-menu-info
+         :menu-type 'string-menu
+         :children #f
+         :name-symbol #f
+         :3d-menu-type #f
+         :trans-info #f
+         :joint-index -1
+         :joint-index-2 -1
+         :box-index 1
+         :joints #f
+         :width -1
+         :height -1
+         :scale-y 1.0
+         :scale-x 1.0
+         :sprites-info #f
+         :strings-info (new 'static 'boxed-array :type string-info
+           (static-menu-pc-string lobby-dpad-choose-caps :flags (shadow kerning middle middle-vert large draw-3d ff12) :color font-color-53 :color-2 red)
+           )
+         :text-ids #f
+         )
+       )
+     :name-symbol #f
+     :3d-menu-type "skel-bottom-bar"
+     :trans-info (static-menu-pc-trans)
+     :joint-index -1
+     :joint-index-2 -1
+     :joints (new 'static 'boxed-array :type int8 7 10 11 14)
+     :width -1
+     :height -1
+     :scale-y 1.0
+     :scale-x 1.0
+     :sprites-info #f
+     :strings-info (new 'static 'boxed-array :type string-info
+       (static-menu-pc-string lobby-triangle-back :flags (shadow kerning middle middle-vert large draw-3d ff12) :color font-color-53 :color-2 red)
+       )
+     :text-ids #f
+     )
+  )
+
+(defmacro static-menu-pc-group (&key (type base-menu) &key (name #f) &rest children)
+  `(new 'static 'base-menu-info
+     :menu-type ',type
+     :children (new 'static 'boxed-array :type base-menu-info ,@children)
+     :name-symbol ',name
+     :3d-menu-type #f
+     :trans-info #f
+     :joint-index -1
+     :joint-index-2 -1
+     :box-index -1
+     :joints #f
+     :width -1
+     :height -1
+     :scale-y 1.0
+     :scale-x 1.0
+     )
+  )
+
+(defmacro static-menu-pc-link (id sym index)
+  `(new 'static 'dropdown-item-info
+     :menu-type 'dropdown-item
+     :children #f
+     :name-symbol #f
+     :3d-menu-type #f
+     :trans-info (static-menu-pc-trans :anim #f :dropdown #t :y ,(* -4096.0 (+ index 1)))
+     :joint-index -1
+     :joint-index-2 -1
+     :joints #f
+     :width -1
+     :height #x1000
+     :scale-y 1.0
+     :scale-x 1.0
+     :sprites-info #f
+     :strings-info (new 'static 'boxed-array :type string-info (static-menu-pc-string ,id))
+     :text-ids #f
+     :selection-box-width -1
+     :selection-box-height -1
+     :selection-type ',sym
+     :selection-box-offset (new 'static 'vector :w 1.0)
+     :selection-box-color (new 'static 'rgba :r #x20 :b #x40 :a #x30)
+     :down-index-modifier 1
+     :up-index-modifier -1
+     :selection-box-texture-index 7
+     :reset-pad #x1
+     )
+  )
+
+(defmacro static-menu-pc-link-list (&rest links)
+  "the side bar list of links."
+  `(new 'static 'base-menu-info
+     :menu-type 'selection-menu-manager
+     :children (new 'static 'boxed-array :type base-menu-info ,@links)
+     :name-symbol 'manager
+     :3d-menu-type "skel-side-bar"
+     :trans-info (static-menu-pc-trans :delay 15 :y -8192.0)
+     :joint-index -1
+     :joint-index-2 -1
+     :box-index -1
+     :joints (new 'static 'boxed-array :type int8 7 8)
+     :width -1
+     :height -1
+     :scale-y 1.0
+     :scale-x 1.0
+     )
+  )
+
+(defmacro static-menu-pc-list-option (id sym list index)
+  `(new 'static 'item-list-selection-info
+     :menu-type 'item-list-selection
+     :children (new 'static 'boxed-array :type base-menu-info
+       (new 'static 'string-menu-info
+         :menu-type 'string-menu
+         :children #f
+         :name-symbol #f
+         :3d-menu-type #f
+         :trans-info #f
+         :joint-index -1
+         :joint-index-2 -1
+         :joints #f
+         :width -1
+         :height -1
+         :scale-y 1.0
+         :scale-x 1.0
+         :sprites-info #f
+         :strings-info (new 'static 'boxed-array :type string-info
+           (static-menu-pc-string ,id :scale 0.4 :color font-color-53 :color-2 red)
+           )
+         :text-ids #f
+         )
+       )
+     :name-symbol ',sym
+     :3d-menu-type "skel-sml-type-bar"
+     :trans-info (static-menu-pc-trans :dropdown #t :delay ,(* 15 (+ 1 (/ index 3))) :y ,(* -6912.0 index))
+     :joint-index -1
+     :joint-index-2 -1
+     :box-index 1
+     :joints (new 'static 'boxed-array :type int8 8 9 10 11)
+     :width -1
+     :height -1
+     :scale-y 1.0
+     :scale-x 1.0
+     :sprites-info #f
+     :strings-info (new 'static 'boxed-array :type string-info (static-menu-pc-string ,id :scale 0.4))
+     :text-ids #f
+     :selection-box-width -1
+     :selection-box-height -1
+     :selection-type ',sym
+     :selection-box-offset (new 'static 'vector :w 1.0)
+     :selection-box-color (new 'static 'rgba :r #x20 :b #x40 :a #x30)
+     :down-index-modifier 1
+     :up-index-modifier -1
+     :selection-box-texture-index 7
+     :reset-pad #x1
+     :menu-options-info-sym ',list
+     :add-string (text-id text-06b0)
+     )
+  )
+
+(defmacro static-menu-pc-option (id sym row &key (get-text #f) &key (on-change #f) &key (on-confirm #f) &key (disable? #f) &key (target #f) &key (repeat? #f) &key (confirm? #f) &key (desc #f) &key (fraction #f) &key (count #f) &key (index #f) &key (label #f) &key (default #f))
+  `(new 'static 'pc-option-info
+     :menu-type 'pc-option
+     :children (new 'static 'boxed-array :type base-menu-info
+       (new 'static 'string-menu-info
+         :menu-type 'string-menu
+         :children #f
+         :name-symbol #f
+         :3d-menu-type #f
+         :trans-info #f
+         :joint-index -1
+         :joint-index-2 -1
+         :joints #f
+         :width -1
+         :height -1
+         :scale-y 1.0
+         :scale-x 1.0
+         :sprites-info #f
+         :strings-info (new 'static 'boxed-array :type string-info
+           (static-menu-pc-string ,id :scale 0.4 :color font-color-53 :color-2 red)
+           )
+         :text-ids #f
+         )
+       )
+     :name-symbol ',sym
+     :3d-menu-type "skel-sml-type-bar"
+     :trans-info (static-menu-pc-trans :dropdown #t :delay ,(* 15 (+ 1 (/ row 3))) :y ,(* -6912.0 row))
+     :joint-index -1
+     :joint-index-2 -1
+     :box-index 1
+     :joints (new 'static 'boxed-array :type int8 8 9 10 11)
+     :width -1
+     :height -1
+     :scale-y 1.0
+     :scale-x 1.0
+     :sprites-info #f
+     :strings-info (new 'static 'boxed-array :type string-info (static-menu-pc-string ,id :scale 0.4))
+     :text-ids #f
+     :selection-box-width -1
+     :selection-box-height -1
+     :selection-type ',sym
+     :selection-box-offset (new 'static 'vector :w 1.0)
+     :selection-box-color (new 'static 'rgba :r #x20 :b #x40 :a #x30)
+     :down-index-modifier 1
+     :up-index-modifier -1
+     :selection-box-texture-index 7
+     :reset-pad #x1
+     :menu-options-info-sym #f
+     :add-string (text-id text-06b0)
+     :target ,(if target `(quote ,target) #f)
+     :repeat? ,repeat?
+     :confirm? ,confirm?
+     ,@(if disable? `(:should-disable? (lambda () ,disable?)) '())
+     ,@(if get-text `(:get-text (lambda ((this pc-option)) (the string ,get-text))) '())
+     ,@(if on-change `(:on-change (lambda ((this pc-option) (dir int)) ,on-change (none))) '())
+     ,@(if on-confirm `(:on-confirm (lambda ((this pc-option)) ,on-confirm (none))) '())
+     ,@(if desc `(:description (text-id ,desc)) '())
+     ,@(if fraction `(:get-fraction (lambda () (the float ,fraction))) '())
+     ,@(if default `(:get-default (lambda () (the string ,default))) '())
+     ,@(if label
+           `(:get-count (lambda () (the int ,count))
+             :get-index (lambda () (the int ,index))
+             :get-label (lambda ((index int)) (the string ,label))
+             )
+           '()
+           )
+     )
+  )
+
+(defmacro static-menu-pc-bool-option (id sym row &key get &key set &key (disable? #f) &key (on common-on) &key (off common-off) &key (desc #f) &key (default none))
+  `(static-menu-pc-option ,id ,sym ,row
+     :disable? ,disable?
+     :desc ,desc
+     :default ,(if (eq? default 'none) #f `(if ,default (menu-pc-text ,on) (menu-pc-text ,off)))
+     :count 2
+     :index (if ,get 0 1)
+     :label (if (zero? index) (menu-pc-text ,on) (menu-pc-text ,off))
+     :get-text (if ,get (menu-pc-text ,on) (menu-pc-text ,off))
+     :on-change (let ((val (not ,get))) ,set)
+     )
+  )
+
+(defmacro static-menu-pc-carousel-option (id sym row &key count &key get &key label &key set &key (disable? #f) &key (desc #f) &key (default none))
+  `(static-menu-pc-option ,id ,sym ,row
+     :disable? ,disable?
+     :desc ,desc
+     :default ,(if (eq? default 'none) #f `(let ((index ,default)) ,label))
+     :count ,count
+     :index ,get
+     :label ,label
+     :get-text (let ((index ,get))
+                 (if (and (>= index 0) (< index ,count))
+                     ,label
+                     (menu-pc-text menu2-multiselect-no-items-found)
+                     )
+                 )
+     :on-change (let ((num ,count))
+                  (when (> num 0)
+                    (let ((index (min-max-wrap-around (+ ,get dir) 0 (+ num -1))))
+                      ,set
+                      )
+                    )
+                  )
+     )
+  )
+
+(defmacro static-menu-pc-slider-option (id sym row &key min &key max &key step &key get &key set &key (disable? #f) &key (fmt "~,,2f") &key (desc #f) &key (default none))
+  `(static-menu-pc-option ,id ,sym ,row
+     :disable? ,disable?
+     :desc ,desc
+     :default ,(if (eq? default 'none) #f `(string-format ,fmt (menu-pc-round-to-step ,default ,step #t)))
+     :fraction (/ (- ,get ,min) (- ,max ,min))
+     :repeat? #t
+     :get-text (string-format ,fmt (menu-pc-round-to-step ,get ,step #t))
+     :on-change (let ((val (fmax ,min (fmin ,max (menu-pc-round-to-step (+ ,get (* ,step (the float dir))) ,step #f)))))
+                  ,set
+                  )
+     )
+  )
+
+(defmacro static-menu-pc-link-option (id sym row target &key (disable? #f) &key (desc #f))
+  `(static-menu-pc-option ,id ,sym ,row
+     :disable? ,disable?
+     :desc ,desc
+     :target ,target
+     :get-text (menu-pc-text menu2-open)
+     )
+  )
+
+(defmacro static-menu-pc-button-option (id sym row &key on-confirm &key (disable? #f) &key (confirm? #f) &key (desc #f) &key (text #f))
+  `(static-menu-pc-option ,id ,sym ,row
+     :disable? ,disable?
+     :desc ,desc
+     :confirm? ,confirm?
+     :get-text (if (confirming? this) (menu-pc-text menu2-confirm) ,(if text `(menu-pc-text ,text) ""))
+     :on-confirm ,on-confirm
+     )
+  )
+
+(defmacro static-menu-pc-panel-string (y &key (x 0.0) &key (scale 0.4) &key (color font-color-52))
+  `(new 'static 'string-info
+     :offset (new 'static 'vector :x ,x :y ,y :z -1.0 :w 1.0)
+     :pos-z #xffff010
+     :font-scale ,scale
+     :width -1.0
+     :height -1.0
+     :string-ptr #f
+     :string-ptr-needs-format #t
+     :font-flags (hud-string-flag kerning middle large draw-3d ff12)
+     :font-color (font-color ,color)
+     :font-color-2 (font-color font-color-51)
+     :font-color-3 (font-color green)
+     :offset-dir #x2
+     :offset-from-index -1
+     :is-player-string #f
+     :extra-arg #f
+     )
+  )
+
+(defmacro static-menu-pc-panel-sprite (index page x y z scale-x scale-y)
+  `(new 'static 'sprite-info
+     :offset (new 'static 'vector :x ,x :y ,y :z ,z :w 1.0)
+     :pos-z #xffff00
+     :tex-name #f
+     :tex-id (new 'static 'texture-id :index ,index :page ,page)
+     :scale-x ,scale-x
+     :scale-y ,scale-y
+     :offset-from-index -1
+     :offset-dir #x2
+     :texture-index 7
+     )
+  )
+
+(defmacro static-menu-pc-panel-item (type y &key (sprites #f) &key (width -1) &key (height -1) &rest strings)
+  `(new 'static 'string-menu-info
+     :menu-type ',type
+     :children #f
+     :name-symbol #f
+     :3d-menu-type #f
+     :trans-info (static-menu-pc-trans :anim #f :y ,y)
+     :joint-index -1
+     :joint-index-2 -1
+     :joints #f
+     :width ,width
+     :height ,height
+     :scale-y 1.0
+     :scale-x 1.0
+     :sprites-info ,sprites
+     :strings-info (new 'static 'boxed-array :type string-info ,@strings)
+     :text-ids #f
+     )
+  )
+
+(defmacro static-menu-pc-panel ()
+  `(new 'static 'base-menu-info
+     :menu-type 'selection-menu-manager
+     :children (new 'static 'boxed-array :type base-menu-info
+       (static-menu-pc-panel-item pc-option-panel-desc 0.0
+         :width 36864
+         :height 15360
+         (static-menu-pc-panel-string -7168.0 :x -3644.0)
+         )
+       (static-menu-pc-panel-item pc-option-panel-default 0.0
+         :width 36864
+         :height 4096
+         (static-menu-pc-panel-string -24576.0 :x -3644.0 :scale 0.35)
+         )
+       (static-menu-pc-panel-item pc-option-panel-bar -16384.0
+         :sprites (new 'static 'boxed-array :type sprite-info
+           (static-menu-pc-panel-sprite #x8d #x659 -6144.0 -22528.0 0.0 0.0 2.0)
+           (static-menu-pc-panel-sprite #x3 #x1 -6144.0 -22528.0 0.0 1.0 4.0)
+           (static-menu-pc-panel-sprite #x38 #x659 -4096.0 -20480.0 -409.6 2.2 2.2)
+           (static-menu-pc-panel-sprite #x38 #x659 -40960.0 -20480.0 -409.6 -2.2 2.2)
+           (static-menu-pc-panel-sprite #x39 #x659 -10240.0 -20480.0 -409.6 30.0 2.2)
+           )
+         (static-menu-pc-panel-string -17408.0 :scale 0.45)
+         )
+       (static-menu-pc-panel-item pc-option-panel-list 0.0
+         :width 36864
+         :height 4096
+         (static-menu-pc-panel-string -29696.0 :x -3644.0)
+         (static-menu-pc-panel-string -32768.0 :x -3644.0)
+         (static-menu-pc-panel-string -35840.0 :x -3644.0)
+         (static-menu-pc-panel-string -38912.0 :x -3644.0)
+         (static-menu-pc-panel-string -41984.0 :x -3644.0)
+         (static-menu-pc-panel-string -45056.0 :x -3644.0)
+         (static-menu-pc-panel-string -48128.0 :x -3644.0)
+         )
+       )
+     :name-symbol #f
+     :3d-menu-type "skel-lobby-screen-a"
+     :trans-info (new 'static 'transition-info
+       :enter-anim 3
+       :exit-anim 4
+       :running-anim -1
+       :anim-speed 5.0
+       :3d-offset (new 'static 'vector :y -2048.0 :z 8192.0 :w 1.0)
+       :enter-alpha 1.0
+       :running-alpha 1.0
+       :exit-alpha 1.0
+       :move-rate 100.0
+       )
+     :joint-index -1
+     :joint-index-2 -1
+     :joints (new 'static 'boxed-array :type int8 6 21)
+     :width -1
+     :height -1
+     :scale-y 1.0
+     :scale-x 1.0
+     )
+  )
+
+(defmacro static-menu-pc-options-page (banner-id &rest options)
+  `(static-menu-pc-group
+     (static-menu-pc-banner ,banner-id)
+     (static-menu-pc-bottom-bar)
+     (static-menu-pc-panel)
+     (static-menu-pc-group :type selection-menu-manager
+       (static-menu-pc-group :type selection-menu-manager :name manager ,@options)
+       )
+     )
+  )
