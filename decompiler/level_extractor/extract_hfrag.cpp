@@ -91,7 +91,8 @@ void extract_hfrag(const level_tools::BspHeader& bsp, const TextureDB& tex_db, t
       for (int bucket = 0; bucket < hfrag_out.buckets.size(); bucket++) {
         corner.BucketIndexStarts[bucket] = hfrag_out.indices.size();
         corner.BucketLengths[bucket] = bucketIndices[bucket].size();
-        hfrag_out.indices.insert(hfrag_out.indices.end(), bucketIndices[bucket].begin(), bucketIndices[bucket].end());
+        hfrag_out.indices.insert(hfrag_out.indices.end(), bucketIndices[bucket].begin(),
+                                 bucketIndices[bucket].end());
       }
 
       corner.index_length = hfrag_out.indices.size() - corner.index_start;
