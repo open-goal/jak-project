@@ -351,8 +351,8 @@ void Hfrag::render_hfrag_level(Hfrag::HfragLevel* lev,
 
   // bucket 0 is not drawn, although there is data there.
   for (u32 bucket_idx = 1; bucket_idx < lev->hfrag->buckets.size(); bucket_idx++) {
-    const auto& bucket = lev->hfrag->buckets[bucket_idx];
-    for (u32 corner_idx : bucket.corners) {
+    const int num_corners = lev->hfrag->corners.size();
+    for (size_t corner_idx = 0; corner_idx < num_corners; corner_idx++) {
       const auto& corner = lev->hfrag->corners[corner_idx];
       lev->stats.total_corners++;
       bool draw = true;
@@ -419,12 +419,12 @@ void Hfrag::render_hfrag_level(Hfrag::HfragLevel* lev,
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
 
-    const auto& bucket = lev->hfrag->buckets[bucket_idx];
-    for (u32 corner_idx : bucket.corners) {
+    const int num_corners = lev->hfrag->corners.size();
+    for (size_t corner_idx = 0; corner_idx < num_corners; corner_idx++) {
       const auto& corner = lev->hfrag->corners[corner_idx];
       if (m_corner_vis[corner_idx]) {
-        glDrawElements(GL_TRIANGLE_STRIP, corner.index_length, GL_UNSIGNED_INT,
-                       (void*)(corner.index_start * sizeof(u32)));
+        glDrawElements(GL_TRIANGLE_STRIP, corner.BucketLengths[bucket_idx], GL_UNSIGNED_INT,
+                       (void*)(corner.BucketIndexStarts[bucket_idx] * sizeof(u32)));
         prof.add_draw_call(1);
         prof.add_tri(corner.num_tris);
       }
