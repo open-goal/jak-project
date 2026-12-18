@@ -5,6 +5,22 @@
 ;; name in dgo: gstring
 ;; dgos: KERNEL
 
+(defmacro is-whitespace-char? (c)
+  ;; 32 = space
+  ;; 9 = \t
+  ;; 13 = \r
+  ;; 10 = \n
+  `(or (= ,c 32)
+       (= ,c 9)
+       (= ,c 13)
+       (= ,c 10)
+       )
+  )
+
+(defmacro not-whitespace-char? (c)
+  `(not (is-whitespace-char? ,c))
+  )
+
 ;; DECOMP BEGINS
 
 (defmethod length ((this string))
@@ -828,6 +844,14 @@
 (define *stdebug* *stdcon1*)
 
 (define *temp-string* (new 'global 'string 2048 (the-as string #f)))
+
+;; og:preserve-this
+(#when PC_PORT (define *pc-encoded-temp-string* (new 'global 'string 2048 (the-as string #f))))
+
+(#when PC_PORT
+  (define *pc-cpp-temp-string*
+    "A convenient place to retrieve a string from C++"
+    (new 'global 'string 2048 (the string #f))))
 
 (kmemclose)
 

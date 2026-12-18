@@ -54,109 +54,100 @@ void pc_sr_mode_get_custom_category_continue_point(s32 entry_index, u32 name_str
 void pc_sr_mode_init_custom_category_info(s32 entry_index, u32 speedrun_custom_category_ptr);
 void pc_sr_mode_dump_new_custom_category(u32 speedrun_custom_category_ptr);
 
+enum class DiscordEventDisplay : s32 { LAPS = 0, SCORE = 1, KILLS = 2 };
+enum class DiscordEventPhase : s32 { STARTING = 0, RUNNING = 1, FINISHED = 2 };
+
 struct DiscordInfo {
-  float orb_count;          // float
-  float gem_count;          // float
-  s32 death_count;          // int32
-  u32 status;               // string
-  u32 level;                // string
-  u32 cutscene;             // symbol - bool
-  float time_of_day;        // float
-  float percent_completed;  // float
-  u64 focus_status;         // uint64
-  s32 current_vehicle;      // int32
-  u32 task;                 // string
+  u32 status;                   // string
+  u32 level;                    // string
+  u32 cutscene;                 // symbol
+  float percent_completed;      // float
+  s32 current_vehicle;          // int32
+  u32 in_event;                 // symbol
+  u32 mode;                     // string
+  u32 track;                    // string
+  DiscordEventDisplay display;  // int32
+  DiscordEventPhase phase;      // int32
+  s32 lap;                      // int32
+  s32 lap_count;                // int32
+  s32 rank;                     // int32
+  s32 player_count;             // int32
+  s32 score;                    // int32
+  s32 kills;                    // int32
+  s32 deaths;                   // int32
+  s32 local_players;            // int32
+  u32 driver;                   // string
+  u32 customizing;              // symbol
 };
 
 enum class VehicleType : s32 {
-  h_bike_a = 0,
-  h_bike_b = 1,
-  h_bike_c = 2,
-  h_car_a = 3,
-  h_car_b = 4,
-  h_car_c = 5,
-  h_bike_d = 6,
-  h_hellcat = 7,
-  h_warf = 8,
-  h_glider = 9,
-  h_sled = 10,
-  h_kg_pickup = 11,
-  v_turtle = 12,
-  v_snake = 13,
-  v_scorpion = 14,
-  v_toad = 15,
-  v_fox = 16,
-  v_rhino = 17,
-  v_mirage = 18,
-  v_x_ride = 19,
-  v_marauder = 20,
-  v_faccar = 21,
-  v_catapult = 22,
-  v_marauder_b = 23,
-  test_car = 25,
-  wbike_test = 26,
-  vt27 = 27,
-  evan_test_bike = 29,
-  Max = 30
+  mongoose = 0,
+  falcon = 1,
+  wombat = 2,
+  possum = 3,
+  bobcat = 4,
+  cougar = 5,
+  wolf = 6,
+  bear = 7,
+  leopard = 8,
+  panther = 9,
+  tiger = 10,
+  cheetah = 11,
+  gila = 12,
+  snake = 13,
+  daxtermobile = 14,
+  drone = 15,
 };
 
 const std::map<VehicleType, std::string> vehicle_remap = {
-    {VehicleType::v_turtle, "Tough Puppy"}, {VehicleType::v_snake, "Sand Shark"},
-    {VehicleType::v_toad, "Dune Hopper"},   {VehicleType::v_scorpion, "Gila Stomper"},
-    {VehicleType::v_fox, "Heat Seeker"},    {VehicleType::v_rhino, "Slam Dozer"},
-    {VehicleType::v_mirage, "Dust Demon"},  {VehicleType::v_x_ride, "Desert Screamer"},
+    {VehicleType::mongoose, "Naughty Dog"},
+    {VehicleType::falcon, "Road Blade"},
+    {VehicleType::wombat, "Street Grinder"},
+    {VehicleType::possum, "Basher"},
+    {VehicleType::bobcat, "Dragonfly"},
+    {VehicleType::cougar, "Howler 99"},
+    {VehicleType::wolf, "Firebat"},
+    {VehicleType::bear, "Anvil RTX"},
+    {VehicleType::leopard, "Hammer Head"},
+    {VehicleType::panther, "Roadhog"},
+    {VehicleType::tiger, "Javelin X"},
+    {VehicleType::cheetah, "Havoc V12"},
+    {VehicleType::gila, "Boomer"},
+    {VehicleType::snake, "Sand Shark"},
+    {VehicleType::daxtermobile, "Daxtermobile"},
 };
 
 inline std::string VehicleTypeToString(VehicleType v) {
   return vehicle_remap.find(v) != vehicle_remap.end() ? vehicle_remap.at(v) : "Unknown";
 }
 
-enum class FocusStatus : u64 {
-  Disable = 0,
-  Dead = 1,
-  Ignore = 2,
-  Inactive = 3,
-  Dangerous = 4,
-  InAir = 5,
-  Hit = 6,
-  Grabbed = 7,
-  InHead = 8,
-  TouchWater = 9,
-  OnWater = 10,
-  UnderWater = 11,
-  EdgeGrab = 12,
-  Pole = 13,
-  PilotRiding = 14,
-  Flut = 15,
-  Tube = 16,
-  Light = 17,
-  Board = 18,
-  Gun = 19,
-  Pilot = 20,
-  Mech = 21,
-  Dark = 22,
-  Rail = 23,
-  Halfpipe = 24,
-  Carry = 25,
-  Super = 26,
-  Shooting = 27,
-  Indax = 28,
-  Arrestable = 29,
-  Teleporting = 30,
-  Invulnerable = 31,
-  Turret = 32,
-  NoGravity = 33,
-  GunNoTarget = 34,
-  Max = 64
+const std::map<VehicleType, std::string> vehicle_image_keys = {
+    {VehicleType::mongoose, "mongoose"},
+    {VehicleType::falcon, "falcon"},
+    {VehicleType::wombat, "wombat"},
+    {VehicleType::possum, "possum"},
+    {VehicleType::bobcat, "bobcat"},
+    {VehicleType::cougar, "cougar"},
+    {VehicleType::wolf, "wolf"},
+    {VehicleType::bear, "bear"},
+    {VehicleType::leopard, "leopard"},
+    {VehicleType::panther, "panther"},
+    {VehicleType::tiger, "tiger"},
+    {VehicleType::cheetah, "cheetah"},
+    {VehicleType::gila, "gila"},
+    {VehicleType::snake, "snake"},
+    {VehicleType::daxtermobile, "daxtermobile"},
 };
 
-#define FOCUS_TEST(status, foc) (status.test(static_cast<size_t>(foc)))
+inline std::string VehicleTypeToImageKey(VehicleType v) {
+  return vehicle_image_keys.find(v) != vehicle_image_keys.end() ? vehicle_image_keys.at(v) : "";
+}
 
 // To speed up finding the auto-splitter block in GOAL memory
 // all this has is a marker for LiveSplit to find, and then the pointer
 // to the symbol
 struct AutoSplitterBlock {
-  const char marker[20] = "UnLiStEdStRaTs_JaKx";  // ?
+  const char marker[20] = "UnLiStEdStRaTs_JaKx";
   u64 pointer_to_symbol = 0;
 };
 

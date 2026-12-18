@@ -1,0 +1,393 @@
+;;-*-Lisp-*-
+(in-package goal)
+
+#|
+
+  PC version of lobby-menu-data.
+  static data for the new menus and vanilla overrides.
+
+|#
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;;;; controller options
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define *controller-options-menu-info-pc*
+  (static-menu-pc-options-page menu2-menu-controller-options
+    (static-menu-pc-carousel-option menu2-controller-options-select-controller-1 controller-1 0
+      :desc menu2-desc-controller-1
+      :count (pc-get-controller-count)
+      :get (pc-get-controller-index 0)
+      :label (begin (pc-get-controller-name index *pc-cpp-temp-string*) (menu-pc-encoded *pc-cpp-temp-string*))
+      :set (pc-set-controller! index 0)
+      )
+    (static-menu-pc-carousel-option menu2-controller-options-select-controller-2 controller-2 1
+      :desc menu2-desc-controller-2
+      :count (pc-get-controller-count)
+      :get (pc-get-controller-index 1)
+      :label (begin (pc-get-controller-name index *pc-cpp-temp-string*) (menu-pc-encoded *pc-cpp-temp-string*))
+      :set (pc-set-controller! index 1)
+      )
+    (static-menu-pc-bool-option lobby-vibration-function vibration 2
+      :desc menu2-desc-vibration
+      :default #t
+      :disable? (not (pc-current-controller-has-rumble?))
+      :get (-> *setting-control* user-default vibration)
+      :set (begin
+             (set! (-> *pc-settings* memcard-vibration?) val)
+             (set! (-> *setting-control* user-default vibration) val)
+             )
+      )
+    (static-menu-pc-slider-option menu2-controller-options-analog-deadzone deadzone 3
+      :desc menu2-desc-deadzone
+      :default 0.3
+      :min 0.0
+      :max 1.0
+      :step 0.01
+      :get (-> *pc-settings* stick-deadzone)
+      :set (set! (-> *pc-settings* stick-deadzone) val)
+      )
+    (static-menu-pc-slider-option menu2-controller-options-analog-sensitivity sensitivity 4
+      :desc menu2-desc-sensitivity
+      :default 133.0
+      :min 50.0
+      :max 200.0
+      :step 1.0
+      :fmt "~,,0f"
+      :get (-> *pc-settings* stick-sensitivity)
+      :set (begin
+             (pc-set-axis-scale! (/ val 100.0))
+             (set! (-> *pc-settings* stick-sensitivity) val)
+             )
+      )
+    (static-menu-pc-bool-option menu2-controller-options-ignore-if-unfocused ignore-unfocused 5
+      :desc menu2-desc-ignore-unfocused
+      :default #f
+      :get (-> *pc-settings* ignore-controller-win-unfocused?)
+      :set (set-ignore-controller-in-bg! *pc-settings* val)
+      )
+    (static-menu-pc-bool-option menu2-controller-options-led-state led-state 6
+      :desc menu2-desc-led-state
+      :default #t
+      :disable? (not (pc-current-controller-has-led?))
+      :get (-> *pc-settings* controller-led-status?)
+      :set (set! (-> *pc-settings* controller-led-status?) val)
+      )
+    (static-menu-pc-bool-option menu2-controller-options-enable-pressure-sensitivity pressure 7
+      :desc menu2-desc-pressure
+      :default #f
+      :disable? (not (pc-current-controller-has-pressure-sensitivity?))
+      :get (pc-get-pressure-sensitivity-enabled?)
+      :set (pc-set-pressure-sensitivity-enabled! val)
+      )
+    (static-menu-pc-button-option menu2-restore-defaults restore-defaults 8
+      :desc menu2-desc-restore-defaults
+      :text menu2-reset
+      :confirm? #t
+      :on-confirm (begin
+                    (reset-input *pc-settings* 'controller #t)
+                    (pc-set-pressure-sensitivity-enabled! #f)
+                    (set-ignore-controller-in-bg! *pc-settings* (-> *pc-settings* ignore-controller-win-unfocused?))
+                    )
+      )
+    )
+  )
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;;;; input options
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define *input-options-menu-info-pc*
+  (static-menu-pc-options-page menu2-menu-input-options
+    (static-menu-pc-link-option menu2-menu-controller-options controller 0 *controller-options-menu-info-pc*
+      :desc menu2-desc-controller
+      :disable? (<= (pc-get-controller-count) 0)
+      )
+    (static-menu-pc-bool-option menu2-input-options-enable-keyboard keyboard 1
+      :desc menu2-desc-keyboard
+      :default #f
+      :get (pc-get-keyboard-enabled?)
+      :set (pc-set-keyboard-enabled! val)
+      )
+    (static-menu-pc-bool-option menu2-input-options-enable-mouse mouse 2
+      :desc menu2-desc-mouse
+      :default #f
+      :get (-> *pc-settings* mouse-enabled?)
+      :set (begin (set! (-> *pc-settings* mouse-enabled?) val) (update-mouse-controls! *pc-settings*))
+      )
+    (static-menu-pc-bool-option menu2-input-options-auto-hide-cursor auto-hide-cursor 3
+      :desc menu2-desc-auto-hide-cursor
+      :default #t
+      :get (-> *pc-settings* auto-hide-cursor?)
+      :set (begin (set! (-> *pc-settings* auto-hide-cursor?) val) (update-mouse-controls! *pc-settings*))
+      )
+    ;; TODO no bind pages yet
+    (static-menu-pc-button-option menu2-menu-reassign-binds reassign-binds 4
+      :desc menu2-desc-reassign-binds
+      :disable? #t
+      :on-confirm (none)
+      )
+    (static-menu-pc-button-option menu2-restore-defaults restore-defaults 5
+      :desc menu2-desc-restore-defaults
+      :text menu2-reset
+      :confirm? #t
+      :on-confirm (begin
+                    (reset-input *pc-settings* 'input #t)
+                    (pc-set-keyboard-enabled! (-> *pc-settings* keyboard-enabled?))
+                    (update-mouse-controls! *pc-settings*)
+                    )
+      )
+    )
+  )
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;;;; ps2 options
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define *ps2-options-menu-info-pc*
+  (static-menu-pc-options-page menu2-graphics-ps2
+    (static-menu-pc-bool-option menu2-lod-bg lod-bg 0
+      :desc menu2-desc-lod-bg
+      :default #f
+      :on menu2-lod-low
+      :off menu2-lod-high
+      :get (> (-> *pc-settings* lod-force-tfrag) 0)
+      :set (let ((lod (if val 2 0)))
+             (set! (-> *pc-settings* lod-force-tfrag) lod)
+             (set! (-> *pc-settings* lod-force-tie) lod)
+             )
+      )
+    (static-menu-pc-bool-option menu2-lod-fg lod-fg 1
+      :desc menu2-desc-lod-fg
+      :default #f
+      :on menu2-lod-default
+      :off menu2-lod-high
+      :get (-> *pc-settings* ps2-lod-dist?)
+      :set (set! (-> *pc-settings* ps2-lod-dist?) val)
+      )
+    (static-menu-pc-bool-option menu2-ps2-parts ps2-parts 2
+      :desc menu2-desc-ps2-parts
+      :default #f
+      :get (-> *pc-settings* ps2-parts?)
+      :set (set! (-> *pc-settings* ps2-parts?) val)
+      )
+    (static-menu-pc-bool-option menu2-shadows shadows 3
+      :desc menu2-desc-shadows
+      :default #f
+      :on menu2-shadows-normal
+      :off menu2-shadows-extended
+      :get (-> *pc-settings* ps2-shadow?)
+      :set (set! (-> *pc-settings* ps2-shadow?) val)
+      )
+    (static-menu-pc-bool-option menu2-graphics-actor-culling actor-culling 4
+      :desc menu2-desc-actor-culling
+      :default #t
+      :get (-> *pc-settings* ps2-actor-vis?)
+      :set (set! (-> *pc-settings* ps2-actor-vis?) val)
+      )
+    (static-menu-pc-bool-option menu2-graphics-force-envmap force-envmap 5
+      :desc menu2-desc-force-envmap
+      :default #t
+      :get (-> *pc-settings* force-envmap?)
+      :set (set! (-> *pc-settings* force-envmap?) val)
+      )
+    )
+  )
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;;;; graphic options
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define *frame-rate-options-pc* (new 'static 'boxed-array :type int16 60 75 90 120 144 165 240))
+(define *msaa-options-pc* (new 'static 'boxed-array :type int16 1 2 4 8 16))
+
+(define *graphic-options-menu-info-pc*
+  (static-menu-pc-options-page lobby-graphic-options
+    (static-menu-pc-carousel-option menu2-game-res game-res 0
+      :desc menu2-desc-game-res
+      :count (pc-get-num-resolutions (= (pc-get-display-mode) 'windowed))
+      :get (menu-pc-resolution-index)
+      :label (menu-pc-resolution-label index)
+      :set (menu-pc-resolution-set! index)
+      )
+    (static-menu-pc-carousel-option menu2-graphics-display display 1
+      :desc menu2-desc-display
+      :disable? (or (= (pc-get-display-mode) 'windowed) (<= (pc-get-display-count) 1))
+      :count (pc-get-display-count)
+      :get (pc-get-display-id)
+      :label (if (pc-get-display-name index *pc-cpp-temp-string*)
+                 (menu-pc-encoded (string-format "(~D) ~S" index *pc-cpp-temp-string*))
+                 (string-format "~D" index)
+                 )
+      :set (pc-set-display-id! index)
+      )
+    (static-menu-pc-carousel-option menu2-display-mode display-mode 2
+      :desc menu2-desc-display-mode
+      :count 3
+      :get (case (pc-get-display-mode)
+             (('fullscreen) 1)
+             (('borderless) 2)
+             (else 0)
+             )
+      :label (case index
+               ((1) (menu-pc-text menu2-fullscreen))
+               ((2) (menu-pc-text menu2-borderless))
+               (else (menu-pc-text menu2-windowed))
+               )
+      :set (case index
+             ((0) (pc-set-display-mode! 'windowed (-> *pc-settings* window-width) (-> *pc-settings* window-height)))
+             ((1) (pc-set-display-mode! 'fullscreen 0 0))
+             ((2) (pc-set-display-mode! 'borderless 0 0))
+             )
+      )
+    ;; TODO custom aspect ratios
+    (static-menu-pc-carousel-option lobby-aspect-ratio aspect-ratio 3
+      :desc menu2-desc-aspect-ratio
+      :default 2
+      :count 3
+      :get (cond
+             ((not (-> *pc-settings* use-vis?)) 2)
+             ((= (get-aspect-ratio) 'aspect16x9) 1)
+             (else 0)
+             )
+      :label (case index
+               ((1) (menu-pc-text menu2-aspect-ratio-16x9))
+               ((2) (menu-pc-text menu2-aspect-ratio-auto))
+               (else (menu-pc-text menu2-aspect-ratio-4x3))
+               )
+      :set (case index
+             ((0 1)
+              (if (not (-> *pc-settings* use-vis?))
+                  (false! (-> *setting-control* user-current aspect-ratio))
+                  )
+              (set! (-> *setting-control* user-default aspect-ratio) (if (= index 1) 'aspect16x9 'aspect4x3))
+              (true! (-> *pc-settings* use-vis?))
+              )
+             ((2)
+              (set! (-> *setting-control* user-default aspect-ratio) 'aspect4x3)
+              (true! (-> *pc-settings* aspect-ratio-auto?))
+              (false! (-> *pc-settings* use-vis?))
+              )
+             )
+      )
+    (static-menu-pc-carousel-option menu2-frame-rate frame-rate 4
+      :desc menu2-desc-frame-rate
+      :default (menu-pc-array-index *frame-rate-options-pc* 60)
+      :disable? #t ; (-> *pc-settings* speedrunner-mode?)
+      :count (-> *frame-rate-options-pc* length)
+      :get (menu-pc-array-index *frame-rate-options-pc* (-> *pc-settings* target-fps))
+      :label (string-format "~D" (-> *frame-rate-options-pc* index))
+      :set (set-frame-rate! *pc-settings* (-> *frame-rate-options-pc* index) #t)
+      )
+    (static-menu-pc-bool-option menu2-vsync vsync 5
+      :desc menu2-desc-vsync
+      :default #t
+      :get (-> *pc-settings* vsync?)
+      :set (set! (-> *pc-settings* vsync?) val)
+      )
+    (static-menu-pc-carousel-option menu2-msaa msaa 6
+      :desc menu2-desc-msaa
+      :default (menu-pc-array-index *msaa-options-pc* PC_DEFAULT_MSAA)
+      :count (-> *msaa-options-pc* length)
+      :get (menu-pc-array-index *msaa-options-pc* (-> *pc-settings* gfx-msaa))
+      :label (if (zero? index)
+                 (menu-pc-text menu2-graphics-msaa-off)
+                 (string-format (menu-pc-text menu2-msaa-x) (-> *msaa-options-pc* index))
+                 )
+      :set (set! (-> *pc-settings* gfx-msaa) (-> *msaa-options-pc* index))
+      )
+    (static-menu-pc-link-option menu2-graphics-ps2 ps2 7 *ps2-options-menu-info-pc*
+      :desc menu2-desc-ps2
+      )
+    )
+  )
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;;;; game options
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define *language-options-pc*
+  (new 'static 'boxed-array :type int16
+    (pc-language english)
+    (pc-language uk-english)
+    (pc-language french)
+    (pc-language german)
+    (pc-language spanish)
+    (pc-language italian)
+    (pc-language russian)
+    (pc-language portuguese)
+    (pc-language finnish)
+    (pc-language swedish)
+    (pc-language danish)
+    (pc-language norwegian)
+    (pc-language dutch)
+    (pc-language br-portuguese)
+    (pc-language hungarian)
+    (pc-language catalan)
+    (pc-language icelandic)
+    (pc-language polish)
+    (pc-language lithuanian)
+    (pc-language czech)
+    (pc-language croatian)
+    (pc-language galician)
+    )
+  )
+
+(define *game-options-menu-info-pc*
+  (static-menu-pc-options-page hud-game-options
+    (static-menu-pc-bool-option hud-slow-mo-crash-cam crash-cam 0
+      :desc menu2-desc-crash-cam
+      :get (-> *setting-control* user-default crash-cam)
+      :set (set! (-> *setting-control* user-default crash-cam) val)
+      )
+    (static-menu-pc-bool-option hud-slow-mo-kill-cam kill-cam 1
+      :desc menu2-desc-kill-cam
+      :get (-> *setting-control* user-default kill-cam)
+      :set (set! (-> *setting-control* user-default kill-cam) val)
+      )
+    (static-menu-pc-bool-option menu2-cutscene-subtitles subtitle 2
+      :desc menu2-desc-cutscene-subtitles
+      :get (-> *setting-control* user-default subtitle)
+      :set (begin
+             (set! (-> *pc-settings* memcard-subtitles?) val)
+             (set! (-> *setting-control* user-default subtitle) val)
+             )
+      )
+    (static-menu-pc-bool-option menu2-gameplay-subtitles hinttitles 3
+      :desc menu2-desc-gameplay-subtitles
+      :default #t
+      :get (-> *pc-settings* hinttitles?)
+      :set (set! (-> *pc-settings* hinttitles?) val)
+      )
+    (static-menu-pc-carousel-option lobby-subtitle-language language-subtitle 4
+      :desc menu2-desc-subtitle-language
+      :count (-> *language-options-pc* length)
+      :get (menu-pc-array-index *language-options-pc* (the int (-> *pc-settings* subtitle-language)))
+      :label (menu-pc-language-name (the pc-language (-> *language-options-pc* index)))
+      :set (pc-set-subtitle-language! (the pc-language (-> *language-options-pc* index)))
+      )
+    (static-menu-pc-carousel-option menu2-text-language language 5
+      :desc menu2-desc-text-language
+      :count (-> *language-options-pc* length)
+      :get (menu-pc-array-index *language-options-pc* (the int (-> *pc-settings* text-language)))
+      :label (menu-pc-language-name (the pc-language (-> *language-options-pc* index)))
+      :set (pc-set-text-language! (the pc-language (-> *language-options-pc* index)))
+      )
+    (static-menu-pc-carousel-option lobby-audio-language language-audio 6
+      :desc menu2-desc-audio-language
+      :count 5
+      :get (the int (get-game-language *pc-settings*))
+      :label (menu-pc-language-name (the pc-language index))
+      :set (set-game-language! *pc-settings* (the language-enum index))
+      )
+    (static-menu-pc-bool-option menu2-discord-rpc discord-rpc 7
+      :desc menu2-desc-discord-rpc
+      :default #t
+      :get (-> *pc-settings* discord-rpc?)
+      :set (set! (-> *pc-settings* discord-rpc?) val)
+      )
+    (static-menu-pc-link-option menu2-menu-input-options input 8 *input-options-menu-info-pc*
+      :desc menu2-desc-input-options
+      )
+    )
+  )

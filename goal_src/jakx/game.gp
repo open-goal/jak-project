@@ -592,6 +592,11 @@
          "$OUT/iso/11SUBTIT.TXT")
   )
 
+(defstep :in "game/assets/jakx/game_subtitle.gp"
+  :tool 'subtitle-v2
+  :out '("$OUT/iso/0SUBTIX.TXT")
+  )
+
 ;;;;;;;;;;;;;;;;;;;;;
 ;; ISO Group
 ;;;;;;;;;;;;;;;;;;;;;
@@ -625,6 +630,7 @@
   "$OUT/iso/9SUBTIT.TXT"
   "$OUT/iso/10SUBTIT.TXT"
   "$OUT/iso/11SUBTIT.TXT"
+  "$OUT/iso/0SUBTIX.TXT"
   "$OUT/iso/VAGDIR.AYB"
   "$OUT/iso/TWEAKVAL.MUS"
   ;;  ,@(reverse *all-vis*)
@@ -662,6 +668,7 @@
    "$OUT/iso/9SUBTIT.TXT"
    "$OUT/iso/10SUBTIT.TXT"
    "$OUT/iso/11SUBTIT.TXT"
+   "$OUT/iso/0SUBTIX.TXT"
    )
  )
 

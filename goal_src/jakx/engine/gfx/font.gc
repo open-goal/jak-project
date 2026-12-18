@@ -12,8 +12,15 @@
   )
 ;; ---draw-string-result
 
-;; og:preserve-this
 (define-extern char (pointer uint8))
+
+(defmacro pc-debug-font-scale (ctx)
+  "scale factor for small (debug) font text, 1.0 for everything else"
+  `(if (and *pc-settings* (not (logtest? (-> ,ctx flags) (font-flags large draw-3d pc-no-scale))))
+       (get-debug-font-scale-factor)
+       1.0
+       )
+  )
 
 ;; DECOMP BEGINS
 
@@ -906,13 +913,13 @@
                         )
                     (set! sv-428 (&-> sv-428 1))
                     (when (>= (the-as uint 3) v1-117)
-                      (logior! sv-60 (font-flags pc-hack))
+                      (logior! sv-60 (font-flags extended-char))
                       (set! v1-117 (-> sv-428 0))
                       (vector-! sv-204 sv-192 sv-196)
                       (let ((a2-15 (the-as (inline-array vector) (-> sv-40 v1-117))))
                         (set! sv-40 a2-15)
                         (let ((a2-16 (-> a2-15 -6)))
-                          (if (and (logtest? sv-60 (font-flags kerning)) (not (logtest? sv-60 (font-flags pc-hack))))
+                          (if (and (logtest? sv-60 (font-flags kerning)) (not (logtest? sv-60 (font-flags extended-char))))
                               (+! (-> sv-196 x) (* (-> a2-16 w) (-> sv-44 w)))
                               (+! (-> sv-196 x) (-> sv-48 w))
                               )
@@ -1113,7 +1120,7 @@
                       (let ((sv-448 (the-as (inline-array vector) (-> (the-as (inline-array vector) sv-40) v1-117)))
                             (sv-452 (-> *font-char-effect* sv-440))
                             )
-                        (logclear! sv-60 (font-flags pc-hack))
+                        (logclear! sv-60 (font-flags extended-char))
                         (vector-! sv-204 sv-192 sv-196)
                         (vector+! sv-56 sv-52 sv-196)
                         (cond
@@ -1162,7 +1169,7 @@
                                         )
                                    (vector-average! s1-0 (-> sv-420 rvec) (-> sv-420 trans))
                                    (set! (-> s1-0 x) (-> sv-196 x))
-                                   (if (and (logtest? sv-60 (font-flags kerning)) (not (logtest? sv-60 (font-flags pc-hack))))
+                                   (if (and (logtest? sv-60 (font-flags kerning)) (not (logtest? sv-60 (font-flags extended-char))))
                                        (+! (-> s1-0 x) (* (/ (-> sv-44 w) 2) (-> sv-448 0 w)))
                                        (+! (-> s1-0 x) (/ (-> sv-48 w) 2))
                                        )
@@ -1421,7 +1428,7 @@
                                  )
                                 )
                               )
-                            (if (and (logtest? sv-60 (font-flags kerning)) (not (logtest? sv-60 (font-flags pc-hack))))
+                            (if (and (logtest? sv-60 (font-flags kerning)) (not (logtest? sv-60 (font-flags extended-char))))
                                 (+! (-> sv-196 x) (* (-> sv-448 0 w) (-> sv-44 w)))
                                 (+! (-> sv-196 x) (-> sv-48 w))
                                 )
@@ -1758,13 +1765,18 @@
 
 ;; WARN: Return type mismatch uint vs draw-string-result.
 (defun draw-string ((arg0 string) (arg1 dma-buffer) (arg2 font-context))
-  (local-vars (v0-2 uint))
+  ;; og:preserve-this
+  (local-vars (v0-2 uint) (pc-orig-scale float) (pc-scale-factor float))
   (let ((gp-0 arg2))
     (let ((s3-0 (-> gp-0 origin quad)))
       (if (< (the-as uint (dma-buffer-free arg1)) (the-as uint (* 13 (length arg0))))
           (return (the-as draw-string-result s3-0))
           )
       )
+    ;; og:preserve-this debug font scaling
+    (set! pc-orig-scale (-> gp-0 scale))
+    (set! pc-scale-factor (pc-debug-font-scale gp-0))
+    (*! (-> gp-0 scale) pc-scale-factor)
     (cond
       ((logtest? (-> gp-0 flags) (font-flags draw-3d))
        (setup-3d! gp-0 (the-as int arg0) (the-as int arg2))
@@ -1772,6 +1784,11 @@
        )
       (else
         (setup-2d! gp-0 arg0)
+        ;; og:preserve-this shrink the shadow offset along with the debug font
+        (when (!= pc-scale-factor 1.0)
+          (set! (-> *font-work* hvdf-shadow x) (+ (-> *font-work* hvdf-offset x) (* 2.0 pc-scale-factor)))
+          (set! (-> *font-work* hvdf-shadow y) (+ (-> *font-work* hvdf-offset y) pc-scale-factor))
+          )
         (let ((s3-1 (draw-string-init-justify arg0 arg1 gp-0)))
           (cond
             ((nonzero? (-> gp-0 effect))
@@ -1803,6 +1820,8 @@
           )
         )
       )
+    ;; og:preserve-this
+    (set! (-> gp-0 scale) pc-orig-scale)
     )
   (the-as draw-string-result v0-2)
   )
@@ -1810,8 +1829,11 @@
 (def-mips2c get-string-length-asm (function string font-context draw-string-result))
 
 (defun get-string-length ((arg0 string) (arg1 font-context))
-  (local-vars (v0-1 draw-string-result))
+  (local-vars (v0-1 draw-string-result) (pc-orig-scale float))
   (-> arg1 origin quad)
+  ;; og:preserve-this debug font scaling
+  (set! pc-orig-scale (-> arg1 scale))
+  (*! (-> arg1 scale) (pc-debug-font-scale arg1))
   (cond
     ((logtest? (-> arg1 flags) (font-flags draw-3d))
      (let* ((a0-1 (get-string-length-asm arg0 arg1))
@@ -1838,6 +1860,8 @@
         )
       )
     )
+  ;; og:preserve-this
+  (set! (-> arg1 scale) pc-orig-scale)
   v0-1
   )
 
@@ -1851,6 +1875,15 @@
       (set-width! a2-2 arg2)
       )
     (draw-string arg0 arg1 a2-2)
+    )
+  )
+
+;; og:preserve-this added
+(defun draw-string-xy-centered ((str string) (buf dma-buffer) (x int) (y int) (color font-color) (flags font-flags))
+  "draw a string centered on x"
+  (let ((ctx (new 'stack 'font-context *font-default-matrix* x y 8396850.0 color (logior flags (font-flags middle)))))
+    (set! (-> ctx origin x) (- (the float x) (* 0.5 (-> ctx width))))
+    (draw-string str buf ctx)
     )
   )
 
