@@ -42,7 +42,7 @@ class GlowRenderer {
   void probe_and_copy_old(SharedRenderState* render_state, ScopedProfilerNode& prof);
   void probe_and_copy_new(SharedRenderState* render_state, ScopedProfilerNode& prof);
 
-  void blit_depth(SharedRenderState* render_state);
+  void blit_depth(SharedRenderState* render_state, bool split_viewport);
 
   void setup_buffers_for_draws();
 
