@@ -1,6 +1,7 @@
 ("MENU2.DGO"
  ("3d-menu-elements.o"
   "lobby-menu-data.o"
+  "lobby-menu-data-pc.o" ;; added
   "lobby-menu-manager.o"
   "lobby-scroll.o"
   "lobby-brs.o"
@@ -22,6 +23,7 @@
   "lobby-clans.o"
   "lobby-advanced.o"
   "lobby-secrets.o"
+  "lmm-pc.o" ;; added
   "garage-obs.o"
   "garage-part.o"
   "tpage-1022.go"

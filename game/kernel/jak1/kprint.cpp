@@ -99,6 +99,7 @@ s32 format_impl_jak1(uint64_t* args) {
       for (auto& x : argument_data) {
         x.reset();
       }
+      argument_data[0].data[1] = 0;
 
       // read arguments
       while ((u8)(format_ptr[1] - '0') < 10 ||  // number 0 to 10
@@ -257,6 +258,7 @@ s32 format_impl_jak1(uint64_t* args) {
                   ++output_ptr;
                   ++print_len;
                 }
+                *output_ptr = 0;
               }
             }
           }
@@ -303,6 +305,7 @@ s32 format_impl_jak1(uint64_t* args) {
                   ++output_ptr;
                   ++print_len;
                 }
+                *output_ptr = 0;
               }
             }
           }

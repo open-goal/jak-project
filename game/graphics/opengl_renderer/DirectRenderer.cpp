@@ -14,6 +14,7 @@
 DirectRenderer::ScissorState DirectRenderer::m_scissor;
 
 constexpr PerGameVersion<int> game_height(448, 416, 416, 416);
+constexpr float SCREEN_TOP = (float)0x7300 / 0x10000;
 
 DirectRenderer::DirectRenderer(const std::string& name, int my_id, int batch_size)
     : BucketRenderer(name, my_id), m_prim_buffer(batch_size) {
@@ -1256,8 +1257,16 @@ void DirectRenderer::handle_xyzf2_common(u32 x,
   bool fge = m_prim_gl_state.fogging_enable;
   bool use_uv = m_prim_gl_state.use_uv;
 
-  math::Vector<float, 4> scissor(m_scissor.scax0, m_scissor.scax1, m_scissor.scay0,
-                                 m_scissor.scay1);
+  // screen height in jak x swaps to 384 for horizontal splitscreen, stretch it to the full
+  // height when drawing to the whole screen
+  float y_scale = 1.f;
+  if (render_state->version == GameVersion::JakX && render_state->current_viewport < 0 &&
+      render_state->game_screen_height > 0) {
+    y_scale = (float)game_height[render_state->version] / render_state->game_screen_height;
+  }
+  m_prim_buffer.y_scale = y_scale;
+  math::Vector<float, 4> scissor(m_scissor.scax0, m_scissor.scax1, m_scissor.scay0 * y_scale,
+                                 m_scissor.scay1 * y_scale);
 
   switch (m_prim_building.kind) {
     case GsPrim::Kind::SPRITE: {
@@ -1519,6 +1528,7 @@ void DirectRenderer::PrimitiveBuffer::push(const math::Vector<u8, 4>& rgba,
   v.xyzf[0] += x_off;
   v.xyzf[1] = (float)vert[1] / (float)UINT32_MAX;
   v.xyzf[1] += y_off;
+  v.xyzf[1] = SCREEN_TOP + (v.xyzf[1] - SCREEN_TOP) * y_scale;
   v.xyzf[2] = (float)vert[2] / (float)0xffffff;
   v.xyzf[3] = (float)vert[3];
   v.stq = stq;

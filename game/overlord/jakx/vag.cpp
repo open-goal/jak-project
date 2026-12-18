@@ -671,7 +671,7 @@ void UnPauseVAG(ISO_VAGCommand* cmd) {
 
 // TODO: needs some cleanup
 void RestartVag(ISO_VAGCommand* cmd, int p) {
-  (void)p;
+  u32 sram_offset = p ? 0x1000 : 0;
   // CpuSuspendIntr(&local_28);
   int lvol, rvol;
   CalculateVAGVolumes(cmd, &lvol, &rvol);
@@ -695,13 +695,13 @@ void RestartVag(ISO_VAGCommand* cmd, int p) {
     u32 uVar4;
     if (sibling == (ISO_VAGCommand*)0x0) {
       bVar1 = cmd->voice;
-      uVar4 = cmd->stream_sram;
+      uVar4 = cmd->stream_sram + sram_offset;
     } else {
       sceSdSetParam(sibling->voice, 0);
       sceSdSetParam(sibling->voice | 0x100, 0);
-      sceSdSetAddr(cmd->voice | 0x2040, cmd->stream_sram);
+      sceSdSetAddr(cmd->voice | 0x2040, cmd->stream_sram + sram_offset);
       bVar1 = sibling->voice;
-      uVar4 = sibling->stream_sram;
+      uVar4 = sibling->stream_sram + sram_offset;
     }
     sceSdSetAddr(bVar1 | 0x2040, uVar4);
     BlockUntilAllVoicesSafe();

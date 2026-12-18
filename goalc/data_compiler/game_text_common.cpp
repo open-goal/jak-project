@@ -17,6 +17,7 @@
 #include <queue>
 
 #include "DataObjectGenerator.h"
+#include "jakx_char_table.h"
 
 #include "common/goos/ParseHelpers.h"
 #include "common/goos/Reader.h"
@@ -51,74 +52,82 @@ std::vector<u8> compile_text_jakx(const std::string& group_name,
                                   int lang,
                                   const GameTextBank& bank) {
   constexpr size_t MAX_ENTRY_LENGTH = 255;
-  constexpr int MAX_ENTRIES = 256;
+  constexpr size_t MAX_NARROW_ENTRIES = 256;
   constexpr int ENTRY_OVERHEAD = 5;
   constexpr size_t COUNT_EXTENDED = 127;
+  constexpr u8 WIDE_LINE_FLAG = 0x80;
+  constexpr int RUSSIAN_LANGUAGE_ID = 8;
 
-  std::vector<std::string> entries(MAX_ENTRIES);
-  for (int i = 0; i < MAX_ENTRIES; i++) {
-    entries[i] = std::string(1, (char)i);
+  std::vector<std::string> dictionary(JAKX_CHAR_TABLE.begin(), JAKX_CHAR_TABLE.end());
+  if (lang == RUSSIAN_LANGUAGE_ID) {
+    std::copy(
+        JAKX_CHAR_TABLE_RUSSIAN.begin(), JAKX_CHAR_TABLE_RUSSIAN.end(),
+        dictionary.begin() + (JAKX_CHAR_TABLE_RUSSIAN_FIRST_CHAR - JAKX_CHAR_TABLE_FIRST_CHAR));
+  }
+  std::unordered_map<std::string, u16> dictionary_lookup;
+  size_t longest_entry = 1;
+  for (size_t i = 0; i < dictionary.size(); i++) {
+    if (!dictionary[i].empty()) {
+      dictionary_lookup.try_emplace(dictionary[i], i);
+      longest_entry = std::max(longest_entry, dictionary[i].size());
+    }
   }
 
   std::unordered_map<std::string, int> unique_line_index;
-  std::vector<std::vector<u8>> unique_lines;
+  std::vector<std::vector<u16>> unique_lines;
   std::vector<int> line_to_unique;
   for (const auto& [id, line] : bank.lines()) {
     auto [it, added] = unique_line_index.try_emplace(line, unique_lines.size());
-    if (added) {
-      unique_lines.emplace_back(line.begin(), line.end());
-    }
     line_to_unique.push_back(it->second);
+    if (!added) {
+      continue;
+    }
+    auto& tokens = unique_lines.emplace_back();
+    for (size_t i = 0; i < line.size();) {
+      size_t length = std::min(longest_entry, line.size() - i);
+      auto entry = dictionary_lookup.find(line.substr(i, length));
+      for (; length > 1 && entry == dictionary_lookup.end();
+           entry = dictionary_lookup.find(line.substr(i, length))) {
+        length--;
+      }
+      if (entry == dictionary_lookup.end()) {
+        entry = dictionary_lookup.emplace(line.substr(i, 1), dictionary.size()).first;
+        dictionary.push_back(line.substr(i, 1));
+      }
+      tokens.push_back(entry->second);
+      i += length;
+    }
   }
 
-  std::vector<int> use_count(MAX_ENTRIES);
-  std::vector<int> pair_count(MAX_ENTRIES * MAX_ENTRIES);
-  while (true) {
-    std::fill(use_count.begin(), use_count.end(), 0);
-    std::fill(pair_count.begin(), pair_count.end(), 0);
+  while (dictionary.size() < MAX_NARROW_ENTRIES) {
+    std::unordered_map<u32, int> pair_count;
     for (const auto& line : unique_lines) {
-      for (size_t i = 0; i < line.size(); i++) {
-        use_count[line[i]]++;
-        if (i + 1 < line.size()) {
-          pair_count[line[i] * MAX_ENTRIES + line[i + 1]]++;
-        }
+      for (size_t i = 0; i + 1 < line.size(); i++) {
+        pair_count[(u32(line[i]) << 16) | line[i + 1]]++;
       }
-    }
-    const auto free_entry = std::find(use_count.begin(), use_count.end(), 0);
-    if (free_entry == use_count.end()) {
-      break;
     }
 
     int best_gain = 0;
-    int best_pair = -1;
-    for (int pair = 0; pair < MAX_ENTRIES * MAX_ENTRIES; pair++) {
-      const int count = pair_count[pair];
-      const int first = pair / MAX_ENTRIES;
-      const int second = pair % MAX_ENTRIES;
-      const size_t length = entries[first].size() + entries[second].size();
-      if (count < 2 || length > MAX_ENTRY_LENGTH) {
+    u32 best_pair = 0;
+    for (const auto& [pair, count] : pair_count) {
+      const size_t length = dictionary[pair >> 16].size() + dictionary[pair & 0xffff].size();
+      if (length > MAX_ENTRY_LENGTH) {
         continue;
       }
-      int gain = count - (ENTRY_OVERHEAD + (int)length);
-      if (use_count[first] == count) {
-        gain += ENTRY_OVERHEAD + entries[first].size();
-      }
-      if (first != second && use_count[second] == count) {
-        gain += ENTRY_OVERHEAD + entries[second].size();
-      }
-      if (gain > best_gain) {
+      const int gain = count - (ENTRY_OVERHEAD + (int)length);
+      if (gain > best_gain || (gain == best_gain && gain > 0 && pair < best_pair)) {
         best_gain = gain;
         best_pair = pair;
       }
     }
-    if (best_pair == -1) {
+    if (best_gain <= 0) {
       break;
     }
 
-    const u8 first = best_pair / MAX_ENTRIES;
-    const u8 second = best_pair % MAX_ENTRIES;
-    const u8 merged = free_entry - use_count.begin();
-    entries[merged] = entries[first] + entries[second];
+    const u16 first = best_pair >> 16;
+    const u16 second = best_pair & 0xffff;
+    const u16 merged = dictionary.size();
+    dictionary.push_back(dictionary[first] + dictionary[second]);
     for (auto& line : unique_lines) {
       size_t out = 0;
       for (size_t i = 0; i < line.size(); i++) {
@@ -133,34 +142,35 @@ std::vector<u8> compile_text_jakx(const std::string& group_name,
     }
   }
 
-  std::vector<int> dictionary_index(MAX_ENTRIES, -1);
   std::vector<u32> dic_index;
   std::vector<u8> dic_data;
-  for (int i = 0; i < MAX_ENTRIES; i++) {
-    if (use_count[i] > 0) {
-      dictionary_index[i] = dic_index.size();
-      dic_index.push_back(dic_data.size());
-      dic_data.push_back(entries[i].size());
-      dic_data.insert(dic_data.end(), entries[i].begin(), entries[i].end());
-    }
+  for (const auto& entry : dictionary) {
+    dic_index.push_back(dic_data.size());
+    dic_data.push_back(entry.size());
+    dic_data.insert(dic_data.end(), entry.begin(), entry.end());
   }
 
   std::vector<u32> unique_line_offsets;
   std::vector<u8> text_data;
   for (const auto& line : unique_lines) {
     unique_line_offsets.push_back(text_data.size());
+    const bool wide = std::any_of(line.begin(), line.end(), [](u16 entry) { return entry > 0xff; });
+    const u8 wide_flag = wide ? WIDE_LINE_FLAG : 0;
     if (line.size() < COUNT_EXTENDED) {
-      text_data.push_back(line.size());
+      text_data.push_back(line.size() | wide_flag);
     } else {
-      text_data.push_back(COUNT_EXTENDED);
+      text_data.push_back(COUNT_EXTENDED | wide_flag);
       size_t remaining = line.size() - COUNT_EXTENDED;
       for (; remaining >= 0xff; remaining -= 0xff) {
         text_data.push_back(0xff);
       }
       text_data.push_back(remaining);
     }
-    for (u8 entry : line) {
-      text_data.push_back(dictionary_index[entry]);
+    for (u16 entry : line) {
+      text_data.push_back(entry & 0xff);
+      if (wide) {
+        text_data.push_back(entry >> 8);
+      }
     }
   }
 
@@ -325,7 +335,10 @@ void compile_subtitles_v2(GameSubtitleDB& db, const std::string& output_prefix) 
   for (const auto& [lang, bank] : db.m_banks) {
     auto font = get_font_bank(bank->m_text_version);
     DataObjectGenerator gen;
-    if (get_text_version_name(bank->m_text_version) == "jak3") {
+    const auto& version_name = get_text_version_name(bank->m_text_version);
+    if (version_name == "jakx") {
+      gen.add_type_tag("subtitlex-text-info");  // type
+    } else if (version_name == "jak3") {
       gen.add_type_tag("subtitle3-text-info");  // type
     } else {
       gen.add_type_tag("subtitle2-text-info");  // type
@@ -387,7 +400,9 @@ void compile_subtitles_v2(GameSubtitleDB& db, const std::string& output_prefix) 
     auto data = gen.generate_v2();
 
     file_util::create_dir_if_needed(file_util::get_file_path({"out", output_prefix, "iso"}));
-    auto file_name = get_text_version_name(bank->m_text_version) == "jak3" ? "subti3" : "subti2";
+    auto file_name = version_name == "jakx"   ? "subtix"
+                     : version_name == "jak3" ? "subti3"
+                                              : "subti2";
     file_util::write_binary_file(
         file_util::get_file_path({"out", output_prefix, "iso",
                                   fmt::format("{}{}.TXT", lang, str_util::to_upper(file_name))}),

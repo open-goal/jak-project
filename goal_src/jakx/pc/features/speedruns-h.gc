@@ -1,0 +1,70 @@
+;;-*-Lisp-*-
+(in-package goal)
+
+(deftype speedrun-timer (process)
+  ((draw?         symbol)
+   (started?      symbol)
+   (stopped?      symbol)
+   (start-time    time-frame)
+   (end-time      time-frame)
+   (recorded-time float))
+  (:methods
+   (draw-timer (_type_) object)
+   (start! (_type_) object)
+   (reset! (_type_) object)
+   (stop! (_type_) float))
+  (:state-methods
+   idle))
+
+(defbehavior speedrun-timer-init-by-other speedrun-timer ()
+  (false! (-> self draw?))
+  (false! (-> self started?))
+  (set! (-> self start-time) 0)
+  (set! (-> self end-time) 0)
+  (set! (-> self recorded-time) 0.0)
+  (go-virtual idle))
+
+(defstate idle (speedrun-timer)
+  :virtual #t
+  :code
+    (behavior ()
+      (loop
+        (when (and (-> self draw?) (not (-> *setting-control* user-current mpeg-mode?)))
+          (draw-timer self))
+        (suspend))))
+
+(defenum speedrun-category
+  :type uint32
+  (newgame-normal 0)
+  (all-cheats-allowed 999))
+
+(deftype speedrun-info (structure)
+  ((category          speedrun-category)
+   (has-started?      symbol)
+   (display-run-info? symbol)
+   (run-started-at    time-frame))
+  (:methods
+   (set-category! (_type_ speedrun-category) object)
+   (start-run! (_type_) object)
+   (enforce-settings! (_type_) object)
+   (update! (_type_) object)
+   (draw-run-info (_type_) object)))
+
+(define-extern *speedrun-info* speedrun-info)
+
+(defenum speedrun-menu-command
+  :type uint32
+  (reset 0)
+  (exit 1))
+
+(deftype speedrun-manager (process)
+  ((popup-menu          (pointer popup-menu))
+   (ignore-menu-toggle? symbol)
+   (opened-with-start?  symbol)
+   (timer               (pointer speedrun-timer)))
+  (:methods
+   (draw-menu (_type_) object))
+  (:state-methods
+   idle))
+
+(define-extern *speedrun-manager* (pointer speedrun-manager))

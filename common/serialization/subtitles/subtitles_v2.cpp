@@ -144,6 +144,17 @@ const std::unordered_map<std::string, u16> jak3_speaker_name_to_enum_val = {
     {"yates", 46},
 };
 
+// matches enum in `subtitlex-h.gc` with "none" (first) and "max" (last and removed)
+const std::unordered_map<std::string, u16> jakx_speaker_name_to_enum_val = {
+    {"none", 0},       {"jak", 1},       {"daxter", 2},    {"ashelin", 3}, {"razer", 4},
+    {"kleiver", 5},    {"keira", 6},     {"shiv", 7},      {"edje", 8},    {"cutter", 9},
+    {"taryn", 10},     {"torn", 11},     {"sig", 12},      {"ur86", 13},   {"kaeden", 14},
+    {"rayn", 15},      {"ratchet", 16},  {"mizo", 17},     {"gtb", 18},    {"pecker", 19},
+    {"ximon", 20},     {"osmo", 21},     {"samos", 22},    {"scherr", 23}, {"arey", 24},
+    {"baldwin", 25},   {"phillips", 26}, {"kurosaki", 27}, {"rafei", 28},  {"animator", 29},
+    {"developer", 30},
+};
+
 GameSubtitlePackage read_json_files_v2(const GameSubtitleDefinitionFile& file_info) {
   GameSubtitlePackage package;
   SubtitleFile lang_lines;
@@ -335,6 +346,9 @@ std::vector<std::string> GameSubtitleBank::speaker_names_ordered_by_enum_value()
     case GameTextVersion::JAK3:
       temp_vec = {jak3_speaker_name_to_enum_val.begin(), jak3_speaker_name_to_enum_val.end()};
       break;
+    case GameTextVersion::JAKX:
+      temp_vec = {jakx_speaker_name_to_enum_val.begin(), jakx_speaker_name_to_enum_val.end()};
+      break;
     default:
       throw std::runtime_error(fmt::format("GameSubtitleBank: invalid game text version {} ({})",
                                            (int)m_text_version,
@@ -365,6 +379,9 @@ u16 GameSubtitleBank::speaker_enum_value_from_name(const std::string& speaker_id
       break;
     case GameTextVersion::JAK3:
       enum_map = jak3_speaker_name_to_enum_val;
+      break;
+    case GameTextVersion::JAKX:
+      enum_map = jakx_speaker_name_to_enum_val;
       break;
     default:
       throw std::runtime_error(fmt::format("GameSubtitleBank: invalid game text version {}",

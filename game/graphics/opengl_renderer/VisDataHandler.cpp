@@ -41,6 +41,9 @@ void VisDataHandler::render(DmaFollower& dma,
   for (auto& stats : m_stats) {
     stats = LevelStats();
   }
+  render_state->game_screen_height = 0;
+  render_state->current_viewport = -1;
+  render_state->num_viewports = 1;
   if (dma.current_tag_offset() == render_state->next_bucket) {
     return;
   }
@@ -90,8 +93,10 @@ void VisDataHandler::render(DmaFollower& dma,
         auto rect_dma = dma.read_and_advance();
         ASSERT(rect_dma.size_bytes == sizeof(m_viewport_rect[vp]));
         memcpy(m_viewport_rect[vp], rect_dma.data, sizeof(m_viewport_rect[vp]));
+        render_state->game_screen_height = m_viewport_rect[vp][5];
       }
       m_num_viewports = vp + 1;
+      render_state->num_viewports = m_num_viewports;
 
       auto next = dma.read_and_advance();
       ASSERT(next.size_bytes == 0);
@@ -114,6 +119,8 @@ void VisDataHandler::select_viewport(SharedRenderState* render_state, int viewpo
   }
   const int fb_w = render_state->render_fb_w;
   const int fb_h = render_state->render_fb_h;
+  render_state->current_viewport = viewport;
+  render_state->viewport_height = viewport < 0 ? 0 : m_viewport_rect[viewport][3];
   if (viewport < 0) {
     glDisable(GL_SCISSOR_TEST);
     glViewport(0, 0, fb_w, fb_h);

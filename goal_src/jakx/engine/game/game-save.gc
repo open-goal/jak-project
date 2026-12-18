@@ -1548,21 +1548,26 @@
   (let ((v1-0 (the-as object (-> arg0 tag))))
     (while (< (the-as int v1-0) (the-as int (&-> arg0 tag 0 user-int8 (-> arg0 length))))
       (case (-> (the-as (inline-array game-save-tag) v1-0) 0 elt-type)
-        (((game-save-elt sfx-volume))
-         (set! (-> *setting-control* user-default sfx-volume)
-               (-> (the-as (inline-array game-save-tag) v1-0) 0 user-float0)
-               )
-         )
-        (((game-save-elt music-volume))
-         (set! (-> *setting-control* user-default music-volume)
-               (-> (the-as (inline-array game-save-tag) v1-0) 0 user-float0)
-               )
-         )
-        (((game-save-elt dialog-volume))
-         (set! (-> *setting-control* user-default dialog-volume)
-               (-> (the-as (inline-array game-save-tag) v1-0) 0 user-float0)
-               )
-         )
+        ;; og:preserve-this moved these to pc-settings
+        (((game-save-elt sfx-volume) (game-save-elt music-volume) (game-save-elt dialog-volume) (game-save-elt vibration)
+          (game-save-elt language) (game-save-elt subtitle-language) (game-save-elt audio-language) (game-save-elt subtitle))
+         (format 0 "game-info::load-game: skip setting ~D, stored in pc-settings now~%"
+           (-> (the (inline-array game-save-tag) v1-0) 0 elt-type)))
+        ; (((game-save-elt sfx-volume))
+        ;  (set! (-> *setting-control* user-default sfx-volume)
+        ;        (-> (the-as (inline-array game-save-tag) v1-0) 0 user-float0)
+        ;        )
+        ;  )
+        ; (((game-save-elt music-volume))
+        ;  (set! (-> *setting-control* user-default music-volume)
+        ;        (-> (the-as (inline-array game-save-tag) v1-0) 0 user-float0)
+        ;        )
+        ;  )
+        ; (((game-save-elt dialog-volume))
+        ;  (set! (-> *setting-control* user-default dialog-volume)
+        ;        (-> (the-as (inline-array game-save-tag) v1-0) 0 user-float0)
+        ;        )
+        ;  )
         (((game-save-elt language))
          (set! (-> *setting-control* user-default language)
                (the-as language-enum (-> (the-as (inline-array game-save-tag) v1-0) 0 user-uint64))
@@ -1583,11 +1588,12 @@
                (the-as int (-> (the-as (inline-array game-save-tag) v1-0) 0 user-uint64))
                )
          )
-        (((game-save-elt vibration))
-         (set! (-> *setting-control* user-default vibration)
-               (= (-> (the-as (inline-array game-save-tag) v1-0) 0 user-uint64) 1)
-               )
-         )
+        ;; og:preserve-this moved these to pc-settings
+        ; (((game-save-elt vibration))
+        ;  (set! (-> *setting-control* user-default vibration)
+        ;        (= (-> (the-as (inline-array game-save-tag) v1-0) 0 user-uint64) 1)
+        ;        )
+        ;  )
         (((game-save-elt subtitle))
          (set! (-> *setting-control* user-default subtitle)
                (= (-> (the-as (inline-array game-save-tag) v1-0) 0 user-uint64) 1)
@@ -1661,6 +1667,9 @@
             )
       )
     )
+  ;; og:preserve-this make sure loading a save doesn't reset speedrun state
+  (when (and (-> *pc-settings* speedrunner-mode?) (zero? (-> arg0 new-game)))
+    (mark-speedrun-started))
   (when (nonzero? (-> arg0 new-game))
     (case (-> arg0 new-game)
       ((2)
@@ -3087,7 +3096,7 @@
              (set-origin! s4-0 64 148)
              (set-height! s4-0 30)
              (print-game-text
-               (lookup-text! *common-text* (text-id text-id-177) #f)
+               (lookup-text! *common-text* (text-id save-auto-save-has-been-disabled) #f)
                *font-context*
                #f
                44
@@ -3098,7 +3107,7 @@
              (set-origin! s4-0 64 168)
              (set-height! s4-0 60)
              (print-game-text
-               (lookup-text! *common-text* (text-id text-id-178) #f)
+               (lookup-text! *common-text* (text-id save-auto-save-disabled-hint) #f)
                *font-context*
                #f
                44
@@ -3109,7 +3118,7 @@
              (set-origin! s4-0 64 228)
              (set! (-> s4-0 height) (the float 30))
              (print-game-text
-               (lookup-text! *common-text* (text-id text-id-124) #f)
+               (lookup-text! *common-text* (text-id save-press-x-to-continue) #f)
                *font-context*
                #f
                44
@@ -3125,7 +3134,7 @@
               (set-origin! s4-0 64 108)
               (set-height! s4-0 30)
               (print-game-text
-                (lookup-text! *common-text* (text-id text-id-171) #f)
+                (lookup-text! *common-text* (text-id save-error-while-saving) #f)
                 *font-context*
                 #f
                 44
@@ -3136,13 +3145,13 @@
               (set-origin! s4-0 64 138)
               (set-height! s4-0 40)
               (let ((s3-3 print-game-text))
-                (format (clear *temp-string*) (lookup-text! *common-text* (text-id text-id-174) #f) 1)
+                (format (clear *temp-string*) (lookup-text! *common-text* (text-id save-memcard-check) #f) 1)
                 (s3-3 *temp-string* *font-context* #f 44 (bucket-id hud-draw-hud-alpha) (the-as string #f) s5-0)
                 )
               (set-origin! s4-0 64 178)
               (set-height! s4-0 30)
               (print-game-text
-                (lookup-text! *common-text* (text-id text-id-177) #f)
+                (lookup-text! *common-text* (text-id save-auto-save-has-been-disabled) #f)
                 *font-context*
                 #f
                 44
@@ -3153,7 +3162,7 @@
               (set-origin! s4-0 64 208)
               (set-height! s4-0 70)
               (print-game-text
-                (lookup-text! *common-text* (text-id text-id-178) #f)
+                (lookup-text! *common-text* (text-id save-auto-save-disabled-hint) #f)
                 *font-context*
                 #f
                 44
@@ -3164,7 +3173,7 @@
               (set-origin! s4-0 64 278)
               (set-height! s4-0 30)
               (print-game-text
-                (lookup-text! *common-text* (text-id text-id-124) #f)
+                (lookup-text! *common-text* (text-id save-press-x-to-continue) #f)
                 *font-context*
                 #f
                 44
@@ -3374,6 +3383,10 @@
 
 ;; WARN: Return type mismatch (pointer process) vs (pointer auto-save).
 (defun auto-save-command ((arg0 symbol) (arg1 int) (arg2 int) (arg3 process-tree) (arg4 symbol) (arg5 symbol))
+  ;; og:preserve-this
+  (#when PC_PORT
+    (if (or (= arg0 'auto-save) (= arg0 'save))
+        (pc-settings-save)))
   (the-as (pointer auto-save) (when (not (handle->process (-> *game-info* auto-save-proc)))
                                 (format #t "AUTO SAVE COMMAND ~S~%" arg0)
                                 (process-spawn

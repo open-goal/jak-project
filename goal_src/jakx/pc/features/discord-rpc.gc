@@ -1,0 +1,120 @@
+;;-*-Lisp-*-
+(in-package goal)
+
+(defun discord-local-net-player ((idx int))
+  (-> *net-players* (+ idx (* 2 (if *net-mgr* (-> *net-mgr* game-state local-machine-idx) 0))))
+  )
+
+(defun discord-driver-name ()
+  (let ((player-idx (* 2 (if *net-mgr* (-> *net-mgr* game-state local-machine-idx) 0))))
+    (when (and *net-world* *net-drivers*)
+      (let ((driver-idx (-> *net-world* net-state assigned-drivers-s8 player-idx)))
+        (if (and (>= driver-idx 0) (< driver-idx (-> *net-drivers* length)))
+            (lookup-text! *common-text* (-> *net-drivers* driver-idx id) #f)
+            )
+        )
+      )
+    )
+  )
+
+(defun discord-race-vehicle ()
+  (let ((player-idx (* 2 (if *net-mgr* (-> *net-mgr* game-state local-machine-idx) 0))))
+    (when *net-world*
+      (let ((sel (-> *net-world* net-state players player-idx vehicle-selection)))
+        (if (and (>= sel 0) (< sel (-> *net-vehicles* length)))
+            (return (the int (-> *net-vehicles* sel vt)))
+            )
+        )
+      )
+    )
+  -1
+  )
+
+(defun discord-customizing-vehicle? ((info discord-info))
+  (let ((mgr *lobby-menu-manager*))
+    (when (and mgr
+             (-> mgr next-state)
+             (!= (-> mgr vehicle-selected) 255)
+             (case (-> mgr next-state name)
+               (('customize-main-menu
+                 'customize-select-vehicle
+                 'customize-tune-performance
+                 'customize-body-parts
+                 'customize-body-parts-selection
+                 'customize-paintjob
+                 'customize-accessories
+                 'customize-accessories-selection
+                 'purchase-popup
+                 'purchase-finish
+                 )
+                (set! (-> info current-vehicle) (the int (-> mgr vehicle-selected)))
+                (return #t)
+                )
+               )
+             )
+        )
+    )
+  #f
+  )
+
+(defun discord-event-display-for-mode ((mode net-play-mode))
+  (case mode
+    (((net-play-mode race) (net-play-mode timebox) (net-play-mode timetrial) (net-play-mode boss-battle))
+     (discord-event-display laps)
+     )
+    (((net-play-mode deathmatch) (net-play-mode team-deathmatch) (net-play-mode assassin))
+     (discord-event-display kills)
+     )
+    (else
+      (discord-event-display score)
+      )
+    )
+  )
+
+(defun discord-fill-event-info! ((info discord-info))
+  (let ((mgr *net-game-mgr*)
+        (world *net-world*)
+        (player (discord-local-net-player 0))
+        )
+    (when (and mgr world player (-> world task-info) (-> world task-node-info))
+      (let ((mode (-> world task-node-info net-play-mode)))
+        (copy-string<-string (-> info mode) (lookup-text! *common-text* (-> *net-play-mode-text-ids* mode) #f))
+        (copy-string<-string (-> info track)
+              (lookup-text! *common-text* (-> *task-level-info* (-> world task-info task-level) text-id) #f)
+              )
+        (set! (-> info display) (discord-event-display-for-mode mode))
+        )
+      (set! (-> info phase)
+            (cond
+              ((!= (-> mgr scheduled-finish-time) -1)
+               (discord-event-phase finished)
+               )
+              ((and (-> mgr next-state)
+                    (or (= (-> mgr next-state name) 'startup)
+                        (= (-> mgr next-state name) 'waiting-race-start)
+                        (= (-> mgr next-state name) 'waiting-game-start)
+                        )
+                    )
+               (discord-event-phase starting)
+               )
+              (else
+                (discord-event-phase running)
+                )
+              )
+            )
+      (set! (-> info lap) 0)
+      (set! (-> info lap-count) 0)
+      (when (and (type? player net-player-race) (type? mgr net-game-mgr-race))
+        (set! (-> info lap) (+ (-> (the net-player-race player) current-lap) 1))
+        (set! (-> info lap-count) (-> (the net-game-mgr-race mgr) lap-count))
+        )
+      (set! (-> info rank) (1+ (-> player rank)))
+      (set! (-> info player-count) (-> mgr sorted-ct))
+      (set! (-> info score) (-> player score))
+      (set! (-> info kills) (-> player kills))
+      (set! (-> info deaths) (-> player deaths))
+      (set! (-> info local-players) (if (discord-local-net-player 1) 2 1))
+      #t
+      )
+    )
+  )
