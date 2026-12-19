@@ -59,7 +59,8 @@ InputManager::InputManager(SDL_Window* window)
     m_keyboard = KeyboardDevice(m_settings);
     m_mouse = MouseDevice(m_window, m_settings);
 
-    if (m_data.find(m_keyboard_and_mouse_port) == m_data.end()) {
+    // Initialize port that the user has turned keyboard on for.
+    if (m_data.find(m_keyboard_and_mouse_port) == m_data.end() && m_keyboard_and_mouse_port >= 0) {
       m_data[m_keyboard_and_mouse_port] = std::make_shared<PadData>();
     }
     m_command_binds = CommandBindingGroups();
@@ -109,12 +110,13 @@ void InputManager::refresh_device_list() {
         // For example, if you previous set your PS5 controller to be port 0, then even
         // if another controller is detected first, the PS5 controller should be assigned as
         // expected.
-        if (m_settings->controller_port_mapping.find(controller->get_guid()) !=
-            m_settings->controller_port_mapping.end()) {
+        auto settings_controller_port_mapping =
+            m_settings->controller_port_mapping.find(controller->get_guid());
+        if (settings_controller_port_mapping != m_settings->controller_port_mapping.end() &&
+            !m_controller_port_mapping.contains(settings_controller_port_mapping->second)) {
           // Though it's possible for a user to assign multiple controllers to the same port, so the
-          // last one wins
-          m_controller_port_mapping[m_settings->controller_port_mapping.at(
-              controller->get_guid())] = i;
+          // *first* one wins
+          m_controller_port_mapping[settings_controller_port_mapping->second] = i;
         } else {
           m_controller_port_mapping[m_available_controllers.size() - 1] = i;
           m_settings->controller_port_mapping[controller->get_guid()] =
@@ -186,17 +188,18 @@ void InputManager::process_sdl_event(const SDL_Event& event) {
     refresh_device_list();
   }
 
-  if (m_data.find(m_keyboard_and_mouse_port) != m_data.end()) {
-    m_keyboard.process_event(event, m_command_binds, m_data.at(m_keyboard_and_mouse_port),
+  if (auto port_pad_data_iter = m_data.find(m_keyboard_and_mouse_port);
+      port_pad_data_iter != m_data.end()) {
+    m_keyboard.process_event(event, m_command_binds, port_pad_data_iter->second,
                              m_waiting_for_bind);
-    m_mouse.process_event(event, m_command_binds, m_data.at(m_keyboard_and_mouse_port),
-                          m_waiting_for_bind);
+    m_mouse.process_event(event, m_command_binds, port_pad_data_iter->second, m_waiting_for_bind);
   }
 
   // Send event to active controller device
   // This goes last so it takes precedence
   for (const auto& [port, controller_idx] : m_controller_port_mapping) {
-    if (m_data.find(port) != m_data.end() && (int)m_available_controllers.size() > controller_idx) {
+    if (m_data.find(port) != m_data.end() && (int)m_available_controllers.size() > controller_idx &&
+        controller_idx >= 0) {
       m_available_controllers.at(controller_idx)
           ->process_event(event, m_command_binds, m_data.at(port), m_waiting_for_bind);
     }
@@ -223,32 +226,36 @@ void InputManager::process_sdl_event(const SDL_Event& event) {
 
 void InputManager::poll_keyboard_data() {
   if (is_keyboard_enabled() && m_skip_polling_for_n_frames <= 0 && !m_waiting_for_bind) {
-    if (m_data.find(m_keyboard_and_mouse_port) != m_data.end()) {
-      m_keyboard.poll_state(m_data.at(m_keyboard_and_mouse_port));
+    if (auto port_pad_data_iter = m_data.find(m_keyboard_and_mouse_port);
+        port_pad_data_iter != m_data.end()) {
+      m_keyboard.poll_state(port_pad_data_iter->second);
     }
   }
 }
 
 void InputManager::clear_keyboard_actions() {
   if (is_keyboard_enabled()) {
-    if (m_data.find(m_keyboard_and_mouse_port) != m_data.end()) {
-      m_keyboard.clear_actions(m_data.at(m_keyboard_and_mouse_port));
+    if (auto port_pad_data_iter = m_data.find(m_keyboard_and_mouse_port);
+        port_pad_data_iter != m_data.end()) {
+      m_keyboard.clear_actions(port_pad_data_iter->second);
     }
   }
 }
 
 void InputManager::poll_mouse_data() {
   if (m_mouse_enabled && m_skip_polling_for_n_frames <= 0 && !m_waiting_for_bind) {
-    if (m_data.find(m_keyboard_and_mouse_port) != m_data.end()) {
-      m_mouse.poll_state(m_data.at(m_keyboard_and_mouse_port));
+    if (auto port_pad_data_iter = m_data.find(m_keyboard_and_mouse_port);
+        port_pad_data_iter != m_data.end()) {
+      m_mouse.poll_state(port_pad_data_iter->second);
     }
   }
 }
 
 void InputManager::clear_mouse_actions() {
   if (m_mouse_enabled && !m_waiting_for_bind) {
-    if (m_data.find(m_keyboard_and_mouse_port) != m_data.end()) {
-      m_mouse.clear_actions(m_data.at(m_keyboard_and_mouse_port));
+    if (auto port_pad_data_iter = m_data.find(m_keyboard_and_mouse_port);
+        port_pad_data_iter != m_data.end()) {
+      m_mouse.clear_actions(port_pad_data_iter->second);
     }
   }
 }
@@ -350,7 +357,7 @@ std::optional<std::shared_ptr<PadData>> InputManager::get_current_data(const int
 }
 
 std::string InputManager::get_controller_name(const int controller_id) {
-  if ((size_t)controller_id >= m_available_controllers.size()) {
+  if (controller_id < 0 || (size_t)controller_id >= m_available_controllers.size()) {
     return "";
   }
   return m_available_controllers.at(controller_id)->get_name();
@@ -364,15 +371,11 @@ std::string InputManager::get_current_bind(const int port,
   std::vector<InputBindingInfo> binding_info;
   switch (device_type) {
     case InputDeviceType::CONTROLLER:
-      if (m_controller_port_mapping.find(port) != m_controller_port_mapping.end() &&
-          m_controller_port_mapping.at(port) < (int)m_available_controllers.size() &&
-          m_settings->controller_binds.find(
-              m_available_controllers.at(m_controller_port_mapping.at(port))->get_guid()) !=
-              m_settings->controller_binds.end()) {
-        binding_info =
-            m_settings->controller_binds
-                .at(m_available_controllers.at(m_controller_port_mapping.at(port))->get_guid())
-                .lookup_button_binds((PadData::ButtonIndex)input_idx);
+      if (auto controller = get_controller_for_port(port);
+          controller && m_settings->controller_binds.find(controller->get_guid()) !=
+                            m_settings->controller_binds.end()) {
+        binding_info = m_settings->controller_binds.at(controller->get_guid())
+                           .lookup_button_binds((PadData::ButtonIndex)input_idx);
       }
       break;
     case InputDeviceType::KEYBOARD:
@@ -396,7 +399,7 @@ std::string InputManager::get_current_bind(const int port,
 
 int InputManager::get_controller_index(const int port) {
   if (m_controller_port_mapping.find(port) == m_controller_port_mapping.end()) {
-    return 0;
+    return -1;
   }
   return m_controller_port_mapping.at(port);
 }
@@ -405,8 +408,10 @@ void InputManager::set_controller_for_port(const int controller_id, const int po
   if (controller_id < (int)m_available_controllers.size()) {
     // Reset inputs as this device won't be able to be read from again!
     clear_inputs();
-    auto& controller = m_available_controllers.at(controller_id);
     m_controller_port_mapping[port] = controller_id;
+    if (controller_id < 0)
+      return;
+    auto& controller = m_available_controllers.at(controller_id);
     m_settings->controller_port_mapping[controller->get_guid()] = port;
     // NOTE - only tracking port 0 for now
     if (port == 0) {
@@ -416,79 +421,57 @@ void InputManager::set_controller_for_port(const int controller_id, const int po
   }
 }
 
+std::shared_ptr<GameController> InputManager::get_controller_for_port(int port) {
+  auto controller_port_mapping = m_controller_port_mapping.find(port);
+  if (controller_port_mapping == m_controller_port_mapping.end()) {
+    return nullptr;
+  }
+  const auto id = controller_port_mapping->second;
+  if (id < 0 || id >= (int)m_available_controllers.size()) {
+    return nullptr;
+  }
+  return m_available_controllers[id];
+}
+
 bool InputManager::controller_has_led(const int port) {
-  if (m_controller_port_mapping.find(port) == m_controller_port_mapping.end()) {
-    return false;
-  }
-  const auto id = m_controller_port_mapping.at(port);
-  if (id >= (int)m_available_controllers.size()) {
-    return false;
-  }
-  return m_available_controllers.at(id)->has_led();
+  const auto controller = get_controller_for_port(port);
+  return controller && controller->has_led();
 }
 
 bool InputManager::controller_has_rumble(const int port) {
-  if (m_controller_port_mapping.find(port) == m_controller_port_mapping.end()) {
-    return false;
-  }
-  const auto id = m_controller_port_mapping.at(port);
-  if (id >= (int)m_available_controllers.size()) {
-    return false;
-  }
-  return m_available_controllers.at(id)->has_rumble();
+  const auto controller = get_controller_for_port(port);
+  return controller && controller->has_rumble();
 }
 
 bool InputManager::controller_has_pressure_sensitivity_support(const int port) {
-  if (m_controller_port_mapping.find(port) == m_controller_port_mapping.end()) {
-    return false;
-  }
-  const auto id = m_controller_port_mapping.at(port);
-  if (id >= (int)m_available_controllers.size()) {
-    return false;
-  }
-  return m_available_controllers.at(id)->has_pressure_sensitivity_support();
+  const auto controller = get_controller_for_port(port);
+  return controller && controller->has_pressure_sensitivity_support();
 }
 
 bool InputManager::controller_has_trigger_effect_support(const int port) {
-  if (m_controller_port_mapping.find(port) == m_controller_port_mapping.end()) {
-    return false;
-  }
-  const auto id = m_controller_port_mapping.at(port);
-  if (id >= (int)m_available_controllers.size()) {
-    return false;
-  }
-  return m_available_controllers.at(id)->has_trigger_effect_support();
+  const auto controller = get_controller_for_port(port);
+  return controller && controller->has_trigger_effect_support();
 }
 
 int InputManager::controller_send_rumble(int port, u8 low_intensity, u8 high_intensity) {
-  if (m_controller_port_mapping.find(port) == m_controller_port_mapping.end()) {
-    return 0;
-  }
-  return m_available_controllers.at(m_controller_port_mapping.at(port))
-      ->send_rumble(low_intensity, high_intensity);
+  const auto controller = get_controller_for_port(port);
+  return controller ? controller->send_rumble(low_intensity, high_intensity) : 0;
 }
 
 void InputManager::controller_send_trigger_rumble(const int port,
                                                   const u16 left_rumble,
                                                   const u16 right_rumble,
                                                   const u32 duration_ms) {
-  if (m_controller_port_mapping.find(port) == m_controller_port_mapping.end()) {
-    return;
-  }
-  m_available_controllers.at(m_controller_port_mapping.at(port))
-      ->send_trigger_rumble(left_rumble, right_rumble, duration_ms);
+  const auto controller = get_controller_for_port(port);
+  if (controller)
+    controller->send_trigger_rumble(left_rumble, right_rumble, duration_ms);
 }
 
 void InputManager::controller_clear_trigger_effect(const int port,
                                                    dualsense_effects::TriggerEffectOption option) {
-  if (m_controller_port_mapping.find(port) == m_controller_port_mapping.end()) {
-    return;
-  }
-  const auto id = m_controller_port_mapping.at(port);
-  if (id >= (int)m_available_controllers.size()) {
-    return;
-  }
-  m_available_controllers.at(id)->clear_trigger_effect(option);
+  const auto controller = get_controller_for_port(port);
+  if (controller)
+    controller->clear_trigger_effect(option);
 }
 
 void InputManager::controller_send_trigger_effect_feedback(
@@ -496,14 +479,9 @@ void InputManager::controller_send_trigger_effect_feedback(
     dualsense_effects::TriggerEffectOption option,
     u8 position,
     u8 strength) {
-  if (m_controller_port_mapping.find(port) == m_controller_port_mapping.end()) {
-    return;
-  }
-  const auto id = m_controller_port_mapping.at(port);
-  if (id >= (int)m_available_controllers.size()) {
-    return;
-  }
-  m_available_controllers.at(id)->send_trigger_effect_feedback(option, position, strength);
+  const auto controller = get_controller_for_port(port);
+  if (controller)
+    controller->send_trigger_effect_feedback(option, position, strength);
 }
 
 void InputManager::controller_send_trigger_effect_vibrate(
@@ -512,15 +490,9 @@ void InputManager::controller_send_trigger_effect_vibrate(
     u8 position,
     u8 amplitude,
     u8 frequency) {
-  if (m_controller_port_mapping.find(port) == m_controller_port_mapping.end()) {
-    return;
-  }
-  const auto id = m_controller_port_mapping.at(port);
-  if (id >= (int)m_available_controllers.size()) {
-    return;
-  }
-  m_available_controllers.at(id)->send_trigger_effect_vibrate(option, position, amplitude,
-                                                              frequency);
+  const auto controller = get_controller_for_port(port);
+  if (controller)
+    controller->send_trigger_effect_vibrate(option, position, amplitude, frequency);
 }
 
 void InputManager::controller_send_trigger_effect_weapon(
@@ -529,15 +501,9 @@ void InputManager::controller_send_trigger_effect_weapon(
     u8 start_position,
     u8 end_position,
     u8 strength) {
-  if (m_controller_port_mapping.find(port) == m_controller_port_mapping.end()) {
-    return;
-  }
-  const auto id = m_controller_port_mapping.at(port);
-  if (id >= (int)m_available_controllers.size()) {
-    return;
-  }
-  m_available_controllers.at(id)->send_trigger_effect_weapon(option, start_position, end_position,
-                                                             strength);
+  const auto controller = get_controller_for_port(port);
+  if (controller)
+    controller->send_trigger_effect_weapon(option, start_position, end_position, strength);
 }
 
 bool InputManager::set_trigger_effects_enabled(bool enabled) {
@@ -554,14 +520,9 @@ void InputManager::enqueue_set_controller_led(const int port,
 }
 
 void InputManager::set_controller_led(const int port, const u8 red, const u8 green, const u8 blue) {
-  if (m_controller_port_mapping.find(port) == m_controller_port_mapping.end()) {
-    return;
-  }
-  const auto id = m_controller_port_mapping.at(port);
-  if (id >= (int)m_available_controllers.size()) {
-    return;
-  }
-  m_available_controllers.at(id)->set_led(red, green, blue);
+  const auto controller = get_controller_for_port(port);
+  if (controller)
+    controller->set_led(red, green, blue);
 }
 
 void InputManager::enqueue_update_rumble(const int port,
@@ -577,6 +538,14 @@ void InputManager::enable_keyboard(const bool enabled) {
     // Reset inputs as this device won't be able to be read from again!
     clear_inputs();
   }
+}
+
+bool InputManager::get_keyboard_on_for_port(const int port) const {
+  return m_keyboard_and_mouse_port == port;
+}
+
+void InputManager::set_keyboard_on_for_port(const int port, const bool on) {
+  m_keyboard_and_mouse_port = on ? port : -1;
 }
 
 void InputManager::enqueue_update_mouse_options(const bool enabled,
@@ -613,30 +582,22 @@ void InputManager::set_wait_for_bind(const InputDeviceType device_type,
   m_waiting_for_bind->keyboard_confirmation_binds =
       m_settings->keyboard_binds.lookup_button_binds(PadData::CROSS);
   m_waiting_for_bind->seen_controller_confirm_neutral = false;
-  if (m_controller_port_mapping.find(0) != m_controller_port_mapping.end() &&
-      m_controller_port_mapping.at(0) < (int)m_available_controllers.size() &&
-      m_settings->controller_binds.find(
-          m_available_controllers.at(m_controller_port_mapping.at(0))->get_guid()) !=
-          m_settings->controller_binds.end()) {
+  auto controller = get_controller_for_port(0);
+  std::unordered_map<std::string, InputBindingGroups>::iterator controller_bind_iter;
+  if (controller && (controller_bind_iter = m_settings->controller_binds.find(
+                         controller->get_guid())) != m_settings->controller_binds.end()) {
     m_waiting_for_bind->controller_confirmation_binds =
-        m_settings->controller_binds
-            .at(m_available_controllers.at(m_controller_port_mapping.at(0))->get_guid())
-            .lookup_button_binds(PadData::CROSS);
+        controller_bind_iter->second.lookup_button_binds(PadData::CROSS);
   }
   if (g_game_version == GameVersion::Jak1) {
     auto keyboard_circle_binds = m_settings->keyboard_binds.lookup_button_binds(PadData::CIRCLE);
     m_waiting_for_bind->keyboard_confirmation_binds.insert(
         m_waiting_for_bind->keyboard_confirmation_binds.end(), keyboard_circle_binds.begin(),
         keyboard_circle_binds.end());
-    if (m_controller_port_mapping.find(0) != m_controller_port_mapping.end() &&
-        m_controller_port_mapping.at(0) < (int)m_available_controllers.size() &&
-        m_settings->controller_binds.find(
-            m_available_controllers.at(m_controller_port_mapping.at(0))->get_guid()) !=
-            m_settings->controller_binds.end()) {
+    if (controller && (controller_bind_iter = m_settings->controller_binds.find(
+                           controller->get_guid())) != m_settings->controller_binds.end()) {
       auto controller_circle_binds =
-          m_settings->controller_binds
-              .at(m_available_controllers.at(m_controller_port_mapping.at(0))->get_guid())
-              .lookup_button_binds(PadData::CIRCLE);
+          controller_bind_iter->second.lookup_button_binds(PadData::CIRCLE);
       m_waiting_for_bind->controller_confirmation_binds.insert(
           m_waiting_for_bind->controller_confirmation_binds.end(), controller_circle_binds.begin(),
           controller_circle_binds.end());
@@ -651,17 +612,14 @@ void InputManager::set_camera_sens(const float xsens, const float ysens) {
 void InputManager::reset_input_bindings_to_defaults(const int port,
                                                     const InputDeviceType device_type) {
   switch (device_type) {
-    case InputDeviceType::CONTROLLER:
-      if (m_controller_port_mapping.find(port) != m_controller_port_mapping.end() &&
-          m_controller_port_mapping.at(port) < (int)m_available_controllers.size() &&
-          m_settings->controller_binds.find(
-              m_available_controllers.at(m_controller_port_mapping.at(port))->get_guid()) !=
-              m_settings->controller_binds.end()) {
-        m_settings->controller_binds
-            .at(m_available_controllers.at(m_controller_port_mapping.at(port))->get_guid())
-            .set_bindings(DEFAULT_CONTROLLER_BINDS);
+    case InputDeviceType::CONTROLLER: {
+      auto controller = get_controller_for_port(port);
+      std::unordered_map<std::string, InputBindingGroups>::iterator controller_bind_iter;
+      if (controller && (controller_bind_iter = m_settings->controller_binds.find(
+                             controller->get_guid())) != m_settings->controller_binds.end()) {
+        controller_bind_iter->second.set_bindings(DEFAULT_CONTROLLER_BINDS);
       }
-      break;
+    } break;
     case InputDeviceType::KEYBOARD:
       m_settings->keyboard_binds.set_bindings(DEFAULT_KEYBOARD_BINDS);
       break;

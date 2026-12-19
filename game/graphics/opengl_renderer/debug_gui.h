@@ -74,6 +74,7 @@ class OpenGlDebugGui {
   bool master_enable = false;
 
  private:
+  void keyboard_control_treenode();
   void draw_overlord_debug_menu();
   FrameTimeRecorder m_frame_timer;
   bool m_draw_frame_time = false;
