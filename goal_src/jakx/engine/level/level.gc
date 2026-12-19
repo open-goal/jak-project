@@ -40,9 +40,10 @@
 (defglobalconstant LEVEL_PAGE_SIZE (* LEVEL_PAGE_SIZE_KB 1024))
 
 (defglobalconstant LEVEL_HEAP_SIZE (* NUM_LEVEL_PAGES LEVEL_PAGE_SIZE))
-(defglobalconstant DEBUG_LEVEL_HEAP_MULT 2)
+(defglobalconstant DEBUG_LEVEL_HEAP_MULT 1.25)
 (defglobalconstant DEBUG_LEVEL_PAGE_SIZE (* 1024 (* DEBUG_LEVEL_HEAP_MULT LEVEL_PAGE_SIZE_KB)))
 (defglobalconstant DEBUG_LEVEL_HEAP_SIZE (* NUM_LEVEL_PAGES DEBUG_LEVEL_PAGE_SIZE))
+(defglobalconstant BORROW_MULT DEBUG_LEVEL_HEAP_MULT)
 
 ;; DECOMP BEGINS
 
@@ -1766,13 +1767,14 @@
     (dotimes (v1-264 3)
       (set! (-> arg0 heap top-base)
             ;; og:preserve-this
-            (the pointer (&- (-> arg0 heap top-base) (the-as uint (shl (-> arg0 info borrow borrow-size v1-264) 10))))
+            (the pointer (&- (-> arg0 heap top-base) (the-as uint (shl (the int (* BORROW_MULT (-> arg0 info borrow borrow-size v1-264))) 10))))
             )
       (set! (-> arg0 heap top) (-> arg0 heap top-base))
       (let ((a0-118 (-> arg0 borrow-heap v1-264)))
         (set! (-> a0-118 base) (-> arg0 heap top))
         (set! (-> a0-118 current) (-> a0-118 base))
-        (set! (-> a0-118 top-base) (&+ (-> a0-118 base) (shl (-> arg0 info borrow borrow-size v1-264) 10)))
+        ;; og:preserve-this
+        (set! (-> a0-118 top-base) (&+ (-> a0-118 base) (shl (the int (* BORROW_MULT (-> arg0 info borrow borrow-size v1-264))) 10)))
         (set! (-> a0-118 top) (-> a0-118 top-base))
         )
       )
