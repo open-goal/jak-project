@@ -11,6 +11,7 @@
 #include "game/graphics/opengl_renderer/ProgressRenderer.h"
 #include "game/graphics/opengl_renderer/ShadowRenderer.h"
 #include "game/graphics/opengl_renderer/SkyRenderer.h"
+#include "game/graphics/opengl_renderer/SkyViewportRenderer.h"
 #include "game/graphics/opengl_renderer/TextureUploadHandler.h"
 #include "game/graphics/opengl_renderer/VisDataHandler.h"
 #include "game/graphics/opengl_renderer/Warp.h"
@@ -463,7 +464,8 @@ void OpenGLRenderer::init_bucket_renderers_jakx() {
 
     init_bucket_renderer<TextureUploadHandler>("tex-lcom-sky-pre", BucketCategory::TEX,
                                                BucketId::TEX_LCOM_SKY_PRE, m_texture_animator);
-    init_bucket_renderer<DirectRenderer>("sky", BucketCategory::OTHER, BucketId::SKY, 1024 * 8);
+    init_bucket_renderer<SkyViewportRenderer>("sky", BucketCategory::OTHER, BucketId::SKY,
+                                              1024 * 8);
     init_bucket_renderer<OceanMidAndFar>("ocean-mid-far", BucketCategory::OCEAN,
                                          BucketId::OCEAN_MID_FAR);
     m_init_viewport = 0;
@@ -739,6 +741,8 @@ void OpenGLRenderer::init_bucket_renderers_jakx() {
         init_bucket_renderer<TextureUploadHandler>("tex-warp", BucketCategory::TEX,
                                                    BucketId::TEX_WARP, m_texture_animator);
       }
+      init_bucket_renderer<Warp>(fmt::format("generic-warp-vp{}", vp), BucketCategory::GENERIC,
+                                 VP_BUCKET(GENERIC_WARP), m_generic2);
     }
 #undef VP_BUCKET
     m_init_viewport = -1;
@@ -1391,7 +1395,21 @@ void OpenGLRenderer::render(DmaFollower dma,
       glBindFramebuffer(GL_FRAMEBUFFER, m_render_state.render_fb);
       glClearColor(0.0, 0.0, 0.0, 0.0);
       glClear(GL_COLOR_BUFFER_BIT);
+      // letterboxing
+      constexpr float MOVIE_ASPECT = 16.f / 9.f;
+      const float display_aspect =
+          (float)m_render_state.draw_region_w / (float)m_render_state.draw_region_h;
+      int movie_w = m_render_state.render_fb_w;
+      int movie_h = m_render_state.render_fb_h;
+      if (display_aspect > MOVIE_ASPECT) {
+        movie_w = (int)(movie_w * MOVIE_ASPECT / display_aspect);
+      } else {
+        movie_h = (int)(movie_h * display_aspect / MOVIE_ASPECT);
+      }
+      glViewport((m_render_state.render_fb_w - movie_w) / 2,
+                 (m_render_state.render_fb_h - movie_h) / 2, movie_w, movie_h);
       m_movie_renderer.draw(movie_frame, false, false, 1.f, &m_render_state, prof);
+      glViewport(0, 0, m_render_state.render_fb_w, m_render_state.render_fb_h);
       if (movie_caption_chain) {
         draw_movie_captions(movie_caption_chain, prof);
       }
@@ -1857,6 +1875,17 @@ void OpenGLRenderer::dispatch_buckets_jakx(DmaFollower dma,
     m_render_state.next_bucket += 16;
     vif_interrupt_callback(bucket_id + 1);
     m_category_times[(int)m_bucket_categories[bucket_id]] += bucket_prof.get_elapsed_time();
+
+    // hack to draw the collision mesh in the middle the drawing
+    if (bucket_id + 1 == (int)jakx::BucketId::TEX_L0_ALPHA &&
+        Gfx::g_global_settings.collision_enable) {
+      auto p = prof.make_scoped_child("collision-draw");
+      for (int vp = 0; vp < m_render_state.num_viewports; vp++) {
+        m_render_state.select_viewport(vp);
+        m_collide_renderer.render(&m_render_state, p);
+      }
+      m_render_state.select_viewport(viewport);
+    }
 
     if (bucket_id == (int)jakx::BucketId::BUCKET784) {
       auto p = prof.make_scoped_child("motion-blur");

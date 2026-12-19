@@ -244,6 +244,7 @@ class DirectRenderer : public BucketRenderer {
     int max_verts = 0;
     float x_off = 0;
     float y_off = 0;
+    float y_scale = 1;
     // leave 6 free on the end so we always have room to flush one last primitive.
     bool is_full() { return max_verts < (vert_count + 18); }
     void push(const math::Vector<u8, 4>& rgba,

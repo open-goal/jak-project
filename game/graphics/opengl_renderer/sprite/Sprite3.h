@@ -38,6 +38,7 @@ class Sprite3 : public BucketRenderer {
   void distort_draw(SharedRenderState* render_state, ScopedProfilerNode& prof);
   void distort_draw_instanced(SharedRenderState* render_state, ScopedProfilerNode& prof);
   void distort_draw_common(SharedRenderState* render_state, ScopedProfilerNode& prof);
+  void distort_set_tex_uniforms(SharedRenderState* render_state, GLuint shader_id);
   void distort_setup_framebuffer_dims(SharedRenderState* render_state);
   void handle_sprite_frame_setup(DmaFollower& dma,
                                  GameVersion version,
