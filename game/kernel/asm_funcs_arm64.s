@@ -186,6 +186,7 @@ _call_goal_asm_arm64:
   ; ARM64 requires 16-byte stack pointer alignment
   stp x20, x21, [sp, #-16]!
   stp x22, x27, [sp, #-16]!
+  stp x25, x26, [sp, #-16]!
   sub sp, sp, #128
   stp q8, q9, [sp]
   stp q10, q11, [sp, #32]
@@ -216,6 +217,7 @@ _call_goal_asm_arm64:
   ldp q12, q13, [sp, #64]
   ldp q14, q15, [sp, #96]
   add sp, sp, #128
+  ldp x25, x26, [sp], #16
   ldp x22, x27, [sp], #16
   ldp x20, x21, [sp], #16
   ldp	x29, x30, [sp], #16
@@ -230,6 +232,7 @@ _call_goal8_asm_arm64:
   ; ARM64 requires 16-byte stack pointer alignment
   stp x20, x21, [sp, #-16]!
   stp x22, x27, [sp, #-16]!
+  stp x25, x26, [sp, #-16]!
   sub sp, sp, #128
   stp q8, q9, [sp]
   stp q10, q11, [sp, #32]
@@ -272,6 +275,7 @@ _call_goal8_asm_arm64:
   ldp q12, q13, [sp, #64]
   ldp q14, q15, [sp, #96]
   add sp, sp, #128
+  ldp x25, x26, [sp], #16
   ldp x22, x27, [sp], #16
   ldp x20, x21, [sp], #16
   ldp	x29, x30, [sp], #16
@@ -295,6 +299,7 @@ _call_goal_on_stack_asm_arm64:
   ; ARM64 requires 16-byte stack pointer alignment
   stp x20, x21, [sp, #-16]!
   stp x22, x27, [sp, #-16]!
+  stp x25, x26, [sp, #-16]!
   sub sp, sp, #128
   stp q8, q9, [sp]
   stp q10, q11, [sp, #32]
@@ -325,6 +330,7 @@ _call_goal_on_stack_asm_arm64:
   ldp q12, q13, [sp, #64]
   ldp q14, q15, [sp, #96]
   add sp, sp, #128
+  ldp x25, x26, [sp], #16
   ldp x22, x27, [sp], #16
   ldp x20, x21, [sp], #16
   ldp	x29, x30, [sp], #16
