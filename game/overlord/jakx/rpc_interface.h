@@ -77,7 +77,7 @@ enum LoadToEEFno {
 
 // DGO RPC
 
-struct RPC_Dgo_Cmd {
+struct alignas(16) RPC_Dgo_Cmd {
   uint16_t rsvd;
   uint16_t status;
   uint32_t buffer1;
