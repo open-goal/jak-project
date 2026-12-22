@@ -13,7 +13,7 @@
 namespace jakx {
 
 namespace {
-constexpr const char* SAVE_DIR_NAME = "BASCUS-97429AYBABTU!";
+constexpr const char* SAVE_DIR_NAME = "BASCUS-97429JakXSave";
 constexpr u32 EXTRA_FILE_MAGIC = 0xc0dfaced;
 constexpr s32 COMMON_SIZE = 0x400;
 constexpr s32 PATCH_HEADER_SIZE = 0x10;
