@@ -459,14 +459,9 @@ u64 DecodeInactiveTimeout() {
 }
 
 void DecodeTime(u32 ptr) {
+  Ptr<ee::sceCdCLOCK> clock(ptr);
   // in jak2, if this fails, they do a sceScfGetLocalTimefromRTC
-  // in jak3, they do a memset?
-  // in jakx, they reused jak2's function, but moved the clock to underlord?
-  // FIXME: Move underlordRpcCall1_W underlord.h
-  // FIXME: Move underlordRpcCall1_W underlord.h
-  // if (ptr != 0 && underlordRpcCall1_W() != 0) {
-  //   sceScfGetLocalTimefromRTC(ptr);
-  // }
+  sceCdReadClock(clock.c());
 }
 
 void vif_interrupt_callback(int bucket_id) {
