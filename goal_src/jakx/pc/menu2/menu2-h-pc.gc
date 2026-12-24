@@ -45,6 +45,12 @@
     )
   )
 
+(deftype pc-option-manager (selection-menu-manager)
+  ((top-row  int32)
+   (scroll   float)
+   )
+  )
+
 (deftype pc-option-panel-desc (string-menu)
   ()
   )
@@ -61,7 +67,13 @@
   ()
   )
 
+(deftype pc-option-panel-arrows (string-menu)
+  ()
+  )
+
 (defconstant MENU_PC_CONFIRM_TIME (seconds 5))
+(defconstant MENU_PC_VISIBLE_ROWS 9)
+(defglobalconstant MENU_PC_ROW_HEIGHT 6912.0)
 
 (defmacro menu-pc-fn? (fn)
   `(and ,fn (nonzero? ,fn))
@@ -281,7 +293,7 @@
        )
      :name-symbol ',sym
      :3d-menu-type "skel-sml-type-bar"
-     :trans-info (static-menu-pc-trans :dropdown #t :delay ,(* 15 (+ 1 (/ index 3))) :y ,(* -6912.0 index))
+     :trans-info (static-menu-pc-trans :dropdown #t :delay ,(* 15 (+ 1 (/ index 3))) :y ,(* (- MENU_PC_ROW_HEIGHT) index))
      :joint-index -1
      :joint-index-2 -1
      :box-index 1
@@ -333,7 +345,7 @@
        )
      :name-symbol ',sym
      :3d-menu-type "skel-sml-type-bar"
-     :trans-info (static-menu-pc-trans :dropdown #t :delay ,(* 15 (+ 1 (/ row 3))) :y ,(* -6912.0 row))
+     :trans-info (static-menu-pc-trans :dropdown #t :delay ,(* 15 (+ 1 (/ row 3))) :y ,(* (- MENU_PC_ROW_HEIGHT) row))
      :joint-index -1
      :joint-index-2 -1
      :box-index 1
@@ -466,14 +478,15 @@
      )
   )
 
-(defmacro static-menu-pc-panel-sprite (index page x y z scale-x scale-y)
+(defmacro static-menu-pc-panel-sprite (tex-id x y z scale-x scale-y &key (flags ()))
   `(new 'static 'sprite-info
      :offset (new 'static 'vector :x ,x :y ,y :z ,z :w 1.0)
      :pos-z #xffff00
      :tex-name #f
-     :tex-id (new 'static 'texture-id :index ,index :page ,page)
+     :tex-id ,tex-id
      :scale-x ,scale-x
      :scale-y ,scale-y
+     :flags (hud-sprite-flags ,@flags)
      :offset-from-index -1
      :offset-dir #x2
      :texture-index 7
@@ -516,13 +529,20 @@
          )
        (static-menu-pc-panel-item pc-option-panel-bar -16384.0
          :sprites (new 'static 'boxed-array :type sprite-info
-           (static-menu-pc-panel-sprite #x8d #x659 -6144.0 -22528.0 0.0 0.0 2.0)
-           (static-menu-pc-panel-sprite #x3 #x1 -6144.0 -22528.0 0.0 1.0 4.0)
-           (static-menu-pc-panel-sprite #x38 #x659 -4096.0 -20480.0 -409.6 2.2 2.2)
-           (static-menu-pc-panel-sprite #x38 #x659 -40960.0 -20480.0 -409.6 -2.2 2.2)
-           (static-menu-pc-panel-sprite #x39 #x659 -10240.0 -20480.0 -409.6 30.0 2.2)
+           (static-menu-pc-panel-sprite hud-slider-03-menu2-sprite -6144.0 -22528.0 0.0 0.0 2.0)
+           (static-menu-pc-panel-sprite common-white-common -6144.0 -22528.0 0.0 1.0 4.0)
+           (static-menu-pc-panel-sprite hud-slider-01-menu2-sprite -4096.0 -20480.0 -409.6 2.2 2.2)
+           (static-menu-pc-panel-sprite hud-slider-01-menu2-sprite -40960.0 -20480.0 -409.6 -2.2 2.2)
+           (static-menu-pc-panel-sprite hud-slider-02-menu2-sprite -10240.0 -20480.0 -409.6 30.0 2.2)
            )
          (static-menu-pc-panel-string -17408.0 :scale 0.45)
+         )
+       (static-menu-pc-panel-item pc-option-panel-arrows 0.0
+         :sprites (new 'static 'boxed-array :type sprite-info
+           (static-menu-pc-panel-sprite hud-arrow-up-01-menu2-sprite 32200.0 4600.0 0.0 0.0 0.5 :flags (center-x))
+           (static-menu-pc-panel-sprite hud-arrow-up-01-menu2-sprite 32200.0 -57000.0 0.0 0.0 -0.5 :flags (center-x))
+           )
+         (static-menu-pc-panel-string 0.0)
          )
        (static-menu-pc-panel-item pc-option-panel-list 0.0
          :width 36864
@@ -565,7 +585,15 @@
      (static-menu-pc-bottom-bar)
      (static-menu-pc-panel)
      (static-menu-pc-group :type selection-menu-manager
-       (static-menu-pc-group :type selection-menu-manager :name manager ,@options)
+       (static-menu-pc-group :type pc-option-manager :name manager
+         ,@(let ((row -1))
+             (apply (lambda (opt)
+                      `(,(car opt) ,(cadr opt) ,(caddr opt) ,(inc! row) ,@(cdddr opt))
+                      )
+                    options
+                    )
+             )
+         )
        )
      )
   )
