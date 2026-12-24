@@ -83,12 +83,6 @@ constexpr const char* NETWORK_FUNCTION_NAMES[] = {
     "knet-tcp-errno",
     "knet-get-scus",
     "knet-dev9-present",
-    "mc-get-secrets",
-    "psplink-start",
-    "psplink-stop",
-    "psplink-poll",
-    "psplink-swap-data",
-    "psplink-check-swap-data",
     "kget-audio-language-mask",
     "dnas-load",
     "dnas-unload",
@@ -151,6 +145,50 @@ constexpr auto NETWORK_FUNCTION_STUBS =
 constexpr auto KNET_SCERT_STUBS =
     make_knet_scert_stubs(std::make_index_sequence<NUM_KNET_SCERT_FUNCTIONS>());
 
+constexpr u64 PSPLINK_CONNECTED = 0;
+constexpr u64 PSPLINK_WAITING = -1;
+constexpr u64 PSPLINK_STOPPED = -2;
+bool psplink_active = false;
+
+bool psplink_connected() {
+  return psplink_active && (MC_get_secrets() & MC_SECRETS_ALL_JAK) == MC_SECRETS_ALL_JAK;
+}
+
+u64 psplink_start() {
+  if (psplink_active) {
+    return -1;
+  }
+  psplink_active = true;
+  return 0;
+}
+
+u64 psplink_stop() {
+  if (!psplink_active) {
+    return -1;
+  }
+  psplink_active = false;
+  return 0;
+}
+
+u64 psplink_poll() {
+  if (!psplink_active) {
+    return PSPLINK_STOPPED;
+  }
+  return psplink_connected() ? PSPLINK_CONNECTED : PSPLINK_WAITING;
+}
+
+u64 psplink_swap_data(s32 port, Ptr<s32> received, s32 /*game_complete*/) {
+  if (port != 0 || !psplink_connected()) {
+    return -1;
+  }
+  *received = 1;
+  return 0;
+}
+
+u64 psplink_check_swap_data(s32 port) {
+  return port == 0 && psplink_active ? 0 : -1;
+}
+
 }  // namespace
 
 void network_bootstrap() {
@@ -167,6 +205,12 @@ void network_bootstrap() {
   make_function_symbol_from_c("mc-load-common", (void*)MC_load_common);
   make_function_symbol_from_c("mc-load-patch", (void*)MC_load_patch);
   make_function_symbol_from_c("mc-load-ghost", (void*)MC_load_ghost);
+  make_function_symbol_from_c("mc-get-secrets", (void*)MC_get_secrets);
+  make_function_symbol_from_c("psplink-start", (void*)psplink_start);
+  make_function_symbol_from_c("psplink-stop", (void*)psplink_stop);
+  make_function_symbol_from_c("psplink-poll", (void*)psplink_poll);
+  make_function_symbol_from_c("psplink-swap-data", (void*)psplink_swap_data);
+  make_function_symbol_from_c("psplink-check-swap-data", (void*)psplink_check_swap_data);
 }
 
 }  // namespace jakx

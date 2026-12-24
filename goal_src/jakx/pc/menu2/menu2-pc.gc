@@ -166,6 +166,59 @@
   )
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;;;; option list scrolling
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(defmethod init-menu! ((this pc-option-manager))
+  (call-parent-method this)
+  (set! (-> this top-row) 0)
+  (set! (-> this scroll) -1.0)
+  (none)
+  )
+
+(defun-recursive menu-pc-set-hidden! none ((info base-menu-info) (hidden? symbol))
+  (if hidden?
+      (logior! (-> info flags) (base-menu-info-flag hidden))
+      (logclear! (-> info flags) (base-menu-info-flag hidden))
+      )
+  (when (-> info children)
+    (dotimes (i (-> info children length))
+      (menu-pc-set-hidden! (-> info children i) hidden?)
+      )
+    )
+  (none)
+  )
+
+(defmethod draw-menu ((this pc-option-manager))
+  (when (-> this child-handles)
+    (let ((selected (-> this selection-index))
+          (count (-> this child-handles length))
+          )
+      (set! (-> this top-row) (min selected (max (-> this top-row) (- selected (+ MENU_PC_VISIBLE_ROWS -1)))))
+      (set! (-> this top-row) (max 0 (min (-> this top-row) (- count MENU_PC_VISIBLE_ROWS))))
+      (if (< (-> this scroll) 0.0)
+          (set! (-> this scroll) (the float (-> this top-row)))
+          (seek! (-> this scroll) (the float (-> this top-row)) (* 10.0 (seconds-per-frame)))
+          )
+      (set! (-> this scroll)
+            (fmax (- (the float (- selected MENU_PC_VISIBLE_ROWS)) -0.01) (fmin (-> this scroll) (+ 0.99 (the float selected))))
+            )
+      (dotimes (i count)
+        (let ((opt (the pc-option (handle->process (-> this child-handles i))))
+              (row (- (the float i) (-> this scroll)))
+              )
+          (when opt
+            (set! (-> opt info-ptr trans-info 3d-offset y) (* (- MENU_PC_ROW_HEIGHT) row))
+            (menu-pc-set-hidden! (-> opt info-ptr) (or (<= row -1.0) (>= row (the float MENU_PC_VISIBLE_ROWS))))
+            )
+          )
+        )
+      )
+    )
+  (call-parent-method this)
+  )
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;;; side panel
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -262,6 +315,30 @@
         )
       )
     )
+  )
+
+(defmethod update-strings ((this pc-option-panel-arrows))
+  (call-parent-method this)
+  (clear (-> this strings data 0 text))
+  (let ((manager (the pc-option-manager (find-menu *lobby-menu-manager* 'manager)))
+        (sprites (-> this info-ptr sprites-info))
+        (up? #f)
+        (down? #f)
+        )
+    (when (and manager (type? manager pc-option-manager) (= (-> manager state name) 'running) (-> manager child-handles))
+      (let* ((count (-> manager child-handles length))
+             (last-opt (the pc-option (handle->process (-> manager child-handles (+ count -1)))))
+             )
+        (when (and last-opt (= (-> last-opt state name) 'running))
+          (set! up? (> (-> manager top-row) 0))
+          (set! down? (> (- count (-> manager top-row)) MENU_PC_VISIBLE_ROWS))
+          )
+        )
+      )
+    (set! (-> sprites 0 scale-x) (if up? 1.0 0.0))
+    (set! (-> sprites 1 scale-x) (if down? 1.0 0.0))
+    )
+  (none)
   )
 
 (defmethod update-strings ((this pc-option-panel-list))
