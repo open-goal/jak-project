@@ -1895,7 +1895,7 @@ int InitHeapAndSymbol() {
   make_function_symbol_from_c("mc-save", (void*)jakx::MC_save);
   make_function_symbol_from_c("mc-load", (void*)jakx::MC_load);
   make_function_symbol_from_c("mc-check-result", (void*)jakx::MC_check_result);
-  make_function_symbol_from_c("mc-get-slot-info", (void*)MC_get_status);
+  make_function_symbol_from_c("mc-get-slot-info", (void*)jakx::MC_get_status);
   make_function_symbol_from_c("mc-makefile", (void*)MC_makefile);
   make_function_symbol_from_c("kset-language", (void*)MC_set_language);
 

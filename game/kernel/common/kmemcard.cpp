@@ -16,7 +16,6 @@
 #include "common/util/FileUtil.h"
 #include "common/util/Timer.h"
 
-#include "game/kernel/common/kscheme.h"
 #include "game/sce/sif_ee.h"
 #include "game/sce/sif_ee_memcard.h"
 
@@ -38,12 +37,14 @@ static int mc_last_file = -1;
 // a random value we will use as the memory card "handle" for the pc port, which has no memcards.
 constexpr u32 PC_MEM_CARD_HANDLE = 0x6C616F67;
 
+constexpr u32 MEM_CARD_MAGIC = 0x12345678;
+
 struct McHeader {
   u32 save_count;
   u32 checksum;
   u32 magic;
-  u8 preview_data[MAX_SUMMARY_SIZE];
-  u8 data[912];
+  u8 preview_data[64];
+  u8 data[944];
   u32 save_count2;
 };
 static_assert(sizeof(McHeader) == 0x400, "McHeader size");
@@ -90,14 +91,6 @@ const char* filename_jak3[12] = {
     "BASCUS-97330AYBABTU!/bank4.bin", "BASCUS-97330AYBABTU!/bank5.bin",
     "BASCUS-97330AYBABTU!/bank6.bin", "BASCUS-97330AYBABTU!/bank7.bin"};
 
-const char* filename_jakx[12] = {
-    "BASCUS-97429JakXSave",           "BASCUS-97429JakXSave/icon.sys",
-    "BASCUS-97429JakXSave/icon.ico",  "BASCUS-97429JakXSave/BASCUS-97429JakXSave",
-    "BASCUS-97429JakXSave/bank0.bin", "BASCUS-97429JakXSave/bank1.bin",  // TODO, wrong for Jak X
-    "BASCUS-97429JakXSave/bank2.bin", "BASCUS-97429JakXSave/bank3.bin",
-    "BASCUS-97429JakXSave/bank4.bin", "BASCUS-97429JakXSave/bank5.bin",
-    "BASCUS-97429JakXSave/bank6.bin", "BASCUS-97429JakXSave/bank7.bin"};
-
 const char* mc_get_filename_no_dir(GameVersion version, int ndx) {
   const char** filenames = nullptr;
   switch (version) {
@@ -111,8 +104,7 @@ const char* mc_get_filename_no_dir(GameVersion version, int ndx) {
       filenames = filename_jak3;
       break;
     case GameVersion::JakX:
-      filenames = filename_jakx;
-      break;
+      ASSERT(false);
   }
   return filenames[ndx];
 }
@@ -155,7 +147,7 @@ u32 mc_checksum(Ptr<u8> data, s32 size) {
   u32 result = 0;
   u32* data_u32 = (u32*)data.c();
   for (s32 i = 0; i < size / 4; i++) {
-    result = result << 1 ^ (s32)result >> 0x1f ^ data_u32[i] ^ MEM_CARD_MAGIC[g_game_version];
+    result = result << 1 ^ (s32)result >> 0x1f ^ data_u32[i] ^ MEM_CARD_MAGIC;
   }
 
   return result ^ 0xedd1e666;
@@ -189,6 +181,17 @@ bool file_is_present(int id, int bank = 0) {
   */
 }
 
+bool pc_game_has_save(GameVersion version) {
+  for (int ndx = 4; ndx < 12; ndx++) {
+    auto bankname = mc_get_filename(version, ndx);
+    if (fs::exists(bankname) &&
+        fs::file_size(bankname) >= BANK_SIZE[version] + sizeof(McHeader) * 2) {
+      return true;
+    }
+  }
+  return false;
+}
+
 /*!
  * PC port function to set memcard info. We don't use a memory card, instead just the raw savefiles.
  */
@@ -215,13 +218,13 @@ void pc_update_card() {
         mc_files[file].last_saved_bank = header1 == header2;
         mc_files[file].most_recent_save_count = header1->save_count;
 
-        memcpy(mc_files[file].data, header1->preview_data, SUMMARY_SIZE[g_game_version]);
+        memcpy(mc_files[file].data, header1->preview_data, 64);
       } else {
         // banks chosen and checked. copy data and set info.
         mc_files[file].last_saved_bank = 0;
         mc_files[file].most_recent_save_count = header1->save_count;
 
-        memcpy(mc_files[file].data, header1->preview_data, SUMMARY_SIZE[g_game_version]);
+        memcpy(mc_files[file].data, header1->preview_data, 64);
       }
 
       // if (mc_files[file].most_recent_save_count > highest_save_count) {
@@ -270,19 +273,10 @@ void pc_game_save_synch() {
     mc_print("save file opened, writing header...");
     memset(&header, 0, sizeof(McHeader));
     header.save_count = p2;
-    switch (g_game_version) {
-      case GameVersion::Jak1:
-      case GameVersion::Jak2:
-      case GameVersion::Jak3:
-        header.checksum = mc_checksum(op.data_ptr, BANK_SIZE[g_game_version]);
-        break;
-      case GameVersion::JakX:
-        header.checksum = crc32(op.data_ptr.c(), BANK_SIZE[g_game_version]);
-        break;
-    }
-    header.magic = MEM_CARD_MAGIC[g_game_version];
+    header.checksum = mc_checksum(op.data_ptr, BANK_SIZE[g_game_version]);
+    header.magic = MEM_CARD_MAGIC;
     header.save_count2 = p2;
-    memcpy(header.preview_data, op.data_ptr2.c(), SUMMARY_SIZE[g_game_version]);
+    memcpy(header.preview_data, op.data_ptr2.c(), 64);
     if (fwrite(&header, sizeof(McHeader), 1, fd) == 1) {
       // cb_savedheader //
       mc_print("save file writing main data");
@@ -299,7 +293,7 @@ void pc_game_save_synch() {
             mc_files[op.param2].present = 1;
             mc_files[op.param2].most_recent_save_count = p2;
             mc_files[op.param2].last_saved_bank = p4;
-            memcpy(mc_files[op.param2].data, op.data_ptr2.c(), SUMMARY_SIZE[g_game_version]);
+            memcpy(mc_files[op.param2].data, op.data_ptr2.c(), 64);
             mc_last_file = op.param2;
           } else {
             op.operation = MemoryCardOperationKind::NO_OP;
@@ -368,29 +362,15 @@ void pc_game_load_open_file(FILE* fd) {
                 footers[idx]->save_count == expected_save_count &&
                 footers[idx]->save_count2 == expected_save_count) {
               // save count is okay!
-              if (headers[idx]->magic == MEM_CARD_MAGIC[g_game_version] &&
-                  footers[idx]->magic == MEM_CARD_MAGIC[g_game_version]) {
+              if (headers[idx]->magic == MEM_CARD_MAGIC && footers[idx]->magic == MEM_CARD_MAGIC) {
                 // magic numbers okay!
                 if (headers[idx]->checksum == footers[idx]->checksum) {
                   // checksum
                   auto expected_checksum = headers[idx]->checksum;
-                  switch (g_game_version) {
-                    case GameVersion::Jak1:
-                    case GameVersion::Jak2:
-                    case GameVersion::Jak3:
-                      if (mc_checksum(make_u8_ptr(headers[idx] + 1), BANK_SIZE[g_game_version]) !=
-                          expected_checksum) {
-                        mc_print("failed checksum");
-                        ok[idx] = false;
-                      }
-                      break;
-                    case GameVersion::JakX:
-                      if (crc32(make_u8_ptr(headers[idx] + 1).c(), BANK_SIZE[g_game_version]) !=
-                          expected_checksum) {
-                        mc_print("failed crc");
-                        ok[idx] = false;
-                      }
-                      break;
+                  if (mc_checksum(make_u8_ptr(headers[idx] + 1), BANK_SIZE[g_game_version]) !=
+                      expected_checksum) {
+                    mc_print("failed checksum");
+                    ok[idx] = false;
                   }
                 } else {
                   mc_print("corrupted checksum");
@@ -721,22 +701,12 @@ u32 MC_check_result() {
 void MC_get_status(s32 /*slot*/, Ptr<mc_slot_info> info) {
   // slot is ignored, so you'll get the same thing regardless of what slot you pick
 
-  const s32 summary_size = SUMMARY_SIZE[g_game_version];
-  u8* files = (u8*)info->files;
-  auto set_file = [&](s32 file, u32 present, const u8* data) {
-    u8* out = files + file * (sizeof(u32) + summary_size);
-    memcpy(out, &present, sizeof(u32));
-    if (data) {
-      memcpy(out + sizeof(u32), data, summary_size);
-    }
-  };
-
   info->handle = 0;
   info->known = 0;
   info->formatted = 0;
   info->initted = 0;
   for (s32 i = 0; i < 4; i++) {
-    set_file(i, 0, nullptr);
+    info->files[i].present = 0;
   }
   info->last_file = 0xffffffff;
   info->mem_required = SAVE_SIZE[g_game_version];
@@ -750,7 +720,10 @@ void MC_get_status(s32 /*slot*/, Ptr<mc_slot_info> info) {
   info->initted = 1;
   // copy over the preview data.
   for (s32 file = 0; file < 4; file++) {
-    set_file(file, mc_files[file].present, mc_files[file].data);
+    info->files[file].present = mc_files[file].present;
+    for (s32 i = 0; i < 64; i++) {  // actually a loop over u32's
+      info->files[file].data[i] = mc_files[file].data[i];
+    }
   }
   info->last_file = mc_last_file;
 }
