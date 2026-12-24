@@ -31,6 +31,17 @@
   )
 ;; ---hud-item-flag
 
+;; og:preserve-this
+(defmacro hud-sprite-width-error (item scale)
+  `(- (the float (-> ,item real-width))
+      (* (1/ 256.0)
+         (-> *video-params* relative-x-scale)
+         (the float (-> ,item width))
+         (the float (the int (* ,scale (the float (-> ,item scale)))))
+         )
+      )
+  )
+
 ;; DECOMP BEGINS
 
 (define *debug-hud* #f)
@@ -90,6 +101,26 @@
     )
   )
 
+
+;; og:preserve-this
+(defun pc-hud-force-refresh ()
+  "force all hud items to update their layout on the next draw."
+  (iterate-process-tree
+    *active-pool*
+    (lambda ((proc process))
+      (when (type? proc in-game-hud)
+        (let ((items (-> (the in-game-hud proc) items)))
+          (dotimes (i (-> items length))
+            (mark-size-dirty (-> items i))
+            (mark-position-dirty (-> items i))
+            )
+          )
+        )
+      #t
+      )
+    *kernel-context*
+    )
+  )
 
 (deftype hud-effect (basic)
   ((message       symbol)
@@ -648,13 +679,6 @@
     0
     (set! *current-hud* this)
     (update (-> this manager))
-    ;; og:preserve-this
-    (when (> *pc-hud-layout-dirty* 0)
-      (dotimes (i (-> this items length))
-        (mark-size-dirty (-> this items i))
-        (mark-position-dirty (-> this items i))
-        )
-      )
     (in-game-hud-method-31 this)
     (-> *perf-stats* data 56)
     0
@@ -998,6 +1022,36 @@
       (apply-size (-> this effect))
       )
   (none)
+  )
+
+;; og:preserve-this added to fix positioning due to rounding errors
+(defmethod update-position ((this hud-item-sprite) (arg0 hud-item) (arg1 vector) (arg2 float))
+  (let* ((x (* (-> *video-params* relative-x-scale) (the float (-> this position-x)) arg2))
+         (subpixel (- x (the float (the int x))))
+         )
+    (when (and arg0
+               (type? arg0 hud-item-sprite)
+               (logtest? (-> this flags) (hud-item-flag right-of-prev left-of-prev at-prev))
+               )
+      (let ((prev-sprite (-> (the hud-item-sprite arg0) sprite)))
+        (if prev-sprite
+            (+! subpixel (* 0.0625 (the float (-> prev-sprite pos w))))
+            )
+        )
+      (cond
+        ((logtest? (-> this flags) (hud-item-flag right-of-prev))
+         (set! subpixel (- subpixel (hud-sprite-width-error arg0 arg2)))
+         )
+        ((logtest? (-> this flags) (hud-item-flag left-of-prev))
+         (+! subpixel (hud-sprite-width-error this arg2))
+         )
+        )
+      )
+    (if (-> this sprite)
+        (set! (-> this sprite pos w) (the int (* 16.0 subpixel)))
+        )
+    )
+  (call-parent-method this arg0 arg1 arg2)
   )
 
 ;; WARN: Return type mismatch float vs none.

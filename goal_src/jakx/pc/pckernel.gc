@@ -159,6 +159,9 @@
   "Set the default misc settings"
 
   ((method-of-type pc-settings update) obj)
+  (if (-> obj use-vis?)
+      (update-video-hacks obj)
+      )
 
   (set! *hires-sky* (-> obj hires-clouds?))
 
@@ -244,16 +247,21 @@
   (update! *speedrun-info*)
   (none))
 
-;; hack to request hud redraw when the game window changes size
-(define *pc-hud-layout-dirty* 0)
+(define-extern pc-hud-force-refresh (function object))
+;; the last x scale
+(define *pc-hud-x-scale* 1.0)
 
 (defmethod update-video-hacks ((obj pc-settings-jakx))
   "update the graphics hacks used for the progress menu. ugh."
 
-  (if (!= (-> (get-video-params) relative-x-scale) (-> obj aspect-ratio-reciprocal))
-      (set! *pc-hud-layout-dirty* 2)
-      (set! *pc-hud-layout-dirty* (max 0 (1- *pc-hud-layout-dirty*)))
-      )
+  (when (or (!= *pc-hud-x-scale* (-> obj aspect-ratio-reciprocal))
+            (!= (-> (get-video-params) relative-x-scale) (-> obj aspect-ratio-reciprocal))
+            )
+    (set! *pc-hud-x-scale* (-> obj aspect-ratio-reciprocal))
+    (if (nonzero? pc-hud-force-refresh)
+        (pc-hud-force-refresh)
+        )
+    )
   (set! (-> (get-video-params) relative-x-scale) (-> obj aspect-ratio-reciprocal))
   (set! (-> (get-video-params) relative-x-scale-reciprical) (-> obj aspect-ratio-scale))
   )
