@@ -22,7 +22,7 @@ struct LevelData {
   std::array<std::vector<TieOpenGL>, tfrag3::TIE_GEOS> tie_data;
   std::array<std::vector<GLuint>, tfrag3::TIE_GEOS> tfrag_vertex_data;
   std::vector<GLuint> shrub_vertex_data;
-  GLuint collide_vertices;
+  GLuint collide_vertices = 0;
 
   GLuint merc_vertices;
   GLuint merc_indices;
@@ -47,6 +47,7 @@ struct LoaderInput {
   LevelData* lev_data;
   TexturePool* tex_pool;
   std::unordered_map<std::string, std::vector<MercRef>>* mercs;
+  size_t uploaded_bytes = 0;
 };
 
 class LoaderStage {
