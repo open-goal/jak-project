@@ -16,7 +16,19 @@ enum class Language {
 };
 
 struct GameLaunchOptions {
-  GameVersion game_version = GameVersion::Jak1;
-  bool disable_display = false;
-  int server_port = DECI2_PORT;
+  GameVersion game_version;
+  bool disable_display;
+  int server_port;
+
+  GameLaunchOptions() {
+    game_version = GameVersion::Jak1;
+    disable_display = false;
+    server_port = DECI2_PORT;
+  }
+
+  GameLaunchOptions(GameVersion v, bool d) {
+    game_version = v;
+    disable_display = d;
+    server_port = DECI2_PORT - 1 + (int)game_version;
+  }
 };
