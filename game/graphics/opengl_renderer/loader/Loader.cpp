@@ -64,15 +64,9 @@ void Loader::set_want_levels(const std::vector<std::string>& levels) {
     return;
   }
 
-  if (!m_initializing_tfrag3_levels.empty()) {
-    // can't do anything, we're initializing a level right now
-    return;
-  }
-
   // loader isn't busy, try to load one of the requested levels.
   for (auto& lev : levels) {
-    auto it = m_loaded_tfrag3_levels.find(lev);
-    if (it == m_loaded_tfrag3_levels.end()) {
+    if (!m_loaded_tfrag3_levels.contains(lev) && !m_initializing_tfrag3_levels.contains(lev)) {
       // we haven't loaded it yet. Request this level to load and wake up the thread.
       m_level_to_load = lev;
       lk.unlock();
@@ -284,6 +278,13 @@ void Loader::loader_thread() {
         }
       }
 
+      {
+        auto p = scoped_prof("texture-mipmaps");
+        for (auto& tex : result->textures) {
+          gen_mipmaps(tex);
+        }
+      }
+
       fmt::print(
           "------------> Load from file: {:.3f}s, import {:.3f}s, decomp {:.3f}s unpack {:.3f}s\n",
           disk_load_time, import_time, decomp_time, unpack_timer.getSeconds());
@@ -293,6 +294,7 @@ void Loader::loader_thread() {
       // move this level to "initializing" state.
       m_initializing_tfrag3_levels[lev] = std::make_unique<LevelData>();  // reset load state
       m_initializing_tfrag3_levels[lev]->level = std::move(result);
+      m_initializing_tfrag3_levels[lev]->load_id = m_id++;
       m_level_to_load = "";
       m_file_load_done_cv.notify_all();
     }
@@ -313,10 +315,10 @@ const tfrag3::Level& Loader::load_common(TexturePool& tex_pool, const std::strin
   m_common_level.level = std::make_unique<tfrag3::Level>();
   m_common_level.level->serialize(ser);
   for (auto& tex : m_common_level.level->textures) {
+    gen_mipmaps(tex);
     m_common_level.textures.push_back(add_texture(tex_pool, tex, true));
   }
 
-  Timer tim;
   MercLoaderStage mls;
   LoaderInput input;
   input.tex_pool = &tex_pool;
@@ -324,6 +326,8 @@ const tfrag3::Level& Loader::load_common(TexturePool& tex_pool, const std::strin
   input.lev_data = &m_common_level;
   bool done = false;
   while (!done) {
+    Timer tim;
+    input.uploaded_bytes = 0;
     done = mls.run(tim, input);
   }
   return *m_common_level.level;
@@ -358,50 +362,18 @@ bool Loader::upload_textures(Timer& timer, LevelData& data, TexturePool& texture
 void Loader::update_blocking(TexturePool& tex_pool) {
   fmt::print("NOTE: coming out of blackout on next frame, doing all loads now...\n");
 
-  bool missing_levels = true;
-  while (missing_levels) {
-    bool needs_run = true;
-
-    while (needs_run) {
-      needs_run = false;
-      {
-        std::unique_lock<std::mutex> lk(m_loader_mutex);
-        if (!m_level_to_load.empty()) {
-          m_file_load_done_cv.wait(lk, [&]() { return m_level_to_load.empty(); });
-        }
-      }
-    }
-
-    needs_run = true;
-
-    while (needs_run) {
-      needs_run = false;
-      {
-        std::unique_lock<std::mutex> lk(m_loader_mutex);
-        if (!m_initializing_tfrag3_levels.empty()) {
-          needs_run = true;
-        }
-      }
-
-      if (needs_run) {
-        update(tex_pool);
-      }
-    }
-
+  while (true) {
+    // start loading the next level while we're uploading this one
+    set_want_levels(m_desired_levels);
     {
       std::unique_lock<std::mutex> lk(m_loader_mutex);
-      missing_levels = false;
-      for (auto& des : m_desired_levels) {
-        if (m_loaded_tfrag3_levels.find(des) == m_loaded_tfrag3_levels.end()) {
-          fmt::print("blackout loader doing additional level {}...\n", des);
-          missing_levels = true;
-        }
+      m_file_load_done_cv.wait(
+          lk, [&]() { return m_level_to_load.empty() || !m_initializing_tfrag3_levels.empty(); });
+      if (m_initializing_tfrag3_levels.empty()) {
+        break;
       }
     }
-
-    if (missing_levels) {
-      set_want_levels(m_desired_levels);
-    }
+    update(tex_pool);
   }
 
   fmt::print("Blackout loads done. Current status:");
@@ -484,15 +456,13 @@ void Loader::update(TexturePool& texture_pool) {
   {
     // accessing initializing, should lock
     std::unique_lock<std::mutex> lk(m_loader_mutex);
-    // grab the first initializing level:
-    const auto& it = m_initializing_tfrag3_levels.begin();
+    // grab the level that was loaded first
+    const auto it = std::ranges::min_element(m_initializing_tfrag3_levels, {},
+                                             [](const auto& lev) { return lev.second->load_id; });
     if (it != m_initializing_tfrag3_levels.end()) {
       did_gpu_stuff = true;
       std::string name = it->first;
       auto& lev = it->second;
-      if (it->second->load_id == UINT64_MAX) {
-        it->second->load_id = m_id++;
-      }
 
       // we're the only place that erases, so it's okay to unlock and hold a reference
       lk.unlock();
@@ -518,7 +488,7 @@ void Loader::update(TexturePool& texture_pool) {
         auto evt = scoped_prof("finish-stages");
         lk.lock();
         m_loaded_tfrag3_levels[name] = std::move(lev);
-        m_initializing_tfrag3_levels.erase(it);
+        m_initializing_tfrag3_levels.erase(name);
 
         for (auto& stage : m_loader_stages) {
           stage->reset();
@@ -574,8 +544,12 @@ void Loader::update(TexturePool& texture_pool) {
           }
         }
 
+        for (auto& shrub_buff : lev->shrub_vertex_data) {
+          m_garbage_buffers.push_back(shrub_buff);
+        }
+
         m_garbage_buffers.push_back(lev->hfrag_indices);
-        m_garbage_buffers.push_back(lev->hfrag_indices);
+        m_garbage_buffers.push_back(lev->hfrag_vertices);
 
         m_garbage_buffers.push_back(lev->collide_vertices);
         m_garbage_buffers.push_back(lev->merc_vertices);
