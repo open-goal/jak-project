@@ -107,51 +107,64 @@ void CompilerTestRunner::run_always_pass(const std::string& test_category,
 }
 
 void runtime_no_kernel_jak1() {
-  constexpr int argc = 5;
-  const char* argv[argc] = {"", "-fakeiso", "-debug", "-nokernel", "-nosound"};
-  GameLaunchOptions game_options;
-  game_options.disable_display = true;
+  constexpr int argc = 4;
+  const char* argv[argc] = {"", "-fakeiso", "-debug", "-nokernel"};
+  GameLaunchOptions game_options(GameVersion::Jak1, true);
   exec_runtime(game_options, argc, argv);
 }
 
 void runtime_no_kernel_jak2() {
-  constexpr int argc = 5;
-  const char* argv[argc] = {"", "-fakeiso", "-debug", "-nokernel", "-nosound"};
-  GameLaunchOptions game_options;
-  game_options.disable_display = true;
-  game_options.game_version = GameVersion::Jak2;
+  constexpr int argc = 4;
+  const char* argv[argc] = {"", "-fakeiso", "-debug", "-nokernel"};
+  GameLaunchOptions game_options(GameVersion::Jak2, true);
+  exec_runtime(game_options, argc, argv);
+}
+
+void runtime_no_kernel_jak3() {
+  constexpr int argc = 4;
+  const char* argv[argc] = {"", "-fakeiso", "-debug", "-nokernel"};
+  GameLaunchOptions game_options(GameVersion::Jak3, true);
+  exec_runtime(game_options, argc, argv);
+}
+
+void runtime_no_kernel_jakx() {
+  constexpr int argc = 4;
+  const char* argv[argc] = {"", "-fakeiso", "-debug", "-nokernel"};
+  GameLaunchOptions game_options(GameVersion::JakX, true);
   exec_runtime(game_options, argc, argv);
 }
 
 void runtime_with_kernel_jak1() {
-  constexpr int argc = 4;
-  const char* argv[argc] = {"", "-fakeiso", "-debug", "-nosound"};
-  GameLaunchOptions game_options;
-  game_options.disable_display = true;
+  constexpr int argc = 3;
+  const char* argv[argc] = {"", "-fakeiso", "-debug"};
+  GameLaunchOptions game_options(GameVersion::Jak1, true);
   exec_runtime(game_options, argc, argv);
 }
 
 void runtime_with_kernel_jak2() {
-  constexpr int argc = 4;
-  const char* argv[argc] = {"", "-fakeiso", "-debug", "-nosound"};
-  GameLaunchOptions game_options;
-  game_options.disable_display = true;
-  game_options.game_version = GameVersion::Jak2;
+  constexpr int argc = 3;
+  const char* argv[argc] = {"", "-fakeiso", "-debug"};
+  GameLaunchOptions game_options(GameVersion::Jak2, true);
   exec_runtime(game_options, argc, argv);
 }
 
 void runtime_with_kernel_jak3() {
-  constexpr int argc = 4;
-  const char* argv[argc] = {"", "-fakeiso", "-debug", "-nosound"};
-  GameLaunchOptions game_options;
-  game_options.disable_display = true;
-  game_options.game_version = GameVersion::Jak3;
+  constexpr int argc = 3;
+  const char* argv[argc] = {"", "-fakeiso", "-debug"};
+  GameLaunchOptions game_options(GameVersion::Jak3, true);
+  exec_runtime(game_options, argc, argv);
+}
+
+void runtime_with_kernel_jakx() {
+  constexpr int argc = 3;
+  const char* argv[argc] = {"", "-fakeiso", "-debug"};
+  GameLaunchOptions game_options(GameVersion::JakX, true);
   exec_runtime(game_options, argc, argv);
 }
 
 void runtime_with_kernel_no_debug_segment() {
-  constexpr int argc = 4;
-  const char* argv[argc] = {"", "-fakeiso", "-debug-mem", "-nosound"};
+  constexpr int argc = 3;
+  const char* argv[argc] = {"", "-fakeiso", "-debug-mem"};
   GameLaunchOptions game_options;
   game_options.disable_display = true;
   exec_runtime(game_options, argc, argv);
