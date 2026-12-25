@@ -271,6 +271,13 @@ void CollideMeshRenderer::render(SharedRenderState* render_state, ScopedProfiler
   glDepthMask(GL_TRUE);
 
   for (auto lev : levels) {
+    if (!lev->collide_vertices) {
+      const auto& vertices = lev->level->collision.vertices;
+      glGenBuffers(1, &lev->collide_vertices);
+      glBindBuffer(GL_ARRAY_BUFFER, lev->collide_vertices);
+      glBufferData(GL_ARRAY_BUFFER, vertices.size() * sizeof(tfrag3::CollisionMesh::Vertex),
+                   vertices.data(), GL_STATIC_DRAW);
+    }
     glBindBuffer(GL_ARRAY_BUFFER, lev->collide_vertices);
     glEnableVertexAttribArray(0);
     glEnableVertexAttribArray(1);

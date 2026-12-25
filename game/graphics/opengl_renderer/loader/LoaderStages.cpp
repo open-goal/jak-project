@@ -5,6 +5,59 @@
 #include "common/global_profiler/GlobalProfiler.h"
 
 constexpr float LOAD_BUDGET = 4.5f;
+constexpr size_t MAX_BYTES_PER_FRAME = 8 * 1024 * 1024;
+
+bool out_of_budget(const Timer& timer, const LoaderInput& data) {
+  return timer.getMs() > LOAD_BUDGET || data.uploaded_bytes > MAX_BYTES_PER_FRAME;
+}
+
+template <typename T>
+bool upload_buffer(GLuint buffer,
+                   const std::vector<T>& elements,
+                   size_t& next_idx,
+                   const Timer& timer,
+                   LoaderInput& data) {
+  constexpr size_t CHUNK_SIZE = 1024 * 1024 / sizeof(T);
+  glBindBuffer(GL_ARRAY_BUFFER, buffer);
+  while (next_idx < elements.size()) {
+    if (out_of_budget(timer, data)) {
+      return false;
+    }
+    const size_t count = std::min(CHUNK_SIZE, elements.size() - next_idx);
+    glBufferSubData(GL_ARRAY_BUFFER, next_idx * sizeof(T), count * sizeof(T),
+                    elements.data() + next_idx);
+    next_idx += count;
+    data.uploaded_bytes += count * sizeof(T);
+  }
+  next_idx = 0;
+  return true;
+}
+
+void gen_mipmaps(tfrag3::Texture& tex) {
+  size_t src = 0;
+  for (size_t w = tex.w, h = tex.h; w > 1 || h > 1;) {
+    const size_t dx = w > 1 ? 1 : 0;
+    const size_t dy = h > 1 ? w : 0;
+    const size_t next_w = std::max<size_t>(1, w / 2);
+    const size_t next_h = std::max<size_t>(1, h / 2);
+    for (size_t y = 0; y < next_h; y++) {
+      for (size_t x = 0; x < next_w; x++) {
+        const u32* p = &tex.data[src + 2 * (y * w + x)];
+        auto average = [&](int shift) {
+          u32 sum = 0x00020002;
+          for (u32 color : {p[0], p[dx], p[dy], p[dx + dy]}) {
+            sum += (color >> shift) & 0x00ff00ff;
+          }
+          return (sum >> 2) & 0x00ff00ff;
+        };
+        tex.data.push_back(average(0) | (average(8) << 8));
+      }
+    }
+    src += w * h;
+    w = next_w;
+    h = next_h;
+  }
+}
 
 /*!
  * Upload a texture to the GPU, and give it to the pool.
@@ -14,9 +67,14 @@ u64 add_texture(TexturePool& pool, const tfrag3::Texture& tex, bool is_common) {
   glActiveTexture(GL_TEXTURE0);
   glGenTextures(1, &gl_tex);
   glBindTexture(GL_TEXTURE_2D, gl_tex);
-  glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, tex.w, tex.h, 0, GL_RGBA, GL_UNSIGNED_INT_8_8_8_8_REV,
-               tex.data.data());
-  glGenerateMipmap(GL_TEXTURE_2D);
+  size_t offset = 0;
+  for (int level = 0; offset < tex.data.size(); level++) {
+    const int w = std::max(1, tex.w >> level);
+    const int h = std::max(1, tex.h >> level);
+    glTexImage2D(GL_TEXTURE_2D, level, GL_RGBA, w, h, 0, GL_RGBA, GL_UNSIGNED_INT_8_8_8_8_REV,
+                 &tex.data[offset]);
+    offset += w * h;
+  }
   float aniso = 0.0f;
   glGetFloatv(GL_MAX_TEXTURE_MAX_ANISOTROPY, &aniso);
   glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MAX_ANISOTROPY, aniso);
@@ -40,26 +98,19 @@ class TextureLoaderStage : public LoaderStage {
  public:
   TextureLoaderStage() : LoaderStage("texture") {}
   bool run(Timer& timer, LoaderInput& data) override {
-    constexpr int MAX_TEX_BYTES_PER_FRAME = 1024 * 1024;
-
-    int bytes_this_run = 0;
-    int tex_this_run = 0;
-    if (data.lev_data->textures.size() < data.lev_data->level->textures.size()) {
+    const auto& textures = data.lev_data->level->textures;
+    if (data.lev_data->textures.size() < textures.size()) {
       std::unique_lock<std::mutex> tpool_lock(data.tex_pool->mutex());
-      while (data.lev_data->textures.size() < data.lev_data->level->textures.size()) {
-        auto& tex = data.lev_data->level->textures[data.lev_data->textures.size()];
+      while (data.lev_data->textures.size() < textures.size()) {
+        if (out_of_budget(timer, data)) {
+          return false;
+        }
+        auto& tex = textures[data.lev_data->textures.size()];
         data.lev_data->textures.push_back(add_texture(*data.tex_pool, tex, false));
-        bytes_this_run += tex.w * tex.h * 4;
-        tex_this_run++;
-        if (tex_this_run > 20) {
-          break;
-        }
-        if (bytes_this_run > MAX_TEX_BYTES_PER_FRAME || timer.getMs() > LOAD_BUDGET) {
-          break;
-        }
+        data.uploaded_bytes += tex.data.size() * sizeof(u32);
       }
     }
-    return data.lev_data->textures.size() == data.lev_data->level->textures.size();
+    return true;
   }
   void reset() override {}
 };
@@ -90,71 +141,21 @@ class TfragLoadStage : public LoaderStage {
         }
       }
       m_opengl_created = true;
-      return false;
     }
 
-    constexpr u32 CHUNK_SIZE = 32768;
-    u32 uploaded_bytes = 0;
-    [[maybe_unused]] u32 unique_buffers = 0;
-
-    while (true) {
-      bool complete_tree;
-
-      if (data.lev_data->level->tfrag_trees[m_next_geo].empty()) {
-        complete_tree = true;
-      } else {
-        const auto& tree = data.lev_data->level->tfrag_trees[m_next_geo][m_next_tree];
-        u32 end_vert_in_tree = tree.unpacked.vertices.size();
-        // the number of vertices we'd need to finish the tree right now
-        size_t num_verts_left_in_tree = end_vert_in_tree - m_next_vert;
-        size_t start_vert_for_chunk;
-        size_t end_vert_for_chunk;
-
-        if (num_verts_left_in_tree > CHUNK_SIZE) {
-          complete_tree = false;
-          // should only do partial
-          start_vert_for_chunk = m_next_vert;
-          end_vert_for_chunk = start_vert_for_chunk + CHUNK_SIZE;
-          m_next_vert += CHUNK_SIZE;
-        } else {
-          // should do all!
-          start_vert_for_chunk = m_next_vert;
-          end_vert_for_chunk = end_vert_in_tree;
-          complete_tree = true;
+    for (; m_next_geo < tfrag3::TFRAG_GEOS; m_next_geo++) {
+      const auto& trees = data.lev_data->level->tfrag_trees[m_next_geo];
+      for (; m_next_tree < trees.size(); m_next_tree++) {
+        if (!upload_buffer(data.lev_data->tfrag_vertex_data[m_next_geo][m_next_tree],
+                           trees[m_next_tree].unpacked.vertices, m_next_vert, timer, data)) {
+          return false;
         }
-
-        glBindBuffer(GL_ARRAY_BUFFER, data.lev_data->tfrag_vertex_data[m_next_geo][m_next_tree]);
-        u32 upload_size =
-            (end_vert_for_chunk - start_vert_for_chunk) * sizeof(tfrag3::PreloadedVertex);
-        glBufferSubData(GL_ARRAY_BUFFER, start_vert_for_chunk * sizeof(tfrag3::PreloadedVertex),
-                        upload_size, tree.unpacked.vertices.data() + start_vert_for_chunk);
-        uploaded_bytes += upload_size;
       }
-
-      if (complete_tree) {
-        unique_buffers++;
-        // and move on to next tree
-        m_next_vert = 0;
-        m_next_tree++;
-        if (m_next_tree >= data.lev_data->level->tfrag_trees[m_next_geo].size()) {
-          m_next_tree = 0;
-          m_next_geo++;
-          if (m_next_geo >= tfrag3::TFRAG_GEOS) {
-            m_next_tree = true;
-            m_next_tree = 0;
-            m_next_geo = 0;
-            m_next_vert = 0;
-            m_done = true;
-            return true;
-          }
-        }
-        return false;
-      }
-
-      if (timer.getMs() > LOAD_BUDGET || (uploaded_bytes / 1024) > 2048) {
-        return false;
-      }
+      m_next_tree = 0;
     }
+
+    m_done = true;
+    return true;
   }
 
   void reset() override {
@@ -170,7 +171,7 @@ class TfragLoadStage : public LoaderStage {
   bool m_opengl_created = false;
   u32 m_next_geo = 0;
   u32 m_next_tree = 0;
-  u32 m_next_vert = 0;
+  size_t m_next_vert = 0;
 };
 
 class ShrubLoadStage : public LoaderStage {
@@ -196,56 +197,18 @@ class ShrubLoadStage : public LoaderStage {
                      GL_STATIC_DRAW);
       }
       m_opengl_created = true;
-      return false;
     }
 
-    constexpr u32 CHUNK_SIZE = 32768;
-    u32 uploaded_bytes = 0;
-
-    while (true) {
-      const auto& tree = data.lev_data->level->shrub_trees[m_next_tree];
-      u32 end_vert_in_tree = tree.unpacked.vertices.size();
-      // the number of vertices we'd need to finish the tree right now
-      size_t num_verts_left_in_tree = end_vert_in_tree - m_next_vert;
-      size_t start_vert_for_chunk;
-      size_t end_vert_for_chunk;
-
-      bool complete_tree;
-
-      if (num_verts_left_in_tree > CHUNK_SIZE) {
-        complete_tree = false;
-        // should only do partial
-        start_vert_for_chunk = m_next_vert;
-        end_vert_for_chunk = start_vert_for_chunk + CHUNK_SIZE;
-        m_next_vert += CHUNK_SIZE;
-      } else {
-        // should do all!
-        start_vert_for_chunk = m_next_vert;
-        end_vert_for_chunk = end_vert_in_tree;
-        complete_tree = true;
-      }
-
-      glBindBuffer(GL_ARRAY_BUFFER, data.lev_data->shrub_vertex_data[m_next_tree]);
-      u32 upload_size =
-          (end_vert_for_chunk - start_vert_for_chunk) * sizeof(tfrag3::ShrubGpuVertex);
-      glBufferSubData(GL_ARRAY_BUFFER, start_vert_for_chunk * sizeof(tfrag3::ShrubGpuVertex),
-                      upload_size, tree.unpacked.vertices.data() + start_vert_for_chunk);
-      uploaded_bytes += upload_size;
-
-      if (complete_tree) {
-        // and move on to next tree
-        m_next_vert = 0;
-        m_next_tree++;
-        if (m_next_tree >= data.lev_data->level->shrub_trees.size()) {
-          m_done = true;
-          return true;
-        }
-      }
-
-      if (timer.getMs() > LOAD_BUDGET || (uploaded_bytes / 128) > 2048) {
+    const auto& trees = data.lev_data->level->shrub_trees;
+    for (; m_next_tree < trees.size(); m_next_tree++) {
+      if (!upload_buffer(data.lev_data->shrub_vertex_data[m_next_tree],
+                         trees[m_next_tree].unpacked.vertices, m_next_vert, timer, data)) {
         return false;
       }
     }
+
+    m_done = true;
+    return true;
   }
 
   void reset() override {
@@ -259,7 +222,7 @@ class ShrubLoadStage : public LoaderStage {
   bool m_done = false;
   bool m_opengl_created = false;
   u32 m_next_tree = 0;
-  u32 m_next_vert = 0;
+  size_t m_next_vert = 0;
 };
 
 class TieLoadStage : public LoaderStage {
@@ -294,186 +257,45 @@ class TieLoadStage : public LoaderStage {
         }
       }
       m_opengl_created = true;
-      return false;
     }
 
-    if (!m_verts_done) {
-      auto evt = scoped_prof("tie-verts");
-      constexpr u32 CHUNK_SIZE = 32768;
-      u32 uploaded_bytes = 0;
-
-      while (true) {
-        const auto& tree = data.lev_data->level->tie_trees[m_next_geo][m_next_tree];
-        u32 end_vert_in_tree = tree.unpacked.vertices.size();
-        // the number of vertices we'd need to finish the tree right now
-        size_t num_verts_left_in_tree = end_vert_in_tree - m_next_vert;
-        size_t start_vert_for_chunk;
-        size_t end_vert_for_chunk;
-
-        bool complete_tree;
-
-        if (num_verts_left_in_tree > CHUNK_SIZE) {
-          complete_tree = false;
-          // should only do partial
-          start_vert_for_chunk = m_next_vert;
-          end_vert_for_chunk = start_vert_for_chunk + CHUNK_SIZE;
-          m_next_vert += CHUNK_SIZE;
-        } else {
-          // should do all!
-          start_vert_for_chunk = m_next_vert;
-          end_vert_for_chunk = end_vert_in_tree;
-          complete_tree = true;
-        }
-
-        glBindBuffer(GL_ARRAY_BUFFER,
-                     data.lev_data->tie_data[m_next_geo][m_next_tree].vertex_buffer);
-        u32 upload_size =
-            (end_vert_for_chunk - start_vert_for_chunk) * sizeof(tfrag3::PreloadedVertex);
-        {
-          auto bsd = scoped_prof(fmt::format("buffer-{}k", upload_size / 1024).c_str());
-          glBufferSubData(GL_ARRAY_BUFFER, start_vert_for_chunk * sizeof(tfrag3::PreloadedVertex),
-                          upload_size, tree.unpacked.vertices.data() + start_vert_for_chunk);
-        }
-
-        uploaded_bytes += upload_size;
-
-        if (complete_tree) {
-          // and move on to next tree
-          m_next_vert = 0;
-          m_next_tree++;
-          if (m_next_tree >= data.lev_data->level->tie_trees[m_next_geo].size()) {
-            m_next_tree = 0;
-            m_next_geo++;
-            while (m_next_geo < tfrag3::TIE_GEOS &&
-                   data.lev_data->level->tie_trees[m_next_geo].empty()) {
-              m_next_geo++;
-            }
-            if (m_next_geo >= tfrag3::TIE_GEOS) {
-              m_verts_done = true;
-              m_next_tree = 0;
-              m_next_geo = 0;
-              m_next_vert = 0;
-              return false;
-            }
-          }
-        }
-
-        if (timer.getMs() > LOAD_BUDGET || (uploaded_bytes / 1024) > 2048) {
-          return false;
-        }
-      }
-    }
-
-    if (!m_wind_indices_done) {
-      auto evt = scoped_prof("tie-wind");
-      bool abort = false;
-      for (; m_next_geo < tfrag3::TIE_GEOS; m_next_geo++) {
-        auto& geo_trees = data.lev_data->level->tie_trees[m_next_geo];
-        for (; m_next_tree < geo_trees.size(); m_next_tree++) {
-          if (abort) {
+    for (; m_next_geo < tfrag3::TIE_GEOS; m_next_geo++) {
+      const auto& trees = data.lev_data->level->tie_trees[m_next_geo];
+      for (; m_next_tree < trees.size(); m_next_tree++) {
+        const auto& in_tree = trees[m_next_tree];
+        auto& out_tree = data.lev_data->tie_data[m_next_geo][m_next_tree];
+        if (!m_verts_done) {
+          if (!upload_buffer(out_tree.vertex_buffer, in_tree.unpacked.vertices, m_next_vert, timer,
+                             data)) {
             return false;
           }
-          auto& in_tree = geo_trees[m_next_tree];
-          auto& out_tree = data.lev_data->tie_data[m_next_geo][m_next_tree];
-          size_t wind_idx_buffer_len = 0;
-          for (auto& draw : in_tree.instanced_wind_draws) {
-            wind_idx_buffer_len += draw.vertex_index_stream.size();
-          }
-          if (wind_idx_buffer_len > 0) {
-            out_tree.has_wind = true;
-            glGenBuffers(1, &out_tree.wind_indices);
-            glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, out_tree.wind_indices);
-            std::vector<u32> temp;
-            temp.resize(wind_idx_buffer_len);
-            u32 off = 0;
-            for (auto& draw : in_tree.instanced_wind_draws) {
-              memcpy(temp.data() + off, draw.vertex_index_stream.data(),
-                     draw.vertex_index_stream.size() * sizeof(u32));
-              off += draw.vertex_index_stream.size();
-            }
-
-            glBufferData(GL_ELEMENT_ARRAY_BUFFER, wind_idx_buffer_len * sizeof(u32), temp.data(),
-                         GL_STATIC_DRAW);
-            abort = true;
-          }
+          m_verts_done = true;
         }
-        m_next_tree = 0;
-      }
-
-      m_wind_indices_done = true;
-      m_next_geo = 0;
-      m_next_vert = 0;
-      m_next_tree = 0;
-
-      if (timer.getMs() > LOAD_BUDGET) {
-        return false;
-      }
-    }
-
-    if (!m_indices_done) {
-      auto evt = scoped_prof("tie-ind");
-      constexpr u32 CHUNK_SIZE = 32768 * 8;
-      u32 uploaded_bytes = 0;
-
-      while (true) {
-        const auto& tree = data.lev_data->level->tie_trees[m_next_geo][m_next_tree];
-        u32 end_ind_in_tree = tree.unpacked.indices.size();
-        // the number of indices we'd need to finish the tree right now
-        size_t num_inds_left_in_tree = end_ind_in_tree - m_next_vert;
-        size_t start_ind_for_chunk;
-        size_t end_ind_for_chunk;
-
-        bool complete_tree;
-
-        if (num_inds_left_in_tree > CHUNK_SIZE) {
-          complete_tree = false;
-          // should only do partial
-          start_ind_for_chunk = m_next_vert;
-          end_ind_for_chunk = start_ind_for_chunk + CHUNK_SIZE;
-          m_next_vert += CHUNK_SIZE;
-        } else {
-          // should do all!
-          start_ind_for_chunk = m_next_vert;
-          end_ind_for_chunk = end_ind_in_tree;
-          complete_tree = true;
-        }
-
-        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER,
-                     data.lev_data->tie_data[m_next_geo][m_next_tree].index_buffer);
-        u32 upload_size = (end_ind_for_chunk - start_ind_for_chunk) * sizeof(u32);
-        glBufferSubData(GL_ELEMENT_ARRAY_BUFFER, start_ind_for_chunk * sizeof(u32), upload_size,
-                        tree.unpacked.indices.data() + start_ind_for_chunk);
-        uploaded_bytes += upload_size;
-
-        if (complete_tree) {
-          // and move on to next tree
-          m_next_vert = 0;
-          m_next_tree++;
-          if (m_next_tree >= data.lev_data->level->tie_trees[m_next_geo].size()) {
-            m_next_tree = 0;
-            m_next_geo++;
-            while (m_next_geo < tfrag3::TIE_GEOS &&
-                   data.lev_data->level->tie_trees[m_next_geo].empty()) {
-              m_next_geo++;
-            }
-            if (m_next_geo >= tfrag3::TIE_GEOS) {
-              m_indices_done = true;
-              m_next_tree = 0;
-              m_next_geo = 0;
-              m_next_vert = 0;
-              m_done = true;
-              return true;
-            }
-          }
-        }
-
-        if (timer.getMs() > LOAD_BUDGET || (uploaded_bytes / 1024) > 2048) {
+        if (!upload_buffer(out_tree.index_buffer, in_tree.unpacked.indices, m_next_vert, timer,
+                           data)) {
           return false;
         }
+        m_verts_done = false;
+
+        std::vector<u32> wind_indices;
+        for (auto& draw : in_tree.instanced_wind_draws) {
+          wind_indices.insert(wind_indices.end(), draw.vertex_index_stream.begin(),
+                              draw.vertex_index_stream.end());
+        }
+        if (!wind_indices.empty()) {
+          out_tree.has_wind = true;
+          glGenBuffers(1, &out_tree.wind_indices);
+          glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, out_tree.wind_indices);
+          glBufferData(GL_ELEMENT_ARRAY_BUFFER, wind_indices.size() * sizeof(u32),
+                       wind_indices.data(), GL_STATIC_DRAW);
+          data.uploaded_bytes += wind_indices.size() * sizeof(u32);
+        }
       }
+      m_next_tree = 0;
     }
 
-    return false;
+    m_done = true;
+    return true;
   }
 
   void reset() override {
@@ -483,70 +305,27 @@ class TieLoadStage : public LoaderStage {
     m_next_tree = 0;
     m_next_vert = 0;
     m_verts_done = false;
-    m_indices_done = false;
-    m_wind_indices_done = false;
   }
 
  private:
   bool m_done = false;
   bool m_opengl_created = false;
   bool m_verts_done = false;
-  bool m_indices_done = false;
-  bool m_wind_indices_done = false;
   u32 m_next_geo = 0;
   u32 m_next_tree = 0;
-  u32 m_next_vert = 0;
-};
-
-class CollideLoaderStage : public LoaderStage {
- public:
-  CollideLoaderStage() : LoaderStage("collide") {}
-  bool run(Timer& /*timer*/, LoaderInput& data) override {
-    if (m_done) {
-      return true;
-    }
-    if (!m_opengl_created) {
-      glGenBuffers(1, &data.lev_data->collide_vertices);
-      glBindBuffer(GL_ARRAY_BUFFER, data.lev_data->collide_vertices);
-      glBufferData(
-          GL_ARRAY_BUFFER,
-          data.lev_data->level->collision.vertices.size() * sizeof(tfrag3::CollisionMesh::Vertex),
-          nullptr, GL_STATIC_DRAW);
-      m_opengl_created = true;
-      return false;
-    }
-
-    u32 start = m_vtx;
-    u32 end = std::min((u32)data.lev_data->level->collision.vertices.size(), start + 32768);
-    glBindBuffer(GL_ARRAY_BUFFER, data.lev_data->collide_vertices);
-    glBufferSubData(GL_ARRAY_BUFFER, start * sizeof(tfrag3::CollisionMesh::Vertex),
-                    (end - start) * sizeof(tfrag3::CollisionMesh::Vertex),
-                    data.lev_data->level->collision.vertices.data() + start);
-    m_vtx = end;
-
-    if (m_vtx == data.lev_data->level->collision.vertices.size()) {
-      m_done = true;
-      return true;
-    } else {
-      return false;
-    }
-  }
-  void reset() override {
-    m_opengl_created = false;
-    m_vtx = 0;
-    m_done = false;
-  }
-
- private:
-  bool m_opengl_created = false;
-  u32 m_vtx = 0;
-  bool m_done = false;
+  size_t m_next_vert = 0;
 };
 
 class StallLoaderStage : public LoaderStage {
  public:
   StallLoaderStage() : LoaderStage("stall") {}
-  bool run(Timer&, LoaderInput& /*data*/) override {
+  bool run(Timer&, LoaderInput& data) override {
+    // don't stall merc only levels
+    const auto& level = *data.lev_data->level;
+    if (level.tfrag_trees.front().empty() && level.tie_trees.front().empty() &&
+        level.shrub_trees.empty() && level.hfrag.vertices.empty()) {
+      return true;
+    }
     m_count++;
     if (m_count > 10) {
       return true;
@@ -566,11 +345,11 @@ class HfragLoaderStage : public LoaderStage {
   void reset() override {
     m_done = false;
     m_opengl = false;
-    m_vtx_uploaded = false;
+    m_indices_uploaded = false;
     m_idx = 0;
   }
 
-  bool run(Timer&, LoaderInput& data) override {
+  bool run(Timer& timer, LoaderInput& data) override {
     if (m_done) {
       return true;
     }
@@ -590,52 +369,35 @@ class HfragLoaderStage : public LoaderStage {
       m_opengl = true;
     }
 
-    if (!m_vtx_uploaded) {
-      u32 start = m_idx;
-      m_idx = std::min(start + 32768, (u32)data.lev_data->level->hfrag.indices.size());
-      glBindBuffer(GL_ARRAY_BUFFER, data.lev_data->hfrag_indices);
-      glBufferSubData(GL_ARRAY_BUFFER, start * sizeof(u32), (m_idx - start) * sizeof(u32),
-                      data.lev_data->level->hfrag.indices.data() + start);
-      if (m_idx != data.lev_data->level->hfrag.indices.size()) {
+    if (!m_indices_uploaded) {
+      if (!upload_buffer(data.lev_data->hfrag_indices, data.lev_data->level->hfrag.indices, m_idx,
+                         timer, data)) {
         return false;
-      } else {
-        m_idx = 0;
-        m_vtx_uploaded = true;
       }
+      m_indices_uploaded = true;
     }
 
-    u32 start = m_idx;
-    m_idx = std::min(start + 32768, (u32)data.lev_data->level->hfrag.vertices.size());
-    glBindBuffer(GL_ARRAY_BUFFER, data.lev_data->hfrag_vertices);
-    glBufferSubData(GL_ARRAY_BUFFER, start * sizeof(tfrag3::HfragmentVertex),
-                    (m_idx - start) * sizeof(tfrag3::HfragmentVertex),
-                    data.lev_data->level->hfrag.vertices.data() + start);
-
-    if (m_idx != data.lev_data->level->hfrag.vertices.size()) {
-      return false;
-    } else {
-      m_done = true;
-      return true;
-    }
-    return true;
+    m_done = upload_buffer(data.lev_data->hfrag_vertices, data.lev_data->level->hfrag.vertices,
+                           m_idx, timer, data);
+    return m_done;
   }
 
  private:
   bool m_done = false;
   bool m_opengl = false;
-  bool m_vtx_uploaded = false;
-  u32 m_idx = 0;
+  bool m_indices_uploaded = false;
+  size_t m_idx = 0;
 };
 
 MercLoaderStage::MercLoaderStage() : LoaderStage("merc") {}
 void MercLoaderStage::reset() {
   m_done = false;
   m_opengl = false;
-  m_vtx_uploaded = false;
+  m_indices_uploaded = false;
   m_idx = 0;
 }
 
-bool MercLoaderStage::run(Timer& /*timer*/, LoaderInput& data) {
+bool MercLoaderStage::run(Timer& timer, LoaderInput& data) {
   if (m_done) {
     return true;
   }
@@ -655,36 +417,22 @@ bool MercLoaderStage::run(Timer& /*timer*/, LoaderInput& data) {
     m_opengl = true;
   }
 
-  if (!m_vtx_uploaded) {
-    u32 start = m_idx;
-    m_idx = std::min(start + 32768, (u32)data.lev_data->level->merc_data.indices.size());
-    glBindBuffer(GL_ARRAY_BUFFER, data.lev_data->merc_indices);
-    glBufferSubData(GL_ARRAY_BUFFER, start * sizeof(u32), (m_idx - start) * sizeof(u32),
-                    data.lev_data->level->merc_data.indices.data() + start);
-    if (m_idx != data.lev_data->level->merc_data.indices.size()) {
+  const auto& merc_data = data.lev_data->level->merc_data;
+  if (!m_indices_uploaded) {
+    if (!upload_buffer(data.lev_data->merc_indices, merc_data.indices, m_idx, timer, data)) {
       return false;
-    } else {
-      m_idx = 0;
-      m_vtx_uploaded = true;
     }
+    m_indices_uploaded = true;
   }
 
-  u32 start = m_idx;
-  m_idx = std::min(start + 32768, (u32)data.lev_data->level->merc_data.vertices.size());
-  glBindBuffer(GL_ARRAY_BUFFER, data.lev_data->merc_vertices);
-  glBufferSubData(GL_ARRAY_BUFFER, start * sizeof(tfrag3::MercVertex),
-                  (m_idx - start) * sizeof(tfrag3::MercVertex),
-                  data.lev_data->level->merc_data.vertices.data() + start);
-
-  if (m_idx != data.lev_data->level->merc_data.vertices.size()) {
+  if (!upload_buffer(data.lev_data->merc_vertices, merc_data.vertices, m_idx, timer, data)) {
     return false;
-  } else {
-    m_done = true;
-    for (auto& model : data.lev_data->level->merc_data.models) {
-      data.lev_data->merc_model_lookup[model.name] = &model;
-      (*data.mercs)[model.name].push_back({&model, data.lev_data->load_id, data.lev_data});
-    }
-    return true;
+  }
+
+  m_done = true;
+  for (auto& model : merc_data.models) {
+    data.lev_data->merc_model_lookup[model.name] = &model;
+    (*data.mercs)[model.name].push_back({&model, data.lev_data->load_id, data.lev_data});
   }
   return true;
 }
@@ -695,7 +443,6 @@ std::vector<std::unique_ptr<LoaderStage>> make_loader_stages() {
   ret.push_back(std::make_unique<TextureLoaderStage>());
   ret.push_back(std::make_unique<TfragLoadStage>());
   ret.push_back(std::make_unique<ShrubLoadStage>());
-  ret.push_back(std::make_unique<CollideLoaderStage>());
   ret.push_back(std::make_unique<MercLoaderStage>());
   ret.push_back(std::make_unique<HfragLoaderStage>());
   ret.push_back(std::make_unique<StallLoaderStage>());
