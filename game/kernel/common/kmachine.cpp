@@ -169,9 +169,6 @@ void CacheFlush(void* mem, int size) {
  * Open a new controller pad.
  * Set the new_pad flag to 1 and state to 0.
  * Prints an error if it fails to open.
- * FIXME: Different in Jak X, missing CPad library v2 symbols.
- * See decompiled function here:
- * https://github.com/yodaxtah/jakx-c-kernel-decompiled/blob/5ca699ecb970291b2263dca77ed5157c30f820a8/elf/kernel/common/kmachine.cpp#L126
  */
 u64 CPadOpen(u64 cpad_info, s32 pad_number) {
   auto cpad = Ptr<CPadInfo>(cpad_info).c();
@@ -190,9 +187,6 @@ u64 CPadOpen(u64 cpad_info, s32 pad_number) {
 
 /*!
  * Not checked super carefully for jak 2, but looks the same
- * FIXME: Different in Jak X, missing CPad library v2 symbols.
- * See decompiled function here:
- * https://github.com/yodaxtah/jakx-c-kernel-decompiled/blob/5ca699ecb970291b2263dca77ed5157c30f820a8/elf/kernel/common/kmachine.cpp#L143
  */
 u64 CPadGetData(u64 cpad_info) {
   using namespace ee;

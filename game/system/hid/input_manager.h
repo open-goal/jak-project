@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -109,6 +110,7 @@ class InputManager {
   // Also these are generally waiting for a response and...OpenGOAL does not have an async/await
   // pattern!
   int get_num_controllers() const { return m_available_controllers.size(); }
+  int get_num_ports() const { return std::max<int>(2, m_controller_port_mapping.size()); }
   std::string get_controller_name(const int controller_id);
   std::string get_current_bind(const int port,
                                const InputDeviceType device_type,
@@ -116,6 +118,7 @@ class InputManager {
                                const int input_idx,
                                const bool analog_for_minimum);
   int get_controller_index(const int port);
+  std::shared_ptr<GameController> get_controller_for_port(int port);
   void set_controller_for_port(const int controller_id, const int port);
   bool controller_has_led(const int port);
   bool controller_has_rumble(const int port);
@@ -124,6 +127,8 @@ class InputManager {
   int controller_send_rumble(const int port, const u8 low_intensity, const u8 high_intensity);
 
   void enable_keyboard(const bool enabled);
+  bool get_keyboard_on_for_port(const int port) const;
+  void set_keyboard_on_for_port(const int port, const bool on);
   bool get_waiting_for_bind() const { return m_waiting_for_bind.has_value(); }
   void set_wait_for_bind(const InputDeviceType device_type,
                          const bool for_analog,
