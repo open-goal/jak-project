@@ -16,6 +16,7 @@
 (define-extern sound-set-globals (function none))
 (define-extern *debug-effect-control* symbol)
 (define-extern get-player-pos (function int vector))
+(define-extern ear-trans (function int int vector))
 
 ;; DECOMP BEGINS
 
@@ -1358,6 +1359,35 @@
   0
   )
 
+;; og:preserve-this added
+(defbehavior ambient-sound-in-range? process ((arg0 sound-spec))
+  (let ((info (-> arg0 info))
+        (pos (-> arg0 trans))
+        )
+    (if (or (logtest? (-> arg0 flags) (sound-spec-flag non-positional track-joint)) (= (-> info fo-power) 0.0))
+        (return #t)
+        )
+    (when (not (logtest? (-> arg0 flags) (sound-spec-flag no-track)))
+      (let ((proc (as-type self process-drawable)))
+        (if (and proc (nonzero? (-> proc root)))
+            (set! pos (-> proc root trans))
+            )
+        )
+      )
+    (let ((fo-max (if (logtest? (-> arg0 flags) (sound-spec-flag fo-max))
+                      (-> arg0 fo-max)
+                      (-> info fo-max)
+                      )
+                  )
+          (ear (if (logtest? (-> info flags) (sound-info-flag player-ear)) 1 0))
+          )
+      (or (< (vector-vector-distance pos (ear-trans ear 0)) fo-max)
+          (and (nonzero? (-> *viewport-array* mode)) (< (vector-vector-distance pos (ear-trans ear 1)) fo-max))
+          )
+      )
+    )
+  )
+
 (defmethod update! ((this ambient-sound))
   (with-pp
     (let ((v1-0 #f))
@@ -1380,7 +1410,8 @@
               (* 0.000656168 (the float (-> s5-1 pitch-mod)))
               )
             )
-          (when (-> s5-1 info)
+          ;; og:preserve-this
+          (when (and (-> s5-1 info) (ambient-sound-in-range? s5-1))
             (let ((s4-0 (make-sound-instance (-> *sound-info* (-> s5-1 info index)) (-> this playing-id) (the-as handle #f))))
               (set! (-> this playing-id) (the-as sound-id (cond
                                                             (s4-0
