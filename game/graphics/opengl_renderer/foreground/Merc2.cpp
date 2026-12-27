@@ -618,7 +618,7 @@ void Merc2::handle_pc_model(const DmaTransfer& setup,
 
   // allocate lights
   if (current_lights.w1) {
-    if (render_state->version != GameVersion::Jak3) {
+    if (render_state->version != GameVersion::Jak3 && render_state->version != GameVersion::JakX) {
       current_lights.w1 = 0;  // force off merc fade in jak2/1 - a bunch of stuff uses this
     }
   }

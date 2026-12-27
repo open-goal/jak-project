@@ -6448,7 +6448,12 @@
   (when (and (> (-> *ghost-rec* total-snaps) 0)
              (and *net-world* *ghosts-enabled* (= (-> *ghost-rec* task-node) (-> *net-world* task-node)))
              )
-    (set! (-> *timetrial-rec* start-pos) (- 1 (-> *ghost-rec* start-pos)))
+    ;; og:preserve-this
+    (set! (-> *timetrial-rec* start-pos) (if (-> *pc-settings* ghost-same-start?)
+                                             (-> *ghost-rec* start-pos)
+                                             (- 1 (-> *ghost-rec* start-pos))
+                                             )
+          )
     (reset-playback! *ghost-rec*)
     )
   (call-parent-method this)
@@ -6815,7 +6820,8 @@
           (and (>= (-> this player-id) 0) (< (-> this player-id) 16))
           )
      (cond
-       ((zero? (-> *ghost-rec* start-pos))
+       ;; og:preserve-this
+       ((= (-> *timetrial-rec* start-pos) 1)
         (let ((a0-8 (-> *race-state* racer-array 1)))
           (if (not a0-8)
               (return #f)
