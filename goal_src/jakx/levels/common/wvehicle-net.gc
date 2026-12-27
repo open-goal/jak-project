@@ -5,6 +5,46 @@
 ;; name in dgo: wvehicle-net
 ;; dgos: COMMON, GAME
 
+(defun ghost-set-fade! ((draw draw-control) (fade int))
+  (when (nonzero? draw)
+    (set! (-> draw force-fade) (the uint fade))
+    (if (< fade 128)
+        (logior! (-> draw status) (draw-control-status force-fade))
+        (logclear! (-> draw status) (draw-control-status force-fade))
+        )
+    )
+  )
+
+(defun ghost-proc-fade! ((proc process) (fade int))
+  (when (and proc (type? proc process-drawable))
+    (ghost-set-fade! (-> (the process-drawable proc) draw) fade)
+    )
+  )
+
+(defun ghost-set-opacity! ((ghost wvehicle) (opacity float))
+  (let ((fade (the int (* 128.0 opacity))))
+    (when (or (< fade 128) (logtest? (-> ghost draw status) (draw-control-status force-fade)))
+      (ghost-set-fade! (-> ghost draw) fade)
+      (dotimes (i 12)
+        (ghost-set-fade! (-> ghost sections i draw) fade)
+        )
+      (dotimes (i 4)
+        (ghost-proc-fade! (handle->process (-> ghost wheel i handle)) fade)
+        )
+      (dotimes (i 2)
+        (ghost-proc-fade! (handle->process (-> ghost wpn-drawables i)) fade)
+        )
+      (ghost-proc-fade! (handle->process (-> ghost antenna)) fade)
+      (let ((driver (the driver (get-driver ghost))))
+        (when driver
+          (ghost-set-fade! (-> driver draw) fade)
+          (ghost-set-fade! (-> driver helmet draw) fade)
+          )
+        )
+      )
+    )
+  )
+
 ;; DECOMP BEGINS
 
 (defmethod update-net-remote-control ((this wvehicle))
@@ -413,6 +453,8 @@
     )
   (post-move-callback this)
   (post-physics-update! this)
+  ;; og:preserve-this
+  (ghost-set-opacity! this (-> *pc-settings* ghost-opacity))
   (do-effects-and-ja-post this)
   (update-transforms (-> this root))
   0
