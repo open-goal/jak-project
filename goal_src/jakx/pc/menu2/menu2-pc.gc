@@ -30,6 +30,7 @@
   (set! (-> this enabled-state) #f)
   (set! (-> this hold-time) 0)
   (set! (-> this confirm-time) 0)
+  (set! (-> this bind-time) 0)
   (set! (-> this sound-id) (new-sound-id))
   (let ((disable? (-> this info-ptr should-disable?)))
     (if (and (menu-pc-fn? disable?) (disable?))
@@ -64,6 +65,69 @@
       )
   )
 
+(defun menu-pc-bind-info ((device input-device-type) (bind pad-bind))
+  (let ((info (new 'static 'bind-assignment-info))
+        (analog (- (the int bind) (the int (pad-bind l-analog-up))))
+        )
+    (set! (-> info port) 0)
+    (set! (-> info device-type) (the int device))
+    (set! (-> info for-buttons?) (< analog 0))
+    (cond
+      ((-> info for-buttons?)
+       (set! (-> info input-idx) (the int bind))
+       (set! (-> info analog-min-range?) #f)
+       )
+      (else
+        (set! (-> info input-idx) (logxor (/ analog 2) 1))
+        (set! (-> info analog-min-range?) (not (logtest? analog 1)))
+        )
+      )
+    info
+    )
+  )
+
+(defun menu-pc-bind-label ((device input-device-type) (bind pad-bind))
+  (cond
+    ((not (pc-get-current-bind (menu-pc-bind-info device bind) *pc-cpp-temp-string*))
+     (menu-pc-text menu2-keybinds-unset)
+     )
+    ((string= *pc-cpp-temp-string* "unknown")
+     (menu-pc-text menu2-unknown-option)
+     )
+    (else
+      *pc-cpp-temp-string*
+      )
+    )
+  )
+
+(defun menu-pc-bind-wait-label ((opt pc-option))
+  (string-format "~S... ~D" (menu-pc-text menu2-keybinds-waiting-for-bind) (+ (/ (bind-time-left opt) (seconds 1)) 1))
+  )
+
+(defmethod binding? ((this pc-option))
+  (nonzero? (-> this bind-time))
+  )
+
+(defmethod bind-time-left ((this pc-option))
+  (the time-frame (max 0 (- MENU_PC_BIND_TIME (- (current-time) (-> this bind-time)))))
+  )
+
+(defmethod start-bind! ((this pc-option) (device input-device-type) (bind pad-bind))
+  (let ((info (menu-pc-bind-info device bind)))
+    (pc-set-waiting-for-bind! (-> info device-type) (not (-> info for-buttons?)) (-> info analog-min-range?) (-> info input-idx))
+    )
+  (set-time! (-> this bind-time))
+  (none)
+  )
+
+(defmethod stop-bind! ((this pc-option))
+  (when (binding? this)
+    (set! (-> this bind-time) 0)
+    (pc-stop-waiting-for-bind!)
+    )
+  (none)
+  )
+
 (defmethod update-strings ((this pc-option))
   (update-enabled this)
   ((method-of-type string-menu update-strings) this)
@@ -86,6 +150,19 @@
          (on-confirm (-> info on-confirm))
          (dir 0)
          )
+    (when (binding? this)
+      (cond
+        ((not (pc-waiting-for-bind?))
+         (stop-bind! this)
+         (menu-pc-sound snd-choice1)
+         )
+        ((time-elapsed? (-> this bind-time) MENU_PC_BIND_TIME)
+         (stop-bind! this)
+         (menu-pc-sound snd-undo1)
+         )
+        )
+      (return #f)
+      )
     (cond
       ((cpad-or-kbd-pressed-var? (the-as uint arg0) (pad-buttons right))
        (set! dir 1)
@@ -162,6 +239,7 @@
   :enter (behavior ()
     (call-parent-state-handler enter)
     (sound-stop (-> self sound-id) #t)
+    (stop-bind! self)
     )
   )
 
@@ -290,15 +368,17 @@
   (let* ((opt (menu-pc-selected-option))
          (get-fraction (if opt (-> opt info-ptr get-fraction)))
          (confirm? (and opt (confirming? opt)))
+         (binding? (and opt (binding? opt)))
          )
     (cond
-      ((or confirm? (menu-pc-fn? get-fraction))
+      ((or confirm? binding? (menu-pc-fn? get-fraction))
        (let ((tex (lookup-texture-by-id (-> this p-client-array 0 strip tex-id)))
              (sprites (-> this info-ptr sprites-info))
-             (fraction (if confirm?
-                           (/ (the float (confirm-time-left opt)) (the float MENU_PC_CONFIRM_TIME))
-                           (get-fraction)
-                           )
+             (fraction (cond
+                         (confirm? (/ (the float (confirm-time-left opt)) (the float MENU_PC_CONFIRM_TIME)))
+                         (binding? (/ (the float (bind-time-left opt)) (the float MENU_PC_BIND_TIME)))
+                         (else (get-fraction))
+                         )
                        )
              )
          (set! (-> sprites 0 scale-x) (* 82.0 (fmax 0.0 (fmin 1.0 fraction))))

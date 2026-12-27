@@ -94,6 +94,56 @@
   )
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;;;; reassign binds
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define *controller-binds-menu-info-pc*
+  (static-menu-pc-bind-page menu2-reassign-binds-controller controller
+    select l3 r3 start
+    dpad-up dpad-right dpad-down dpad-left
+    l2 r2 l1 r1
+    triangle circle cross square
+    )
+  )
+
+(define *keyboard-binds-menu-info-pc*
+  (static-menu-pc-bind-page menu2-reassign-binds-keyboard keyboard
+    l-analog-up l-analog-down l-analog-left l-analog-right
+    r-analog-up r-analog-down r-analog-left r-analog-right
+    select l3 r3 start
+    dpad-up dpad-right dpad-down dpad-left
+    l2 r2 l1 r1
+    triangle circle cross square
+    )
+  )
+
+(define *mouse-binds-menu-info-pc*
+  (static-menu-pc-bind-page menu2-reassign-binds-mouse mouse
+    select l3 r3 start
+    dpad-up dpad-right dpad-down dpad-left
+    l2 r2 l1 r1
+    triangle circle cross square
+    )
+  )
+
+(define *reassign-binds-menu-info-pc*
+  (static-menu-pc-options-page menu2-menu-reassign-binds
+    (static-menu-pc-link-option menu2-reassign-binds-controller controller *controller-binds-menu-info-pc*
+      :desc menu2-desc-binds-controller
+      :disable? (<= (pc-get-controller-count) 0)
+      )
+    (static-menu-pc-link-option menu2-reassign-binds-keyboard keyboard *keyboard-binds-menu-info-pc*
+      :desc menu2-desc-binds-keyboard
+      :disable? (not (pc-get-keyboard-enabled?))
+      )
+    (static-menu-pc-link-option menu2-reassign-binds-mouse mouse *mouse-binds-menu-info-pc*
+      :desc menu2-desc-binds-mouse
+      :disable? (not (-> *pc-settings* mouse-enabled?))
+      )
+    )
+  )
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;;; input options
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -121,11 +171,8 @@
       :get (-> *pc-settings* auto-hide-cursor?)
       :set (begin (set! (-> *pc-settings* auto-hide-cursor?) val) (update-mouse-controls! *pc-settings*))
       )
-    ;; TODO no bind pages yet
-    (static-menu-pc-button-option menu2-menu-reassign-binds reassign-binds
+    (static-menu-pc-link-option menu2-menu-reassign-binds reassign-binds *reassign-binds-menu-info-pc*
       :desc menu2-desc-reassign-binds
-      :disable? #t
-      :on-confirm (none)
       )
     (static-menu-pc-button-option menu2-restore-defaults restore-defaults
       :desc menu2-desc-restore-defaults
@@ -303,6 +350,49 @@
   )
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;;;; misc options
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define *misc-options-menu-info-pc*
+  (static-menu-pc-options-page menu2-misc-game-options
+    (static-menu-pc-slider-option menu2-ghost-opacity ghost-opacity
+      :desc menu2-desc-ghost-opacity
+      :default 100.0
+      :min 10.0
+      :max 100.0
+      :step 5.0
+      :fmt "~,,0f%"
+      :get (* 100.0 (-> *pc-settings* ghost-opacity))
+      :set (set! (-> *pc-settings* ghost-opacity) (/ val 100.0))
+      )
+    (static-menu-pc-bool-option menu2-ghost-same-start ghost-same-start
+      :desc menu2-desc-ghost-same-start
+      :default #f
+      :get (-> *pc-settings* ghost-same-start?)
+      :set (set! (-> *pc-settings* ghost-same-start?) val)
+      )
+    (static-menu-pc-bool-option menu2-skip-intro skip-intro
+      :desc menu2-desc-skip-intro
+      :default #f
+      :get (-> *pc-settings* skip-intro?)
+      :set (set! (-> *pc-settings* skip-intro?) val)
+      )
+    (static-menu-pc-bool-option menu2-discord-rpc discord-rpc
+      :desc menu2-desc-discord-rpc
+      :default #t
+      :get (-> *pc-settings* discord-rpc?)
+      :set (set! (-> *pc-settings* discord-rpc?) val)
+      )
+    (static-menu-pc-bool-option menu2-speedrunner-mode speedrunner-mode
+      :desc menu2-desc-speedrunner-mode
+      :default #f
+      :get (-> *pc-settings* speedrunner-mode?)
+      :set (set! (-> *pc-settings* speedrunner-mode?) val)
+      )
+    )
+  )
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;;; game options
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -383,17 +473,8 @@
       :label (menu-pc-language-name (the pc-language index))
       :set (set-game-language! *pc-settings* (the language-enum index))
       )
-    (static-menu-pc-bool-option menu2-discord-rpc discord-rpc
-      :desc menu2-desc-discord-rpc
-      :default #t
-      :get (-> *pc-settings* discord-rpc?)
-      :set (set! (-> *pc-settings* discord-rpc?) val)
-      )
-    (static-menu-pc-bool-option menu2-speedrunner-mode speedrunner-mode
-      :desc menu2-desc-speedrunner-mode
-      :default #f
-      :get (-> *pc-settings* speedrunner-mode?)
-      :set (set! (-> *pc-settings* speedrunner-mode?) val)
+    (static-menu-pc-link-option menu2-misc-game-options misc *misc-options-menu-info-pc*
+      :desc menu2-desc-misc-options
       )
     )
   )
