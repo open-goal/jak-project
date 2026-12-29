@@ -45,6 +45,12 @@
 (defglobalconstant DEBUG_LEVEL_HEAP_SIZE (* NUM_LEVEL_PAGES DEBUG_LEVEL_PAGE_SIZE))
 (defglobalconstant BORROW_MULT DEBUG_LEVEL_HEAP_MULT)
 
+(defglobalconstant NUM_DRIVER_LEVELS 6)
+(defglobalconstant DRIVER_LEVEL_SIZE (* 190 1024))
+(defglobalconstant DEBUG_DRIVER_LEVEL_SIZE (* 2 DRIVER_LEVEL_SIZE))
+(defglobalconstant DRIVER_HEAP_SIZE (* NUM_DRIVER_LEVELS DRIVER_LEVEL_SIZE))
+(defglobalconstant DEBUG_DRIVER_HEAP_SIZE (* NUM_DRIVER_LEVELS DEBUG_DRIVER_LEVEL_SIZE))
+
 ;; DECOMP BEGINS
 
 (define *max-dma* 0)
@@ -1034,22 +1040,27 @@
          ((and (>= (-> this slot) 12) (>= 17 (-> this slot)))
           (format 0 "driver level~%")
           (let ((s4-4 (+ (-> this slot) -12))
-                (s5-3 #x2f800)
+                ;; og:preserve-this
+                (s5-3 DRIVER_LEVEL_SIZE)
                 )
             (cond
-              ((= (&- (-> *level* driver-heap top) (the-as uint (-> *level* driver-heap base))) #x23a000)
+              ;; og:preserve-this
+              ((= (&- (-> *level* driver-heap top) (the-as uint (-> *level* driver-heap base))) DEBUG_DRIVER_HEAP_SIZE)
                (format 0 "init heap debug ~A ~D ~DK~%" (-> this name) s4-4 (sar s5-3 10))
                (let ((v1-71 (-> this heap)))
-                 (set! (-> v1-71 base) (&+ (-> *level* driver-heap base) (* #x5f000 s4-4)))
+                 ;; og:preserve-this
+                 (set! (-> v1-71 base) (&+ (-> *level* driver-heap base) (* DEBUG_DRIVER_LEVEL_SIZE s4-4)))
                  (set! (-> v1-71 current) (-> v1-71 base))
-                 (set! (-> v1-71 top-base) (&+ (-> v1-71 base) (* s5-3 2)))
+                 ;; og:preserve-this
+                 (set! (-> v1-71 top-base) (&+ (-> v1-71 base) DEBUG_DRIVER_LEVEL_SIZE))
                  (set! (-> v1-71 top) (-> v1-71 top-base))
                  )
                )
               (else
                 (format 0 "init heap ~A ~D ~DK slot ~D~%" (-> this name) s4-4 (sar s5-3 10) (-> this slot))
                 (let ((v1-72 (-> this heap)))
-                  (set! (-> v1-72 base) (&+ (-> *level* driver-heap base) (* #x2f800 s4-4)))
+                  ;; og:preserve-this
+                  (set! (-> v1-72 base) (&+ (-> *level* driver-heap base) (* DRIVER_LEVEL_SIZE s4-4)))
                   (set! (-> v1-72 current) (-> v1-72 base))
                   (set! (-> v1-72 top-base) (&+ (-> v1-72 base) s5-3))
                   (set! (-> v1-72 top) (-> v1-72 top-base))
@@ -2280,10 +2291,14 @@
       (set! (-> s4-1 top-base) (&+ (-> s4-1 base) s3-1))
       (set! (-> s4-1 top) (-> s4-1 top-base))
       )
-    (let ((s3-2 (if (and arg0 (not *debug-segment*))
-                    #x11d000
-                    #x23a000
-                    )
+    ;; og:preserve-this always use debug driver level heap size on pc
+    (let ((s3-2 (#if PC_PORT
+                     DEBUG_DRIVER_HEAP_SIZE
+                     (if (and arg0 (not *debug-segment*))
+                         DRIVER_HEAP_SIZE
+                         DEBUG_DRIVER_HEAP_SIZE
+                         )
+                     )
                 )
           (s4-2 (-> this driver-heap))
           )

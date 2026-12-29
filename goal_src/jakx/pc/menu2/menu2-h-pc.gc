@@ -12,6 +12,41 @@
 ;;;; types
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
+(defenum input-device-type
+  :type int32
+  (controller 0)
+  (keyboard 1)
+  (mouse 2)
+  )
+
+(defenum pad-bind
+  :type int32
+  (select 0)
+  (l3 1)
+  (r3 2)
+  (start 3)
+  (dpad-up 4)
+  (dpad-right 5)
+  (dpad-down 6)
+  (dpad-left 7)
+  (l2 8)
+  (r2 9)
+  (l1 10)
+  (r1 11)
+  (triangle 12)
+  (circle 13)
+  (cross 14)
+  (square 15)
+  (l-analog-up 16)
+  (l-analog-down 17)
+  (l-analog-left 18)
+  (l-analog-right 19)
+  (r-analog-up 20)
+  (r-analog-down 21)
+  (r-analog-left 22)
+  (r-analog-right 23)
+  )
+
 (declare-type pc-option item-list-selection)
 
 (deftype pc-option-info (item-list-selection-info)
@@ -36,12 +71,17 @@
    (enabled-state  symbol)
    (hold-time      time-frame)
    (confirm-time   time-frame)
+   (bind-time      time-frame)
    (sound-id       sound-id)
    )
   (:methods
     (update-enabled (_type_) none)
     (confirming? (_type_) symbol)
     (confirm-time-left (_type_) time-frame)
+    (binding? (_type_) symbol)
+    (bind-time-left (_type_) time-frame)
+    (start-bind! (_type_ input-device-type pad-bind) none)
+    (stop-bind! (_type_) none)
     )
   )
 
@@ -72,6 +112,7 @@
   )
 
 (defconstant MENU_PC_CONFIRM_TIME (seconds 5))
+(defconstant MENU_PC_BIND_TIME (seconds 5))
 (defconstant MENU_PC_VISIBLE_ROWS 9)
 (defglobalconstant MENU_PC_ROW_HEIGHT 6912.0)
 
@@ -458,6 +499,17 @@
      )
   )
 
+(defmacro static-menu-pc-bind-option (id sym row &key device)
+  `(static-menu-pc-option ,id ,sym ,row
+     :desc menu2-desc-bind
+     :get-text (if (binding? this)
+                   (menu-pc-bind-wait-label this)
+                   (menu-pc-bind-label (input-device-type ,device) (pad-bind ,sym))
+                   )
+     :on-confirm (start-bind! this (input-device-type ,device) (pad-bind ,sym))
+     )
+  )
+
 (defmacro static-menu-pc-panel-string (y &key (x 0.0) &key (scale 0.4) &key (color font-color-52))
   `(new 'static 'string-info
      :offset (new 'static 'vector :x ,x :y ,y :z -1.0 :w 1.0)
@@ -594,6 +646,22 @@
                     )
              )
          )
+       )
+     )
+  )
+
+(defmacro static-menu-pc-bind-page (banner-id device &rest binds)
+  `(static-menu-pc-options-page ,banner-id
+     ,@(apply (lambda (bind)
+                `(static-menu-pc-bind-option ,(string->symbol (string-append "menu2-bind-" (symbol->string bind))) ,bind :device ,device)
+                )
+              binds
+              )
+     (static-menu-pc-button-option menu2-restore-defaults restore-defaults
+       :desc menu2-desc-restore-defaults
+       :text menu2-reset
+       :confirm? #t
+       :on-confirm (pc-reset-bindings-to-defaults! 0 (the int (input-device-type ,device)))
        )
      )
   )

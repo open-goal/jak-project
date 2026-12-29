@@ -1265,8 +1265,9 @@ void DirectRenderer::handle_xyzf2_common(u32 x,
     y_scale = (float)game_height[render_state->version] / render_state->game_screen_height;
   }
   m_prim_buffer.y_scale = y_scale;
-  math::Vector<float, 4> scissor(m_scissor.scax0, m_scissor.scax1, m_scissor.scay0 * y_scale,
-                                 m_scissor.scay1 * y_scale);
+  // scax1/scay1 are inclusive
+  math::Vector<float, 4> scissor(m_scissor.scax0, m_scissor.scax1 + 1, m_scissor.scay0 * y_scale,
+                                 (m_scissor.scay1 + 1) * y_scale);
 
   switch (m_prim_building.kind) {
     case GsPrim::Kind::SPRITE: {
